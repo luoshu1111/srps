@@ -126,7 +126,7 @@ public final class PathDetectorTalents {
         return -1;
     }
     public static boolean hasInstalled(Player player,PathType path) {
-        if(PathAbilityCircuits.managed(player,path))try {return !PathAbilityCircuits.routes(player,path).isEmpty();}catch(IllegalArgumentException exception) {return false;}
+        if(PathAbilityCircuits.managed(player,path))try {return !PathAbilityCircuits.activeRoutes(player,path).isEmpty();}catch(IllegalArgumentException exception) {return false;}
         return PathTalentRules.configurableAffixes(path).stream().anyMatch(a -> installedTier(player,path,a)>=0);
     }
     public static void defenseBlocked(ServerPlayer player,double amount) {

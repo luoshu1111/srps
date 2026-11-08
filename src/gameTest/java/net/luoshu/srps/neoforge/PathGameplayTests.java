@@ -733,7 +733,7 @@ public final class PathGameplayTests {
             var ability=net.luoshu.srps.neoforge.ui.PathAbilityMenu.create(player,path).ui.rootElement;
             helper.assertTrue(ability.select("#ability-back").count()==1,"Ability menu cannot construct on server for "+path);
             if(net.luoshu.srps.neoforge.path.general.talent.PathTalentRules.supported(path))
-                helper.assertTrue(ability.select(".ability-port").count()==5+net.luoshu.srps.neoforge.path.general.talent.PathTalentRules.configurableAffixes(path).size(),"Interface or affix ports missing for "+path);
+                helper.assertTrue(ability.select(".ability-port").count()==5+2*net.luoshu.srps.neoforge.path.general.talent.PathTalentRules.configurableAffixes(path).size(),"Interface or affix ports missing for "+path);
             helper.assertTrue(dossier.select(".path-info-tab").count()==2,"Two information buttons missing for "+path);
             helper.assertTrue(dossier.select(".point-source").count()==net.luoshu.srps.neoforge.ui.PathPointSources.entries(path).size(),
                 "Point source entries missing for "+path);

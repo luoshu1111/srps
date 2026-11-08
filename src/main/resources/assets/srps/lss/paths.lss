@@ -166,3 +166,6 @@ button.__disabled__ .__button_text__ { text-color: #6d7680; }
 
 .ability-rule-socket { width: 18; height: 18; background: rect(#101820); }
 .ability-rule-socket .ability-rule-icon { width: 14; height: 14; }
+
+#ability-shell .ability-interface { padding-all: 0; base-background: rect(#00000000); hover-background: rect(#00000000); pressed-background: rect(#00000000); }
+.ability-interface-budget { font-size: 8; text-color: #ffffff; horizontal-align: center; vertical-align: center; }

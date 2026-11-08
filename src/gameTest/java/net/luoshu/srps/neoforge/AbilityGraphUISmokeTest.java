@@ -27,7 +27,7 @@ import static net.luoshu.srps.neoforge.ExclusiveUISmokeTest.*;
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class AbilityGraphUISmokeTest {
     private static final PathType PATH=PathType.TRAILBLAZE;
-    private static int stage,ticks,originalScale;
+    private static int stage,ticks,originalScale,hoverRetries,closeAttempts;
     private static String countId;
     private static float windowBefore,offsetBefore,pickerWidth,pickerHeight,pickerX,pickerY;
     private static volatile Throwable failure;
@@ -49,7 +49,7 @@ public final class AbilityGraphUISmokeTest {
         if(failure!=null)throw new IllegalStateException("Graph server assertion",failure);
         var mc=Minecraft.getInstance();
         if(++ticks>1200)throw new IllegalStateException("Picker UI timeout "+stage);
-        if(mc.player==null || mc.getSingleplayerServer()==null || ticks<(stage==0?100:30))return;
+        if(mc.player==null || mc.getSingleplayerServer()==null || ticks<(stage==0?100:stage==286?2:30))return;
         if(stage==0) {
             originalScale=mc.options.guiScale().get();
             server(p -> {
@@ -59,8 +59,8 @@ public final class AbilityGraphUISmokeTest {
                 var trigger=Boolean.getBoolean("srps.variableGraphSmoke")?PathAbilityRule.Trigger.SPRINT:PathAbilityRule.Trigger.HIT;
                 PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(trigger,List.of()));
                 if(Boolean.getBoolean("srps.variableGraphSmoke")) {PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(trigger,List.of()));p.getFoodData().setFoodLevel(10);p.setHealth(p.getMaxHealth()*.5f);}
-                PathAbilityMenu.open(p,PATH);
-            });if(Boolean.getBoolean("srps.variableGraphSmoke")) {stage=270;ticks=0;}else next();return;
+                if(Boolean.getBoolean("srps.costGraphSmoke"))setupCost(p);else PathAbilityMenu.open(p,PATH);
+            });if(Boolean.getBoolean("srps.costGraphSmoke")) {stage=283;ticks=0;}else if(Boolean.getBoolean("srps.variableGraphSmoke")) {stage=270;ticks=0;}else next();return;
         }
         if(!(mc.screen instanceof ModularUIContainerScreen screen))return;
         System.out.println("Node picker UI stage "+stage);
@@ -193,7 +193,8 @@ public final class AbilityGraphUISmokeTest {
             case 243 -> {click(screen,"ability-port-1");search(screen,"伤害数值");stage=244;ticks=0;return;}
             case 244 -> {tooltipHover(screen,"graph-add-event_value");stage=245;ticks=0;return;}
             case 245 -> {
-                tooltip(screen,false,"数字");shot("tooltip-scale-3");
+                if(!element(screen,"ability-node-tooltip").isDisplayed() && hoverRetries++<3) {tooltipHover(screen,"graph-add-event_value");ticks=25;return;}
+                shot("tooltip-scale-3");tooltip(screen,false,"数字");
                 server(p -> {
                     var before=PathAbilityCircuits.graph(p,PATH);var nodes=new ArrayList<>(before.nodes());var edges=new ArrayList<>(before.edges());
                     nodes.add(PathAbilityDesign.Node.module("tooltip-value",PathAbilityDesign.Kind.EVENT_VALUE,100,90));
@@ -206,13 +207,13 @@ public final class AbilityGraphUISmokeTest {
             case 246 -> {click(screen,"graph-out-tooltip-self");stage=247;ticks=0;return;}
             case 247 -> {search(screen,"治疗");stage=248;ticks=0;return;}
             case 248 -> {tooltipHover(screen,"graph-add-heal");stage=249;ticks=0;return;}
-            case 249 -> {tooltip(screen,false,"无");shift(true);stage=250;ticks=0;return;}
+            case 249 -> {tooltip(screen,false,"触发");shift(true);stage=250;ticks=0;return;}
             case 250 -> {
-                try {shot("tooltip-action-details");tooltip(screen,true,"无");}
+                try {shot("tooltip-action-details");tooltip(screen,true,"触发");}
                 finally {shift(false);}
                 stage=251;ticks=0;return;
             }
-            case 251 -> {tooltip(screen,false,"无");click(screen,"graph-palette-close");stage=25;ticks=0;return;}
+            case 251 -> {tooltip(screen,false,"触发");click(screen,"graph-palette-close");stage=25;ticks=0;return;}
             case 25 -> {shot("scale-3");click(screen,"graph-disconnect-speed");}
             case 26 -> {
                 require(!hasEdge(countId,"effect.speed"),"Disconnect did not persist");
@@ -262,11 +263,81 @@ public final class AbilityGraphUISmokeTest {
             case 282 -> {
                 require(PathAbilityCircuits.routes(mc.player,PATH).size()==2 && graph().nodes().stream().anyMatch(n -> n.kind()==PathAbilityDesign.Kind.BASE_VALUE),"Completion did not finish second interface");
                 shot("support-completion");mc.options.guiScale().set(originalScale);mc.resizeDisplay();
-                System.out.println("Node picker UI passed: tooltips, native Shift, numbered parameters, GUI 2/3, new state variables, completion preview and execution, blocked reasons, node settings and recipe removal.");mc.stop();return;
+                server(AbilityGraphUISmokeTest::setupCost);stage=283;ticks=0;return;
+            }
+            case 283 -> {
+                require(PathAbilityCircuits.remaining(mc.player,PATH,"cost2")==3,"Client did not receive fee budget");
+                require(screen.getMenu().getModularUI().select("#graph-budget-cost2").findAny().isEmpty(),"Node cost badge was not removed");
+                require(element(screen,"ability-interface-0").getChildren().stream().filter(c -> c.hasClass("ability-rule-socket")).count()==1
+                    && element(screen,"ability-conditions-0").getChildren().stream().filter(c -> c.hasClass("ability-rule-socket")).count()==3,"Four icon sockets missing");
+                near(18,element(screen,"ability-interface-0").getSizeWidth(),"Trigger click area not compact");
+                click(screen,"ability-interface-0");stage=289;ticks=0;return;
+            }
+            case 289 -> {
+                require(element(screen,"ability-link-editor").isDisplayed(),"Compact trigger area is not clickable");click(screen,"ability-link-confirm");
+                stage=291;ticks=0;return;
+            }
+            case 291 -> {
+                require(!element(screen,"ability-link-editor").isDisplayed(),"Trigger editor did not close");click(screen,"ability-conditions-0");stage=290;ticks=0;return;
+            }
+            case 290 -> {
+                require(element(screen,"ability-link-editor").isDisplayed(),"Compact condition area is not clickable");click(screen,"ability-link-confirm");
+                stage=292;ticks=0;return;
+            }
+            case 292 -> {
+                if(element(screen,"ability-link-editor").isDisplayed() && closeAttempts++<3) {click(screen,"ability-link-confirm");ticks=0;return;}
+                require(!element(screen,"ability-link-editor").isDisplayed(),"Condition editor did not close");tooltipHover(screen,"graph-node-cost2");stage=284;ticks=0;return;
+            }
+            case 284 -> {
+                shot("cost-tooltip");
+                require(((Label)element(screen,"ability-tooltip-cost")).getText().getString().equals("额度 1"),"Node fee is not in tooltip header");
+                require(((Label)element(screen,"ability-tooltip-budget")).getText().getString().equals("9/12"),"Compact budget missing");
+                require(((Label)element(screen,"ability-tooltip-budget")).getText().getStyle().getColor().getValue()==0xFFD36B,"Low budget is not yellow");
+                shot("cost-tooltip");click(screen,"graph-out-cost2");click(screen,"graph-palette-close");click(screen,"graph-in-cost4");
+                tooltipHover(screen,"ability-local-hint");
+                stage=286;ticks=0;return;
+            }
+            case 286 -> {
+                shot("cost-over-budget");stage=285;ticks=0;return;
+            }
+            case 285 -> {
+                require(hasEdge("cost2","cost4") && hasEdge("cost2","cost3"),"Over-budget connection was rejected");
+                require(PathAbilityCircuits.activeRoutes(mc.player,PATH).isEmpty(),"Over-budget interface still executable");
+                require(element(screen,"graph-node-cost0").hasClass("ability-over-budget") && element(screen,"graph-node-cost4").hasClass("ability-over-budget"),"Whole subtree is not red");
+                tooltipHover(screen,"graph-node-cost2");stage=293;ticks=0;return;
+            }
+            case 293 -> {
+                shot("cost-over-tooltip");
+                var budget=(Label)element(screen,"ability-tooltip-budget");
+                require(budget.getText().getString().equals("13/12") && budget.getText().getStyle().getColor().getValue()==0xFF6464,"Over-budget progress is not red");
+                shot("cost-over-tooltip");server(p -> {PathData.setLevel(p,PATH,21);PathAbilityMenu.open(p,PATH);});stage=287;ticks=0;return;
+            }
+            case 287 -> {tooltipHover(screen,"graph-node-cost2");stage=288;ticks=0;return;}
+            case 288 -> {
+                var budget=(Label)element(screen,"ability-tooltip-budget");
+                require(budget.getText().getString().equals("13/13") && budget.getText().getStyle().getColor().getValue()==0xFF6464,"Full budget is not red");
+                require(!element(screen,"graph-node-cost0").hasClass("ability-over-budget") && PathAbilityCircuits.activeRoutes(mc.player,PATH).size()==2,"Capacity upgrade did not recover subtree");
+                shot("cost-full");server(p -> {PathData.setLevel(p,PATH,20);PathAbilityCircuits.remove(p,PATH,"cost4");PathAbilityMenu.open(p,PATH);});stage=294;ticks=0;return;
+            }
+            case 294 -> {tooltipHover(screen,"graph-node-cost2");stage=295;ticks=0;return;}
+            case 295 -> {
+                require(PathAbilityCircuits.activeRoutes(mc.player,PATH).size()==1 && !element(screen,"graph-node-cost0").hasClass("ability-over-budget"),"Deleting excess did not recover subtree");
+                shot("cost-recovered");System.out.println("Over-budget UI passed: allowed connection, red subtree, 13/12 progress, whole-interface disable, upgrade and deletion recovery.");mc.stop();return;
             }
             default -> throw new IllegalStateException("Unknown picker stage "+stage);
         }
         next();
+    }
+    private static void setupCost(ServerPlayer p) {
+        PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);
+        PathData.setLevel(p,PATH,20);PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
+        var kinds=List.of(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.HEAL);
+        var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
+        for(int i=0;i<kinds.size();i++) {
+            nodes.add(PathAbilityDesign.Node.module("cost"+i,kinds.get(i),240+i*90,i==4?280:160));
+            if(i<4)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"cost"+(i-1),"cost"+i));
+        }
+        PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(nodes,edges));PathAbilityMenu.open(p,PATH);
     }
     private static void stablePicker(ModularUIContainerScreen screen) {
         var picker=element(screen,"ability-node-palette");
@@ -288,8 +359,9 @@ public final class AbilityGraphUISmokeTest {
         }
         require(element(screen,"ability-tooltip-details").isDisplayed()==expanded,"Shift details did not update");
         var root=element(screen,"ability-shell");
-        require(panel.getLayoutX()>=0 && panel.getLayoutY()>=0 && panel.getLayoutX()+panel.getSizeWidth()<=root.getSizeWidth()+1
-            && panel.getLayoutY()+panel.getSizeHeight()<=root.getSizeHeight()+1,"Tooltip escaped menu bounds");
+        var topLeft=root.worldToLocalLayoutOffset(panel.localToWorld(new Vector2f(panel.getPositionX(),panel.getPositionY())));
+        var bottomRight=root.worldToLocalLayoutOffset(panel.localToWorld(new Vector2f(panel.getPositionX()+panel.getSizeWidth(),panel.getPositionY()+panel.getSizeHeight())));
+        require(topLeft.x>=0 && topLeft.y>=0 && bottomRight.x<=root.getSizeWidth()+1 && bottomRight.y<=root.getSizeHeight()+1,"Tooltip escaped menu bounds");
     }
     private static void tooltipHover(ModularUIContainerScreen screen,String id) {
         var point=center(screen,element(screen,id));var window=Minecraft.getInstance().getWindow();

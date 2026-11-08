@@ -23,12 +23,13 @@ public final class PathSkillTreeUI {
         var root=new UIElement().addClass("tree-workspace");
         var detail=new Label().setText("点击节点查看能力；拖动空白区域，滚轮缩放。");detail.addClass("node-inspector");
         var canvas=new PathTreeCanvas();
-        var level=new BindableValue<Integer>(0);level.setDisplay(false);
+        var level=new BindableValue<Integer>((int)PathData.getLevel(player,path));level.setDisplay(false);
         level.bind(DataBindingBuilder.intValS2C(() -> (int)PathData.getLevel(player,path)).build());
-        var active=new BindableValue<Boolean>(false);active.setDisplay(false);
+        var active=new BindableValue<Boolean>(PathGrowth.isActive(PathData.get(player),path));active.setDisplay(false);
         active.bind(DataBindingBuilder.boolS2C(() -> PathGrowth.isActive(PathData.get(player),path)).build());
         int[] selected={Math.max(1,(int)PathData.getLevel(player,path))};
-        String[] lastDescription={""};
+        String[] lastDescription={describe(path,selected[0],(int)PathData.getLevel(player,path),PathGrowth.isActive(PathData.get(player),path),nodes)};
+        detail.setText(lastDescription[0]);
         if(player.level().isClientSide()) root.addEventListener(UIEvents.TICK,e -> {
             String text=describe(path,selected[0],level.getValue(),Boolean.TRUE.equals(active.getValue()),nodes);
             if(!text.equals(lastDescription[0])) {detail.setText(text);lastDescription[0]=text;}
@@ -45,9 +46,7 @@ public final class PathSkillTreeUI {
                     PathVisuals.line(g,x+24+Math.max(0,head-12),y+124,x+24+head,y+124,1.5f,0xFFFFFFFF);
                 }
             });
-            boolean[] focused={false};canvas.addEventListener(UIEvents.TICK,e -> {
-                if(!focused[0] && canvas.getContentWidth()>0 && level.getValue()>0) {canvas.focusLevel(level.getValue());focused[0]=true;}
-            });
+            canvas.focusLevel(Math.max(1,(int)PathData.getLevel(player,path)));
             PathVisuals.frame(canvas,false);
         }
         for(int i=1;i<=100;i++) {
@@ -77,9 +76,19 @@ public final class PathSkillTreeUI {
         String status=n>current?"未达成":active?"已达成 · 生效中":"已达成 · 设为主命途生效";
         String abilities=nodes.stream().filter(v -> v.level()==n).map(v -> v.title()+"："+v.description())
             .collect(java.util.stream.Collectors.joining("；"));
-        return "Lv."+n+" · "+(n%10==0?"行迹节点":"属性节点")+" · "+status+"\n"+reward
-            +(abilities.isEmpty()?"":"\n"+abilities);
+        return "Lv."+n+" · "+(n%10==0?"行迹节点":"属性节点")+" · "+status+"\n"+allowanceGrowth(n)+"\n"+reward+(abilities.isEmpty()?"":"\n"+abilities);
     }
+    private static String allowanceGrowth(int level) {
+        var text=new java.util.ArrayList<String>();int total=0;
+        for(int root=0;root<5;root++) {
+            int current=net.luoshu.srps.neoforge.path.general.talent.PathAbilityCircuits.capacity(level,root);
+            int previous=net.luoshu.srps.neoforge.path.general.talent.PathAbilityCircuits.capacity(level-1,root);
+            total+=current-previous;
+            if(current>0)text.add("接口"+(root+1)+"："+current+"（本级+"+(current-previous)+"）");
+        }
+        return "本级额度 +"+total+"\n"+(text.isEmpty()?"20级开放首个接口":String.join(" · ",text));
+    }
+
 }
 
 

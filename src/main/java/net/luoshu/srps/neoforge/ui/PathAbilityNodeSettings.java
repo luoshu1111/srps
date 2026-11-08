@@ -1,29 +1,38 @@
 package net.luoshu.srps.neoforge.ui;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
-import dev.vfyjxf.taffy.style.TaffyPosition;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import java.util.function.IntConsumer;
-import java.util.stream.IntStream;
 import net.luoshu.srps.neoforge.path.general.talent.PathAbilityDesign;
-import net.minecraft.network.chat.Component;
 
-// 用固定选项调整单个节点的次数、门槛、距离和强度。
+// 用滑块预览节点参数与额度，确认后提交服务端校验。
 public final class PathAbilityNodeSettings {
     private PathAbilityNodeSettings() {}
     public static UIElement create(PathAbilityDesign.Node node,IntConsumer save) {
-        var selector=new PathSelector<Integer>();selector.setId("graph-setting-"+node.id());selector.addClass("graph-node-setting");
-        selector.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(4).top(48).width(70).height(13));
-        selector.selectorStyle(s -> s.maxItemCount(3).closeAfterSelect(true).showOverlay(true));
-        selector.setCandidateUIProvider(value -> {
-            var label=new Label().setText(value==null?"参数":node.withPreset(value).presetLabel());label.addClass("path-selector-option");return label;
-        });
-        selector.setCandidates(IntStream.range(0,node.kind().presets().size()).boxed().sorted(java.util.Comparator.comparingDouble(value -> node.withPreset(value).setting())).toList());selector.setSelected(node.preset(),false);
-        selector.style(s -> s.tooltips(Component.literal("选择参数"),Component.literal(String.join(" / ",node.kind().presets()))));
-        selector.setOnValueChanged(value -> {if(value!=null && value!=node.preset())save.accept(value);});
-        selector.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);
-        selector.dialog.addClass("graph-node-setting-popup");selector.dialog.style(s -> s.zIndex(450));return selector;
+        var panel=new UIElement().addClass("graph-node-setting");panel.setId("graph-setting-"+node.id());
+        var value=new Label();value.addClass("ability-node-note");
+        var cost=new Label();cost.addClass("ability-node-note");
+        int[] selected={node.preset()};
+        var slider=new Slider.Horizontal();slider.setId("graph-slider-"+node.id());slider.addClass("ability-slider");
+        slider.setRange(-100,400);slider.setClampNormalizedValue(v -> Math.round(v*500)/500f);
+        slider.sliderStyle(st -> st.sliderStep(.002f).trackSize(1).handleSize(7));
+        slider.handle.buttonStyle(st -> st.baseTexture(new ColorRectTexture(0xFF7B9CAF)).hoverTexture(new ColorRectTexture(0xFFAAC6D6)).pressedTexture(new ColorRectTexture(0xFF66879C)));
+        slider.track.style(st -> st.backgroundTexture(new ColorRectTexture(0xFF2C4352)));
+        slider.fill.style(st -> st.backgroundTexture(new ColorRectTexture(0xFF7B9CAF)));
+        Runnable update=() -> {
+            var draft=node.withPreset(selected[0]);
+            value.setText("参数 "+draft.presetLabel()+" · "+PathAbilityDesign.Node.number(draft.setting()/node.withPreset(0).setting())+"倍");
+            double difference=draft.cost()-node.defaultCost();
+            cost.setText("额度 "+PathAbilityDesign.Node.number(draft.cost())+"（"+(difference>=0?"+":"")+PathAbilityDesign.Node.number(difference)+"）");
+        };
+        slider.setValue((float)Math.clamp((node.setting()/node.withPreset(0).setting()-1)*100,-100,400),false);
+        slider.setOnValueChanged(v -> {selected[0]=1100+Math.round(v);update.run();});
+        slider.addEventListener(UIEvents.MOUSE_WHEEL,UIEvent::stopPropagation);
+        var apply=new Button().setText("应用参数");apply.setId("graph-setting-confirm-"+node.id());apply.addClass("ability-editor-choice");
+        apply.setOnClick(e -> {if(e.button==0)save.accept(selected[0]);});
+        panel.addChildren(value,slider,cost,apply);panel.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);update.run();return panel;
     }
 }

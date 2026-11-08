@@ -1,0 +1,140 @@
+package net.luoshu.srps.neoforge;
+
+import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
+import java.util.*;
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+import net.luoshu.srps.neoforge.path.general.PathType;
+import net.luoshu.srps.neoforge.path.general.data.PathData;
+import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
+import net.luoshu.srps.neoforge.path.general.talent.*;
+import net.luoshu.srps.neoforge.ui.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.*;
+import org.joml.Vector2f;
+import static net.luoshu.srps.neoforge.ExclusiveUISmokeTest.*;
+
+// 在真实客户端验证首帧定位、滑块预览、连接确认、取消和不同缩放下的展开布局。
+@EventBusSubscriber(modid="srps",value=Dist.CLIENT)
+public final class SliderGraphUISmokeTest {
+    private static final PathType PATH=PathType.TRAILBLAZE;
+    private static int ticks,stage,frames,originalScale,overviewFrames,treeFrames;
+    private static Object renderedMenu;
+    private static volatile Throwable failure;
+    private static float firstScale,firstX,firstY;
+    private static PathAbilityDesign.Graph before;
+    private SliderGraphUISmokeTest() {}
+    @SubscribeEvent public static void render(RenderFrameEvent.Post event) {
+        if(!Boolean.getBoolean("srps.sliderGraphSmoke") || !(Minecraft.getInstance().screen instanceof ModularUIContainerScreen screen))return;
+        var mui=screen.getMenu().getModularUI();
+        if(mui.select(".constellation").findFirst().isPresent()) {
+            var orbit=mui.select(".constellation").findFirst().orElseThrow();
+            for(var path:PathType.ENABLED) {
+                var card=element(screen,"path-card-"+path.getSerializedName());
+                double angle=Math.toRadians(-90+path.ordinal()*40);
+                double x=orbit.getContentWidth()/2+Math.cos(angle)*Math.min(orbit.getContentWidth()*.34f,orbit.getContentHeight()*.68f)-27;
+                double y=orbit.getContentHeight()/2+Math.sin(angle)*orbit.getContentHeight()*.38f-23;
+                require(Math.abs(card.getLayoutX()-x)<1 && Math.abs(card.getLayoutY()-y)<1,"Overview card not positioned before render");
+            }
+            overviewFrames++;return;
+        }
+        if(mui.select("#path-tree-canvas").findFirst().isPresent()) {
+            var tree=(PathTreeCanvas)element(screen,"path-tree-canvas");
+            require(Math.abs(tree.getOffsetX()-Math.max(-12,24+24*39-tree.getContentWidth()*.35f))<1,"Skill tree changed initial level focus");
+            require(mui.select(".node-inspector",Label.class).findFirst().orElseThrow().getText().getString().contains("本级+12"),"Growth inspector missing interface allowance increment");
+            treeFrames++;return;
+        }
+        if(mui.select("#ability-canvas").findFirst().isEmpty())return;
+        var canvas=(PathAbilityCanvas)element(screen,"ability-canvas");
+        if(renderedMenu!=mui) {
+            renderedMenu=mui;frames=0;firstScale=canvas.getScale();firstX=canvas.getOffsetX();firstY=canvas.getOffsetY();
+            require(Math.abs(firstScale-Math.clamp(canvas.getContentWidth()/870f,.35f,1f))<.001,"First frame used provisional scale");
+            require(firstX==-12 && firstY==-8,"First frame used provisional offsets");
+            require(element(screen,"graph-node-ratio").isDisplayed(),"Saved node missing on first frame");
+            require(element(screen,"ability-interface-row-0").isDisplayed(),"Interface missing on first frame");
+        }
+        if(frames++<5)require(firstScale==canvas.getScale() && firstX==canvas.getOffsetX() && firstY==canvas.getOffsetY(),"View jumped after first frame");
+    }
+    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+        if(!Boolean.getBoolean("srps.sliderGraphSmoke"))return;
+        if(failure!=null)throw new IllegalStateException("Slider server assertion",failure);
+        var mc=Minecraft.getInstance();if(++ticks>1200)throw new IllegalStateException("Slider UI timeout "+stage);
+        if(mc.player==null || mc.getSingleplayerServer()==null || ticks<(stage==0?100:12))return;
+        if(stage==0) {
+            originalScale=mc.options.guiScale().get();
+            mc.getSingleplayerServer().execute(() -> {try {
+                var p=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+                PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,40);p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
+                PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
+                var value=PathAbilityDesign.Node.module("value",PathAbilityDesign.Kind.EVENT_VALUE,240,70);
+                var ratio=PathAbilityDesign.Node.module("ratio",PathAbilityDesign.Kind.RATIO,330,70);
+                PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(value,ratio),List.of(new PathAbilityDesign.Edge("root.0","value"),new PathAbilityDesign.Edge("value","ratio"))));
+                PathAbilityMenu.open(p,PATH);
+            }catch(Throwable error) {failure=error;}});next();return;
+        }
+        if(!(mc.screen instanceof ModularUIContainerScreen screen))return;
+        System.out.println("Slider graph UI stage "+stage);
+        switch(stage) {
+            case 1 -> {if(frames<5)return;org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(),5,mc.getWindow().getScreenHeight()-5);click(screen,"graph-toggle-ratio");}
+            case 2 -> {
+                var body=element(screen,"graph-node-ratio");require(body.getSizeWidth()==220,"Expanded node width differs from skill card");
+                var slider=(Slider)element(screen,"graph-slider-ratio");before=PathAbilityCircuits.graph(mc.player,PATH);
+                var handle=slider.handle;var from=center(screen,handle);var to=new Vector2f(from).add(-slider.getSizeWidth()*((PathAbilityCanvas)element(screen,"ability-canvas")).getScale()*.1f,0);
+                hover(screen,from);screen.mouseClicked(from.x,from.y,0);hover(screen,to);screen.mouseDragged(to.x,to.y,0,to.x-from.x,0);screen.mouseReleased(to.x,to.y,0);
+                require(slider.getValue()<0,"Native slider drag did not lower multiplier");
+                hover(screen,center(screen,element(screen,"ability-local-hint")));
+            }
+            case 3 -> {shot("slider-expanded");require(before.equals(PathAbilityCircuits.graph(mc.player,PATH)),"Preview changed server graph");click(screen,"graph-setting-confirm-ratio");}
+            case 4 -> {
+                require(PathAbilityCircuits.graph(mc.player,PATH).nodes().get(1).cost()<2,"Reduced multiplier did not return allowance: "+PathAbilityCircuits.graph(mc.player,PATH)+" status="+((Label)element(screen,"ability-status")).getText().getString());
+                click(screen,"graph-toggle-ratio");click(screen,"graph-out-value");click(screen,"graph-palette-close");click(screen,"graph-in-ratio");
+            }
+            case 5 -> {
+                require(element(screen,"graph-parameter-popup").isDisplayed(),"Existing parameter connection skipped slider");before=PathAbilityCircuits.graph(mc.player,PATH);
+                ((Slider)element(screen,"graph-connection-slider")).setValue(100f);click(screen,"graph-parameter-cancel");
+            }
+            case 6 -> {
+                require(before.equals(PathAbilityCircuits.graph(mc.player,PATH)),"Cancelled connection changed parameters");
+                click(screen,"graph-out-value");click(screen,"graph-palette-close");click(screen,"graph-in-ratio");
+            }
+            case 7 -> {((Slider)element(screen,"graph-connection-slider")).setValue(100f);shot("slider-connection");click(screen,"graph-connection-confirm");}
+            case 8 -> {
+                require(PathAbilityCircuits.graph(mc.player,PATH).nodes().get(1).preset()==1200,"Connection did not save slider parameter");
+                click(screen,"graph-out-ratio");stage=80;ticks=0;return;
+            }
+            case 80 -> {click(screen,"graph-add-store");stage=9;ticks=0;return;}
+            case 9 -> {
+                var canvas=(PathAbilityCanvas)element(screen,"ability-canvas");var at=canvas.contentRoot.localToWorld(new Vector2f(canvas.contentRoot.getPositionX()+450,canvas.contentRoot.getPositionY()+140));
+                var rendered=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new org.joml.Vector3f(at.x,at.y,0));
+                var point=new Vector2f(rendered.x,rendered.y);hover(screen,point);screen.mouseClicked(point.x,point.y,0);screen.mouseReleased(point.x,point.y,0);
+            }
+            case 10 -> {
+                require(element(screen,"graph-parameter-popup").isDisplayed(),"Placed parameter node skipped slider");
+                var popup=element(screen,"graph-parameter-popup");var slider=popup.select(".ability-slider",Slider.class).findFirst().orElseThrow();slider.setValue(-50f);
+                var button=popup.select(".ability-editor-choice",Button.class).findFirst().orElseThrow();var point=center(screen,button);hover(screen,point);screen.mouseClicked(point.x,point.y,0);screen.mouseReleased(point.x,point.y,0);
+            }
+            case 11 -> {
+                require(PathAbilityCircuits.graph(mc.player,PATH).nodes().stream().anyMatch(n -> n.kind()==PathAbilityDesign.Kind.STORE && n.preset()==1050),"Placement lost slider parameter");
+                mc.options.guiScale().set(3);mc.resizeDisplay();shot("slider-scale3");
+            }
+            case 12 -> {click(screen,"graph-toggle-ratio");}
+            case 13 -> {var slider=(Slider)element(screen,"graph-slider-ratio");slider.setValue(350f);hover(screen,center(screen,slider.handle));require(slider.isSelfOrChildHover(),"Neighboring node blocked expanded slider");shot("slider-scale3-expanded");mc.options.guiScale().set(2);mc.resizeDisplay();}
+            case 14 -> {shot("slider-scale2-expanded");mc.options.guiScale().set(originalScale);mc.resizeDisplay();serverOpen(false);}
+            case 15 -> {if(overviewFrames<5)return;shot("overview-first-layout");serverOpen(true);}
+            case 16 -> {if(treeFrames<5)return;shot("growth-allowance");System.out.println("Slider graph UI passed: first-frame graph/overview/tree, allowance growth, signed drag, refund, atomic preview/cancel/confirm, new and existing connections, scales 2/3.");mc.stop();return;}
+            default -> throw new IllegalStateException("Unknown slider stage "+stage);
+        }
+        next();
+    }
+    private static void serverOpen(boolean tree) {
+        var mc=Minecraft.getInstance();var id=mc.player.getUUID();
+        mc.getSingleplayerServer().execute(() -> {try {var p=mc.getSingleplayerServer().getPlayerList().getPlayer(id);if(tree)PathSkillTreeMenu.open(p,PATH);else PathMenu.open(p);}catch(Throwable error) {failure=error;}});
+    }
+    private static void next() {stage++;ticks=0;}
+    private static void require(boolean value,String message) {if(!value)throw new IllegalStateException(message);}
+    private static void shot(String name) {var mc=Minecraft.getInstance();Screenshot.grab(mc.gameDirectory,"ability-graph-"+name+".png",mc.getMainRenderTarget(),message -> {});}
+}

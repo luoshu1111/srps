@@ -29,7 +29,7 @@ public final class PathAbilityExecutor {
         if(path==null || only!=null && only!=path || !PathDetectorTalents.eligible(player,path) || !PathAbilityCircuits.managed(player,path))return;
         var state=player.getData(SrpsPathData.CIRCUIT_STATE);state.activate(path);
         List<PathAbilityDesign.Route> routes;
-        try {routes=PathAbilityCircuits.routes(player,path);}catch(IllegalArgumentException exception) {state.clear();return;}
+        try {routes=PathAbilityCircuits.activeRoutes(player,path);}catch(IllegalArgumentException exception) {state.clear();return;}
         long now=PathRewards.time(player);var memo=new HashMap<String,Optional<Context>>();var budget=new Budget(Math.min(2,state.allowance(now)));
         var descendants=new HashMap<String,Integer>();var roots=new HashMap<Integer,Integer>();int numeric=0;
         for(var route:routes)if(route.output().kind()!=PathAbilityDesign.Kind.AFFIX && PathDetectorTalents.slot(player,path,route.root()).rule().trigger()==trigger) {
@@ -41,16 +41,20 @@ public final class PathAbilityExecutor {
             Context context=new Context(actual,actual,10,0,numeric==0?0:(double)roots.getOrDefault(route.root(),0)/numeric,false,1,List.of(),List.of());
             for(var node:route.steps()) {
                 context=context.share(numeric==0?0:(double)descendants.getOrDefault(node.id(),0)/numeric);
-                if(node.kind().terminal())break;
                 String key=route.root()+"/"+node.id();
-                if(!memo.containsKey(key))memo.put(key,Optional.ofNullable(step(player,other,state,key,node,context,now,budget)));
+                if(!memo.containsKey(key)) {
+                    Context next;
+                    if(node.kind()==PathAbilityDesign.Kind.AFFIX) {
+                        state.activateEffect(node.id(),now+PathTalentDurationUpgrades.seconds(player,path)*20L,context.strength());state.status("技能已触发");
+                        next=new Context(context.actual(),0,10,0,context.share(),false,1,List.of(player),List.of());
+                    } else if(node.kind().terminal()) {
+                        double delivered=emit(player,state,node,context,now,budget);
+                        next=delivered<=0?null:new Context(context.actual(),delivered,2,0,context.share(),false,1,List.of(),List.of());
+                    } else next=step(player,other,state,key,node,context,now,budget);
+                    memo.put(key,Optional.ofNullable(next));
+                }
                 context=memo.get(key).orElse(null);if(context==null)break;
             }
-            if(context==null)continue;
-            var output=route.output();
-            if(output.kind()==PathAbilityDesign.Kind.AFFIX) {
-                state.activateEffect(output.id(),now+PathTalentDurationUpgrades.seconds(player,path)*20L,context.strength());state.status("技能已触发");
-            } else emit(player,state,output,context,now,budget);
         }
     }
     private static Context step(ServerPlayer player,LivingEntity other,PathAbilityCircuitState state,String key,PathAbilityDesign.Node node,Context context,long now,Budget budget) {
@@ -101,12 +105,12 @@ public final class PathAbilityExecutor {
         if(!Double.isFinite(value) || !Double.isFinite(credit) || !Double.isFinite(strength)) {state.status("数字无效，已停止本次效果");return null;}
         return new Context(context.actual(),value,maximum,credit,context.share(),support,strength,targets,stores);
     }
-    private static void emit(ServerPlayer player,PathAbilityCircuitState state,PathAbilityDesign.Node output,Context context,long now,Budget budget) {
+    private static double emit(ServerPlayer player,PathAbilityCircuitState state,PathAbilityDesign.Node output,Context context,long now,Budget budget) {
         var targets=context.targets().stream().filter(target -> target.isAlive() && target.level()==player.level())
             .filter(target -> output.kind()!=PathAbilityDesign.Kind.HARM || target!=player && !player.isAlliedTo(target)
                 && (!(target instanceof Player p) || player.canHarmPlayer(p))).toList();
-        if(targets.isEmpty()) {state.status("没有合适的生物");return;}
-        if(output.kind()==PathAbilityDesign.Kind.HARM && context.support())return;
+        if(targets.isEmpty()) {state.status("没有合适的生物");return 0;}
+        if(output.kind()==PathAbilityDesign.Kind.HARM && context.support())return 0;
         double total=Math.min(budget.remaining,context.credit());double planned=0;
         if(output.kind()==PathAbilityDesign.Kind.REPAIR)total=Math.min(total,state.repairAllowance(now));
         for(String id:context.stores())total=Math.min(total,state.charge(id,now));
@@ -121,8 +125,8 @@ public final class PathAbilityExecutor {
             }
             amount=Double.isFinite(amount) && amount>=.01?amount:0;amounts.add(amount);planned+=amount;
         }
-        if(planned<.01) {state.status(budget.remaining<=0?"等待冷却或额度恢复":output.kind()==PathAbilityDesign.Kind.REPAIR && total>0 && total<1?"数字不足1，先接积攒":"暂时无需恢复");return;}
-        if(!ExclusiveTalents.spend(player,planned*2)) {state.status("虚数能不足");return;}
+        if(planned<.01) {state.status(budget.remaining<=0?"等待冷却或额度恢复":output.kind()==PathAbilityDesign.Kind.REPAIR && total>0 && total<1?"数字不足1，先接积攒":"暂时无需恢复");return 0;}
+        if(!ExclusiveTalents.spend(player,planned*2)) {state.status("虚数能不足");return 0;}
         state.reserve(now,planned);budget.remaining-=planned;double delivered=0;
         if(output.kind()==PathAbilityDesign.Kind.REPAIR)state.repaired(now,planned);
         for(int i=0;i<targets.size();i++)if(amounts.get(i)>0) {
@@ -133,6 +137,7 @@ public final class PathAbilityExecutor {
         if(delivered<planned)PathData.addImaginaryEnergy(player,(planned-delivered)*2);
         boolean consumed=delivered>0;
         if(consumed) {for(String id:context.stores())state.consume(id,delivered);state.status("效果已生效");}
+        return delivered;
     }
     private static double execute(ServerPlayer player,LivingEntity target,PathAbilityDesign.Kind kind,double amount) {
         if(kind==PathAbilityDesign.Kind.REPAIR) {
@@ -158,7 +163,7 @@ public final class PathAbilityExecutor {
         var state=player.getData(SrpsPathData.CIRCUIT_STATE);long now=PathRewards.time(player);
         if(!state.active(PathAbilityDesign.effectId(affix),now))return -1;
         try {
-            for(var route:PathAbilityCircuits.routes(player,path))if(route.output().kind()==PathAbilityDesign.Kind.AFFIX && route.output().affix()==affix
+            for(var route:PathAbilityCircuits.activeRoutes(player,path))if(route.output().kind()==PathAbilityDesign.Kind.AFFIX && route.output().affix()==affix
                 && PathDetectorTalents.slot(player,path,route.root()).rule().matches(player)
                 && route.steps().stream().filter(node -> node.kind()==PathAbilityDesign.Kind.CONDITION).allMatch(node -> node.condition().matches(player)))return route.output().tier();
         }catch(IllegalArgumentException exception) {return -1;}

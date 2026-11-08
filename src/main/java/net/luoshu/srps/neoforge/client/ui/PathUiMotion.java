@@ -31,11 +31,12 @@ public final class PathUiMotion {
             if ((System.nanoTime() - start[0]) / 1000000000.0 < delay * 1.2) return;
             played[0] = true;
             element.setVisible(true);
-            animate(element, offset);
+            animate(element, 0);
         });
     }
     public static void stagger(UIElement container, String selector) {
         if (Boolean.getBoolean("srps.ui.reducedMotion")) return;
+        for(var element:container.select(selector).toList())element.setVisible(false);
         var start = new long[1];
         var shown = new java.util.HashSet<UIElement>();
         container.addEventListener(UIEvents.TICK, event -> {
@@ -49,7 +50,7 @@ public final class PathUiMotion {
             for (var element : elements) {
                 if ((System.nanoTime() - start[0]) / 1000000000.0 >= index++ * 0.054 && shown.add(element)) {
                     element.setVisible(true);
-                    animate(element, -9);
+                    animate(element, 0);
                 }
             }
         });

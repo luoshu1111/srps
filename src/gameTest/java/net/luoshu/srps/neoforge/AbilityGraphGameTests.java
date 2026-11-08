@@ -23,6 +23,95 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AbilityGraphGameTests {
+    @GameTest(template="empty") public static void sliderParametersPriceAndPersistAtomically(GameTestHelper h) {
+        for(var kind:PathAbilityDesign.Kind.values())if(!kind.presets().isEmpty()) {
+            var node=PathAbilityDesign.Node.module("parameter",kind,240,260);
+            for(int preset=1000;preset<=1500;preset++) {
+                var adjusted=node.withPreset(preset);
+                h.assertTrue(Double.isFinite(adjusted.setting()) && adjusted.setting()>=0,"Invalid slider value");
+                h.assertTrue(adjusted.cost()>=node.defaultCost()*.5,"Refund exceeded half default allowance");
+                if(adjusted.setting()>node.setting())h.assertTrue(adjusted.cost()>node.cost(),"Larger multiplier was free");
+                var encoded=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,adjusted).getOrThrow();
+                h.assertTrue(adjusted.equals(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow()),"Slider value did not round-trip");
+            }
+        }
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL));
+        PathAbilityCircuits.connectConfigured(p,PATH,"n0","n1",0,1050);
+        near(h,1,PathAbilityCircuits.graph(p,PATH).nodes().stream().filter(n -> n.id().equals("n1")).findFirst().orElseThrow().cost(),"Half multiplier allowance incorrect");
+        PathAbilityCircuits.move(p,PATH,"n1",300,400);
+        h.assertTrue(PathAbilityCircuits.graph(p,PATH).nodes().stream().filter(n -> n.id().equals("n1")).findFirst().orElseThrow().preset()==1050,"Moving lost slider value");
+        var before=PathAbilityCircuits.graph(p,PATH);boolean rejected=false;
+        try {PathAbilityCircuits.connectConfigured(p,PATH,"n0","n1",0,1501);}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && before.equals(PathAbilityCircuits.graph(p,PATH)),"Invalid parameter changed graph before rejection");
+        var count=PathAbilityDesign.Node.module("count",PathAbilityDesign.Kind.COUNT,0,0).withPreset(1000);
+        near(h,.5,count.cost(),"Odd default allowance lost fractional refund");h.succeed();
+    }
+    @GameTest(template="empty") public static void connectionCostsShareOnePoolAndAllowOverBudgetEdits(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathData.setLevel(p,PATH,20);
+        h.assertTrue(PathAbilityCircuits.capacity(19,0)==0 && PathAbilityCircuits.capacity(20,0)==12
+            && PathAbilityCircuits.capacity(38,0)==30 && PathAbilityCircuits.capacity(39,0)==30
+            && PathAbilityCircuits.capacity(40,0)==30 && PathAbilityCircuits.capacity(40,1)==12,"Interface growth curve changed");
+        var graph=chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL);
+        PathAbilityCircuits.save(p,PATH,graph);
+        var extra=PathAbilityDesign.Node.module("extra",PathAbilityDesign.Kind.HEAL,600,300);PathAbilityCircuits.add(p,PATH,extra);
+        h.assertTrue(PathAbilityCircuits.remaining(p,PATH,"n2")==3 && PathAbilityCircuits.skillBudgetExhausted(p,PATH,"n2"),"Branches copied remaining budget");
+        h.assertTrue(PathAbilityCircuits.canConnect(p,PATH,"n2",extra),"Over-budget connection hidden");
+        PathAbilityCircuits.connect(p,PATH,"n2","extra",0);
+        h.assertTrue(PathAbilityCircuits.routes(p,PATH).size()==2 && PathAbilityCircuits.activeRoutes(p,PATH).isEmpty(),"Over-budget graph not preserved and disabled");
+        float health=p.getHealth();double energy=PathData.getImaginaryEnergy(p);signal(p,10);
+        near(h,health,p.getHealth(),"Over-budget numeric branch healed");near(h,energy,PathData.getImaginaryEnergy(p),"Disabled graph consumed energy");
+        var saved=PathAbilityCircuits.graph(p,PATH);
+        var rules=java.util.stream.IntStream.range(0,5).mapToObj(i -> PathDetectorTalents.slot(p,PATH,i).rule()).toList();
+        PathAbilityCircuits.applyPreset(p,PATH,saved,rules);
+        h.assertTrue(saved.equals(PathAbilityCircuits.graph(p,PATH)),"Preset application rejected over-budget design");
+        var encoded=PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,saved).getOrThrow();
+        h.assertTrue(PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().equals(saved),"Over-budget graph lost persistence");
+        PathData.setLevel(p,PATH,21);
+        h.assertTrue(PathAbilityCircuits.activeRoutes(p,PATH).size()==2,"Exact budget did not reactivate graph");
+        signal(p,10);near(h,health+2,p.getHealth(),"Within-budget branches did not resume");
+        PathData.setLevel(p,PATH,40);PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
+        PathAbilityCircuits.connect(p,PATH,"root.1","n0",0);
+        h.assertTrue(PathAbilityCircuits.overBudget(p,PATH,"extra") && PathAbilityCircuits.remaining(p,PATH,"root.0")==30,"Reparent did not transfer entire subtree cost");
+        PathAbilityCircuits.disconnect(p,PATH,"extra");
+        h.assertTrue(!PathAbilityCircuits.overBudget(p,PATH,"n0") && PathAbilityCircuits.remaining(p,PATH,"root.1")==3,"Removing excess did not restore subtree");h.succeed();
+    }
+    @GameTest(template="empty") public static void overBudgetDisablesEveryBranchWithoutDisablingOtherInterfaces(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathData.setLevel(p,PATH,40);
+        PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.DAMAGE,2);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.DEFENSE,1);
+        PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
+        var speed=PathAbilityDesign.Node.effect(AffixType.SPEED,2);var damage=PathAbilityDesign.Node.effect(AffixType.DAMAGE,2);
+        var defense=PathAbilityDesign.Node.effect(AffixType.DEFENSE,1);var counter=PathAbilityDesign.Node.module("counter",PathAbilityDesign.Kind.COUNT,0,0);
+        var over=new PathAbilityDesign.Graph(List.of(speed,damage,defense,counter),List.of(new PathAbilityDesign.Edge("root.0",defense.id()),
+            new PathAbilityDesign.Edge("root.1",speed.id()),new PathAbilityDesign.Edge(speed.id(),damage.id()),new PathAbilityDesign.Edge(damage.id(),counter.id())));
+        PathAbilityCircuits.save(p,PATH,over);signal(p,1);h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)==2,"Within-budget skills did not activate");
+        var added=PathAbilityDesign.Node.module("excess",PathAbilityDesign.Kind.EVENT_VALUE,0,0);
+        PathAbilityCircuits.place(p,PATH,"counter",added);
+        h.assertTrue(PathAbilityCircuits.overBudget(p,PATH,speed.id()),"Unfinished descendant did not consume budget");
+        signal(p,1);h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)<0 && PathDetectorTalents.activeTier(p,PATH,AffixType.DAMAGE)<0,"Over-budget subtree kept an earlier skill active");
+        h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.DEFENSE)==1,"Over-budget subtree disabled healthy interface");
+        PathAbilityCircuits.remove(p,PATH,"excess");signal(p,1);
+        h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)==2 && PathDetectorTalents.activeTier(p,PATH,AffixType.DAMAGE)==2,"Deleting excess did not restore skills");h.succeed();
+    }
+    @GameTest(template="empty") public static void skillOutputProvidesSelfAndContinuesToAnotherSkill(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.DAMAGE,2);
+        var speed=PathAbilityDesign.Node.effect(AffixType.SPEED,2);var health=PathAbilityDesign.Node.module("hp",PathAbilityDesign.Kind.TARGET_HEALTH,0,0);
+        var strength=PathAbilityDesign.Node.module("power",PathAbilityDesign.Kind.STRENGTH,0,0);var damage=PathAbilityDesign.Node.effect(AffixType.DAMAGE,2);
+        var graph=new PathAbilityDesign.Graph(List.of(speed,health,strength,damage),List.of(new PathAbilityDesign.Edge("root.0",speed.id()),
+            new PathAbilityDesign.Edge(speed.id(),health.id()),new PathAbilityDesign.Edge(health.id(),strength.id()),new PathAbilityDesign.Edge(strength.id(),damage.id())));
+        PathAbilityCircuits.save(p,PATH,graph);signal(p,1);
+        h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)==2 && PathDetectorTalents.activeTier(p,PATH,AffixType.DAMAGE)==2,"Skill output stopped execution or lost self target");h.succeed();
+    }
+    @GameTest(template="empty") public static void successfulActionOutputsNumberOnceAndFailureStopsChildren(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,
+            PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.STRENGTH,PathAbilityDesign.Kind.AFFIX));
+        float before=p.getHealth();signal(p,10);near(h,before+2,p.getHealth(),"Shared action executed twice");
+        h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)==2,"Action number did not reach downstream strength");
+        PathAbilityCircuits.save(p,PATH,PathAbilityCircuits.graph(p,PATH));p.setHealth(p.getMaxHealth());signal(p,10);
+        h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)<0,"Failed action still triggered children");h.succeed();
+    }
     private static final PathType PATH=PathType.TRAILBLAZE;
     private static ServerPlayer player(GameTestHelper h) {
         var p=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"Comp"+UUID.randomUUID().toString().substring(0,8))) {
@@ -375,12 +464,13 @@ public final class AbilityGraphGameTests {
         PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(nodes,edges));float before=p.getHealth();signal(p,10000);
         near(h,before+2,p.getHealth(),"Five interfaces duplicated the source event");h.succeed();
     }
-    @GameTest(template="empty") public static void nodeParameterControlUsesOnlyServerAcceptedOptions(GameTestHelper h) {
+    @GameTest(template="empty") public static void nodeParameterControlPreviewsWithoutSubmitting(GameTestHelper h) {
         var node=PathAbilityDesign.Node.module("control",PathAbilityDesign.Kind.COUNT,0,0);var selected=new java.util.concurrent.atomic.AtomicInteger(-1);
         var element=net.luoshu.srps.neoforge.ui.PathAbilityNodeSettings.create(node,selected::set);
-        var selector=(com.lowdragmc.lowdraglib2.gui.ui.elements.Selector<Integer>)element;
-        h.assertTrue(selector.getCandidates().equals(List.of(1,0,2)) && selector.getValue()==0,"Default parameter or ascending choices incorrect");
-        selector.setSelected(1);h.assertTrue(selected.get()==1,"Parameter control did not submit selection");h.succeed();
+        var slider=element.select("#graph-slider-control",com.lowdragmc.lowdraglib2.gui.ui.elements.Slider.class).findFirst().orElseThrow();
+        near(h,0,slider.getValue(),"Default slider adjustment incorrect");
+        slider.setValue(-50f);h.assertTrue(selected.get()==-1,"Preview submitted before confirmation");
+        h.assertTrue(element.select("#graph-setting-confirm-control").findFirst().isPresent(),"Parameter confirmation missing");h.succeed();
     }
     @GameTest(template="empty") public static void passiveRecoveryPaysEnergyAndSharesEquipmentQuota(GameTestHelper h) {
         var p=player(h);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.ARMOR_REPAIR,9);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.WEAPON_REPAIR,9);

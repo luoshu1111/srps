@@ -42,12 +42,12 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             AffixType.CODEC.optionalFieldOf("affix",AffixType.SPEED).forGetter(Node::affix),Codec.intRange(0,9).optionalFieldOf("tier",0).forGetter(Node::tier),
             PathAbilityRule.Modifier.CODEC.optionalFieldOf("condition",PathAbilityRule.Modifier.LOW_HEALTH).forGetter(Node::condition),
             Codec.intRange(-500,1500).optionalFieldOf("x",240).forGetter(Node::x),Codec.intRange(-500,1200).optionalFieldOf("y",260).forGetter(Node::y),
-            Codec.intRange(0,2).optionalFieldOf("preset",0).forGetter(Node::preset)
+            Codec.intRange(0,1500).optionalFieldOf("preset",0).forGetter(Node::preset)
         ).apply(i,Node::new));
         public Node {
             Objects.requireNonNull(kind);Objects.requireNonNull(affix);Objects.requireNonNull(condition);
             if(id==null || !id.matches("[a-z0-9_.-]{1,48}") || id.startsWith("root.") || tier<0 || tier>9 || x< -500 || x>1500 || y< -500 || y>1200
-                || preset<0 || preset>=Math.max(1,kind.presets().size()))
+                || !(preset>=0 && preset<Math.max(1,kind.presets().size()) || !kind.presets().isEmpty() && preset>=1000 && preset<=1500))
                 throw new IllegalArgumentException("节点数据无效");
         }
         public Node(String id,Kind kind,AffixType affix,int tier,PathAbilityRule.Modifier condition,int x,int y) {this(id,kind,affix,tier,condition,x,y,0);}
@@ -56,6 +56,16 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public Node withTier(int value) {return new Node(id,kind,affix,value,condition,x,y,preset);}
         public Node withPreset(int value) {return new Node(id,kind,affix,tier,condition,x,y,value);}
         public double setting() {
+            if(preset>=1000) {
+                double value=withPreset(0).setting()*(preset-1000)/100.0;
+                return switch(kind) {
+                    case COUNT -> Math.max(1,Math.round(value));
+                    case INTERVAL -> Math.max(1,Math.round(value));
+                    case DISTANCE,STORE,ALLY,ENEMIES,BASE_VALUE -> Math.max(.01,value);
+                    case CHANCE,BELOW,ABOVE,STRENGTH -> Math.clamp(value,0,1);
+                    default -> value;
+                };
+            }
             return switch(kind) {
                 case COUNT -> new double[]{3,2,5}[preset];case CHANCE -> new double[]{.2,.1,.5}[preset];case RATIO -> new double[]{.2,.1,.05}[preset];
                 case BELOW,ABOVE -> new double[]{.5,.25,.75}[preset];case INTERVAL -> new double[]{20,60,100}[preset];
@@ -64,7 +74,35 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
                 case BASE_VALUE -> new double[]{.5,.25,.1}[preset];default -> 0;
             };
         }
-        public String presetLabel() {return kind.presets().isEmpty()?"":kind.presets().get(preset);}
+        public double cost() {
+            double base=defaultCost();
+            return kind.presets().isEmpty()?base:Math.round(base*Math.max(.5,setting()/withPreset(0).setting())*100)/100.0;
+        }
+        public int defaultCost() {
+            return switch(kind) {
+                case CONDITION,COUNT,CHANCE,INTERVAL,DISTANCE,SELF,OTHER -> 1;
+                case EVENT_VALUE,RATIO,HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT,BELOW,ABOVE -> 2;
+                case STORE,STRENGTH,ALLY -> 3;
+                case BASE_VALUE,ENEMIES,HEAL,REPAIR -> 4;
+                case HARM -> 6;
+                case AFFIX -> affix.exclusive()?8:switch(affix) {
+                    case SPEED,UNDERWATER_SPEED -> 4;
+                    case DEFENSE,HEALING -> 5;
+                    default -> 6;
+                };
+            };
+        }
+        public static String number(double value) {return java.math.BigDecimal.valueOf(value).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();}
+        public String presetLabel() {
+            if(kind.presets().isEmpty())return "";
+            if(preset<1000)return kind.presets().get(preset);
+            return switch(kind) {
+                case COUNT -> number(setting())+"次";case INTERVAL -> number(setting()/20)+"秒";
+                case DISTANCE,ALLY,ENEMIES -> number(setting())+"格";
+                case STORE,BASE_VALUE -> number(setting())+"点";
+                default -> number(setting()*100)+"%";
+            };
+        }
         public String label() {
             if(preset==0)return kind==Kind.CONDITION?condition.displayName():kind.label();
             return switch(kind) {
@@ -98,7 +136,6 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
                 boolean root=edge.from().matches("root\\.[0-4]");
                 if(!byId.containsKey(edge.to()) || !root && !byId.containsKey(edge.from()))throw new IllegalArgumentException("连线引用不存在的节点");
                 if(root && Integer.parseInt(edge.from().substring(5))>=slots)throw new IllegalArgumentException("来源接口尚未开放");
-                if(!root && byId.get(edge.from()).kind().terminal())throw new IllegalArgumentException("效果节点不能作为输出端口");
                 if(!incoming.add(edge.to()))throw new IllegalArgumentException("同一输入端口只接受一条线");
                 var outputs=next.computeIfAbsent(edge.from(),key -> new ArrayList<>());outputs.add(edge.to());
                 if(outputs.size()>2)throw new IllegalArgumentException("每个输出端口最多分为两路");
@@ -106,7 +143,6 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             for(String id:byId.keySet())visit(id,next,new HashSet<>(),new HashSet<>());
             var result=new ArrayList<Route>();
             for(int root=0;root<slots;root++)walk(root,rootId(root),next,byId,new ArrayList<>(),result);
-            if(result.size()>slots)throw new IllegalArgumentException("已连接效果数超过开放接口预算："+slots);
             return List.copyOf(result);
         }
         private static void visit(String id,Map<String,List<String>> next,Set<String> visiting,Set<String> done) {
@@ -120,7 +156,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
                 var copy=new ArrayList<>(chain);var node=nodes.get(child);copy.add(node);
                 if(copy.size()>8)throw new IllegalArgumentException("单路最多八个节点");
                 if(node.kind().terminal()) {validateRoute(copy);result.add(new Route(root,copy));}
-                else walk(root,child,next,nodes,copy,result);
+                walk(root,child,next,nodes,copy,result);
             }
         }
         public static void validateRoute(List<Node> steps) {
@@ -154,12 +190,14 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
                     case HEAL,HARM,REPAIR -> {
                         if(!ratio || target==null || strength || state)throw new IllegalArgumentException("先准备效果数字并选择一个生物");
                         if(node.kind()==Kind.HARM && (support || target==Kind.SELF))throw new IllegalArgumentException("基础数字不能造成伤害，也不能伤害自己");
+                        value=true;ratio=true;strength=false;state=false;support=false;target=null;stores=0;
                     }
                     case AFFIX -> {
                         if(stores>0)throw new IllegalArgumentException("积蓄请用于治疗、伤害或修复");
                         if(value && !strength)throw new IllegalArgumentException("先把数字转为强度，再接属性技能");
                         if(target!=null && target!=Kind.SELF)throw new IllegalArgumentException("此技能只对自己生效，请先选自身");
                         if(strength && node.affix().exclusive())throw new IllegalArgumentException("专有动作只接受触发和条件，不接受强度数字");
+                        value=false;ratio=false;strength=false;state=false;support=false;target=Kind.SELF;stores=0;
                     }
                 }
             }

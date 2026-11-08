@@ -52,6 +52,12 @@ public final class TooltipUISmokeTest {
             var fallback=new Button().setText("普通提示");fallback.setId("tooltip-fallback");
             fallback.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(20).top(80).width(100).height(30));
             fallback.style(s -> s.tooltips(Component.literal("普通提示"),Component.literal("动态文本")));root.addChild(fallback);
+            var neighbor=new Button().setText("相邻节点");neighbor.setId("tooltip-neighbor");
+            neighbor.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(124).top(20).width(24).height(30));
+            neighbor.style(s -> s.tooltips(Component.literal("相邻节点")));root.addChild(neighbor);
+            var below=new Button().setText("下方节点");below.setId("tooltip-below");
+            below.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(20).top(56).width(100).height(18));
+            below.style(s -> s.tooltips(Component.literal("下方节点")));root.addChild(below);
             AbilityNodeTooltip.install(root,e -> e==node?content:null);
             ui=ModularUI.of(UI.of(root,StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
                 StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps","lss/ability_graph.lss"))));
@@ -63,6 +69,7 @@ public final class TooltipUISmokeTest {
                 case 1 -> {
                     hover(node);render();root.screenTick();render();
                     require(panel().isDisplayed(),"Tooltip did not open");bounds();
+                    gapMovement();
                     parameterRows=List.copyOf(element("ability-tooltip-provided").getChildren());
                     detailRows=List.copyOf(element("ability-tooltip-details").getChildren());
                     require(detailRows.size()==2,"Detail labels not prepared");
@@ -122,7 +129,7 @@ public final class TooltipUISmokeTest {
                     var required=element("ability-tooltip-required");
                     require(required.getChildren().stream().filter(UIElement::isDisplayed).count()==4,"Long tooltip lost required parameters");
                     shift(false);
-                    System.out.println("Tooltip UI passed: no layout on pointer movement, pooled labels, native Shift, dynamic parameters, fallback, hide, GUI scales 2/3.");
+                    System.out.println("Tooltip UI passed: seamless horizontal/vertical gaps, immediate switching, hidden source cleanup, no layout on pointer movement, pooled labels, native Shift, dynamic parameters, fallback, hide, GUI scales 2/3.");
                     mc.options.guiScale().set(originalScale);mc.stop();return;
                 }
                 default -> throw new IllegalStateException("Unknown tooltip stage "+stage);
@@ -133,6 +140,31 @@ public final class TooltipUISmokeTest {
     private static void reused() {
         require(element("ability-tooltip-provided").getChildren().equals(parameterRows),"Shift rebuilt parameter labels");
         require(element("ability-tooltip-details").getChildren().equals(detailRows),"Shift rebuilt detail labels");
+    }
+    private static void gapMovement() {
+        for(var target:List.of(element("tooltip-neighbor"),element("tooltip-below"))) {
+            boolean horizontal=target==element("tooltip-neighbor");
+            for(boolean forward:List.of(true,false)) {
+                hover(forward?node:target);root.screenTick();render();
+                for(int i=0;i<=8;i++) {
+                    float offset=forward?i:8-i;
+                    move(node.getPositionX()+(horizontal?98+offset:10),node.getPositionY()+(horizontal?10:28+offset));
+                    root.screenTick();render();
+                    require(panel().isDisplayed(),"Tooltip flickered in node gap: horizontal="+horizontal+", forward="+forward+", step="+i+", hovered="+(ui.getLastHoveredElement()==null?null:ui.getLastHoveredElement().getStructurePath())+", mouse="+ui.getLastMouseX()+","+ui.getLastMouseY()+", node="+node.getPositionX()+","+node.getPositionY()+", target="+target.getPositionX()+","+target.getPositionY()+", title="+((Label)element("ability-tooltip-title")).getText().getString());
+                }
+                hover(forward?target:node);root.screenTick();render();
+                String expected=forward?horizontal?"相邻节点":"下方节点":content.title();
+                require(((Label)element("ability-tooltip-title")).getText().getString().equals(expected),"Neighbor tooltip did not switch immediately");
+            }
+        }
+        hover(node);root.screenTick();render();
+        move(node.getPositionX()-7,node.getPositionY()+10);root.screenTick();render();
+        require(!panel().isDisplayed(),"Tooltip remained outside retention margin");
+        hover(node);root.screenTick();render();
+        node.setDisplay(false);render();
+        move(node.getPositionX()+102,node.getPositionY()+10);root.screenTick();render();
+        require(!panel().isDisplayed(),"Hidden node retained tooltip");
+        node.setDisplay(true);render();hover(node);root.screenTick();render();
     }
     private static void styles() {while(ui.getStyleEngine().requireCalculate())ui.getStyleEngine().calculateStyle();}
     private static void edgeMovement() {

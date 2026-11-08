@@ -103,7 +103,7 @@ public final class PathMenu {
                 PathVisuals.emblem(marker, state::getValue);
                 logo.getStyle().backgroundTexture(PathVisuals.logo(path));
                 logo.addEventListener(UIEvents.TICK,e -> logo.getStyle().color(state.getValue()==0?0xFF626973:0xFFFFFFFF));
-                orbit.addEventListener(UIEvents.TICK,e -> {
+                orbit.addEventListener(UIEvents.LAYOUT_CHANGED,e -> {
                     float w=orbit.getContentWidth(),h=orbit.getContentHeight();
                     float radiusX=Math.min(w*.34f,h*.68f), radiusY=h*.38f;
                     double angle=Math.toRadians(-90+path.ordinal()*40);

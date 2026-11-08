@@ -90,3 +90,26 @@
 .ability-tooltip-details { width: 100%; padding-top: 5; padding-bottom: 3; gap-all: 5; flex-shrink: 0; }
 .ability-tooltip-details .ability-tooltip-copy { font-size: 7; }
 .ability-tooltip .ability-tooltip-hint { font-size: 7; text-color: #8299aa; padding-top: 3; }
+
+.ability-tooltip-header { width: 100%; min-height: 16; flex-direction: row; flex-shrink: 0; gap-all: 6; }
+.ability-tooltip-header .ability-tooltip-title { width: auto; flex-grow: 1; min-width: 0; }
+.ability-tooltip-header .ability-tooltip-cost { width: 62; font-size: 8; horizontal-align: right; text-color: #edf3f8; }
+.ability-tooltip .ability-tooltip-budget { horizontal-align: right; font-size: 8; text-color: #ffffff; }
+
+.graph-node.ability-over-budget, .ability-affix-card.ability-over-budget { background: rect(#402127); }
+.ability-over-budget .graph-node-title, .ability-over-budget .ability-affix-name { text-color: #ff6464; }
+
+.graph-node-setting { width: 100%; gap-all: 5; flex-shrink: 0; }
+.graph-node-setting .ability-slider { width: 100%; height: 14; flex-shrink: 0; }
+.graph-node-setting .ability-node-note { width: 100%; height: 14; font-size: 7; }
+.graph-node-options { position: absolute; left: 7; top: 66; width: 206; flex-direction: column; }
+.graph-node-setting .ability-editor-choice { width: 100%; height: 18; padding-all: 0; flex-grow: 0; flex-shrink: 0; flex-basis: auto; }
+#graph-parameter-popup { padding-all: 8; gap-all: 6; background: rect(#ff0d151f); }
+#graph-parameter-popup .ability-editor-title { width: 100%; height: 14; font-size: 8; }
+#graph-parameter-popup .ability-editor-choice { height: 18; padding-all: 0; flex-grow: 0; flex-shrink: 0; flex-basis: auto; }
+.ability-local-hint, .ability-status { vertical-align: center; }
+
+.graph-node .ability-editor-choice .__button_text__, #graph-parameter-popup .ability-editor-choice .__button_text__ { font-size: 7; }
+
+.graph-node.expanded-node { padding-all: 7; gap-all: 4; }
+.graph-node.expanded-node .graph-node-title { width: 170; height: 18; font-size: 9; text-color: #e3edf5; }

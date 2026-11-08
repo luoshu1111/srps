@@ -10,6 +10,48 @@ import net.minecraft.world.entity.player.Player;
 // 将原词条配置迁移到同一张图，并在服务端校验每次真实拓扑修改。
 public final class PathAbilityCircuits {
     private PathAbilityCircuits() {}
+    public static int capacity(long level,int root) {
+        if(root<0 || root>=PathTalentRules.slotCount(level))return 0;
+        return 12+(int)Math.clamp(level-(root+1)*20,0,18);
+    }
+    public static double descendantsCost(PathAbilityDesign.Graph graph,String from) {
+        return descendantsCost(graph,from,new HashSet<>());
+    }
+    private static double descendantsCost(PathAbilityDesign.Graph graph,String from,Set<String> seen) {
+        if(!seen.add(from))throw new IllegalArgumentException("技能图不能包含循环");
+        double total=0;
+        for(var edge:graph.edges())if(edge.from().equals(from)) {
+            var node=graph.nodes().stream().filter(n -> n.id().equals(edge.to())).findFirst().orElseThrow(() -> new IllegalArgumentException("节点不存在"));
+            total+=node.cost()+descendantsCost(graph,node.id(),seen);
+        }
+        return Math.round(total*100)/100.0;
+    }
+    public static int rootOf(PathAbilityDesign.Graph graph,String from) {
+        var seen=new HashSet<String>();
+        while(from!=null && !from.matches("root\\.[0-4]")) {
+            if(!seen.add(from))return -1;
+            String current=from;from=graph.edges().stream().filter(e -> e.to().equals(current)).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
+        }
+        return from==null?-1:Integer.parseInt(from.substring(5));
+    }
+    public static double remaining(Player player,PathType path,String from) {
+        var graph=graph(player,path);int root=rootOf(graph,from);
+        return root<0?0:capacity(PathData.getLevel(player,path),root)-descendantsCost(graph,PathAbilityDesign.rootId(root));
+    }
+    public static boolean overBudget(Player player,PathType path,String id) {
+        return rootOf(graph(player,path),id)>=0 && remaining(player,path,id)<0;
+    }
+    public static boolean wouldOverBudget(Player player,PathType path,String from,PathAbilityDesign.Node target) {
+        var candidate=append(graph(player,path),from,List.of(target));int root=rootOf(candidate,target.id());
+        return root>=0 && descendantsCost(candidate,PathAbilityDesign.rootId(root))>capacity(PathData.getLevel(player,path),root);
+    }
+    public static String budgetDescription(Player player,PathType path,String id) {
+        var graph=graph(player,path);int root=rootOf(graph,id);
+        return "当前子节点总额度："+PathAbilityDesign.Node.number(descendantsCost(graph,id))+(root<0?" · 尚未接入接口":" · 接口"+(root+1)+"已用 "+PathAbilityDesign.Node.number(descendantsCost(graph,PathAbilityDesign.rootId(root)))+" / "+capacity(PathData.getLevel(player,path),root)+" · 剩余 "+PathAbilityDesign.Node.number(remaining(player,path,id)));
+    }
+    public static boolean skillBudgetExhausted(Player player,PathType path,String from) {
+        return remaining(player,path,from)<4;
+    }
     public static boolean composable(AffixType affix) {return !affix.exclusive() || affix.owner()==PathType.TRAILBLAZE;}
     public static boolean canConnect(Player player,PathType path,String from,PathAbilityDesign.Node target) {
         if(!compatible(player,path,from,target))return false;
@@ -26,7 +68,7 @@ public final class PathAbilityCircuits {
             var visited=new HashSet<String>();String current=from;
             while(!current.matches("root\\.[0-4]")) {
                 if(!visited.add(current) || current.equals(target.id()))return false;
-                var node=byId.get(current);if(node==null || node.kind().terminal())return false;
+                var node=byId.get(current);if(node==null)return false;
                 steps.addFirst(node);String id=current;
                 current=graph.edges().stream().filter(edge -> edge.to().equals(id)).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
                 if(current==null)return false;
@@ -64,7 +106,13 @@ public final class PathAbilityCircuits {
         return new PathAbilityDesign.Graph(nodes,edges);
     }
     public static List<PathAbilityDesign.Route> routes(Player player,PathType path) {
-        return player.getData(SrpsPathData.CIRCUIT_STATE).routes(graph(player,path),PathTalentRules.slotCount(PathData.getLevel(player,path)));
+        var graph=graph(player,path);
+        return player.getData(SrpsPathData.CIRCUIT_STATE).routes(graph,PathTalentRules.slotCount(PathData.getLevel(player,path)));
+    }
+    public static List<PathAbilityDesign.Route> activeRoutes(Player player,PathType path) {
+        var graph=graph(player,path);long level=PathData.getLevel(player,path);var enabled=new boolean[5];
+        for(int root=0;root<5;root++)enabled[root]=descendantsCost(graph,PathAbilityDesign.rootId(root))<=capacity(level,root);
+        return routes(player,path).stream().filter(route -> enabled[route.root()]).toList();
     }
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {validate(player,path,graph,-1,null);}
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph,int overrideRoot,PathAbilityRule overrideRule) {
@@ -152,6 +200,11 @@ public final class PathAbilityCircuits {
         }
         return new PathAbilityDesign.Graph(nodes,edges);
     }
+    public static void connectConfigured(ServerPlayer player,PathType path,String from,String to,int tier,int preset) {
+        var graph=connected(player,path,from,to,tier);
+        var nodes=graph.nodes().stream().map(node -> node.id().equals(to)?node.withPreset(preset):node).toList();
+        save(player,path,new PathAbilityDesign.Graph(nodes,graph.edges()));
+    }
     public static void connect(ServerPlayer player,PathType path,String from,String to,int tier) {
         save(player,path,connected(player,path,from,to,tier));
     }
@@ -218,7 +271,6 @@ public final class PathAbilityCircuits {
         try {
             var routes=graph.compile(slots);
             if(routes.stream().anyMatch(r -> from.equals(PathAbilityDesign.rootId(r.root())) || r.steps().stream().anyMatch(n -> n.id().equals(from))))return Optional.of(List.of());
-            if(routes.size()>=slots)return Optional.empty();
         }catch(IllegalArgumentException exception) {return Optional.empty();}
         var outputs=new ArrayList<PathAbilityDesign.Node>();
         for(var affix:PathTalentRules.configurableAffixes(path)) {
@@ -274,7 +326,7 @@ public final class PathAbilityCircuits {
     }
     public static void finish(ServerPlayer player,PathType path,String from,PathAbilityDesign.Graph expected,String signature) {
         var before=graph(player,path);if(!before.equals(expected))throw new IllegalArgumentException("技能图已改变，请重新预览");
-        var additions=completion(player,path,from).filter(nodes -> !nodes.isEmpty()).orElseThrow(() -> new IllegalArgumentException("没有可补齐的路线，可能已接好或效果槽已满"));
+        var additions=completion(player,path,from).filter(nodes -> !nodes.isEmpty()).orElseThrow(() -> new IllegalArgumentException("没有可补齐的路线，可能已接好或节点数量已满"));
         if(signature!=null && !signature.equals(completionSignature(additions)))throw new IllegalArgumentException("可用档位已改变，请重新预览");
         save(player,path,append(before,from,additions));
     }
@@ -291,7 +343,7 @@ public final class PathAbilityCircuits {
             while(!current.matches("root\\.[0-4]")) {
                 if(!visited.add(current) || current.equals(node.id()))return "不能连成环";
                 String id=current;var parent=graph.nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow();
-                if(parent.kind().terminal())return "技能已经是终点";steps.addFirst(parent);
+                steps.addFirst(parent);
                 current=graph.edges().stream().filter(e -> e.to().equals(id)).map(PathAbilityDesign.Edge::from).findFirst().orElseThrow();
             }
             if(steps.size()>8)return "每条连线最多8个节点";
@@ -300,6 +352,6 @@ public final class PathAbilityCircuits {
             var candidate=append(graph,from,List.of(node));candidate.compile(PathTalentRules.slotCount(PathData.getLevel(player,path)));validateRules(player,path,candidate,-1,null);
         }catch(IllegalArgumentException exception) {return exception.getMessage();}
         catch(NoSuchElementException exception) {return "这条线尚未接到来源";}
-        return "剩余节点或效果槽不够，请换成技能收尾";
+        return "节点数量或参数不满足，无法完成有效路线";
     }
 }

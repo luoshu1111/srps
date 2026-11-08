@@ -1,11 +1,16 @@
 gradle.beforeProject { project ->
+    if (project.providers.gradleProperty('verifySliderGraph').isPresent()) {
+        project.layout.buildDirectory = project.layout.projectDirectory.dir('build/slider-verification')
+    }
     project.plugins.withId('net.neoforged.moddev') {
         project.neoForge.runs.create('abilityGraphCheck') {
             client()
             sourceSet = project.sourceSets.maybeCreate('gameTest')
             def original = project.providers.gradleProperty('verifyOriginalAbility').isPresent()
-            gameDirectory = project.layout.buildDirectory.dir(original ? 'abilityGraphOriginalSmokeRun' : 'abilityGraphSmokeRun')
-            systemProperty 'srps.abilityGraphSmoke', original ? 'false' : 'true'
+            gameDirectory = project.layout.projectDirectory.dir(original ? 'build/abilityGraphOriginalSmokeRun' : 'build/abilityGraphSmokeRun')
+            systemProperty 'srps.abilityGraphSmoke', original || project.providers.gradleProperty('verifySliderGraph').isPresent() ? 'false' : 'true'
+            systemProperty 'srps.sliderGraphSmoke', project.providers.gradleProperty('verifySliderGraph').isPresent() ? 'true' : 'false'
+            systemProperty 'srps.costGraphSmoke', project.providers.gradleProperty('verifyCostGraph').isPresent() ? 'true' : 'false'
             systemProperty 'srps.variableGraphSmoke', project.providers.gradleProperty('verifyVariableGraph').isPresent() ? 'true' : 'false'
             systemProperty 'srps.abilitySmoke', original ? 'true' : 'false'
             systemProperty 'srps.ruleIconSmoke', original ? 'true' : 'false'

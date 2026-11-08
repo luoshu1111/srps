@@ -17,27 +17,37 @@ import org.joml.Vector3f;
 // 用命途面板的断线边框与分区文字显示节点参数和按住 Shift 的详情。
 @OnlyIn(Dist.CLIENT)
 public final class AbilityNodeTooltip {
-    public record Content(String title,String summary,List<String> provided,List<String> required,List<String> details) {}
+    private static final float HOVER_MARGIN=6;
+    public record Content(String title,String summary,List<String> provided,List<String> required,List<String> details,String cost,String progress,int budgetColor) {
+        public Content(String title,String summary,List<String> provided,List<String> required,List<String> details) {
+            this(title,summary,provided,required,details,"","",0xFFD5E7EF);
+        }
+    }
     private final UIElement panel=new UIElement(),parameters=new UIElement(),provided=new UIElement(),required=new UIElement(),details=new UIElement();
-    private final Label title=new Label(),summary=new Label(),hint=new Label();
+    private final Label title=new Label(),summary=new Label(),hint=new Label(),cost=new Label(),progress=new Label();
     private Content shown;
+    private UIElement hoveredSource;
     private boolean expanded,placeLeft,placeAbove;
     private float panelWidth=210,left=Float.NaN,top=Float.NaN,scale=1;
     private AbilityNodeTooltip(UIElement root,Function<UIElement,Content> source) {
         panel.setId("ability-node-tooltip");panel.addClass("ability-tooltip");panel.setAllowHitTest(false);panel.setDisplay(false);
         panel.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(panelWidth));panel.style(s -> s.zIndex(500));
+        var header=new UIElement().addClass("ability-tooltip-header");
         title.setId("ability-tooltip-title");title.addClass("ability-tooltip-title");
+        cost.setId("ability-tooltip-cost");cost.addClass("ability-tooltip-cost");
+        header.addChildren(title,cost);
         summary.setId("ability-tooltip-summary");summary.addClass("ability-tooltip-copy");
         parameters.addClass("ability-tooltip-parameters");
         provided.setId("ability-tooltip-provided");provided.addClass("ability-tooltip-parameter-group");
         required.setId("ability-tooltip-required");required.addClass("ability-tooltip-parameter-group");
-        parameters.addChildren(provided,required);
+        progress.setId("ability-tooltip-budget");progress.addClass("ability-tooltip-budget");
+        parameters.addChildren(provided,required,progress);
         details.setId("ability-tooltip-details");details.addClass("ability-tooltip-details");
         details.layout(l -> l.gapAll(2).paddingTop(2).paddingBottom(2));
         hint.setId("ability-tooltip-hint");hint.addClass("ability-tooltip-hint");
         var divider=new UIElement().addClass("ability-tooltip-divider");divider.setAllowHitTest(false);
-        panel.addChildren(title,divider,summary,hint,details,parameters);
-        for(var label:List.of(title,summary,hint)) {
+        panel.addChildren(header,divider,summary,hint,details,parameters);
+        for(var label:List.of(title,summary,hint,cost,progress)) {
             label.setAllowHitTest(false);label.textStyle(s -> s.adaptiveHeight(true));
         }
         parameters.setAllowHitTest(false);provided.setAllowHitTest(false);required.setAllowHitTest(false);details.setAllowHitTest(false);
@@ -57,25 +67,30 @@ public final class AbilityNodeTooltip {
         var ui=root.getModularUI();if(ui==null)return;
         ui.setDrawTooltips(false);
         Content content=null;
+        UIElement nextSource=null;
         if(!ui.getDragHandler().isDragging())for(var element=ui.getLastHoveredElement();element!=null;element=element.getParent()) {
             if(!element.isDisplayed() || !element.isVisible())break;
-            content=source.apply(element);
-            if(content!=null)break;
-            var fallback=element.collectHoverTooltips();
-            if(fallback!=null && !fallback.tooltipTexts().isEmpty()) {
-                var lines=fallback.tooltipTexts();
-                content=new Content(lines.getFirst().getString(),String.join("；",lines.stream().skip(1).map(c -> c.getString()).toList()),List.of(),List.of(),List.of());break;
-            }
+            content=contentFor(element,source);
+            if(content!=null) {nextSource=element;break;}
         }
+        if(content==null && !ui.getDragHandler().isDragging() && retainsHover(root,ui.getLastHoveredElement(),ui.getLastMouseX(),ui.getLastMouseY())) {
+            content=contentFor(hoveredSource,source);
+            if(content!=null)nextSource=hoveredSource;
+        }
+        hoveredSource=nextSource;
         if(content==null) {display(panel,false);placeLeft=false;placeAbove=false;return;}
         boolean shift=Screen.hasShiftDown();
         boolean changed=!Objects.equals(shown,content);
         boolean reposition=changed || expanded!=shift || !panel.isDisplayed();
         if(changed) {
+            text(cost,content.cost());display(cost,!content.cost().isEmpty());
+            int budgetColor=content.budgetColor()&0xFFFFFF;
+            progress.setText(net.minecraft.network.chat.Component.literal(content.progress()).withStyle(style -> style.withColor(budgetColor)));
+            display(progress,!content.progress().isEmpty());
             text(title,content.title());text(summary,content.summary());display(summary,!content.summary().isBlank());
             if(shown==null || !shown.provided().equals(content.provided()))parameterLines(provided,"提供参数：",content.provided(),"ability-tooltip-provided");
             if(shown==null || !shown.required().equals(content.required()))parameterLines(required,"需求参数：",content.required(),"ability-tooltip-required");
-            display(parameters,!content.provided().isEmpty() || !content.required().isEmpty());
+            display(parameters,!content.provided().isEmpty() || !content.required().isEmpty() || !content.progress().isEmpty());
             if(shown==null || !shown.details().equals(content.details()))lines(details,content.details(),"ability-tooltip-copy");
             display(hint,!content.details().isEmpty());
         }
@@ -88,6 +103,28 @@ public final class AbilityNodeTooltip {
         if(panelWidth!=width) {panelWidth=width;panel.layout(l -> l.width(width));}
         display(panel,true);
         if(reposition)position(root,ui.getLastMouseX(),ui.getLastMouseY());
+    }
+    private Content contentFor(UIElement element,Function<UIElement,Content> source) {
+        var content=source.apply(element);
+        if(content!=null)return content;
+        var fallback=element.collectHoverTooltips();
+        if(fallback==null || fallback.tooltipTexts().isEmpty())return null;
+        var lines=fallback.tooltipTexts();
+        return new Content(lines.getFirst().getString(),String.join("；",lines.stream().skip(1).map(c -> c.getString()).toList()),List.of(),List.of(),List.of());
+    }
+    private boolean retainsHover(UIElement root,UIElement hovered,float mouseX,float mouseY) {
+        if(hoveredSource==null || hovered==null)return false;
+        boolean sameBranch=false,attached=false;
+        for(var element=hoveredSource;element!=null;element=element.getParent()) {
+            if(!element.isDisplayed() || !element.isVisible())return false;
+            if(element==hovered)sameBranch=true;
+            if(element==root) {attached=true;break;}
+        }
+        if(!attached || !sameBranch)return false;
+        var screen=root.getModularUI().getLastDrawPose().transformPosition(new Vector3f(mouseX,mouseY,0));
+        var mouse=hoveredSource.worldToLocalLayoutOffset(new Vector2f(screen.x,screen.y));
+        return mouse.x>=-HOVER_MARGIN && mouse.x<=hoveredSource.getSizeWidth()+HOVER_MARGIN
+            && mouse.y>=-HOVER_MARGIN && mouse.y<=hoveredSource.getSizeHeight()+HOVER_MARGIN;
     }
     private void position(UIElement root,float mouseX,float mouseY) {
         if(!panel.isDisplayed())return;
