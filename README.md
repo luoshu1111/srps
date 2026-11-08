@@ -42,6 +42,8 @@ PathData.setMaxImaginaryEnergy(player, 750);
 
 `path/general`根目录保留`PathType`；其余分为`data`（存档与状态）、`progression`（成长、升级、开启与主命途）、`gameplay`（玩法事件与奖励）、`command`（命令）、`talent`（词条定义、配置与运行效果）。调用这些类时使用对应子包导入。
 
+Java 包目录统一小写；`PathEXPManager`归入`path/general/progression`。路径与职责划分遵循[项目结构 skill](.agents/skills/srps-project-structure/SKILL.md)，保持玩法和 UI 原样。
+
 等级正式封顶100级；90个属性节点与新版天赋规则见[等级成长方案](docs/path-growth.md)，插槽、时长节点与解锁价格建议见[新版天赋制作方案](docs/for-human/talent-system-plan.md)。等级收益仅在对应主命途生效。`setMaxImaginaryEnergy`设置不含技能树的容量，实际总容量另加主命途成长。
 
 完整规则、测试范围、设计缺口和资源位置见[当前实现清单](docs/implementation-status.md)。LDLib2接入笔记见[UI协作指南](docs/ldlib2-ui-guide.md)。旧版方案已删除。

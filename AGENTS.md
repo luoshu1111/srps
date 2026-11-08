@@ -1,5 +1,7 @@
 # 项目协作约定
 
+- 整理文件路径或代码职责结构时，阅读 `.agents/skills/srps-project-structure/SKILL.md`；仅应用结构规范，不借此改动玩法设计或 UI。
+
 - UI 优先使用 LDLib2，以 Java 构建组件与交互、LSS 管理布局和外观。优先评估现成组件、绑定、Menu 工厂，确有需要再自行实现。
 - 开始 UI 工作前，阅读 `docs/ldlib2-ui-guide.md` 和官方指南：https://low-drag-mc.github.io/LowDragMC-Doc/zh/ldlib2/ui/agent_guide.html 。
 - 用户已明确 LDLib2 为项目前置；当前构建是否已接入、具体版本和 API 仍需检查。不要将研究目录里的源码等同于项目实际依赖。
