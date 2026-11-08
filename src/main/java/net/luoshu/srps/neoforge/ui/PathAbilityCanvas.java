@@ -11,6 +11,7 @@ import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.talent.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -27,6 +28,8 @@ public final class PathAbilityCanvas extends GraphView {
     private final UIElement editor=new UIElement();
     private final Label editorTitle=new Label(),editorHint=new Label();
     private AffixType editingAffix;
+    private String editingInputNode;
+    private boolean editingRuleOnly;
     private int editingTier;
     private PathAbilityRule.Trigger draftTrigger=PathAbilityRule.Trigger.PATH;
     private final EnumSet<PathAbilityRule.Modifier> draftModifiers=EnumSet.noneOf(PathAbilityRule.Modifier.class);
@@ -35,16 +38,22 @@ public final class PathAbilityCanvas extends GraphView {
     private final EnumMap<AffixType,UIElement> tuners=new EnumMap<>(AffixType.class);
     private final EnumMap<AffixType,Slider> sliders=new EnumMap<>(AffixType.class);
     private boolean awaitingUnlock;
+    private UIElement editorAnchor;
+    private int editorPlacementTicks;
     private final EnumMap<AffixType,List<Button>> useButtons=new EnumMap<>(AffixType.class);
     private final List<UIElement> socketRows=new ArrayList<>();
     private final Label localHint=new Label();
     private int pendingSlot=-1;
+    private String pendingNode;
+    private String selectedSource;
+    private final EnumSet<AffixType> shownAffixes=EnumSet.noneOf(AffixType.class);
+    private PathAbilityGraphEditor graphEditor;
     private float pointerX,pointerY;
     private boolean wireMoved;
     private AffixType expanded;
     private boolean initialized;
     private record Move(Card card,float x,float y) {}
-    private record Connection(int slot) {}
+    record Connection(String node) {}
     private static final class Card {
         final UIElement element=new UIElement();
         UIElement options;
@@ -69,36 +78,53 @@ public final class PathAbilityCanvas extends GraphView {
         onMessage("ability.connect",tag -> {
             if(!(player instanceof ServerPlayer server))return;
             try {
+                if(tag.contains("position_x") && (tag.getInt("position_x")< -500 || tag.getInt("position_x")>1500 || tag.getInt("position_y")< -500 || tag.getInt("position_y")>1200))
+                    throw new IllegalArgumentException("这个位置放不下，请重新放置");
                 var affix=AffixType.valueOf(tag.getString("affix"));
                 var rule=PathAbilityRule.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,tag.getCompound("rule")).getOrThrow(IllegalArgumentException::new);
-                PathDetectorTalents.install(server,path,tag.getInt("slot"),affix,tag.getInt("tier"),rule);
-                message[0]="已连接槽"+(tag.getInt("slot")+1)+" → "+affix.displayName()+" "+affix.tierLabel(tag.getInt("tier"));
+                if(tag.contains("from_node"))PathAbilityCircuits.connect(server,path,tag.getString("from_node"),PathAbilityDesign.effectId(affix),tag.getInt("tier"),tag.getInt("slot"),rule);
+                else PathDetectorTalents.install(server,path,tag.getInt("slot"),affix,tag.getInt("tier"),rule);
+                if(tag.contains("position_x"))PathAbilityCircuits.move(server,path,PathAbilityDesign.effectId(affix),tag.getInt("position_x"),tag.getInt("position_y"));
+                message[0]="接口"+(tag.getInt("slot")+1)+"已连接"+affix.displayName()+" "+affix.tierLabel(tag.getInt("tier"));
+            } catch(IllegalArgumentException exception) {message[0]=exception.getMessage();}
+        });
+        onMessage("ability.rule",tag -> {
+            if(!(player instanceof ServerPlayer server))return;
+            try {
+                var rule=PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("rule")).getOrThrow(IllegalArgumentException::new);
+                PathDetectorTalents.configureRule(server,path,tag.getInt("slot"),rule);message[0]="来源规则已保存";
             } catch(IllegalArgumentException exception) {message[0]=exception.getMessage();}
         });
         var wires=new UIElement();wires.setAllowHitTest(false);
         wires.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(1800).height(1400));
         addContentChild(wires);
         if(player.level().isClientSide())wires.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
-            for(int slot=0;slot<visibleSlots;slot++) {
+            if(graphEditor!=null)graphEditor.drawWires(g,x,y);
+            else for(int slot=0;slot<visibleSlots;slot++) {
                 var link=PathDetectorTalents.slot(player,path,slot);if(link.isEmpty())continue;
                 var card=cards.get(link.affix());if(card==null)continue;
                 PathVisuals.curve(g,x+detector.x+198,y+detector.y+54+slot*28,x+card.x,y+card.y+12,0xFFD5E7EF);
             }
-            if(pendingSlot>=0 && pendingSlot<visibleSlots)
-                PathVisuals.curve(g,x+detector.x+198,y+detector.y+54+pendingSlot*28,x+pointerX,y+pointerY,0xFF9BACB9);
+            if(pendingNode!=null) {
+                var from=portPosition(pendingNode,true);
+                if(from!=null)PathVisuals.curve(g,x+from.x,y+from.y,x+pointerX,y+pointerY,0xFF9BACB9);
+            }
         });
         buildDetector();
         for(var affix:PathTalentRules.configurableAffixes(path))buildAffix(affix);
         layoutCards();
         buildEditor();
+        graphEditor=new PathAbilityGraphEditor(this,player,path,message);
         localHint.setId("ability-local-hint");localHint.addClass("ability-local-hint");
-        localHint.setText("拖线连接词条 · 滑动选档，点击使用 / 长按解锁 · 标题可拖动");localHint.setAllowHitTest(false);
+        localHint.setText("点输出圆点选节点，左键放下自动接线，右键取消");localHint.setAllowHitTest(false);
         localHint.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(6).bottom(3).widthPercent(95));addChild(localHint);
         if(player.level().isClientSide()) {
             PathVisuals.frame(this,false);
             addEventListener(UIEvents.TICK,e -> {
                 if(!initialized && getContentWidth()>0) {resetView();initialized=true;}
+                var graph=PathAbilityCircuits.graph(player,path);
                 for(var affix:cards.keySet()) {
+                    if(graph.edges().stream().anyMatch(edge -> edge.to().equals(PathAbilityDesign.effectId(affix))))showAffixCard(affix);
                     if(selected.getOrDefault(affix,-1)<0)for(int i=0;i<5;i++) {
                         var slot=PathDetectorTalents.slot(player,path,i);
                         if(!slot.isEmpty() && slot.affix()==affix)selected.put(affix,slot.tier());
@@ -116,7 +142,10 @@ public final class PathAbilityCanvas extends GraphView {
             var choice=new Button().setText("");choice.setId("ability-trigger-"+trigger.getSerializedName());choice.addClass("ability-rule-choice");
             choice.style(st -> st.tooltips(Component.literal(trigger.displayName())));
             choice.setOnClick(e -> {if(e.button==0)draftTrigger=trigger;});
-            choice.addEventListener(UIEvents.TICK,e -> {if(draftTrigger==trigger)choice.addClass("selected-rule");else choice.removeClass("selected-rule");});
+            choice.addEventListener(UIEvents.TICK,e -> {
+                if(draftTrigger==trigger)choice.addClass("selected-rule");else choice.removeClass("selected-rule");
+                choice.setDisplay(validDraft(trigger,List.copyOf(draftModifiers)));
+            });
             if(player.level().isClientSide())PathVisuals.abilityRuleIcon(choice,trigger);
             triggerPanel.addChild(choice);
         }
@@ -131,23 +160,22 @@ public final class PathAbilityCanvas extends GraphView {
                 button.addEventListener(UIEvents.TICK,e -> {
                     boolean selected=draftModifiers.contains(modifier);button.setText("");
                     if(selected)button.addClass("selected-rule");else button.removeClass("selected-rule");
+                    var next=new ArrayList<>(draftModifiers);if(!next.remove(modifier))next.add(modifier);
+                    button.setDisplay(selected || validDraft(draftTrigger,next));
                 });
                 button.style(st -> st.tooltips(Component.literal(modifier.displayName())));button.addClass("ability-rule-choice");if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);fixedText(button);row.addChild(button);
             }
             conditionPanel.addChild(row);
         }
         editor.addChildren(conditionPanel,tuning);
-        final float[] origin=new float[2];
-        editorTitle.addEventListener(UIEvents.MOUSE_DOWN,e -> {
-            if(e.button!=0)return;e.stopPropagation();origin[0]=editor.getLayoutX();origin[1]=editor.getLayoutY();editorTitle.startDrag("ability-editor",null);
-        });
-        editorTitle.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
-            if(!"ability-editor".equals(e.dragHandler.draggingObject))return;
-            var start=getLocalMouse(e.dragStartX,e.dragStartY);var now=getLocalMouse(e.x,e.y);
-            editor.layout(l -> l.left(Math.clamp(origin[0]+now.x-start.x,0,Math.max(0,getContentWidth()-editor.getSizeWidth())))
-                .top(Math.clamp(origin[1]+now.y-start.y,0,Math.max(0,getContentHeight()-editor.getSizeHeight()))));
-        });
+        dragPopup(editorTitle,editor,"ability-editor");
         editor.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);
+        editor.addEventListener(UIEvents.TICK,e -> {
+            if(editorPlacementTicks>0) {
+                editorPlacementTicks--;
+                editor.layout(l -> l.top(Math.clamp(editor.getLayoutY(),0,Math.max(0,getContentHeight()-editor.getSizeHeight()))));
+            }
+        });
         if(player.level().isClientSide())PathVisuals.frame(editor,false);
         editorHint.addClass("ability-editor-hint");editorHint.setDisplay(false);editor.addChild(editorHint);
         var actions=new UIElement().addClass("ability-editor-row");
@@ -157,9 +185,13 @@ public final class PathAbilityCanvas extends GraphView {
         cancel.setOnClick(e -> {if(e.button==0)closeEditor();});fixedText(cancel);
         actions.addChildren(confirm,cancel);editor.addChild(actions);addChild(editor);
     }
+    private boolean validDraft(PathAbilityRule.Trigger trigger,List<PathAbilityRule.Modifier> modifiers) {
+        try {return editingSlot>=0 && PathAbilityCircuits.canConfigureRule(player,path,editingSlot,new PathAbilityRule(trigger,modifiers));}
+        catch(IllegalArgumentException exception) {return false;}
+    }
     private void openEditor(int slot,AffixType preferred) {
         if(slot<0 || slot>=visibleSlots)return;
-        cancelPurchase();editingSlot=slot;pendingSlot=-1;
+        cancelPurchase();editingRuleOnly=false;editorAnchor=null;editingInputNode=null;editingSlot=slot;pendingSlot=-1;pendingNode=null;
         var installed=PathDetectorTalents.slot(player,path,slot);var rule=installed.rule();
         var affix=preferred!=null?preferred:!installed.isEmpty()?installed.affix():null;
         editingAffix=affix;
@@ -170,7 +202,7 @@ public final class PathAbilityCanvas extends GraphView {
         updateTuningButtons();
         draftTrigger=rule.trigger();draftModifiers.clear();draftModifiers.addAll(rule.modifiers());
         editorTitle.setText("接口 "+(slot+1)+" · 连接");
-        editorHint.setText("从接口圆点连线到词条，再选择效果");editorHint.setDisplay(affix==null);
+        editorHint.setText("选好后点应用，再从圆点添加节点");editorHint.setDisplay(affix==null);
         float left=Math.clamp((detector.x+210-getOffsetX())*getScale(),4,Math.max(4,getContentWidth()-188));
         editor.layout(l -> l.left(left).top(6));editor.setDisplay(true);localHint.setDisplay(false);
     }
@@ -178,17 +210,67 @@ public final class PathAbilityCanvas extends GraphView {
         for(var entry:useButtons.entrySet())for(int tier=0;tier<entry.getValue().size();tier++)
             entry.getValue().get(tier).setDisplay(entry.getKey()==editingAffix && tier==editingTier);
     }
+    private void toggleRuleEditor(int slot,UIElement anchor,boolean trigger) {
+        if(editor.isDisplayed() && editingSlot==slot && editorAnchor==anchor) {closeEditor();return;}
+        if(!editor.isDisplayed() || editingSlot!=slot || !editingRuleOnly)openEditor(slot,null);
+        editingRuleOnly=true;editingAffix=null;editingInputNode=null;
+        for(var panel:tuners.values())panel.setDisplay(false);
+        editorHint.setDisplay(false);updateTuningButtons();
+        editorAnchor=anchor;
+        triggerPanel.setDisplay(trigger);conditionPanel.setDisplay(!trigger);
+        editorTitle.setText("接口 "+(slot+1)+(trigger?" · 触发器":" · 条件"));
+        var position=new Vector2f((detector.x+(trigger?80:156)-getOffsetX())*getScale(),(detector.y+47+slot*28-getOffsetY())*getScale());
+        editor.layout(l -> l.left(position.x+6).top(Math.max(0,position.y)));
+        editorPlacementTicks=3;
+    }
+    private void buildRuleSlots(Button button,int slot,boolean trigger) {
+        for(int index=0;index<(trigger?1:3);index++) {
+            final int cell=index;
+            var socket=new UIElement().addClass("ability-rule-socket");socket.setAllowHitTest(false);
+            socket.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(trigger?27:6+cell*20).top(0));
+            button.addChild(socket);
+            if(!player.level().isClientSide())continue;
+            socket.style(st -> st.overlayTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF596B79)));
+            var icons=new ArrayList<UIElement>();
+            int count=trigger?PathAbilityRule.Trigger.values().length:PathAbilityRule.Modifier.values().length;
+            for(int value=0;value<count;value++) {
+                var icon=new UIElement();icon.setAllowHitTest(false);icon.layout(l -> l.width(18).height(18));
+                if(trigger)PathVisuals.abilityRuleIcon(icon,PathAbilityRule.Trigger.values()[value]);
+                else PathVisuals.abilityRuleIcon(icon,PathAbilityRule.Modifier.values()[value]);
+                icon.setDisplay(false);socket.addChild(icon);icons.add(icon);
+            }
+            socket.addEventListener(UIEvents.TICK,e -> {
+                var installed=PathDetectorTalents.slot(player,path,slot);
+                boolean draft=editor.isDisplayed() && editingSlot==slot;
+                var modifiers=draft?List.copyOf(draftModifiers):installed.rule().modifiers();
+                int selected=trigger?(draft?draftTrigger:installed.rule().trigger()).ordinal():cell<modifiers.size()?modifiers.get(cell).ordinal():-1;
+                for(int i=0;i<icons.size();i++)icons.get(i).setDisplay(i==selected);
+            });
+        }
+    }
     private void submitConnection() {
-        if(editingSlot<0 || editingAffix==null) {editorHint.setText("请先从接口连线到词条");editorHint.setDisplay(true);return;}
+        if(editingSlot<0)return;
+        if(editingAffix==null) {
+            try {
+                var tag=new CompoundTag();tag.putInt("slot",editingSlot);
+                tag.put("rule",PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,new PathAbilityRule(draftTrigger,List.copyOf(draftModifiers))).getOrThrow());
+                sendMessage("ability.rule",tag);closeEditor();
+            } catch(IllegalArgumentException exception) {editorHint.setText(exception.getMessage());editorHint.setDisplay(true);}
+            return;
+        }
         try {
-            var rule=new PathAbilityRule(draftTrigger,List.copyOf(draftModifiers));rule.validate(editingAffix);
+            var rule=new PathAbilityRule(draftTrigger,List.copyOf(draftModifiers));
+            if(!PathAbilityCircuits.managed(player,path) || !PathAbilityCircuits.composable(editingAffix))rule.validate(editingAffix);
             var tag=new CompoundTag();tag.putInt("slot",editingSlot);tag.putString("affix",editingAffix.name());tag.putInt("tier",editingTier);
+            if(editingInputNode!=null)tag.putString("from_node",editingInputNode);
+            var placed=cards.get(editingAffix);
+            if(placed.moved) {tag.putInt("position_x",(int)placed.x);tag.putInt("position_y",(int)placed.y);}
             tag.put("rule",PathAbilityRule.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,rule).getOrThrow());
             selected.put(editingAffix,editingTier);sendMessage("ability.connect",tag);localHint.setText("连接结果见下方提示");
         } catch(IllegalArgumentException exception) {editorHint.setText(exception.getMessage());editorHint.setDisplay(true);}
     }
     private void cancelPurchase() {awaitingUnlock=false;if(player.level().isClientSide()) {net.luoshu.srps.neoforge.client.PurchaseHoldClient.cancel();sendMessage("purchase.cancel",new CompoundTag());}}
-    private void closeEditor() {cancelPurchase();editor.setDisplay(false);editingSlot=-1;localHint.setDisplay(true);}
+    private void closeEditor() {cancelPurchase();editor.setDisplay(false);editingSlot=-1;editingInputNode=null;localHint.setDisplay(true);}
     private void buildDetector() {
         detector.x=35;detector.y=35;
         var box=detector.element;box.setId("detector-card");box.addClass("ability-detector-card");
@@ -208,24 +290,27 @@ public final class PathAbilityCanvas extends GraphView {
             row.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(47+slot*28).width(204).height(22));
             var button=new Button();button.setId("ability-interface-"+slot);button.addClass("ability-interface");
             button.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(0).width(152).height(19));
-            button.layout(l -> l.width(72));button.setText("触发器");button.style(st -> st.tooltips(Component.literal("配置技能的触发时机")));button.setOnClick(e -> {if(e.button==0) {openEditor(slot,null);triggerPanel.setDisplay(true);editorTitle.setText("接口 "+(slot+1)+" · 触发器");}});fixedText(button);row.addChild(button);
-            var conditions=new Button().setText("条件");conditions.setId("ability-conditions-"+slot);conditions.addClass("ability-interface");conditions.style(st -> st.tooltips(Component.literal("配置技能生效时需要满足的条件")));
+            button.layout(l -> l.width(72));button.setText("");button.style(st -> st.tooltips(Component.literal("配置技能的触发时机")));button.setOnClick(e -> {if(e.button==0) {toggleRuleEditor(slot,button,true);}});fixedText(button);row.addChild(button);
+            var conditions=new Button().setText("");conditions.setId("ability-conditions-"+slot);conditions.addClass("ability-interface");conditions.style(st -> st.tooltips(Component.literal("配置技能生效时需要满足的条件")));
             conditions.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(84).top(0).width(72).height(19));
-            conditions.setOnClick(e -> {if(e.button==0) {openEditor(slot,null);conditionPanel.setDisplay(true);editorTitle.setText("接口 "+(slot+1)+" · 条件");}});fixedText(conditions);row.addChild(conditions);
+            conditions.setOnClick(e -> {if(e.button==0) {toggleRuleEditor(slot,conditions,false);}});fixedText(conditions);row.addChild(conditions);buildRuleSlots(button,slot,true);buildRuleSlots(conditions,slot,false);
             var unlink=PathMenu.action(player,"×",p -> PathDetectorTalents.uninstall(p,path,slot),message);unlink.setId("ability-unlink-"+slot);
             unlink.addClass("ability-unlink");unlink.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(166).top(0).width(16).height(16));fixedText(unlink);row.addChild(unlink);
             var port=new Button().setText("");port.setId("ability-port-"+slot);port.addClass("ability-port");
+            port.addEventListener(UIEvents.TICK,e -> {if(PathAbilityDesign.rootId(slot).equals(selectedSource))port.addClass("selected-source");else port.removeClass("selected-source");});
+            port.style(st -> st.tooltips(Component.literal("点击看能接什么，或拖线连接")));
             port.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(192).top(1).width(12).height(12));
             port.addEventListener(UIEvents.MOUSE_DOWN,e -> {
-                if(e.button!=0 || slot>=visibleSlots)return;e.stopPropagation();pendingSlot=slot;wireMoved=false;
-                pointerX=detector.x+198;pointerY=detector.y+54+slot*28;port.startDrag(new Connection(slot),null);
+                if(e.button!=0 || slot>=visibleSlots)return;e.stopPropagation();graphEditor.closePalette();pendingSlot=slot;pendingNode=PathAbilityDesign.rootId(slot);selectedSource=pendingNode;wireMoved=false;
+                pointerX=detector.x+198;pointerY=detector.y+54+slot*28;port.startDrag(new Connection(pendingNode),null);
             });
             port.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
                 if(!(e.dragHandler.draggingObject instanceof Connection))return;
                 var pos=contentRoot.worldToLocalLayoutOffset(new Vector2f(e.x,e.y));pointerX=pos.x;pointerY=pos.y;
                 wireMoved|=Math.abs(e.x-e.dragStartX)+Math.abs(e.y-e.dragStartY)>3;
             });
-            port.addEventListener(UIEvents.DRAG_END,e -> {if(wireMoved)pendingSlot=-1;});row.addChild(port);box.addChild(row);
+            port.addEventListener(UIEvents.DRAG_END,e -> {if(wireMoved) {pendingSlot=-1;pendingNode=null;}else selectOutput(PathAbilityDesign.rootId(slot));});
+            port.addEventListener(UIEvents.MOUSE_UP,e -> {if(e.button==0 && !wireMoved)selectOutput(PathAbilityDesign.rootId(slot));});row.addChild(port);box.addChild(row);
         }
         var count=new BindableValue<Integer>(0);count.setDisplay(false);
         count.registerValueListener(value -> {
@@ -239,12 +324,18 @@ public final class PathAbilityCanvas extends GraphView {
     private void buildAffix(AffixType affix) {
         String id=affix.name().toLowerCase(Locale.ROOT);
         var card=new Card();cards.put(affix,card);
-        selected.put(affix,PathTalentRules.isSpecialty(path,affix)?0:-1);
+        selected.put(affix,Math.max(-1,PathDetectorTalents.unlockedTier(player,path,affix)));
+        var savedNode=PathAbilityCircuits.graph(player,path).nodes().stream().filter(node -> node.kind()==PathAbilityDesign.Kind.AFFIX && node.affix()==affix).findFirst();
+        if(savedNode.isPresent()) {
+            selected.put(affix,savedNode.get().tier());
+            if(savedNode.get().x()!=0 || savedNode.get().y()!=0) {card.x=savedNode.get().x();card.y=savedNode.get().y();card.moved=true;card.element.layout(l -> l.left(card.x).top(card.y));}
+        }
         for(int slot=0;slot<5;slot++) {
             var installed=PathDetectorTalents.slot(player,path,slot);
             if(!installed.isEmpty() && installed.affix()==affix)selected.put(affix,installed.tier());
         }
         card.element.setId("affix-card-"+id);card.element.addClass("ability-affix-card");
+        card.element.setDisplay(false);
         card.element.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).width(220).height(66));
         var header=new UIElement().addClass("ability-card-header");
         var name=new Label().setText(affix.displayName()).addClass("ability-affix-name");name.setId("affix-header-"+id);movable(name,card);header.addChild(name);
@@ -265,9 +356,9 @@ public final class PathAbilityCanvas extends GraphView {
         var panel=new UIElement().addClass("ability-tuner");panel.setDisplay(false);tuners.put(affix,panel);tuning.addChild(panel);
         int max=PathTalentRules.maxTier(path,affix);
         var slider=new Slider.Horizontal();slider.setId("ability-slider-"+id);slider.addClass("ability-slider");sliders.put(affix,slider);
-        slider.handle.buttonStyle(st -> st.baseTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFFC5D0DB)).hoverTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFFF1F6FA)).pressedTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFF9AAAB8)));
-        slider.track.style(st -> st.backgroundTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFF596775)));
-        slider.fill.style(st -> st.backgroundTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFFC5D0DB)));
+        slider.handle.buttonStyle(st -> st.baseTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFF7B9CAF)).hoverTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFFAAC6D6)).pressedTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFF66879C)));
+        slider.track.style(st -> st.backgroundTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFF2C4352)));
+        slider.fill.style(st -> st.backgroundTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFF7B9CAF)));
         if(player.level().isClientSide())slider.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
             for(int tick=0;tick<=max;tick++) {float px=x+(max==0?0:tick*w/max);PathVisuals.line(g,px,y+h/2-3,px,y+h/2+3,.5f,0xFF8796A5);}
         });
@@ -282,10 +373,14 @@ public final class PathAbilityCanvas extends GraphView {
             if(player.level().isClientSide())PathVisuals.abilityGlyph(icon,tier,() -> selected.getOrDefault(affix,-1)==tier);
             icon.addEventListener(UIEvents.TICK,e -> {
                 boolean unlocked=PathDetectorTalents.unlockedTier(player,path,affix)>=tier;
-                icon.style(st -> st.color(unlocked?0xFFFFFFFF:0x88FFFFFF).tooltips(Component.literal(affix.tierLabel(tier)+"\n"+PathDetectorTalents.preview(player,path,affix,tier)+"\n"+(unlocked?"已解锁":"未解锁 · 连线后长按解锁"))));
+                icon.style(st -> st.color(unlocked?0xFFFFFFFF:0x88FFFFFF).tooltips(Component.literal(affix.tierLabel(tier)),Component.literal(PathDetectorTalents.preview(player,path,affix,tier)),Component.literal(unlocked?"已解锁":"连线后长按解锁")));
             });
             icon.setOnClick(e -> {
                 if(e.button!=0)return;selected.put(affix,tier);
+                if(PathAbilityCircuits.managed(player,path)) {
+                    var route=PathAbilityCircuits.routes(player,path).stream().filter(r -> r.output().kind()==PathAbilityDesign.Kind.AFFIX && r.output().affix()==affix).findFirst();
+                    if(route.isPresent()) {openEditor(route.get().root(),affix);sliders.get(affix).setValue((float)tier);return;}
+                }
                 for(int slot=0;slot<visibleSlots;slot++) {var link=PathDetectorTalents.slot(player,path,slot);if(!link.isEmpty() && link.affix()==affix) {openEditor(slot,affix);sliders.get(affix).setValue((float)tier);return;}}
                 localHint.setText("从接口圆点连线到此词条，再滑动选档");
             });options.addChild(icon);
@@ -310,12 +405,71 @@ public final class PathAbilityCanvas extends GraphView {
         });panel.addChild(detail);card.element.addChild(options);
         var input=new Button().setText("");input.setId("affix-input-"+id);input.addClass("ability-port");
         input.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(-6).top(6).width(12).height(12));
-        input.setOnClick(e -> {if(e.button==0 && pendingSlot>=0)connect(pendingSlot,affix);});card.element.addChild(input);
+        input.addEventListener(UIEvents.TICK,e -> input.setDisplay(selectedSource==null || PathAbilityCircuits.canConnect(player,path,selectedSource,PathAbilityDesign.Node.effect(affix,Math.max(0,selected.getOrDefault(affix,0))))));
+        input.setOnClick(e -> {if(e.button==0 && pendingNode!=null)connectEndpoint(pendingNode,affix);});card.element.addChild(input);
         card.element.addEventListener(UIEvents.DRAG_PERFORM,e -> {
-            if(e.dragHandler.draggingObject instanceof Connection link && pendingSlot>=0) {connect(link.slot(),affix);e.stopPropagation();}
+            if(e.dragHandler.draggingObject instanceof Connection link) {connectEndpoint(link.node(),affix);e.stopPropagation();}
         });
         addContentChild(card.element);
         if(player.level().isClientSide())PathVisuals.frame(card.element,false);
+    }
+    private void connectEndpoint(String from,AffixType affix) {
+        if(!PathAbilityCircuits.canConnect(player,path,from,PathAbilityDesign.Node.effect(affix,Math.max(0,selected.getOrDefault(affix,0)))))return;
+        if(from.startsWith("root."))connect(Integer.parseInt(from.substring(5)),affix);
+        else {
+            int root=graphEditor.rootOf(from);
+            if(root<0) {localHint.setText("请先将这个节点接入来源接口");return;}
+            openEditor(root,affix);editingInputNode=from;
+        }
+    }
+    Vector2f portPosition(String id,boolean output) {
+        if(id.startsWith("root."))return new Vector2f(detector.x+198,detector.y+54+Integer.parseInt(id.substring(5))*28);
+        if(id.startsWith("effect.")) {
+            for(var entry:cards.entrySet())if(PathAbilityDesign.effectId(entry.getKey()).equals(id))return new Vector2f(entry.getValue().x,entry.getValue().y+12);
+        }
+        return graphEditor==null?null:graphEditor.position(id,output);
+    }
+    void beginNodeWire(Button port,String id,UIEvent event) {
+        if(event.button!=0)return;event.stopPropagation();graphEditor.closePalette();pendingNode=id;selectedSource=id;pendingSlot=-1;wireMoved=false;
+        var position=portPosition(id,true);pointerX=position.x;pointerY=position.y;port.startDrag(new Connection(id),null);
+    }
+    void updateNodeWire(UIEvent event) {
+        var position=contentRoot.worldToLocalLayoutOffset(new Vector2f(event.x,event.y));pointerX=position.x;pointerY=position.y;
+        wireMoved|=Math.abs(event.x-event.dragStartX)+Math.abs(event.y-event.dragStartY)>3;
+    }
+    void finishNodeWire() {if(wireMoved) {pendingNode=null;pendingSlot=-1;}else if(selectedSource!=null)selectOutput(selectedSource);}
+    void clearNodeWire() {pendingNode=null;pendingSlot=-1;selectedSource=null;}
+    String pendingSource() {return pendingNode;}
+    String selectedSource() {return selectedSource;}
+    void chooseNodeOutput(String id) {if(!wireMoved)selectOutput(id);}
+    private void selectOutput(String id) {closeEditor();selectedSource=id;pendingNode=id;graphEditor.showPalette();localHint.setText("选一个节点，移到合适位置，左键放下会自动接线");}
+    boolean affixShown(AffixType affix) {return shownAffixes.contains(affix);}
+    private void showAffixCard(AffixType affix) {shownAffixes.add(affix);cards.get(affix).element.setDisplay(true);}
+    void showAffix(AffixType affix) {showAffixCard(affix);localHint.setText("技能已放到右侧，拖线到它左边的圆点，再选档位");}
+    void nodeAddedHint() {localHint.setText("节点已添加，把输出圆点拖到新节点左侧即可连线");}
+    public void openNodePalette() {
+        if(graphEditor==null)return;
+        if(selectedSource==null && visibleSlots>0)selectOutput(PathAbilityDesign.rootId(0));else graphEditor.togglePalette();
+    }
+    void placementHint(String text) {localHint.setText(text);localHint.setDisplay(true);}
+    int affixTier(AffixType affix) {return Math.max(0,selected.getOrDefault(affix,PathDetectorTalents.unlockedTier(player,path,affix)));}
+    void placeAffix(AffixType affix,int x,int y) {
+        var card=cards.get(affix);card.x=x;card.y=y;card.moved=true;card.element.layout(l -> l.left(x).top(y));showAffixCard(affix);
+    }
+    void connectPlacedAffix(String source,AffixType affix) {connectEndpoint(source,affix);}
+    void dragPopup(UIElement handle,UIElement popup,String token) {
+        handle.setAllowHitTest(true);if(popup==editor)handle.layout(l -> l.widthPercent(100));final float[] origin=new float[2];
+        handle.addEventListener(UIEvents.MOUSE_DOWN,e -> {
+            if(e.button!=0)return;e.stopPropagation();
+            if(popup==editor)editorPlacementTicks=0;
+            origin[0]=popup.getLayoutX();origin[1]=popup.getLayoutY();handle.startDrag(token,null);
+        });
+        handle.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
+            if(!token.equals(e.dragHandler.draggingObject))return;e.stopPropagation();
+            var start=getLocalMouse(e.dragStartX,e.dragStartY);var mouse=getLocalMouse(e.x,e.y);
+            popup.layout(l -> l.left(Math.clamp(origin[0]+mouse.x-start.x,0,Math.max(0,getContentWidth()-popup.getSizeWidth())))
+                .top(Math.clamp(origin[1]+mouse.y-start.y,0,Math.max(0,getContentHeight()-popup.getSizeHeight()))));
+        });
     }
     private void connect(int slot,AffixType affix) {
         openEditor(slot,affix);
@@ -329,6 +483,10 @@ public final class PathAbilityCanvas extends GraphView {
             var start=contentRoot.getLocalMouse(e.dragStartX,e.dragStartY);var mouse=contentRoot.getLocalMouse(e.x,e.y);
             card.x=Math.clamp(move.x()+mouse.x-start.x,-500,1500);card.y=Math.clamp(move.y()+mouse.y-start.y,-500,1200);card.moved=true;
             card.element.layout(l -> l.left(card.x).top(card.y));
+        });
+        handle.addEventListener(UIEvents.DRAG_END,e -> {
+            if(graphEditor==null || !(e.dragHandler.draggingObject instanceof Move move))return;
+            for(var entry:cards.entrySet())if(entry.getValue()==move.card())graphEditor.moveAffix(entry.getKey(),(int)move.card().x,(int)move.card().y);
         });
     }
     private void toggle(AffixType affix) {
@@ -358,6 +516,7 @@ public final class PathAbilityCanvas extends GraphView {
         contentRoot.transform(t -> t.pivot(0,0).translate(-getOffsetX()*getScale(),-getOffsetY()*getScale()).scale(getScale()));
     }
     @Override protected void onMouseWheel(UIEvent event) {
+        if(graphEditor!=null && graphEditor.paletteHovered())return;
         if(editingSlot>=0 && editor.isSelfOrChildHover())return;
         if(!isSelfOrChildHover() || !isMouseOverContent(event.x,event.y))return;
         float old=getScale(),next=Math.clamp(old+event.deltaY*.1f,.35f,1.5f);
@@ -369,15 +528,21 @@ public final class PathAbilityCanvas extends GraphView {
         event.stopPropagation();
     }
     public void collapseAll() {
-        pendingSlot=-1;expanded=null;
+        if(graphEditor!=null) {graphEditor.cancelPlacement();graphEditor.closePalette();}
+        pendingSlot=-1;pendingNode=null;selectedSource=null;expanded=null;
         closeEditor();
         for(var card:cards.values()) {card.options.setDisplay(false);card.element.layout(l -> l.height(66));}
+        var installed=PathAbilityCircuits.graph(player,path).edges();
+        shownAffixes.removeIf(affix -> installed.stream().noneMatch(edge -> edge.to().equals(PathAbilityDesign.effectId(affix))));
+        for(var entry:cards.entrySet())entry.getValue().element.setDisplay(shownAffixes.contains(entry.getKey()));
         layoutCards();
     }
     public boolean cancelOrCollapse() {
+        if(graphEditor!=null && graphEditor.cancelPlacement())return true;
+        if(graphEditor!=null && graphEditor.closePalette())return true;
         if(player.level().isClientSide())sendMessage("purchase.cancel",new CompoundTag());
         if(editingSlot>=0) {closeEditor();return true;}
-        if(pendingSlot>=0) {pendingSlot=-1;localHint.setText("已取消连线");return true;}
+        if(pendingNode!=null || selectedSource!=null) {clearNodeWire();localHint.setText("已取消连线");return true;}
         if(expanded!=null) {collapseAll();return true;}
         return false;
     }

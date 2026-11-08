@@ -28,7 +28,7 @@ public final class PathAbilityMenu {
     public static ModularUI create(Player player,PathType path) {
         path.requireEnabled();
         var root=new UIElement().setId("ability-shell");
-        String[] message={"拖动接口圆点连接词条；滑动选档，点击使用，长按解锁。触发器和条件可分别配置。"};
+        String[] message={"点输出圆点选节点，左键放下自动接线，右键取消。"};
         var header=new UIElement().addClass("tree-header");
         header.addChild(new Label().setText(path.displayName()+" · 命途能力编辑").addClass("tree-heading"));
         var info=new Label();info.addClass("tree-summary");
@@ -42,14 +42,19 @@ public final class PathAbilityMenu {
         root.addChildren(header,tools);
         {
             var canvas=new PathAbilityCanvas(player,path,message);
+            var nodes=new Button().setText("添加节点").setOnClick(e -> {if(e.button==0)canvas.openNodePalette();});nodes.setId("ability-add-node");
+            nodes.setActive(PathTalentRules.supported(path));tools.addChild(nodes);
             tools.addChild(new UIElement().addClass("ability-toolbar-spacer"));
             tools.addChild(new Button().setText("重置视图").setOnClick(e -> {if(e.button==0)canvas.resetView();}));
-            var collapse=new Button().setText("收起节点").setOnClick(e -> {if(e.button==0)canvas.collapseAll();});
+            var collapse=new Button().setText("收起未连技能").setOnClick(e -> {if(e.button==0)canvas.collapseAll();});
             collapse.setActive(PathTalentRules.supported(path));tools.addChild(collapse);
             root.addChild(canvas);
         }
         var status=new Label();status.setId("ability-status");status.addClass("ability-status");
         status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0])).build());root.addChild(status);
-        return PathMenu.finish(root,player);
+        var ui=PathMenu.finish(root,player);
+        if(player.level().isClientSide())net.luoshu.srps.neoforge.client.ui.AbilityGraphVisuals.controls(root);
+        ui.getStyleEngine().addStylesheet(com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps","lss/ability_graph.lss")));
+        return ui;
     }
 }

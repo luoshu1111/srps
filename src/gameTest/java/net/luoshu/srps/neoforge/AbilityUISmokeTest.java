@@ -71,7 +71,24 @@ public final class AbilityUISmokeTest {
             }
             case 101 -> {
                 require(element(screen,"#ability-link-editor").isDisplayed(),"Interface did not open editor");
+                click(screen,"#ability-interface-0");
+                stage=90;ticks=0;return;
+            }
+            case 90 -> {
+                require(!element(screen,"#ability-link-editor").isDisplayed(),"Repeated trigger click did not close editor");
+                click(screen,"#ability-conditions-0");
+            }
+            case 91 -> {
+                require(element(screen,"#ability-link-editor").isDisplayed(),"Conditions did not open editor");
+                click(screen,"#ability-conditions-0");
+            }
+            case 92 -> {
+                require(!element(screen,"#ability-link-editor").isDisplayed(),"Repeated condition click did not close editor");
+                click(screen,"#ability-interface-0");
+            }
+            case 93 -> {
                 selectTrigger(screen,PathAbilityRule.Trigger.HIT);
+                stage=102;ticks=0;return;
             }
             case 102 -> {
                 require(entry().connections().get(0).rule().equals(PathAbilityRule.DEFAULT),"Draft changed server state before confirm");
@@ -90,7 +107,8 @@ public final class AbilityUISmokeTest {
             }
             case 106 -> {require(entry().connections().get(0).rule().trigger()==PathAbilityRule.Trigger.HIT,"Reopen lost rule");click(screen,"#ability-interface-0");}
             case 107 -> {selectTrigger(screen,PathAbilityRule.Trigger.PATH);click(screen,"#ability-link-confirm");}
-            case 108 -> {require(entry().connections().get(0).rule().equals(PathAbilityRule.DEFAULT),"Default rule not restored");click(screen,"#ability-link-cancel");click(screen,"#ability-unlink-0");}
+            case 108 -> {require(entry().connections().get(0).rule().equals(PathAbilityRule.DEFAULT),"Default rule not restored");click(screen,"#ability-link-cancel");stage=94;ticks=0;return;}
+            case 94 -> {click(screen,"#ability-unlink-0");stage=109;ticks=0;return;}
             case 109 -> {require(entry().connections().get(0).isEmpty(),"Unlink failed");click(screen,"#affix-toggle-damage");}
             case 110 -> {
                 click(screen,"#affix-tier-damage-1");
@@ -115,8 +133,13 @@ public final class AbilityUISmokeTest {
                 server(p -> PathData.setLevel(p,path(),40));click(screen,"#ability-conditions-0");
             }
             case 115 -> {
-                click(screen,"#ability-link-modifier-low_health");click(screen,"#ability-link-confirm");
-                beginDragCheck(screen,"ability-editor-title",24,0);
+                click(screen,"#ability-link-modifier-low_health");click(screen,"#ability-link-confirm");stage=1150;ticks=0;return;
+            }
+            case 1150 -> {
+                click(screen,"#ability-conditions-0");stage=1151;ticks=0;return;
+            }
+            case 1151 -> {
+                beginDragCheck(screen,"ability-editor-title",24,0);stage=116;ticks=0;return;
 
             }
             case 116 -> {

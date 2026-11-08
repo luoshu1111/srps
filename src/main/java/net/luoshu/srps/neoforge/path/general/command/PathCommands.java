@@ -121,6 +121,8 @@ public final class PathCommands {
             } else {
                 state=new PathState(java.util.Map.of(),state.imaginaryEnergy(),state.baseMaxImaginaryEnergy(),PathSelection.EMPTY);
                 player.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);
+                player.setData(SrpsPathData.ABILITY_DESIGNS,net.luoshu.srps.neoforge.path.general.talent.PathAbilityDesign.EMPTY);
+                player.getData(SrpsPathData.CIRCUIT_STATE).clear();
                 player.setData(SrpsPathData.TALENT_DURATIONS,PathTalentDurations.EMPTY);
             }
             player.setData(SrpsPathData.TALENT_RUNTIME,PathTalentRuntime.EMPTY);

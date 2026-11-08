@@ -80,27 +80,36 @@ public final class PathDetectorTalents {
     }
     public static void install(ServerPlayer player,PathType path,int index,AffixType affix,int tier,PathAbilityRule rule) {
         validate(player,path);validateSlot(player,path,index);Objects.requireNonNull(affix);
-        Objects.requireNonNull(rule);rule.validate(affix);
+        Objects.requireNonNull(rule);
+        if(!PathAbilityCircuits.managed(player,path) || !PathAbilityCircuits.composable(affix))rule.validate(affix);
         if(affix.exclusive() && affix.owner()!=path)throw new IllegalArgumentException("此专有词条不属于当前命途");
         if(PathData.getLevel(player,path)<PathTalentRules.requiredLevel(path,affix))throw new IllegalArgumentException("达到"+PathTalentRules.requiredLevel(path,affix)+"级后才能连接词条");
         if(tier<0 || tier>PathTalentRules.maxTier(path,affix) || tier>unlockedTier(player,path,affix))throw new IllegalArgumentException("请先解锁此词条档位");
         var loadout=player.getData(SrpsPathData.TALENTS);var entry=loadout.entry(path);
-        for(int i=0;i<5;i++)if(i!=index && !entry.connections().get(i).isEmpty() && entry.connections().get(i).affix()==affix)
+        for(int i=0;i<5;i++)if(!PathAbilityCircuits.managed(player,path) && i!=index && !entry.connections().get(i).isEmpty() && entry.connections().get(i).affix()==affix)
             throw new IllegalArgumentException("同一种词条只能连接一份，请先断开原接口");
-        player.setData(SrpsPathData.TALENTS,loadout.with(path,entry.withSlot(index,new PathTalentLoadout.Slot(affix,tier,rule))));
+        var graph=PathAbilityCircuits.managed(player,path)?PathAbilityCircuits.direct(player,path,index,affix,tier):null;
+        if(graph!=null)PathAbilityCircuits.validate(player,path,graph,index,rule);
+        var installed=graph==null?new PathTalentLoadout.Slot(affix,tier,rule):new PathTalentLoadout.Slot(AffixType.SPEED,-1,rule);
+        player.setData(SrpsPathData.TALENTS,loadout.with(path,entry.withSlot(index,installed)));
+        if(graph!=null)PathAbilityCircuits.commit(player,path,graph);
         clearRuntime(player,path);refresh(player);
     }
     public static void configureRule(ServerPlayer player,PathType path,int index,PathAbilityRule rule) {
         validate(player,path);validateSlot(player,path,index);Objects.requireNonNull(rule);
         var loadout=player.getData(SrpsPathData.TALENTS);var entry=loadout.entry(path);var slot=entry.connections().get(index);
-        rule.validate(slot.affix());
-        player.setData(SrpsPathData.TALENTS,loadout.with(path,entry.withSlot(index,new PathTalentLoadout.Slot(slot.affix(),slot.tier(),rule))));
+        if(PathAbilityCircuits.managed(player,path))PathAbilityCircuits.validate(player,path,PathAbilityCircuits.graph(player,path),index,rule);
+        else rule.validate(slot.affix());
+        var updated=PathAbilityCircuits.managed(player,path)?new PathTalentLoadout.Slot(AffixType.SPEED,-1,rule):new PathTalentLoadout.Slot(slot.affix(),slot.tier(),rule);
+        player.setData(SrpsPathData.TALENTS,loadout.with(path,entry.withSlot(index,updated)));
         clearRuntime(player,path);refresh(player);
     }
     public static void uninstall(ServerPlayer player,PathType path,int index) {
         validate(player,path);validateSlot(player,path,index);
+        var graph=PathAbilityCircuits.managed(player,path)?PathAbilityCircuits.direct(player,path,index,null,0):null;
         var loadout=player.getData(SrpsPathData.TALENTS);
         player.setData(SrpsPathData.TALENTS,loadout.with(path,loadout.entry(path).withSlot(index,PathTalentLoadout.Slot.EMPTY)));
+        if(graph!=null)PathAbilityCircuits.commit(player,path,graph);
         clearRuntime(player,path);refresh(player);
     }
     private static void validateSlot(Player player,PathType path,int index) {
@@ -109,13 +118,17 @@ public final class PathDetectorTalents {
     public static int installedTier(Player player,PathType path) {return installedTier(player,path,PathTalentRules.baseAffix(path));}
     public static int installedTier(Player player,PathType path,AffixType affix) {
         if(!PathTalentRules.supported(path) || PathData.getLevel(player,path)<PathTalentRules.requiredLevel(path,affix))return -1;
+        if(PathAbilityCircuits.managed(player,path))return PathAbilityCircuits.installedTier(player,path,affix);
         for(int i=0;i<PathTalentRules.slotCount(PathData.getLevel(player,path));i++) {
             var slot=slot(player,path,i);
             if(!slot.isEmpty() && slot.affix()==affix && slot.tier()<=PathTalentRules.maxTier(path,affix) && slot.tier()<=unlockedTier(player,path,affix))return slot.tier();
         }
         return -1;
     }
-    public static boolean hasInstalled(Player player,PathType path) {return PathTalentRules.configurableAffixes(path).stream().anyMatch(a -> installedTier(player,path,a)>=0);}
+    public static boolean hasInstalled(Player player,PathType path) {
+        if(PathAbilityCircuits.managed(player,path))try {return !PathAbilityCircuits.routes(player,path).isEmpty();}catch(IllegalArgumentException exception) {return false;}
+        return PathTalentRules.configurableAffixes(path).stream().anyMatch(a -> installedTier(player,path,a)>=0);
+    }
     public static void defenseBlocked(ServerPlayer player,double amount) {
         if(amount<=0 || !Double.isFinite(amount) || !eligible(player,PathType.PRESERVATION) || !hasInstalled(player,PathType.PRESERVATION))return;
         trigger(player,PathType.PRESERVATION,amount);refresh(player);
@@ -136,6 +149,7 @@ public final class PathDetectorTalents {
             path==PathType.PRESERVATION?until:r.defenseUntil(),path==PathType.PRESERVATION?blocked:r.blockedDamage(),pulses,r.foodRemainders(),r.repairs(),untils));
     }
     public static void clearRuntime(ServerPlayer player,PathType path) {
+        player.getData(SrpsPathData.CIRCUIT_STATE).clearPath(path);
         var branches=player.getData(SrpsPathData.ABILITY_RUNTIME);var cleared=branches.without(path);
         if(cleared!=branches)player.setData(SrpsPathData.ABILITY_RUNTIME,cleared);
         var r=player.getData(SrpsPathData.TALENT_RUNTIME);
@@ -150,6 +164,7 @@ public final class PathDetectorTalents {
     }
     public static long remainingTicks(ServerPlayer player,PathType path) {return Math.max(0,player.getData(SrpsPathData.TALENT_RUNTIME).until(path)-PathRewards.time(player));}
     public static int activeTier(ServerPlayer player,PathType path,AffixType affix) {
+        if(PathAbilityCircuits.managed(player,path))return PathAbilityExecutor.activeTier(player,path,affix);
         int tier=installedTier(player,path,affix);
         if(!eligible(player,path) || tier<0)return -1;
         long now=PathRewards.time(player);
@@ -168,6 +183,8 @@ public final class PathDetectorTalents {
         return result;
     }
     public static void refresh(ServerPlayer player) {
+        var active=PathData.get(player).selection().primary().orElse(null);
+        player.getData(SrpsPathData.CIRCUIT_STATE).activate(active!=null && eligible(player,active)?active:null);
         for(var path:PathType.values()) {
             if(!eligible(player,path) || !hasInstalled(player,path))clearRuntime(player,path);
             int speed=activeTier(player,path,AffixType.SPEED),defense=activeTier(player,path,AffixType.DEFENSE);
@@ -196,14 +213,14 @@ public final class PathDetectorTalents {
     public static String preview(Player player,PathType path,AffixType affix,int tier) {
         double value=affix.value(tier);
         return switch(affix) {
-            case SPEED -> "触发窗口内陆地移动速度 "+(int)(value*100)+"%，适用于行走、疾跑和下蹲";
-            case DEFENSE -> {double defense=Math.clamp(unboostedDefense(player,path)*value,0,9000);yield String.format(Locale.ROOT,"防御 %.0f · 减伤 %.1f%%",defense,defense/100);}
-            case DAMAGE -> "造成伤害 ×"+value;
-            case HEALING -> "受到治疗 ×"+value+"，不自动回血";
-            case ARMOR_REPAIR -> "每秒恢复已装备盔甲最大耐久的"+(int)value+"%";
-            case WEAPON_REPAIR -> "每秒恢复手持武器最大耐久的"+(int)value+"%";
-            case SHIELD_REPAIR -> "每秒恢复手持盾牌最大耐久的"+(int)value+"%";
-            case FOOD -> "每秒恢复饱食度 "+value+"点，不增加饱和度";
+            case SPEED -> "地面移速为原来的"+(int)(value*100)+"%，走路、疾跑、潜行都生效";
+            case DEFENSE -> {double defense=Math.clamp(unboostedDefense(player,path)*value,0,9000);yield String.format(Locale.ROOT,"防御 %.0f，少受 %.1f%% 伤害",defense,defense/100);}
+            case DAMAGE -> "打出的伤害变为"+value+"倍";
+            case HEALING -> "回血效果变为"+value+"倍，不会自动回血";
+            case ARMOR_REPAIR -> "每秒修复身上盔甲"+(int)value+"%耐久";
+            case WEAPON_REPAIR -> "每秒修复手中武器"+(int)value+"%耐久";
+            case SHIELD_REPAIR -> "每秒修复手中盾牌"+(int)value+"%耐久";
+            case FOOD -> "每秒回"+value+"点饱食度，不加饱和度";
             default -> ExclusiveTalents.description(affix,tier+1);
         };
     }

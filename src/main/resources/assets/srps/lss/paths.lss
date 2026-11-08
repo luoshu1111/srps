@@ -163,3 +163,6 @@ button.__disabled__ .__button_text__ { text-color: #6d7680; }
 .ability-rule-choice.selected-rule { base-background: rect(#35414e); hover-background: rect(#455462); }
 .ability-rule-icon { width: 16; height: 16; flex-shrink: 0; }
 #ability-shell .ability-interface, #ability-link-editor .ability-editor-choice { base-background: rect(#26313c); hover-background: rect(#455462); pressed-background: rect(#586977); }
+
+.ability-rule-socket { width: 18; height: 18; background: rect(#101820); }
+.ability-rule-socket .ability-rule-icon { width: 14; height: 14; }

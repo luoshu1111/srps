@@ -1,0 +1,14 @@
+gradle.beforeProject { project ->
+    project.plugins.withId('net.neoforged.moddev') {
+        project.neoForge.runs.create('abilityGraphCheck') {
+            client()
+            sourceSet = project.sourceSets.maybeCreate('gameTest')
+            def original = project.providers.gradleProperty('verifyOriginalAbility').isPresent()
+            gameDirectory = project.layout.buildDirectory.dir(original ? 'abilityGraphOriginalSmokeRun' : 'abilityGraphSmokeRun')
+            systemProperty 'srps.abilityGraphSmoke', original ? 'false' : 'true'
+            systemProperty 'srps.abilitySmoke', original ? 'true' : 'false'
+            systemProperty 'srps.ruleIconSmoke', original ? 'true' : 'false'
+            programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
+        }
+    }
+}

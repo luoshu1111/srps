@@ -8,6 +8,8 @@ import net.luoshu.srps.neoforge.path.general.talent.PathTalentDurations;
 import net.luoshu.srps.neoforge.path.general.talent.PathTalentLoadout;
 import net.luoshu.srps.neoforge.path.general.talent.PathTalentRuntime;
 import net.luoshu.srps.neoforge.path.general.talent.PathAbilityRuntime;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityDesign;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityCircuitState;
 import net.luoshu.srps.neoforge.path.hunt.HuntMarkView;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -38,6 +40,12 @@ public final class SrpsPathData {
 
     public static final Supplier<AttachmentType<PathAbilityRuntime>> ABILITY_RUNTIME = TYPES.register("path_ability_runtime",
         () -> AttachmentType.builder(() -> PathAbilityRuntime.EMPTY).build());
+
+    public static final Supplier<AttachmentType<PathAbilityDesign>> ABILITY_DESIGNS = TYPES.register("path_ability_designs",
+        () -> AttachmentType.builder(() -> PathAbilityDesign.EMPTY).serialize(PathAbilityDesign.CODEC).copyOnDeath().sync(PathAbilityDesign.STREAM_CODEC).build());
+
+    public static final Supplier<AttachmentType<PathAbilityCircuitState>> CIRCUIT_STATE = TYPES.register("path_ability_circuit_state",
+        () -> AttachmentType.builder(PathAbilityCircuitState::new).build());
 
     public static final Supplier<AttachmentType<HuntMarkView>> HUNT_MARKS = TYPES.register("hunt_marks",
         () -> AttachmentType.builder(() -> HuntMarkView.EMPTY)

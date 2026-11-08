@@ -25,11 +25,16 @@ public record PathAbilityRuntime(Map<String,Long> untils) {
         trigger(player,null,trigger);
     }
     public static void trigger(ServerPlayer player,PathType source,PathAbilityRule.Trigger trigger) {
+        trigger(player,source,trigger,null,0);
+    }
+    public static void trigger(ServerPlayer player,PathType source,PathAbilityRule.Trigger trigger,net.minecraft.world.entity.LivingEntity other,double actual) {
         if(ExclusiveTalents.isSecondary())return;
+        PathAbilityExecutor.signal(player,source,trigger,other,actual);
         var before=player.getData(SrpsPathData.ABILITY_RUNTIME);var copy=new HashMap<>(before.untils);
         for(var path:PathTalentRules.SUPPORTED_PATHS) {
             if(source!=null && source!=path)continue;
             if(!PathDetectorTalents.eligible(player,path))continue;
+            if(PathAbilityCircuits.managed(player,path))continue;
             for(int i=0;i<PathTalentRules.slotCount(net.luoshu.srps.neoforge.path.general.data.PathData.getLevel(player,path));i++) {
                 var slot=PathDetectorTalents.slot(player,path,i);
                 if(!slot.isEmpty() && !slot.rule().equals(PathAbilityRule.DEFAULT) && slot.rule().trigger()==trigger && slot.rule().matches(player)
@@ -41,7 +46,8 @@ public record PathAbilityRuntime(Map<String,Long> untils) {
     }
     @SubscribeEvent public static void damaged(LivingDamageEvent.Post event) {
         if(!(event.getNewDamage()>0) || !Float.isFinite(event.getNewDamage()) || ExclusiveTalents.isSecondary())return;
-        if(event.getEntity() instanceof ServerPlayer player)trigger(player,PathAbilityRule.Trigger.HURT);
-        if(event.getSource().getEntity() instanceof ServerPlayer player && player!=event.getEntity())trigger(player,PathAbilityRule.Trigger.HIT);
+        if(event.getEntity() instanceof ServerPlayer player)trigger(player,null,PathAbilityRule.Trigger.HURT,
+            event.getSource().getEntity() instanceof net.minecraft.world.entity.LivingEntity other?other:null,event.getNewDamage());
+        if(event.getSource().getEntity() instanceof ServerPlayer player && player!=event.getEntity())trigger(player,null,PathAbilityRule.Trigger.HIT,event.getEntity(),event.getNewDamage());
     }
 }
