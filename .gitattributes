@@ -1,0 +1,4 @@
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+**/src/generated/**/.cache/cache text eol=lf
+**/src/generated/**/*.json text eol=lf

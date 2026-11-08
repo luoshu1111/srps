@@ -1,0 +1,50 @@
+{
+  "charging": {
+    "sounds": [
+      {
+        "name": "srps:charging",
+        "stream": false
+      }
+    ]
+  },
+  "charging_end": {
+    "sounds": [
+      {
+        "name": "srps:charging_end",
+        "stream": false
+      }
+    ]
+  },
+  "open": {
+    "sounds": [
+      {
+        "name": "srps:open",
+        "stream": false
+      }
+    ]
+  },
+  "close": {
+    "sounds": [
+      {
+        "name": "srps:close",
+        "stream": false
+      }
+    ]
+  },
+  "click": {
+    "sounds": [
+      {
+        "name": "srps:click",
+        "stream": false
+      }
+    ]
+  },
+  "mouse_hover": {
+    "sounds": [
+      {
+        "name": "srps:mouse_hover",
+        "stream": false
+      }
+    ]
+  }
+}

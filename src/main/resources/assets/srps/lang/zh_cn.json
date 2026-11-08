@@ -1,0 +1,13 @@
+{
+  "item.srps.chaos_panacea": "混沌灵药",
+  "item.srps.star_rail_ticket": "星穹列车票",
+  "entity.srps.yzc": "繁育虫",
+  "key.srps.paths": "打开命途界面",
+  "key.categories.srps": "命途模拟",
+  "effect.srps.weathering_curse": "风化诅咒",
+  "effect.srps.preservation_will": "存护意志",
+  "attribute.srps.path_attack": "命途攻击力",
+  "attribute.srps.path_defense": "命途防御力",
+  "attribute.srps.imaginary_energy_recovery": "虚数能每秒恢复",
+  "srps.paths": "命途"
+}

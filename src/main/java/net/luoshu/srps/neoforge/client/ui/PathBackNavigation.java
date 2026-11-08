@@ -1,0 +1,45 @@
+package net.luoshu.srps.neoforge.client.ui;
+
+import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEventDispatcher;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import net.luoshu.srps.neoforge.SrpsNeoForge;
+import net.luoshu.srps.neoforge.ui.PathAbilityCanvas;
+import net.luoshu.srps.neoforge.ui.PathTalentBranches;
+import net.minecraft.client.Minecraft;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import org.lwjgl.glfw.GLFW;
+
+// 右键复用命途菜单返回按钮，星图顶层返回游戏。
+@EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT)
+public final class PathBackNavigation {
+    private PathBackNavigation() {}
+
+    @SubscribeEvent
+    public static void pressed(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT
+            || !(event.getScreen() instanceof ModularUIContainerScreen screen)) return;
+        var ui = screen.getMenu().getModularUI();
+        boolean tree = ui.select("#skill-tree-shell").findAny().isPresent();
+        boolean abilities = ui.select("#ability-shell").findAny().isPresent();
+        if (!tree && !abilities && ui.select("#paths-shell").findAny().isEmpty()) return;
+        event.setCanceled(true);
+        if(tree && ui.select("#tree-branches",PathTalentBranches.class).findFirst().map(PathTalentBranches::collapse).orElse(false))return;
+        if(abilities && ui.select("#ability-canvas",PathAbilityCanvas.class).findFirst()
+            .map(PathAbilityCanvas::cancelOrCollapse).orElse(false)) return;
+        var back = ui.select(abilities ? "#ability-back" : tree ? "#skill-tree-back" : "#path-back", Button.class).findFirst();
+        if (back.isPresent()) {
+            var click = UIEvent.create(UIEvents.MOUSE_DOWN);
+            click.button = GLFW.GLFW_MOUSE_BUTTON_LEFT;
+            click.target = back.get();
+            UIEventDispatcher.dispatchEvent(click);
+        } else if (Minecraft.getInstance().player != null) {
+            Minecraft.getInstance().player.closeContainer();
+        }
+    }
+}

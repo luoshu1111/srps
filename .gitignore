@@ -1,0 +1,52 @@
+# Eclipse
+bin/
+*.launch
+.settings/
+.metadata/
+.classpath
+.project
+
+# IntelliJ IDEA
+out/
+*.ipr
+*.iws
+*.iml
+.idea/
+
+# Gradle build output and local caches
+build/
+.gradle/
+.kotlin/
+
+# NeoForge development runtime
+/eclipse/
+/run/
+/runs/
+/run-data/
+/logs/
+/crash-reports/
+
+# Local Maven repository
+/repo/
+
+# JVM crash logs and heap dumps
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
+
+# OS and editor temporary files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+
+# Local environment overrides
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Data generator caches (keep generated game resources)
+**/src/generated/resources/.cache/

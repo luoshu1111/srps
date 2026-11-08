@@ -1,0 +1,84 @@
+package net.luoshu.srps.neoforge.ui;
+
+import net.luoshu.srps.neoforge.path.general.data.PathData;
+import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
+import net.luoshu.srps.neoforge.path.general.PathType;
+import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;
+
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
+import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import dev.vfyjxf.taffy.style.TaffyPosition;
+import java.util.List;
+import net.luoshu.srps.neoforge.client.ui.PathVisuals;
+import net.minecraft.world.entity.player.Player;
+
+// 一百级属性主干与逐步接入的新版行迹天赋。
+public final class PathSkillTreeUI {
+    public record Node(long level,String title,String description) {}
+    private PathSkillTreeUI() {}
+    public static UIElement create(Player player,PathType path,List<Node> nodes) {
+        var root=new UIElement().addClass("tree-workspace");
+        var detail=new Label().setText("点击节点查看能力；拖动空白区域，滚轮缩放。");detail.addClass("node-inspector");
+        var canvas=new PathTreeCanvas();
+        var level=new BindableValue<Integer>(0);level.setDisplay(false);
+        level.bind(DataBindingBuilder.intValS2C(() -> (int)PathData.getLevel(player,path)).build());
+        var active=new BindableValue<Boolean>(false);active.setDisplay(false);
+        active.bind(DataBindingBuilder.boolS2C(() -> PathGrowth.isActive(PathData.get(player),path)).build());
+        int[] selected={Math.max(1,(int)PathData.getLevel(player,path))};
+        String[] lastDescription={""};
+        if(player.level().isClientSide()) root.addEventListener(UIEvents.TICK,e -> {
+            String text=describe(path,selected[0],level.getValue(),Boolean.TRUE.equals(active.getValue()),nodes);
+            if(!text.equals(lastDescription[0])) {detail.setText(text);lastDescription[0]=text;}
+        });
+        var decoration=new UIElement();decoration.setAllowHitTest(false);
+        decoration.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).width(PathTreeCanvas.TREE_WIDTH).height(170));
+        canvas.addContentChild(decoration);
+        if(player.level().isClientSide()) {
+            decoration.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
+                PathVisuals.line(g,x+24,y+124,x+2400,y+124,.75f,0xFF46525D);
+                PathVisuals.line(g,x+24,y+124,x+24+24*Math.max(0,level.getValue()-1),y+124,1.1f,0xFFD9E4EE);
+                if(level.getValue()>0) {
+                    float head=(float)(PathVisuals.time()*.23%1)*Math.min(2376,level.getValue()*24);
+                    PathVisuals.line(g,x+24+Math.max(0,head-12),y+124,x+24+head,y+124,1.5f,0xFFFFFFFF);
+                }
+            });
+            boolean[] focused={false};canvas.addEventListener(UIEvents.TICK,e -> {
+                if(!focused[0] && canvas.getContentWidth()>0 && level.getValue()>0) {canvas.focusLevel(level.getValue());focused[0]=true;}
+            });
+            PathVisuals.frame(canvas,false);
+        }
+        for(int i=1;i<=100;i++) {
+            final int n=i;boolean major=n%10==0;
+            var button=new Button().setText("");button.removeChild(button.text);
+            button.setId("skill-level-"+n);button.addClass("level-node");if(major)button.addClass("major-node");
+            button.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(24+24*(n-1)-11).top(113).width(22).height(22));
+            button.setOnClick(e -> {if(e.button==0) selected[0]=n;});
+            canvas.addContentChild(button);
+            var label=new Label().setText(major?"Lv."+n:Integer.toString(n));label.addClass(major?"milestone-label":"level-label");label.setAllowHitTest(false);
+            label.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(24+24*(n-1)-16).top(141).width(36));canvas.addContentChild(label);
+            if(player.level().isClientSide()) PathVisuals.node(button,level::getValue,n,major,() -> selected[0]==n);
+        }
+        var navigation=new UIElement().addClass("tree-navigation");
+        var home=new Button().setText("定位当前等级").setOnClick(e -> {if(e.button==0)canvas.focusLevel(Math.max(1,level.getValue()));});home.setId("tree-focus");
+        var begin=new Button().setText("起点").setOnClick(e -> {if(e.button==0)canvas.focusLevel(1);});
+        var end=new Button().setText("终点").setOnClick(e -> {if(e.button==0)canvas.focusLevel(100);});end.setId("tree-end");
+        navigation.addChildren(home,begin,end,new Label().setText("拖动平移 · 滚轮缩放").addClass("micro"));
+        root.addChildren(detail,canvas,navigation,level,active);
+        if(PathDetectorTalents.supported(path)) {
+            root.addChild(PathTalentBranches.attach(root,canvas,player,path));
+        }
+        return root;
+    }
+    public static String describe(PathType path,int n,int current,boolean active,List<Node> nodes) {
+        String reward=n%10==0?"本级不提供普通属性加成":PathGrowth.smallNode(path,n).description();
+        String status=n>current?"未达成":active?"已达成 · 生效中":"已达成 · 设为主命途生效";
+        String abilities=nodes.stream().filter(v -> v.level()==n).map(v -> v.title()+"："+v.description())
+            .collect(java.util.stream.Collectors.joining("；"));
+        return "Lv."+n+" · "+(n%10==0?"行迹节点":"属性节点")+" · "+status+"\n"+reward
+            +(abilities.isEmpty()?"":"\n"+abilities);
+    }
+}
+
+

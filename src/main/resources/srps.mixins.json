@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.luoshu.srps.neoforge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "PlayerSprintExhaustionMixin",
+    "ServerPlayerSprintExhaustionMixin",
+    "PlayerEatingMixin",
+    "TurtleBreedingAccess",
+    "ProjectileWeaponShotMixin",
+    "TrailblazeWaterMixin",
+    "AbundanceActualHealMixin",
+    "FrogInheritanceMixin",
+    "TurtleInheritanceMixin",
+    "EggPlacementMixin",
+    "FrogspawnInheritanceMixin",
+    "TurtleEggInheritanceMixin",
+    "EggRemovalMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

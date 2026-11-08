@@ -1,0 +1,52 @@
+# 命途模拟 srps
+
+Minecraft 1.21.1 · NeoForge 21.1.259 · Java 21。
+
+九种命途分别保存可消费命途点数与独立等级；每升一级消耗`2*当前等级+1`点。获得命途点数不自动升级，花费命途点数不降低等级。
+
+K打开LDLib2命途菜单，管理升级、主命途和转化；技能树支持拖动、滚轮缩放和100级主干，右键逐级返回。首次选主命途不受罚，改选或背离获得60秒风化诅咒。详情页新增“06 命途能力编辑”，转化顺延为“07 融入虚无”。能力编辑使用独立连线画布，支持平移、缩放、拖动组件、展开词条档位及连接接口；右键先取消连线或收起档位，再返回详情。
+
+开拓、存护、巡猎、丰饶、毁灭、繁育、贪饕已接入10级前置、20级检测专长、30级八种通用词条及40级共19种专有词条。20/40/60/80/100级各开一个检测接口，专长、通用、专有共用五槽；水下加速与疾跑加速需分别装配。购买消耗命途点数，运行消耗虚数能；已买档位可免费装卸切换，服务端校验生效条件。专有词条各档价格、能耗、遗传与卵存档边界见[当前实现清单](docs/implementation-status.md)。虚无、欢愉及80级分水岭继续暂缓。
+
+技能树可购买20～100级时长分支，每10级＋5秒，价格10～90点，全部购买后55秒。词条支持跨档累计购买，在目标节点进行按住左键1.5秒服务端读条后一次扣款解锁所有未购低档；旧版天赋及召唤快捷键已移除。
+
+## 构建与测试
+
+技能树词条在原画布展开档位，通用库直接显示八种具体词条；点击档位或合并后的时长节点即可购买。节点使用分段圆环与短弧，文字与连线分离；长分支可上下拖动查看，右键先收起档位、再收起词条库。
+
+疾跑加速仅在玩家正在疾跑且检测条件满足时生效，停止疾跑后撤销速度加成。开拓的特长上限为×5，通用上限为×2；存护防御特长为×3，通用为×1.5。其他词条的检测持续时间不受此速度撤销影响。
+
+```powershell
+.\build-local.ps1 build --offline --console=plain
+.\build-local.ps1 runGameTestServer --offline --console=plain
+```
+
+首次构建依赖未缓存时去掉`--offline`。脚本为本次Java进程设置Unix socket目录以启用TCP回退，结束后恢复环境变量。构建输出`build/libs/srps-neoforge-1.21.1-1.0.0.jar`。
+
+运行需要独立安装GeckoLib4.8.4和LDLib2 2.2.41。LDLib2依赖已通过官方Maven声明，兼容范围上界暂定2.3；升级依赖后应重新验证。
+
+## Java调用
+
+```java
+PathEXPManager.increase(player, PathType.HUNT, 0.05);
+PathEXPManager.decrease(player, PathType.HUNT, 10);
+PathData.setLevel(player, PathType.HUNT, 10);
+PathLeveling.upgrade(player, PathType.HUNT);
+MainPathManager.select(player, PathType.HUNT);
+PathData.setMaxImaginaryEnergy(player, 750);
+```
+
+所有更改在服务端游戏线程执行。`setLevel`只改等级；增减命途点数只改余额；`upgrade`同时检查余额、扣费并提升一级。服务端持久化与同步使用NeoForge Attachment。
+
+批量注册集中到`initial`；UI位于`ui`与各命途的独立技能树入口，外观样式在`assets/srps/lss`；HUD位于`client/hud`。正式资源只维护`src/main/resources`，build为生成输出。
+
+`path/general`根目录保留`PathType`；其余分为`data`（存档与状态）、`progression`（成长、升级、开启与主命途）、`gameplay`（玩法事件与奖励）、`command`（命令）、`talent`（词条定义、配置与运行效果）。调用这些类时使用对应子包导入。
+
+等级正式封顶100级；90个属性节点与新版天赋规则见[等级成长方案](docs/path-growth.md)，插槽、时长节点与解锁价格建议见[新版天赋制作方案](docs/for-human/talent-system-plan.md)。等级收益仅在对应主命途生效。`setMaxImaginaryEnergy`设置不含技能树的容量，实际总容量另加主命途成长。
+
+完整规则、测试范围、设计缺口和资源位置见[当前实现清单](docs/implementation-status.md)。LDLib2接入笔记见[UI协作指南](docs/ldlib2-ui-guide.md)。旧版方案已删除。
+
+Windows 下的 IDE runClient 现自动使用项目 .gradle/sockets 目录，修复创建世界时的本地 socket 错误。UI 自动验证：`.\build-local.ps1 runClient -PverifyPathUi --offline`（独立测试存档）。
+
+
+除虚无外，命途点数余额达到625可保底开启，不消耗点数。毁灭专属行为门槛改为本命途点数余额25，欢愉点数余额225自动开启。已开启标记永久保留；旧存档登录补判。详情页逐项展示条件，完整清单见[九命途开启条件](docs/unlock-conditions.md)。

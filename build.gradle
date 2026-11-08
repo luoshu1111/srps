@@ -1,0 +1,179 @@
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+group = mod_group_id
+version = mod_version
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+base.archivesName = "${mod_id}-neoforge-1.21.1"
+
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'LowDragLib'
+                url = 'https://maven.firstdark.dev/snapshots/'
+            }
+        }
+        filter {
+            includeGroupByRegex 'com\\.lowdragmc.*'
+        }
+    }
+    exclusiveContent {
+        forRepository { maven { name = 'NativeLayoutLibraries'; url = 'https://repo.maven.apache.org/maven2/' } }
+        filter {
+            includeGroup 'org.appliedenergistics.yoga'
+            includeGroup 'dev.vfyjxf'
+        }
+    }
+    mavenCentral()
+    maven {
+        name = 'GeckoLib'
+        url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+        content {
+            includeGroup 'software.bernie.geckolib'
+        }
+    }
+}
+
+dependencies {
+    implementation "com.lowdragmc.ldlib2:ldlib2-neoforge-1.21.1:${ldlib2_version}:all"
+    implementation "software.bernie.geckolib:geckolib-neoforge-1.21.1:${geckolib_version}"
+}
+
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+neoForge {
+    version = '21.1.259'
+    parchment {
+        minecraftVersion = '1.21.1'
+        mappingsVersion = '2024.11.17'
+    }
+    runs {
+        configureEach {
+            if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+                def socketDirectory = file('.gradle/sockets')
+                socketDirectory.mkdirs()
+                systemProperty 'jdk.net.unixdomain.tmpdir', socketDirectory.absolutePath
+            }
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gameTest
+            gameDirectory = layout.buildDirectory.dir('gameTestRun')
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+            ideName = 'srps Server Game Tests'
+        }
+        client {
+            client()
+            ideName = 'srps NeoForge 1.21.1 Client'
+            if (providers.gradleProperty('verifyPathUi').isPresent()) {
+                sourceSet = sourceSets.gameTest
+                gameDirectory = layout.buildDirectory.dir('uiSmokeRun')
+                systemProperty 'srps.uiSmoke', 'true'
+                programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
+            }
+        }
+        uiSmoke {
+            client()
+            sourceSet = sourceSets.gameTest
+            gameDirectory = layout.buildDirectory.dir('uiSmokeRun')
+            systemProperty 'srps.uiSmoke', 'true'
+            programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
+            ideName = 'srps UI Smoke Test'
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            ideName = 'srps NeoForge 1.21.1 Server'
+        }
+        data {
+            data()
+            ideName = 'srps NeoForge 1.21.1 Data'
+            programArguments.addAll '--mod', mod_id, '--all', '--output', file('src/generated/resources').absolutePath,
+                '--existing', file('src/main/resources').absolutePath
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.gameTest
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+def platformMetadata = [
+    minecraft_version_range: '[1.21.1]',
+    neo_version_range: '[21.1.259,21.2)',
+    loader_version_range: '[4,)'
+]
+
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    exclude '**/.cache/**', '**/.gitkeep', '**/*.jpg', 'assets/srps/textures/HUG/**', 'assets/srps/textures/item/混沌灵药.png'
+}
+
+tasks.named('jar', Jar) {
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+def metadataProperties = [
+    mod_id: mod_id,
+    mod_name: mod_name,
+    mod_license: mod_license,
+    mod_version: mod_version,
+    mod_authors: mod_authors,
+    mod_description: mod_description,
+    geckolib_version: geckolib_version,
+    ldlib2_version: ldlib2_version
+]
+metadataProperties.putAll(platformMetadata)
+
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    inputs.properties metadataProperties
+    expand metadataProperties
+    from 'src/main/templates'
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea.module {
+    downloadSources = true
+    downloadJavadoc = false
+}
+
+sourceSets.test {
+    compileClasspath += sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.runtimeClasspath
+}
+
+tasks.register('testPathProgress', JavaExec) {
+    group = 'verification'
+    description = 'Checks path progress bounds, persistence and network encoding.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'net.luoshu.srps.neoforge.path.PathProgressChecks'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('testPathProgress')
+}

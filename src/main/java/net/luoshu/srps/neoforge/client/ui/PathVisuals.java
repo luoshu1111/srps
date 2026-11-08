@@ -1,0 +1,217 @@
+package net.luoshu.srps.neoforge.client.ui;
+
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.util.DrawerHelper;
+import com.mojang.blaze3d.platform.NativeImage;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.function.IntSupplier;
+import net.luoshu.srps.neoforge.path.general.PathType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import org.joml.Vector2f;
+
+// 按圆环04、圆环06与文字容器22重建独立描线、轨道与列表动效。
+@OnlyIn(Dist.CLIENT)
+public final class PathVisuals {
+    private static final EnumMap<PathType, ResourceLocation> LOGOS = new EnumMap<>(PathType.class);
+    private PathVisuals() {}
+    public static double time() { return Boolean.getBoolean("srps.ui.reducedMotion") ? 0 : System.nanoTime() / 1e9; }
+    public static IGuiTexture logo(PathType path) {
+        var id = LOGOS.computeIfAbsent(path, key -> {
+            var source = ResourceLocation.fromNamespaceAndPath("srps", "textures/path_logo/" + key.getSerializedName() + ".png");
+            try (var stream = Minecraft.getInstance().getResourceManager().open(source)) {
+                var pixels = NativeImage.read(stream);
+                for (int y = 0; y < pixels.getHeight(); y++) for (int x = 0; x < pixels.getWidth(); x++)
+                    pixels.setPixelRGBA(x, y, pixels.getPixelRGBA(x, y) | 0x00FFFFFF);
+                return Minecraft.getInstance().getTextureManager().register("srps_path_" + key.getSerializedName(), new DynamicTexture(pixels));
+            } catch (java.io.IOException e) { throw new IllegalStateException("Cannot load path icon " + source, e); }
+        });
+        return SpriteTexture.of(id);
+    }
+    public static void emblem(UIElement element, IntSupplier state) {
+        double start = time();
+        element.getStyle().backgroundTexture((g, mx, my, x, y, w, h, pt) -> {
+            int mode = state.getAsInt();
+            float r = Math.min(w, h) * .44f, cx = x + w / 2, cy = y + h / 2;
+            double phase = time(), reveal = Boolean.getBoolean("srps.ui.reducedMotion") ? 1 : Math.min(1, (phase - start) / .78);
+            int color = mode == 0 ? 0xFF535A63 : 0xFFDCE1E7;
+            arc(g, cx, cy, r, -90, (float)(360 * reveal), .55f, color);
+            if (mode == 0) {
+                arc(g, cx, cy, r * .84f, 30, 70, .6f, color);
+                arc(g, cx, cy, r * .84f, 210, 70, .6f, color);
+            } else if (mode == 1) {
+                arc(g, cx, cy, r * .74f, 0, (float)(360 * reveal), .65f, color);
+                for (int i = 0; i < 4; i++) {
+                    float angle = i * 90;
+                    radial(g, cx, cy, r * .75f, r * 1.11f, angle, .55f, 0xFF747E88);
+                    arc(g, cx, cy, r, angle + (float)(phase * 25), 27, 1.6f, 0xFFF5F7FA);
+                    arc(g, cx, cy, r * .74f, angle - (float)(phase * 19), 24, 1.15f, color);
+                }
+            } else {
+                arc(g, cx, cy, r * .84f, 0, 360, 1.3f, color);
+                arc(g, cx, cy, r * .65f, 0, 360, .55f, color);
+                arc(g, cx, cy, r * .69f, 0, 360, .4f, 0xFF8D97A2);
+                for (int i = 0; i < 4; i++) {
+                    double a = Math.toRadians(i * 90 + phase * 22);
+                    arc(g, cx + (float)Math.cos(a)*r, cy + (float)Math.sin(a)*r, r*.065f, 0, 360, .65f, color);
+                    double b = Math.toRadians(i * 90 - phase * 14 + 35);
+                    arc(g, cx + (float)Math.cos(b)*r*.84f, cy + (float)Math.sin(b)*r*.84f, r*.11f, 0, 360, .65f, color);
+                    radial(g, cx, cy, r*.69f, r*.84f, (float)(i*90-phase*14), .6f, color);
+                }
+            }
+        });
+    }
+    public static void frame(UIElement element, boolean scan) {
+        double start = time();
+        element.getStyle().overlayTexture((g, mx, my, x, y, w, h, pt) -> {
+            boolean reduced = Boolean.getBoolean("srps.ui.reducedMotion");
+            float u = reduced ? 1 : (float)Math.clamp((time()-start)/.6,0,1);
+            float reveal = 1-(1-u)*(1-u)*(1-u);
+            boolean dossier = element.hasClass("dossier"), actions = element.hasClass("path-actions");
+            boolean canvas = element.hasClass("skill-tree");
+            float topBreak = dossier ? .57f : actions ? .44f : canvas ? .39f : .68f;
+            float bottomBreak = dossier ? .18f : actions ? .79f : canvas ? .83f : .24f;
+            for (int side=0;side<2;side++) {
+                float py=y+side*h;
+                float gap=Math.min(side==0?8:6,w*.06f), split=w*(side==0?topBreak:bottomBreak);
+                rail(g,x+10,py,Math.max(0,split-10),reveal,scan,time()/2.4+side*.5);
+                rail(g,x+split+gap,py,Math.max(0,w-split-gap-10),reveal,false,0);
+                float insetStart=side==0?x+14:x+w-22, direction=side==0?1:-1;
+                float insetLength=Math.min(Math.max(0,w-36),side==0?32:21);
+                line(g,insetStart,py+(side==0?3:-3),insetStart+direction*insetLength*reveal,py+(side==0?3:-3),.4f,0xFF394550);
+                for (int corner=0;corner<2;corner++) {
+                    float px=x+corner*w, dx=corner==0?1:-1, dy=side==0?1:-1;
+                    line(g,px,py,px+dx*9,py,.9f,0xFFBECBD4);
+                    line(g,px,py,px,py+dy*9,.9f,0xFFBECBD4);
+                    line(g,px+dx*3,py+dy*3,px+dx*6,py+dy*3,.4f,0xFF657583);
+                }
+            }
+            for (int side=0;side<2;side++) {
+                float px=x+side*w;
+                float mark=dossier?(side==0?.29f:.66f):actions?(side==0?.53f:.21f):canvas?(side==0?.24f:.62f):(side==0?.36f:.73f);
+                line(g,px,y+12,px,y+12+Math.max(0,h-24)*reveal,.45f,0xFF394550);
+                line(g,px,y+h*mark,px,y+h*mark+(side==0?8:5),.9f,0xFF8797A4);
+            }
+        });
+    }
+    private static void rail(GuiGraphics g,float x,float y,float width,float reveal,boolean scan,double phase) {
+        line(g,x,y,x+width*reveal,y,.5f,0xFF52616F);
+        if (!scan || reveal<.99f || Boolean.getBoolean("srps.ui.reducedMotion")) return;
+        float head=(float)(phase%1)*(width+24),from=Math.max(0,head-24),to=Math.min(width,head);
+        if(to>from) line(g,x+from,y,x+to,y,.9f,0xFFBDCEDA);
+    }
+    public static void button(UIElement element) {
+        double[] hoverStart={-1};
+        element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
+            boolean hover=element.isActive() && element.isSelfOrChildHover();
+            if(hover && hoverStart[0]<0) hoverStart[0]=time();
+            if(!hover) hoverStart[0]=-1;
+            float strength=hover?(float)Math.min(1,(time()-hoverStart[0])/.12):0;
+            int color=element.isActive()?(hover?0xFFDCE8F0:0xFF8093A3):0xFF45525D;
+            line(g,x+1,y+5,x+1,y+1,.6f,color);line(g,x+1,y+1,x+5,y+1,.6f,color);
+            line(g,x+w-5,y+h-1,x+w-1,y+h-1,.6f,color);line(g,x+w-1,y+h-1,x+w-1,y+h-5,.6f,color);
+            line(g,x+7,y+h-1,x+w-7,y+h-1,.4f,0xFF526474);
+            if(hover && !Boolean.getBoolean("srps.ui.reducedMotion")) {
+                float progress=(float)Math.min(1,(time()-hoverStart[0])/.45);
+                float head=progress*Math.max(0,w-14),tail=Math.max(0,head-12);
+                line(g,x+7+tail,y+h-1,x+7+head,y+h-1,.5f+strength*.35f,color);
+            }
+        });
+    }
+    public static void orbit(UIElement element) {
+        element.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
+            float cx=x+w/2,cy=y+h/2,rx=Math.min(w*.34f,h*.68f),ry=h*.38f;
+            for(float scale:new float[]{1,.88f}) {
+                var points=new ArrayList<Vector2f>();
+                for(int i=0;i<=96;i++) {double a=i*Math.PI/48;points.add(new Vector2f(cx+(float)Math.cos(a)*rx*scale,cy+(float)Math.sin(a)*ry*scale));}
+                DrawerHelper.drawLines(g,points,0xFF2F3B47,0xFF2F3B47,.4f);
+            }
+        });
+    }
+    public static void node(UIElement element, IntSupplier level, int required, boolean major, java.util.function.BooleanSupplier selected) {
+        element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
+            float r=major?9:3.5f,cx=x+w/2,cy=y+h/2;
+            int color=level.getAsInt()>=required?0xFFF3F5F7:0xFF687582;
+            arc(g,cx,cy,r,0,360,major?1:.65f,color);
+            if(major) arc(g,cx,cy,r+3,30,280,.45f,color);
+            if(level.getAsInt()>=required) rect(g,cx-1.3f,cy-1.3f,2.6f,2.6f,color);
+            if(selected.getAsBoolean() || element.isSelfOrChildHover()) arc(g,cx,cy,r+5,(float)(time()*30),280,1,0xFFFFFFFF);
+        });
+    }
+    public static void branch(UIElement element,java.util.function.BooleanSupplier available,java.util.function.BooleanSupplier owned) {
+        branch(element,available,owned,() -> false);
+    }
+    public static void branch(UIElement element,java.util.function.BooleanSupplier available,java.util.function.BooleanSupplier owned,java.util.function.BooleanSupplier selected) {
+        element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
+            float cx=x+w/2,cy=y+h/2;
+            int color=owned.getAsBoolean()?0xFFE9F5FB:available.getAsBoolean()?0xFF9BBBCB:0xFF566470;
+            boolean highlight=element.isSelfOrChildHover() || selected.getAsBoolean();
+            float phase=highlight && !Boolean.getBoolean("srps.ui.reducedMotion")?(float)(time()*22%360):0;
+            if(element.hasClass("branch-library-node")) {
+                arc(g,cx,cy,5.7f,0,360,.8f,color);
+                arc(g,cx,cy,8,0,360,.45f,color);
+                for(int quadrant=0;quadrant<4;quadrant++) {
+                    arc(g,cx,cy,10,phase+quadrant*90+12,58,highlight?1.1f:.85f,color);
+                    radial(g,cx,cy,3,4.2f,quadrant*90,.8f,color);
+                }
+                return;
+            }
+            if(element.hasClass("branch-affix-node")) {
+                arc(g,cx,cy,4,0,360,.7f,color);
+                arc(g,cx,cy,6,phase+25,100,.65f,color);
+                arc(g,cx,cy,6,phase+205,100,.65f,color);
+                if(owned.getAsBoolean())rect(g,cx-1.2f,cy-1.2f,2.4f,2.4f,color);
+                return;
+            }
+            if(element.hasClass("branch-rank-node")) {
+                float r=4;
+                line(g,cx,cy-r,cx+r,cy,.8f,color);line(g,cx+r,cy,cx,cy+r,.8f,color);
+                line(g,cx,cy+r,cx-r,cy,.8f,color);line(g,cx-r,cy,cx,cy-r,.8f,color);
+                if(owned.getAsBoolean())rect(g,cx-1,cy-1,2,2,color);
+                if(highlight)arc(g,cx,cy,6,(float)(time()*22),100,.7f,color);
+                return;
+            }
+            arc(g,cx,cy,4.7f,0,360,.65f,color);
+            for(int quadrant=0;quadrant<4;quadrant++)arc(g,cx,cy,7,phase+quadrant*90+8,64,highlight?1:.7f,color);
+            arc(g,cx,cy,9,phase+22,58,.4f,highlight?0xFFDAEDF7:0xFF425766);
+            arc(g,cx,cy,9,phase+202,58,.4f,highlight?0xFFDAEDF7:0xFF425766);
+            if(owned.getAsBoolean())rect(g,cx-1.5f,cy-1.5f,3,3,color);
+        });
+    }
+    public static void branchElbow(GuiGraphics g,float x1,float y1,float x2,float y2,float progress,int color) {
+        float vertical=Math.abs(y2-y1),horizontal=Math.abs(x2-x1),distance=(vertical+horizontal)*progress;
+        if(vertical>0)line(g,x1,y1,x1,y1+Math.signum(y2-y1)*Math.min(vertical,distance),.65f,color);
+        if(distance>vertical && horizontal>0)line(g,x1,y2,x1+Math.signum(x2-x1)*Math.min(horizontal,distance-vertical),y2,.65f,color);
+    }
+    public static void arc(GuiGraphics g,float x,float y,float r,float start,float sweep,float width,int color) {
+        var points=new ArrayList<Vector2f>();
+        int segments=Math.max(2,(int)(Math.abs(sweep)*r/100));
+        for(int i=0;i<=segments;i++) { double a=Math.toRadians(start+sweep*i/segments); points.add(new Vector2f(x+(float)Math.cos(a)*r,y+(float)Math.sin(a)*r)); }
+        DrawerHelper.drawLines(g,points,color,color,width);
+    }
+    public static void radial(GuiGraphics g,float x,float y,float inner,float outer,float angle,float width,int color) {
+        double a=Math.toRadians(angle);float dx=(float)Math.cos(a),dy=(float)Math.sin(a);
+        line(g,x+dx*inner,y+dy*inner,x+dx*outer,y+dy*outer,width,color);
+    }
+    public static void line(GuiGraphics g,float x,float y,float ex,float ey,float width,int color) {
+        DrawerHelper.drawLines(g,List.of(new Vector2f(x,y),new Vector2f(ex,ey)),color,color,width);
+    }
+    public static void rect(GuiGraphics g,float x,float y,float w,float h,int color) { DrawerHelper.drawSolidRect(g,x,y,w,h,color); }
+    public static void curve(GuiGraphics g,float x1,float y1,float x2,float y2,int color) {
+        float bend=Math.max(45,Math.abs(x2-x1)*.45f),lastX=x1,lastY=y1;
+        for(int i=1;i<=28;i++) {
+            float t=i/28f,u=1-t;
+            float x=u*u*u*x1+3*u*u*t*(x1+bend)+3*u*t*t*(x2-bend)+t*t*t*x2;
+            float y=u*u*u*y1+3*u*u*t*y1+3*u*t*t*y2+t*t*t*y2;
+            line(g,lastX,lastY,x,y,1f,color);lastX=x;lastY=y;
+        }
+    }
+}

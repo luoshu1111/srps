@@ -1,0 +1,13 @@
+{
+  "item.srps.chaos_panacea": "Chaos Panacea",
+  "item.srps.star_rail_ticket": "Star Rail Ticket",
+  "entity.srps.yzc": "Propagation Bug",
+  "key.srps.paths": "Open Paths",
+  "key.categories.srps": "SRPS",
+  "effect.srps.weathering_curse": "Weathering Curse",
+  "effect.srps.preservation_will": "Preservation Will",
+  "attribute.srps.path_attack": "Path Attack",
+  "attribute.srps.path_defense": "Path Defense",
+  "attribute.srps.imaginary_energy_recovery": "Imaginary Energy Recovery",
+  "srps.paths": "Paths"
+}

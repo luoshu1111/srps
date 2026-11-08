@@ -1,0 +1,31 @@
+package net.luoshu.srps.neoforge.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.luoshu.srps.neoforge.SrpsNeoForge;
+import net.luoshu.srps.neoforge.client.bug.YzcRenderer;
+import net.luoshu.srps.neoforge.initial.SrpsEntities;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.*;
+import org.lwjgl.glfw.GLFW;
+
+// 注册客户端命途界面快捷键、虫子渲染和虚数能HUD。
+@EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+public final class PathClient {
+    public static final KeyMapping OPEN = new KeyMapping("key.srps.paths", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.srps");
+    private PathClient() {}
+    @SubscribeEvent
+    public static void keys(RegisterKeyMappingsEvent event) { event.register(OPEN); }
+    @SubscribeEvent
+    public static void renderers(EntityRenderersEvent.RegisterRenderers event) { event.registerEntityRenderer(SrpsEntities.YZC.get(), YzcRenderer::new); }
+    @SubscribeEvent
+    public static void hud(RegisterGuiLayersEvent event) {
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath("srps", "hunt_markers"),
+            net.luoshu.srps.neoforge.client.hud.HuntMarkerHud::render);
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath("srps", "imaginary_energy"),
+            net.luoshu.srps.neoforge.client.hud.ImaginaryEnergyHud::render);
+    }
+}
