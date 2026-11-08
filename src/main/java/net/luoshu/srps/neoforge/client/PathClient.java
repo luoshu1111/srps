@@ -23,8 +23,8 @@ public final class PathClient {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) { event.registerEntityRenderer(SrpsEntities.YZC.get(), YzcRenderer::new); }
     @SubscribeEvent
     public static void hud(RegisterGuiLayersEvent event) {
-        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath("srps", "hunt_markers"),
-            net.luoshu.srps.neoforge.client.hud.HuntMarkerHud::render);
+        // event.registerAboveAll(ResourceLocation.fromNamespaceAndPath("srps", "hunt_markers"),
+        //     net.luoshu.srps.neoforge.client.hud.HuntMarkerHud::render);
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath("srps", "imaginary_energy"),
             net.luoshu.srps.neoforge.client.hud.ImaginaryEnergyHud::render);
     }

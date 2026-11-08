@@ -21,13 +21,15 @@ public final class PathSkillTreeMenu {
     private PathSkillTreeMenu() {}
     private static ResourceLocation id(PathType path) { return ResourceLocation.fromNamespaceAndPath("srps", "skill_tree_" + path.getSerializedName()); }
     public static void register() {
-        for (var path : PathType.values()) PlayerUIMenuType.register(id(path), player -> uiPlayer -> create(uiPlayer, path));
+        for (var path : PathType.ENABLED) PlayerUIMenuType.register(id(path), player -> uiPlayer -> create(uiPlayer, path));
     }
     public static void open(ServerPlayer player, PathType path) {
+        path.requireEnabled();
         if (!PathData.get(player).selection().unlocked().contains(path)) throw new IllegalArgumentException("此命途尚未开启，无法打开技能树");
         PlayerUIMenuType.openUI(player, id(path));
     }
     public static ModularUI create(Player player, PathType path) {
+        path.requireEnabled();
         var root = new UIElement().setId("skill-tree-shell");
         var message = new String[] {"点击上方分支解锁词条与持续时间；安装连线请进入命途能力编辑"};
         var title = new Label().setText(path.displayName() + " · 升级和技能树解锁");

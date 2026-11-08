@@ -39,6 +39,6 @@ public record PathSelection(Set<PathType> unlocked, Optional<PathType> primary) 
     }
 
     public double multiplier(PathType path) {
-        return primary.map(value -> value == path ? 1.5 : 0.5).orElse(1.0);
+        return primary.filter(PathType::enabled).map(value -> value == path ? 1.5 : 0.5).orElse(1.0);
     }
 }

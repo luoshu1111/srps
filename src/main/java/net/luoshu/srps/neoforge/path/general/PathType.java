@@ -15,6 +15,16 @@ public enum PathType implements StringRepresentable {
     PROPAGATION("propagation", "繁育"),
     TRAILBLAZE("trailblaze", "开拓");
 
+    public static final java.util.List<PathType> ENABLED = java.util.List.of(
+        // DESTRUCTION, HUNT, ABUNDANCE, NIHILITY, PRESERVATION, ELATION, VORACITY, PROPAGATION,
+        TRAILBLAZE);
+
+    public boolean enabled() { return ENABLED.contains(this); }
+
+    public void requireEnabled() {
+        if (!enabled()) throw new IllegalArgumentException("此命途暂时停用，正在重构");
+    }
+
     public static final Codec<PathType> CODEC = StringRepresentable.fromEnum(PathType::values);
 
     private final String id;

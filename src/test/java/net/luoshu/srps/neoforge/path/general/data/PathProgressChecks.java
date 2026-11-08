@@ -32,6 +32,12 @@ public final class PathProgressChecks {
             var below=PathState.EMPTY.withProgress(path,new PathProgress(threshold-0.01,0));
             check(!PathUnlocks.apply(below).selection().unlocked().contains(path), "below fallback threshold");
             var reached=PathUnlocks.apply(below.withProgress(path,new PathProgress(threshold,0)));
+            if (!path.enabled()) {
+                check(!reached.selection().unlocked().contains(path), "disabled path cannot unlock from points");
+                check(!PathTalentRules.supported(path), "disabled path has no usable talents");
+                rejects(path::requireEnabled);
+                continue;
+            }
             if(path==PathType.NIHILITY) {
                 check(!reached.selection().unlocked().contains(path),"nihility has no point fallback");
                 check(!PathUnlocks.apply(below.withProgress(path,new PathProgress(10000,100))).selection().unlocked().contains(path),"nihility high points and level cannot unlock");
@@ -124,7 +130,7 @@ public final class PathProgressChecks {
         rejects(() -> selection.abandon(PathType.DESTRUCTION));
         rejects(() -> selection.select(PathType.NIHILITY));
         check(PathRewards.amount(selection, PathType.HUNT, 100, 100) == 100, "boss cap after multiplier");
-        check(PathRewards.amount(selection, PathType.DESTRUCTION, 0.05, 100) == 0.025, "other path multiplier");
+        check(PathRewards.amount(selection, PathType.DESTRUCTION, 0.05, 100) == 0.05, "disabled primary does not reduce rewards");
         check(NihilityConversion.output(100) == 50 && NihilityConversion.healthCost(50) == 10, "conversion 100 unit");
         rejects(() -> NihilityConversion.output(20));
         rejects(() -> NihilityConversion.output(100.5));
@@ -166,20 +172,20 @@ public final class PathProgressChecks {
         var reserve = PathState.EMPTY.withMaxImaginaryEnergy(750).withProgress(PathType.NIHILITY,new PathProgress(123,100));
         check(reserve.maxImaginaryEnergy()==750, "inactive path must not grant capacity");
         var active = reserve.withSelection(PathSelection.EMPTY.unlock(PathType.NIHILITY).select(PathType.NIHILITY))
-            .withImaginaryEnergy(2800);
-        check(active.maxImaginaryEnergy()==3000 && active.baseMaxImaginaryEnergy()==750, "capacity keeps independent baseline");
+            .withImaginaryEnergy(700);
+        check(active.maxImaginaryEnergy()==750 && active.baseMaxImaginaryEnergy()==750, "disabled path grants no capacity despite saved primary");
         var encoded = PathState.CODEC.encodeStart(NbtOps.INSTANCE,active).getOrThrow();
         var restored = PathState.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow();
-        check(restored.equals(active) && restored.maxImaginaryEnergy()==3000, "save reload does not duplicate capacity");
+        check(restored.equals(active) && restored.maxImaginaryEnergy()==750, "save reload does not duplicate capacity");
         var buffer=Unpooled.buffer();
         try {
             PathState.STREAM_CODEC.encode(buffer,active);
             check(PathState.STREAM_CODEC.decode(buffer).equals(active) && !buffer.isReadable(), "active capacity network round trip");
         } finally { buffer.release(); }
         var abandoned=active.withSelection(active.selection().abandon(PathType.NIHILITY));
-        check(abandoned.maxImaginaryEnergy()==750 && abandoned.imaginaryEnergy()==750, "abandon clamps energy and keeps baseline");
+        check(abandoned.maxImaginaryEnergy()==750 && abandoned.imaginaryEnergy()==700, "abandoning disabled path keeps energy and baseline");
         check(active.withProgress(PathType.NIHILITY,new PathProgress(123,0)).maxImaginaryEnergy()==750, "admin downgrade removes capacity");
-        check(active.withMaxImaginaryEnergy(900).maxImaginaryEnergy()==3150, "baseline changes preserve growth");
+        check(active.withMaxImaginaryEnergy(900).maxImaginaryEnergy()==900, "baseline changes preserve growth");
         var legacy=(CompoundTag)PathState.CODEC.encodeStart(NbtOps.INSTANCE,reserve).getOrThrow();
         legacy.getCompound("paths").getCompound("nihility").putLong("level",46340);
         var legacyState=PathState.CODEC.parse(NbtOps.INSTANCE,legacy).getOrThrow();

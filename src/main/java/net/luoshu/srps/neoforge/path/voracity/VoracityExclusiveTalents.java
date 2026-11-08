@@ -32,7 +32,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 空主手持续右键吞食实体、方块或副手物品，服务端独立验证全过程。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public final class VoracityExclusiveTalents {
     private static final Map<ServerPlayer,Long> HELD=new WeakHashMap<>(),LAST_PACKET=new WeakHashMap<>();
     private static final Set<ServerPlayer> INTERRUPTED=Collections.newSetFromMap(new WeakHashMap<>());

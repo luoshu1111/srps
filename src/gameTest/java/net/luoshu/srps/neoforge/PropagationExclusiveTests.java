@@ -20,7 +20,7 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.*;
 
 // 验证遗传池、亲代合并、永久被动及卵存档孵化。
-@GameTestHolder(SrpsNeoForge.MOD_ID)
+// @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class PropagationExclusiveTests {
     private static ServerPlayer player(GameTestHelper h) {

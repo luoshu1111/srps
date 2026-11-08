@@ -20,7 +20,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 巡猎按目标分别累计攻防命中，并保留一分钟的多目标追猎标记。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public final class HuntTalents {
     public static final int HIT_WINDOW_TICKS=200;
     public static final int MARK_DURATION_TICKS=1200;

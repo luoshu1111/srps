@@ -12,11 +12,12 @@ public final class PathUnlocks {
     public static final double ELATION_EXP = 225;
     private PathUnlocks() {}
     public static PathState apply(PathState state) {
-        for (var path : PathType.values()) {
+        for (var path : PathType.ENABLED) {
             if (hasFallback(path) && state.progress(path).pathExp() >= FALLBACK_EXP && !state.selection().unlocked().contains(path))
                 state = state.withSelection(state.selection().unlock(path));
         }
-        return net.luoshu.srps.neoforge.path.elation.ElationRewards.checkPoints(state);
+        // return net.luoshu.srps.neoforge.path.elation.ElationRewards.checkPoints(state);
+        return state;
     }
     @net.neoforged.bus.api.SubscribeEvent
     public static void login(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {

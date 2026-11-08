@@ -76,7 +76,7 @@ public final class WorldExclusiveTalentTests {
         MainPathManager.abandon(p,PathType.TRAILBLAZE);
         h.assertTrue(!TrailblazeExclusiveTalents.canWalkOnWater(p),"Inactive path retained water collision");h.succeed();
     }
-    @GameTest(template="empty")
+    // @GameTest(template="empty")
     public static void spreadFiltersTeamsPetsDistanceAndNeverRecurses(GameTestHelper h) {
         var p=player(h,PathType.ABUNDANCE);var ally=player(h,PathType.ABUNDANCE);var enemy=player(h,PathType.ABUNDANCE);
         install(p,AffixType.HEAL_SPREAD,5,0);install(ally,AffixType.HEAL_SPREAD,5,0);
@@ -113,7 +113,7 @@ public final class WorldExclusiveTalentTests {
         p.setSprinting(false);TrailblazeExclusiveTalents.refresh(p);
         h.assertTrue(Math.abs(swim.getValue()-1)<0.001,"Swimming multiplier survived stopped sprint");h.succeed();
     }
-    @GameTest(template="empty")
+    // @GameTest(template="empty")
     public static void cancelledAndSecondaryHealingCannotProcOrCharge(GameTestHelper h) {
         var p=player(h,PathType.ABUNDANCE);install(p,AffixType.ABUNDANCE_HEAL,3,0);p.setHealth(1);
         ExclusiveTalents.secondary(() -> p.heal(1));
@@ -130,7 +130,7 @@ public final class WorldExclusiveTalentTests {
         h.assertTrue(AbundanceExclusiveTalents.bonusHeal(p,3) && p.getHealth()==38 && PathData.getImaginaryEnergy(p)==97,"Bonus should restore thirty six health and cost three energy");
         p.setHealth(p.getMaxHealth());h.assertTrue(!AbundanceExclusiveTalents.bonusHeal(p,3) && PathData.getImaginaryEnergy(p)==97,"Full health charged energy");h.succeed();
     }
-    @GameTest(template="empty")
+    // @GameTest(template="empty")
     public static void catalystChargesOnlyActualChangesAndChecksEnergy(GameTestHelper h) {
         var p=player(h,PathType.ABUNDANCE);BlockPos crop=p.blockPosition();
         for(int x=(crop.getX()-32)>>4;x<=((crop.getX()+32)>>4);x++)

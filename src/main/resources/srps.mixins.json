@@ -6,17 +6,7 @@
   "mixins": [
     "PlayerSprintExhaustionMixin",
     "ServerPlayerSprintExhaustionMixin",
-    "PlayerEatingMixin",
-    "TurtleBreedingAccess",
-    "ProjectileWeaponShotMixin",
-    "TrailblazeWaterMixin",
-    "AbundanceActualHealMixin",
-    "FrogInheritanceMixin",
-    "TurtleInheritanceMixin",
-    "EggPlacementMixin",
-    "FrogspawnInheritanceMixin",
-    "TurtleEggInheritanceMixin",
-    "EggRemovalMixin"
+    "TrailblazeWaterMixin"
   ],
   "injectors": {
     "defaultRequire": 1

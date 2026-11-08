@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 丰饶以实际治疗触发额外恢复与队伍扩散，并在检测窗口内催化植物生长。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public final class AbundanceExclusiveTalents {
     private static final Map<ServerPlayer,Long> NEXT_GROWTH=new WeakHashMap<>();
     private AbundanceExclusiveTalents() {}

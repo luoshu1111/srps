@@ -22,7 +22,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.*;
 
 // 验证服务端吞食计时、中断、容器拒绝和护盾上限。
-@GameTestHolder(SrpsNeoForge.MOD_ID)
+// @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class VoracityExclusiveTests {
     private static ServerPlayer player(GameTestHelper h,AffixType a,int tier) {

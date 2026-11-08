@@ -76,7 +76,7 @@ public final class CommonTalentTests {
         PathData.setLevel(p,path,20);h.assertTrue(!PathDetectorTalents.hasInstalled(p,path),"Common affix remained usable below thirty");
         h.succeed();
     }
-    @GameTest(template="empty")
+    // @GameTest(template="empty")
     public static void specialtyCapsAndCommonSprintGate(GameTestHelper h) {
         h.assertTrue(PathTalentRules.maxTier(PathType.TRAILBLAZE,AffixType.SPEED)==8
             && PathTalentRules.maxTier(PathType.PRESERVATION,AffixType.SPEED)==2

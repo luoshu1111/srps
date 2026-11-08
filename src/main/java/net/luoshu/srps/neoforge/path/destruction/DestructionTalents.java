@@ -11,7 +11,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 毁灭随当前血量刷新短时抗性，不覆盖外部更强的抗性效果。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public final class DestructionTalents {
     private DestructionTalents() {}
     public static int resistanceAmplifier(float health,float maximum) {

@@ -11,7 +11,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 追猎目标坐标仅在当前会话同步，不写入存档或实体发光状态。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public record HuntMarkView(List<Mark> targets) {
     public record Mark(UUID id,double x,double y,double z,long expires) {}
     public static final HuntMarkView EMPTY=new HuntMarkView(List.of());

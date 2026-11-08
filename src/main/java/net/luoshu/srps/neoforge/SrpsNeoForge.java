@@ -18,11 +18,11 @@ public final class SrpsNeoForge {
 
     public SrpsNeoForge(IEventBus modBus) {
         SrpsInitial.register(modBus);
-        modBus.addListener(SrpsDevourNetwork::register);
+        // modBus.addListener(SrpsDevourNetwork::register);
         PathMenu.register();
         NeoForge.EVENT_BUS.addListener(PathCombat::attack);
         NeoForge.EVENT_BUS.addListener(PathCombat::defend);
-        NeoForge.EVENT_BUS.addListener(WeatheringCurseEffect::tick);
+        // NeoForge.EVENT_BUS.addListener(WeatheringCurseEffect::tick);
         PathGameplay.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(PathCommands::register);
         ImaginaryEnergyRecovery.register(NeoForge.EVENT_BUS);

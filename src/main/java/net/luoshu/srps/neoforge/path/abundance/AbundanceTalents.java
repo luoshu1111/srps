@@ -19,7 +19,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 丰饶在脱战后短时恢复，并在有效治疗发生后刷新检测窗口。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public final class AbundanceTalents {
     private static final Map<ServerPlayer,Long> LAST_HIT=new WeakHashMap<>();
     private AbundanceTalents() {}

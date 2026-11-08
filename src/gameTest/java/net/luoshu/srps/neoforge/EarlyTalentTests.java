@@ -39,7 +39,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 // 验证新命途前置天赋与繁殖饮食治疗检测的关键边界。
-@GameTestHolder(SrpsNeoForge.MOD_ID)
+// @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class EarlyTalentTests {
     private static final class StatPlayer extends FakePlayer {

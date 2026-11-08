@@ -28,15 +28,17 @@ public final class PathMenu {
     private PathMenu() {}
     public static void register() {
         PlayerUIMenuType.register(ID, player -> PathMenu::create);
-        for (var path : PathType.values()) PlayerUIMenuType.register(detailId(path), player -> uiPlayer -> create(uiPlayer, path));
+        for (var path : PathType.ENABLED) PlayerUIMenuType.register(detailId(path), player -> uiPlayer -> create(uiPlayer, path));
         PathSkillTreeMenu.register();
         PathAbilityMenu.register();
     }
     private static ResourceLocation detailId(PathType path) { return ResourceLocation.fromNamespaceAndPath("srps", "path_" + path.getSerializedName()); }
-    public static void open(ServerPlayer player, PathType path) { PlayerUIMenuType.openUI(player, detailId(path)); }
+    public static void open(ServerPlayer player, PathType path) {
+        path.requireEnabled(); PlayerUIMenuType.openUI(player, detailId(path)); }
     public static void open(ServerPlayer player) { PlayerUIMenuType.openUI(player, ID); }
     public static ModularUI create(Player player) { return create(player, null); }
     public static ModularUI create(Player player, PathType path) {
+        if (path != null) path.requireEnabled();
         var root = new UIElement().setId("paths-shell");
         String[] message = {path == null ? "" : "选择操作 · 升级消耗命途点数，保留已获等级"};
         root.addChild(path == null ? overview(player, message) : page(player, path, message));
@@ -50,10 +52,10 @@ public final class PathMenu {
         var selection = PathData.get(player).selection();
         var unlocked = new java.util.ArrayList<String>();
         var locked = new java.util.ArrayList<String>();
-        for (var path : PathType.values()) {
+        for (var path : PathType.ENABLED) {
             (selection.unlocked().contains(path) ? unlocked : locked).add(path.displayName());
         }
-        return "已选主命途：" + selection.primary().map(PathType::displayName).orElse("无")
+        return "已选主命途：" + selection.primary().filter(PathType::enabled).map(PathType::displayName).orElse("无")
             + "\n已解锁命途：" + (unlocked.isEmpty() ? "无" : String.join(",", unlocked))
             + "\n未解锁命途：" + (locked.isEmpty() ? "无" : String.join(",", locked));
     }
@@ -80,12 +82,12 @@ public final class PathMenu {
         var center = new UIElement().addClass("constellation-center");
         center.addChild(new Label().setText("命途交汇").addClass("center-heading"));
         var primary=new Label(); primary.addClass("muted");
-        primary.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathData.get(player).selection().primary().map(p -> "主命途 · "+p.displayName()).orElse("尚未选择主命途"))).build());
+        primary.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathData.get(player).selection().primary().filter(PathType::enabled).map(p -> "主命途 · "+p.displayName()).orElse("尚未选择主命途"))).build());
         center.addChild(primary);
         var energy = new Label().setText("选择图标查看档案").addClass("micro");
         center.addChild(energy);
         orbit.addChild(center);
-        for (var path : PathType.values()) {
+        for (var path : PathType.ENABLED) {
             var card = action(player, "", target -> open(target, path), message);
             card.setId("path-card-"+path.getSerializedName()); card.addClass("path-card"); card.removeChild(card.text);
             var marker = new UIElement().addClass("path-marker");
@@ -153,14 +155,14 @@ public final class PathMenu {
         enabled(actions,skills,() -> PathData.get(player).selection().unlocked().contains(path));
         enabled(actions,upgrade,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)<100);
         enabled(actions,abilities,() -> PathData.get(player).selection().unlocked().contains(path));
-        String[] input={"100"};
-        var conversion=new UIElement().addClass("conversion-row");
-        var amount=new TextField().setText("100"); amount.addClass("conversion-input");
-        amount.bind(DataBindingBuilder.string(() -> input[0],value -> input[0]=value.length()<=16?value:"100").build());
-        var convert=action(player,"07   融入虚无",target -> NihilityConversion.convert(target,path,Double.parseDouble(input[0])),message);
-        convert.setId("path-convert-nihility");
-        conversion.addChildren(amount,convert,new Label().setText("100 的倍数").addClass("conversion-hint")); actions.addChild(conversion);
-        enabled(actions,convert,() -> path!=PathType.NIHILITY && PathData.get(player).selection().unlocked().contains(PathType.NIHILITY));
+        // String[] input={"100"};
+        // var conversion=new UIElement().addClass("conversion-row");
+        // var amount=new TextField().setText("100"); amount.addClass("conversion-input");
+        // amount.bind(DataBindingBuilder.string(() -> input[0],value -> input[0]=value.length()<=16?value:"100").build());
+        // var convert=action(player,"07   融入虚无",target -> NihilityConversion.convert(target,path,Double.parseDouble(input[0])),message);
+        // convert.setId("path-convert-nihility");
+        // conversion.addChildren(amount,convert,new Label().setText("100 的倍数").addClass("conversion-hint")); actions.addChild(conversion);
+        // enabled(actions,convert,() -> path!=PathType.NIHILITY && PathData.get(player).selection().unlocked().contains(PathType.NIHILITY));
         var information=new UIElement().addClass("path-information");
         var unlockScroll=informationScroller("unlock-scroll");
         unlockScroll.viewContainer.addChild(informationLine("满足任意一项即可开启", "path-info-note"));

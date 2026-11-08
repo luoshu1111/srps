@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 繁育以玩家生命换取非玩家子代，并识别玩家促成的普通繁殖。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public final class PropagationTalents {
     private static final Map<ServerPlayer,Integer> BRED_COUNTS=new WeakHashMap<>();
     private PropagationTalents() {}

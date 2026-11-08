@@ -17,17 +17,17 @@ public final class PathGameplay {
     public static void register(IEventBus bus) {
         bus.addListener(PathTasks::tick);
         bus.addListener(PathTasks::stopped);
-        bus.addListener(RaidVictoryTracking::observe);
-        bus.addListener(RaidVictoryTracking::tick);
-        bus.addListener(RaidVictoryTracking::stopped);
-        DestructionRewards.register(bus);
-        HuntRewards.register(bus);
-        PreservationRewards.register(bus);
-        AbundanceRewards.register(bus);
-        NihilityRewards.register(bus);
-        ElationRewards.register(bus);
-        VoracityRewards.register(bus);
+        // bus.addListener(RaidVictoryTracking::observe);
+        // bus.addListener(RaidVictoryTracking::tick);
+        // bus.addListener(RaidVictoryTracking::stopped);
+        // DestructionRewards.register(bus);
+        // HuntRewards.register(bus);
+        // PreservationRewards.register(bus);
+        // AbundanceRewards.register(bus);
+        // NihilityRewards.register(bus);
+        // ElationRewards.register(bus);
+        // VoracityRewards.register(bus);
         TrailblazeRewards.register(bus);
-        PropagationRewards.register(bus);
+        // PropagationRewards.register(bus);
     }
 }

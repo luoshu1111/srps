@@ -18,6 +18,7 @@ public final class NihilityConversion {
     }
     public static float healthCost(double output) { return (float) (output / 10.0 * 2); }
     public static void convert(ServerPlayer player, PathType source, double input) {
+        PathType.NIHILITY.requireEnabled();
         if (source == PathType.NIHILITY) throw new IllegalArgumentException("不能吞没虚无自身");
         PathState state = PathData.get(player);
         if (!state.selection().unlocked().contains(PathType.NIHILITY)) throw new IllegalArgumentException("虚无命途尚未开启");

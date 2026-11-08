@@ -34,7 +34,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 // 通过实际受伤和弓箭飞行验证专有修复、返还以及反伤边界。
-@GameTestHolder(SrpsNeoForge.MOD_ID)
+// @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class CombatExclusiveTalentTests {
     private static ServerPlayer player(GameTestHelper h,PathType path) {

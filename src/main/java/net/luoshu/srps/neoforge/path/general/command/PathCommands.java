@@ -49,14 +49,14 @@ public final class PathCommands {
             .then(Commands.literal("main").then(Commands.literal("select")
                 .then(Commands.argument("path", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                        Arrays.stream(PathType.values()).map(PathType::getSerializedName), builder))
+                        PathType.ENABLED.stream().map(PathType::getSerializedName), builder))
                     .executes(context -> perform(context, player -> {
                         MainPathManager.select(player, path(context));
                     })))))
             .then(Commands.literal("convert")
                 .then(Commands.argument("path", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                        Arrays.stream(PathType.values()).filter(value -> value != PathType.NIHILITY).map(PathType::getSerializedName), builder))
+                        PathType.ENABLED.stream().filter(value -> value != PathType.NIHILITY).map(PathType::getSerializedName), builder))
                     .then(Commands.argument("value", DoubleArgumentType.doubleArg(0.000001, PathProgress.MAX_PATH_EXP))
                         .executes(context -> perform(context, player ->
                             net.luoshu.srps.neoforge.path.nihility.NihilityConversion.convert(player, path(context),
@@ -87,7 +87,7 @@ public final class PathCommands {
             .then(Commands.argument("targets", EntityArgument.entities())
                 .then(Commands.argument("path", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                        Arrays.stream(PathType.values()).map(PathType::getSerializedName), builder))
+                        PathType.ENABLED.stream().map(PathType::getSerializedName), builder))
                     .then(Commands.argument("value", argument)
                         .executes(context -> update(context.getSource(), EntityArgument.getEntities(context, "targets"),
                             entity -> change.apply(context, PathData.get(entity)))))));
@@ -103,13 +103,15 @@ public final class PathCommands {
     }
 
     private static PathType path(CommandContext<CommandSourceStack> context) {
-        return PathType.byId(StringArgumentType.getString(context, "path"));
+        var path = PathType.byId(StringArgumentType.getString(context, "path"));
+        path.requireEnabled();
+        return path;
     }
 
     private static int show(CommandSourceStack source, Entity entity) {
         PathState state = PathData.get(entity);
         StringBuilder text = new StringBuilder(entity.getName().getString());
-        for (PathType path : PathType.values()) {
+        for (PathType path : PathType.ENABLED) {
             PathProgress progress = state.progress(path);
             text.append("\n").append(path.displayName()).append(" (").append(path.getSerializedName())
                 .append("): 命途点数=").append(progress.pathExp()).append(", level=").append(progress.level());

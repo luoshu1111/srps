@@ -20,6 +20,7 @@ public final class PathLeveling {
         return progress.add(-cost).withLevel(progress.level() + 1);
     }
     public static void upgrade(ServerPlayer player, PathType path) {
+        path.requireEnabled();
         PathData.set(player, PathData.get(player).withProgress(path, upgrade(PathData.get(player).progress(path))));
     }
 }

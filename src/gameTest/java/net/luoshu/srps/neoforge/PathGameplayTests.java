@@ -6,6 +6,7 @@ import net.luoshu.srps.neoforge.initial.SrpsPathData;
 
 import net.luoshu.srps.neoforge.path.general.progression.MainPathManager;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
+import net.luoshu.srps.neoforge.path.general.data.PathProgress;
 import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;
 import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
 import net.luoshu.srps.neoforge.path.general.progression.PathLeveling;
@@ -118,7 +119,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template="empty")
+    // @GameTest(template="empty")
     public static void defenseDetectorUsesIndependentReductionAndCaps(GameTestHelper helper) {
         var p=player(helper);var path=PathType.PRESERVATION;activate(p,path);PathData.setLevel(p,path,100);PathData.setPathExp(p,path,100);
         for(int i=1;i<=4;i++)PathDetectorTalents.purchase(p,path,i);
@@ -147,7 +148,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template="empty")
+    // @GameTest(template="empty")
     public static void defenseDetectorDoesNotTreatAbsorptionAsDefense(GameTestHelper helper) {
         var p=player(helper);var path=PathType.PRESERVATION;activate(p,path);PathData.setLevel(p,path,20);
         PathDetectorTalents.install(p,path,0,0);
@@ -187,7 +188,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void preservationWillRefillsWithoutStacking(GameTestHelper helper) {
         var player=player(helper);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -224,7 +225,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void retiredAbilityInputsDoNothing(GameTestHelper helper) {
         var player=player(helper);
         PathData.setLevel(player,PathType.VORACITY,100);activate(player,PathType.VORACITY);
@@ -240,7 +241,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void normalBreedingStillRewardsFivePoints(GameTestHelper helper) {
         var player=player(helper);var first=cow(helper);var second=cow(helper);
         first.setInLove(player);second.setInLove(player);
@@ -262,7 +263,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void pointBasedUnlocks(GameTestHelper helper) {
         var destruction=player(helper);
         PathData.setLevel(destruction,PathType.DESTRUCTION,100);
@@ -307,7 +308,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void growthRefreshAndOtherSources(GameTestHelper helper) {
         var player=player(helper);
         var health=player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
@@ -351,7 +352,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void milestonesDoNotGrantOldBonuses(GameTestHelper helper) {
         var player=player(helper);
         activate(player,PathType.HUNT);
@@ -377,7 +378,7 @@ public final class PathGameplayTests {
 
 
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void growthRecoveryAndRespawn(GameTestHelper helper) {
         var player=player(helper);
         PathData.setLevel(player,PathType.ELATION,100);
@@ -415,7 +416,7 @@ public final class PathGameplayTests {
 
 
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void actualKillRewards(GameTestHelper helper) {
         var player = player(helper);
         var cow = cow(helper);
@@ -427,7 +428,7 @@ public final class PathGameplayTests {
         });
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void canceledDeathRewards(GameTestHelper helper) {
         var player = player(helper);
         var cow = cow(helper);
@@ -447,7 +448,7 @@ public final class PathGameplayTests {
         });
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void effectiveHealing(GameTestHelper helper) {
         var player = player(helper);
         player.setHealth(18);
@@ -460,7 +461,7 @@ public final class PathGameplayTests {
         });
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void canceledHealing(GameTestHelper helper) {
         var player = player(helper);
         player.setHealth(10);
@@ -480,7 +481,7 @@ public final class PathGameplayTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    // @GameTest(template = "empty", timeoutTicks = 200)
     public static void deathClonePreservesProgress(GameTestHelper helper) {
         var player = player(helper);
         var talents=PathTalentLoadout.EMPTY.with(PathType.TRAILBLAZE,new PathTalentLoadout.Entry(2,java.util.List.of(1,-1,-1,-1,-1)));
@@ -506,7 +507,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void conversionAndRejectedConversion(GameTestHelper helper) {
         var player = player(helper);
         PathData.setLevel(player, PathType.HUNT, 10);
@@ -529,7 +530,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void manualLeveling(GameTestHelper helper) {
         var player = player(helper);
         PathData.setPathExp(player, PathType.HUNT, 100);
@@ -545,7 +546,7 @@ public final class PathGameplayTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    // @GameTest(template = "empty")
     public static void primaryPathCurse(GameTestHelper helper) {
         var player = player(helper);
         PathRewards.unlock(player, PathType.HUNT);
@@ -579,14 +580,40 @@ public final class PathGameplayTests {
     }
 
     @GameTest(template = "empty")
+    public static void disabledPathsCannotRewardSelectOrApplyGrowth(GameTestHelper helper) {
+        var p = player(helper);
+        for (var path : PathType.values()) {
+            if (path.enabled()) continue;
+            var saved = PathData.get(p).withProgress(path, new PathProgress(1000, 100))
+                .withSelection(net.luoshu.srps.neoforge.path.general.data.PathSelection.EMPTY.unlock(path).select(path));
+            PathData.set(p, saved);
+            helper.assertTrue(PathGrowth.activePaths(PathData.get(p).selection()).isEmpty(), "Disabled saved primary still active");
+            helper.assertTrue(!PathDetectorTalents.eligible(p, path), "Disabled detector eligible");
+            helper.assertTrue(p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getValue() == 20,
+                "Disabled saved primary grants health");
+            PathRewards.grant(p, path, 100);
+            helper.assertTrue(PathData.getPathExp(p, path) == 1000, "Disabled path received points");
+            rejectsTalent(helper, () -> MainPathManager.select(p, path));
+            rejectsTalent(helper, () -> PathLeveling.upgrade(p, path));
+            rejectsTalent(helper, () -> net.luoshu.srps.neoforge.ui.PathMenu.open(p, path));
+            rejectsTalent(helper, () -> NihilityConversion.convert(p, PathType.TRAILBLAZE, 100));
+        }
+        PathRewards.unlock(p, PathType.TRAILBLAZE);
+        MainPathManager.select(p, PathType.TRAILBLAZE);
+        MainPathManager.abandon(p, PathType.TRAILBLAZE);
+        helper.assertTrue(!p.hasEffect(net.luoshu.srps.neoforge.initial.SrpsEffects.WEATHERING_CURSE), "Disabled curse applied");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void playerMenuConstructsOnServer(GameTestHelper helper) {
         var player = player(helper);
         var menu = net.luoshu.srps.neoforge.ui.PathMenu.create(player);
         helper.assertTrue(menu.ui.rootElement.select(".skill-tree").findAny().isEmpty(), "Skill tree is still embedded in path management");
-        var tree = net.luoshu.srps.neoforge.ui.PathSkillTreeMenu.create(player, PathType.HUNT);
+        var tree = net.luoshu.srps.neoforge.ui.PathSkillTreeMenu.create(player, PathType.TRAILBLAZE);
         helper.assertTrue(tree.ui.rootElement.select(".skill-tree").count() == 1, "Standalone skill tree missing");
-        helper.assertTrue(net.luoshu.srps.neoforge.ui.PathMenu.create(player, PathType.HUNT).ui.rootElement.select("#open-skill-tree-hunt").count() == 1, "Skill tree button missing");
-        for(var path : PathType.values()) {
+        helper.assertTrue(net.luoshu.srps.neoforge.ui.PathMenu.create(player, PathType.TRAILBLAZE).ui.rootElement.select("#open-skill-tree-trailblaze").count() == 1, "Skill tree button missing");
+        for(var path : PathType.ENABLED) {
             var dossier=net.luoshu.srps.neoforge.ui.PathMenu.create(player,path).ui.rootElement;
             var ability=net.luoshu.srps.neoforge.ui.PathAbilityMenu.create(player,path).ui.rootElement;
             helper.assertTrue(ability.select("#ability-back").count()==1,"Ability menu cannot construct on server for "+path);

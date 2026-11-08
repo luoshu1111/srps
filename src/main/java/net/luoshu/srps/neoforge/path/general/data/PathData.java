@@ -24,14 +24,17 @@ public final class PathData {
     }
 
     public static void setPathExp(Entity entity, PathType path, double points) {
+        path.requireEnabled();
         set(entity, get(entity).withProgress(path, new PathProgress(points, getLevel(entity, path))));
     }
 
     public static void addPathExp(Entity entity, PathType path, double amount) {
+        path.requireEnabled();
         set(entity, get(entity).withProgress(path, get(entity).progress(path).add(amount)));
     }
 
     public static void setLevel(Entity entity, PathType path, long level) {
+        path.requireEnabled();
         set(entity, get(entity).withProgress(path, get(entity).progress(path).withLevel(level)));
     }
 

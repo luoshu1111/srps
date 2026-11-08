@@ -17,7 +17,7 @@ import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 // 持续发送吞食按键心跳，按服务端进度显示空手进食动作。
-@EventBusSubscriber(modid="srps",value=Dist.CLIENT)
+// @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class DevourClient {
     private static boolean sent;
     private static int heartbeat;

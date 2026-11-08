@@ -16,7 +16,7 @@ import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 贪饕允许满饱食度进食，并将完成的饮食与蛋糕食用计入检测。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public final class VoracityTalents {
     private static final Map<ServerPlayer,Integer> CAKE_COUNT=new WeakHashMap<>();
     private VoracityTalents() {}

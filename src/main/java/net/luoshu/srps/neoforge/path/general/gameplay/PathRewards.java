@@ -31,7 +31,7 @@ public final class PathRewards {
     }
 
     public static void grant(ServerPlayer player, PathType path, double base, double cap) {
-        if (player.isRemoved() || base <= 0) return;
+        if (!path.enabled() || player.isRemoved() || base <= 0) return;
         PathState state = PathData.get(player);
         double amount = amount(state.selection(), path, base, cap);
         double next = BigDecimal.valueOf(state.progress(path).pathExp()).add(BigDecimal.valueOf(amount))
@@ -40,6 +40,7 @@ public final class PathRewards {
     }
 
     public static void unlock(ServerPlayer player, PathType path) {
+        if (!path.enabled()) return;
         PathState state = PathData.get(player);
         if (!state.selection().unlocked().contains(path)) PathData.set(player, state.withSelection(state.selection().unlock(path)));
     }

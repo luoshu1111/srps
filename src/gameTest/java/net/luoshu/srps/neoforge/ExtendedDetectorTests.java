@@ -18,7 +18,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.*;
 
 // 验证新增命途的双专长、独立触发窗口和配置持久化。
-@GameTestHolder(SrpsNeoForge.MOD_ID)
+// @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class ExtendedDetectorTests {
     private static ServerPlayer player(GameTestHelper h,PathType path,int level) {

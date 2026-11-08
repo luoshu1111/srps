@@ -18,13 +18,15 @@ public final class PathAbilityMenu {
     private PathAbilityMenu() {}
     private static ResourceLocation id(PathType path) {return ResourceLocation.fromNamespaceAndPath("srps","ability_"+path.getSerializedName());}
     public static void register() {
-        for(var path:PathType.values())PlayerUIMenuType.register(id(path),holder -> player -> create(player,path));
+        for(var path:PathType.ENABLED)PlayerUIMenuType.register(id(path),holder -> player -> create(player,path));
     }
     public static void open(ServerPlayer player,PathType path) {
+        path.requireEnabled();
         if(!PathData.get(player).selection().unlocked().contains(path))throw new IllegalArgumentException("请先开启此命途");
         PlayerUIMenuType.openUI(player,id(path));
     }
     public static ModularUI create(Player player,PathType path) {
+        path.requireEnabled();
         var root=new UIElement().setId("ability-shell");
         String[] message={"选择已解锁档位，再从检测接口拖线到词条；也可依次点击接口和词条左侧端口。"};
         var header=new UIElement().addClass("tree-header");

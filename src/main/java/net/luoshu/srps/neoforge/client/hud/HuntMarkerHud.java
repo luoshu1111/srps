@@ -19,7 +19,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
 // 参考圆环09的十字双环，将追猎目标投影到HUD并保留隔墙可见性。
-@EventBusSubscriber(modid="srps",value=Dist.CLIENT)
+// @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class HuntMarkerHud {
     private static final Matrix4f projection=new Matrix4f();
     private static final Map<UUID,Double> arrivals=new HashMap<>();

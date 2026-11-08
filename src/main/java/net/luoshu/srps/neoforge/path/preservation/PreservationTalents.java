@@ -15,7 +15,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 存护主命途十级每十秒补充一次不叠加的伤害吸收护盾。
-@EventBusSubscriber(modid = "srps")
+// @EventBusSubscriber(modid = "srps")
 public final class PreservationTalents {
     public static final String READY_COUNTER = "preservation/will_ready";
     public static final int INTERVAL_TICKS = 200;

@@ -99,7 +99,7 @@ public final class PathGrowth {
     }
 
     public static Set<PathType> activePaths(PathSelection selection) {
-        return selection.primary().map(Set::of).orElseGet(Set::of);
+        return selection.primary().filter(PathType::enabled).map(Set::of).orElseGet(Set::of);
     }
 
     public static boolean isActive(PathState state, PathType path) {

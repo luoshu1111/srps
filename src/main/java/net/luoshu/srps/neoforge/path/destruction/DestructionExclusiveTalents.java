@@ -12,7 +12,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 
 // 毁灭根据实际掉血反击，并以共享保护阻断反伤和治疗的递归。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public final class DestructionExclusiveTalents {
     private DestructionExclusiveTalents() {}
     @SubscribeEvent public static void damaged(LivingDamageEvent.Post event) {

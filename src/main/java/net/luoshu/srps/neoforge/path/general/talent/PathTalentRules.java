@@ -7,10 +7,11 @@ import net.luoshu.srps.neoforge.path.general.PathType;
 
 // 定义命途词条范围、专长、档位、价格与接口规则。
 public final class PathTalentRules {
-    public static final List<PathType> SUPPORTED_PATHS=List.of(PathType.TRAILBLAZE,PathType.PRESERVATION,PathType.HUNT,
-        PathType.ABUNDANCE,PathType.DESTRUCTION,PathType.PROPAGATION,PathType.VORACITY);
+    public static final List<PathType> SUPPORTED_PATHS=List.of(PathType.TRAILBLAZE
+        // , PathType.PRESERVATION, PathType.HUNT, PathType.ABUNDANCE, PathType.DESTRUCTION, PathType.PROPAGATION, PathType.VORACITY
+    );
     private PathTalentRules() {}
-    public static boolean supported(PathType path) {return SUPPORTED_PATHS.contains(path);}
+    public static boolean supported(PathType path) {return path.enabled() && SUPPORTED_PATHS.contains(path);}
     public static List<AffixType> specialtyAffixes(PathType path) {
         return switch(path) {
             case TRAILBLAZE -> List.of(AffixType.SPEED);

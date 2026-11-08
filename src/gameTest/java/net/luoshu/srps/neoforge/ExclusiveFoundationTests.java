@@ -27,7 +27,7 @@ public final class ExclusiveFoundationTests {
     private static void reject(Runnable action) {
         try {action.run();throw new AssertionError("Invalid exclusive operation accepted");}catch(IllegalArgumentException expected) {}
     }
-    @GameTest(template="empty")
+    // @GameTest(template="empty")
     public static void exclusivePermissionsPricesAndSharedSlots(GameTestHelper h) {
         var path=PathType.TRAILBLAZE;var p=player(h,path,39);
         reject(() -> PathDetectorTalents.purchase(p,path,AffixType.PHASE_STEP,0));
@@ -55,7 +55,7 @@ public final class ExclusiveFoundationTests {
             && PathTalentRules.price(PathType.PRESERVATION,AffixType.ARMOR_BURST,9)==55,"Exclusive price schedule changed");
         h.succeed();
     }
-    @GameTest(template="empty")
+    // @GameTest(template="empty")
     public static void energySpendingAndSecondaryGuardStaySeparate(GameTestHelper h) {
         var path=PathType.HUNT;var p=player(h,path,40);double points=PathData.getPathExp(p,path);
         PathData.setMaxImaginaryEnergy(p,100);PathData.setImaginaryEnergy(p,5);

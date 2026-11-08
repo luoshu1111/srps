@@ -11,16 +11,18 @@ import net.minecraft.world.effect.MobEffectInstance;
 public final class MainPathManager {
     private MainPathManager() {}
     public static void select(ServerPlayer player, PathType path) {
+        path.requireEnabled();
         var state = PathData.get(player);
         var selection = state.selection().select(path);
         boolean leaving = state.selection().primary().isPresent() && state.selection().primary().get() != path;
         PathData.set(player, state.withSelection(selection));
-        if (leaving) curse(player);
+        // if (leaving) curse(player);
     }
     public static void abandon(ServerPlayer player, PathType path) {
+        path.requireEnabled();
         var state = PathData.get(player);
         PathData.set(player, state.withSelection(state.selection().abandon(path)));
-        curse(player);
+        // curse(player);
     }
     private static void curse(ServerPlayer player) { player.addEffect(new MobEffectInstance(SrpsEffects.WEATHERING_CURSE, 1200, 0)); }
 }

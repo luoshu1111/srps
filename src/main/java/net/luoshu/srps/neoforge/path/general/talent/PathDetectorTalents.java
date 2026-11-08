@@ -144,7 +144,7 @@ public final class PathDetectorTalents {
         return result;
     }
     public static void refresh(ServerPlayer player) {
-        for(var path:PathTalentRules.SUPPORTED_PATHS) {
+        for(var path:PathType.values()) {
             if(!eligible(player,path) || !hasInstalled(player,path))clearRuntime(player,path);
             int speed=activeTier(player,path,AffixType.SPEED),defense=activeTier(player,path,AffixType.DEFENSE);
             update(player,Attributes.MOVEMENT_SPEED,path,speed<0 || player.isInWater()?0:speed*.5);

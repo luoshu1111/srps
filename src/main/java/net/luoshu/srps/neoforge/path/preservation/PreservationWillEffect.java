@@ -11,14 +11,14 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 public final class PreservationWillEffect extends MobEffect {
     public PreservationWillEffect() {
         super(MobEffectCategory.BENEFICIAL, 0xC8B88A);
-        addAttributeModifier(Attributes.MAX_ABSORPTION, ResourceLocation.fromNamespaceAndPath("srps", "preservation_will"),
-            2, AttributeModifier.Operation.ADD_VALUE);
+        // addAttributeModifier(Attributes.MAX_ABSORPTION, ResourceLocation.fromNamespaceAndPath("srps", "preservation_will"),
+        //     2, AttributeModifier.Operation.ADD_VALUE);
     }
 
     @Override
     public void onEffectStarted(LivingEntity entity, int amplifier) {
         super.onEffectStarted(entity, amplifier);
-        entity.setAbsorptionAmount(Math.max(entity.getAbsorptionAmount(), 2));
+        // entity.setAbsorptionAmount(Math.max(entity.getAbsorptionAmount(), 2));
     }
 
     @Override
@@ -26,6 +26,6 @@ public final class PreservationWillEffect extends MobEffect {
 
     @Override
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {
-        return entity.getAbsorptionAmount() > 0 || entity.level().isClientSide();
+        return false;
     }
 }

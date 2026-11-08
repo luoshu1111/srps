@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.*;
 
 // 处理真实繁殖子代、卵孵化遗传与非玩家永久被动。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public final class PropagationExclusiveTalents {
     private static final Map<LivingEntity,Long> DAMAGE_CD=new WeakHashMap<>(),HEAL_CD=new WeakHashMap<>();
     private record Hatch(ServerLevel level,BlockPos pos,EggInheritanceStore.Brood brood) {}

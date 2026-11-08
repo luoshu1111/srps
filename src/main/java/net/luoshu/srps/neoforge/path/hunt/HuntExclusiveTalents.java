@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 // 巡猎记录发射武器与实耗箭矢，并让弹射物在原速度下有限转向追猎标记。
-@EventBusSubscriber(modid="srps")
+// @EventBusSubscriber(modid="srps")
 public final class HuntExclusiveTalents {
     private static final String ENDED="srps_hunt_ended";
     private static final String REFUNDED="srps_hunt_refunded";

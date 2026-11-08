@@ -46,7 +46,7 @@ public final class DurationTalentTests {
         h.assertTrue(PathTalentDurationUpgrades.seconds(p,PathType.PRESERVATION)==10,"Duration leaked across paths");
         h.succeed();
     }
-    @GameTest(template="empty")
+    // @GameTest(template="empty")
     public static void durationPersistsAndMenusSharePurchases(GameTestHelper h) {
         var path=PathType.PRESERVATION;var p=player(h,path,40);PathTalentDurationUpgrades.purchase(p,path,20);
         var value=p.getData(SrpsPathData.TALENT_DURATIONS);

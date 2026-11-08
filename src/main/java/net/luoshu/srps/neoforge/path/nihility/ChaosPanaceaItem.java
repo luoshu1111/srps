@@ -12,7 +12,7 @@ public final class ChaosPanaceaItem extends PotionItem {
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         ItemStack result = super.finishUsingItem(stack, level, entity);
-        if (entity instanceof ServerPlayer player) net.luoshu.srps.neoforge.path.nihility.NihilityRewards.panaceaConsumed(player);
+        // if (entity instanceof ServerPlayer player) net.luoshu.srps.neoforge.path.nihility.NihilityRewards.panaceaConsumed(player);
         return result;
     }
 }
