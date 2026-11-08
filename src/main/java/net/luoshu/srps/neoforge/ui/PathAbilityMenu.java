@@ -46,7 +46,6 @@ public final class PathAbilityMenu {
             collapse.setActive(PathTalentRules.supported(path));tools.addChild(collapse);
             root.addChild(canvas);
         }
-        root.addChild(new Label().setText("空白拖动平移 · 滚轮缩放 · 拖动标题移动组件 · 右键取消连线 / 收起 / 返回").addClass("ability-hint"));
         var status=new Label();status.setId("ability-status");status.addClass("ability-status");
         status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0])).build());root.addChild(status);
         return PathMenu.finish(root,player);

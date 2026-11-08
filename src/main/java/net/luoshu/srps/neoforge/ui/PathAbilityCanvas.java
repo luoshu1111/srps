@@ -78,8 +78,8 @@ public final class PathAbilityCanvas extends GraphView {
         for(var affix:PathTalentRules.configurableAffixes(path))buildAffix(affix);
         layoutCards();
         localHint.setId("ability-local-hint");localHint.addClass("ability-local-hint");
-        localHint.setText("拖动右侧端口连接词条");localHint.setAllowHitTest(false);
-        localHint.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).bottom(6).widthPercent(95));addChild(localHint);
+        localHint.setText("拖线连接 · 空白拖动平移 · 滚轮缩放 · 拖标题移动 · 右键取消 / 收起 / 返回");localHint.setAllowHitTest(false);
+        localHint.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(6).bottom(3).widthPercent(95));addChild(localHint);
         if(player.level().isClientSide()) {
             PathVisuals.frame(this,false);
             addEventListener(UIEvents.TICK,e -> {
