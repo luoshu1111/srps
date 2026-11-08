@@ -223,7 +223,7 @@ public final class PathVisuals {
         for(int state=0;state<states.length;state++)states[state]=SpriteTexture.of(atlas).setSprite(column*16,state*16,16,16);
         icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             int state=!button.isActive()?3:button.hasClass("selected-rule")?2:button.isSelfOrChildHover()?1:0;
-            states[state].draw(g,mx,my,Math.round(x),Math.round(y),w,h,pt);
+            states[state].draw(g,mx,my,x,y,w,h,pt);
         });
         button.addChild(icon);
     }

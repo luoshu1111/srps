@@ -122,6 +122,10 @@ public final class AbilityUISmokeTest {
             case 116 -> {
                 assertDragCheck(screen);shot("conditions-draggable");
                 require(entry().connections().get(0).rule().modifiers().contains(PathAbilityRule.Modifier.LOW_HEALTH),"Condition did not synchronize");
+                if(Boolean.getBoolean("srps.ruleIconSmoke")) {
+                    System.out.println("Rule icon UI smoke completed: trigger and condition rendering, selected state, GUI scale 2 and editor dragging verified.");
+                    mc.stop();return;
+                }
                 var slider=(com.lowdragmc.lowdraglib2.gui.ui.elements.Slider)element(screen,"#ability-slider-damage");
                 var from=center(screen,slider.handle);var track=slider.trackContainer;
                 var end=rendered(screen,track.localToWorld(new Vector2f(track.getContentX()+track.getContentWidth(),track.getContentY()+track.getContentHeight()/2)));
