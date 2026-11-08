@@ -25,6 +25,8 @@ K打开LDLib2命途菜单，管理升级、主命途和转化；技能树支持�
 
 运行需要独立安装GeckoLib4.8.4和LDLib2 2.2.41。LDLib2依赖已通过官方Maven声明，兼容范围上界暂定2.3；升级依赖后应重新验证。
 
+开发运行环境自动加载 Jade 15.10.5（目标信息与血量）和 Cloth Config 15.0.140。这些辅助模组不会打包进发布 JAR。Cloth Config 为客户端可选依赖，未安装时仍可运行；当前仅接入依赖，尚未新增 srps 配置项或配置界面。
+
 ## Java调用
 
 ```java
@@ -48,7 +50,7 @@ Java 包目录统一小写；`PathEXPManager`、等级属性、虚数能恢复�
 
 等级正式封顶100级；90个属性节点与新版天赋规则见[等级成长方案](docs/path-growth.md)，插槽、时长节点与解锁价格建议见[新版天赋制作方案](docs/for-human/talent-system-plan.md)。等级收益仅在对应主命途生效。`setMaxImaginaryEnergy`设置不含技能树的容量，实际总容量另加主命途成长。
 
-完整规则、测试范围、设计缺口和资源位置见[当前实现清单](docs/implementation-status.md)。LDLib2接入笔记见[UI协作指南](docs/ldlib2-ui-guide.md)。旧版方案已删除。
+完整规则、测试范围、设计缺口和资源位置见[当前实现清单](docs/implementation-status.md)。动态触发器、修饰器及分支连线见[动态命途技能](docs/dynamic-path-abilities.md)。LDLib2接入笔记见[UI协作指南](docs/ldlib2-ui-guide.md)。旧版方案已删除。
 
 Windows 下的 IDE runClient 现自动使用项目 .gradle/sockets 目录，修复创建世界时的本地 socket 错误。UI 自动验证：`.\build-local.ps1 runClient -PverifyPathUi --offline`（独立测试存档）。
 

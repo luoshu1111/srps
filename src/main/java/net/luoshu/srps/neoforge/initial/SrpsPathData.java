@@ -7,6 +7,7 @@ import net.luoshu.srps.neoforge.path.general.data.PathState;
 import net.luoshu.srps.neoforge.path.general.talent.PathTalentDurations;
 import net.luoshu.srps.neoforge.path.general.talent.PathTalentLoadout;
 import net.luoshu.srps.neoforge.path.general.talent.PathTalentRuntime;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityRuntime;
 import net.luoshu.srps.neoforge.path.hunt.HuntMarkView;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -34,6 +35,9 @@ public final class SrpsPathData {
 
     public static final Supplier<AttachmentType<PathTalentRuntime>> TALENT_RUNTIME = TYPES.register("path_talent_runtime",
         () -> AttachmentType.builder(() -> PathTalentRuntime.EMPTY).build());
+
+    public static final Supplier<AttachmentType<PathAbilityRuntime>> ABILITY_RUNTIME = TYPES.register("path_ability_runtime",
+        () -> AttachmentType.builder(() -> PathAbilityRuntime.EMPTY).build());
 
     public static final Supplier<AttachmentType<HuntMarkView>> HUNT_MARKS = TYPES.register("hunt_marks",
         () -> AttachmentType.builder(() -> HuntMarkView.EMPTY)

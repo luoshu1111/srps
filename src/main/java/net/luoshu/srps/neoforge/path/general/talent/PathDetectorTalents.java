@@ -75,14 +75,26 @@ public final class PathDetectorTalents {
         if(tier<0)uninstall(player,path,index);else install(player,path,index,PathTalentRules.baseAffix(path),tier);
     }
     public static void install(ServerPlayer player,PathType path,int index,AffixType affix,int tier) {
+        validateSlot(player,path,index);
+        install(player,path,index,affix,tier,slot(player,path,index).rule());
+    }
+    public static void install(ServerPlayer player,PathType path,int index,AffixType affix,int tier,PathAbilityRule rule) {
         validate(player,path);validateSlot(player,path,index);Objects.requireNonNull(affix);
+        Objects.requireNonNull(rule);rule.validate(affix);
         if(affix.exclusive() && affix.owner()!=path)throw new IllegalArgumentException("此专有词条不属于当前命途");
         if(PathData.getLevel(player,path)<PathTalentRules.requiredLevel(path,affix))throw new IllegalArgumentException("达到"+PathTalentRules.requiredLevel(path,affix)+"级后才能连接词条");
         if(tier<0 || tier>PathTalentRules.maxTier(path,affix) || tier>unlockedTier(player,path,affix))throw new IllegalArgumentException("请先解锁此词条档位");
         var loadout=player.getData(SrpsPathData.TALENTS);var entry=loadout.entry(path);
         for(int i=0;i<5;i++)if(i!=index && !entry.connections().get(i).isEmpty() && entry.connections().get(i).affix()==affix)
             throw new IllegalArgumentException("同一种词条只能连接一份，请先断开原接口");
-        player.setData(SrpsPathData.TALENTS,loadout.with(path,entry.withSlot(index,new PathTalentLoadout.Slot(affix,tier))));
+        player.setData(SrpsPathData.TALENTS,loadout.with(path,entry.withSlot(index,new PathTalentLoadout.Slot(affix,tier,rule))));
+        clearRuntime(player,path);refresh(player);
+    }
+    public static void configureRule(ServerPlayer player,PathType path,int index,PathAbilityRule rule) {
+        validate(player,path);validateSlot(player,path,index);Objects.requireNonNull(rule);
+        var loadout=player.getData(SrpsPathData.TALENTS);var entry=loadout.entry(path);var slot=entry.connections().get(index);
+        rule.validate(slot.affix());
+        player.setData(SrpsPathData.TALENTS,loadout.with(path,entry.withSlot(index,new PathTalentLoadout.Slot(slot.affix(),slot.tier(),rule))));
         clearRuntime(player,path);refresh(player);
     }
     public static void uninstall(ServerPlayer player,PathType path,int index) {
@@ -114,6 +126,7 @@ public final class PathDetectorTalents {
         trigger(player,path,0);refresh(player);
     }
     private static void trigger(ServerPlayer player,PathType path,double blocked) {
+        PathAbilityRuntime.trigger(player,path,PathAbilityRule.Trigger.PATH);
         var r=player.getData(SrpsPathData.TALENT_RUNTIME);long now=PathRewards.time(player);
         var pulses=new EnumMap<PathType,Long>(PathType.class);pulses.putAll(r.nextPulse());
         if(r.until(path)<=now || !pulses.containsKey(path))pulses.put(path,now+20);
@@ -123,6 +136,8 @@ public final class PathDetectorTalents {
             path==PathType.PRESERVATION?until:r.defenseUntil(),path==PathType.PRESERVATION?blocked:r.blockedDamage(),pulses,r.foodRemainders(),r.repairs(),untils));
     }
     public static void clearRuntime(ServerPlayer player,PathType path) {
+        var branches=player.getData(SrpsPathData.ABILITY_RUNTIME);var cleared=branches.without(path);
+        if(cleared!=branches)player.setData(SrpsPathData.ABILITY_RUNTIME,cleared);
         var r=player.getData(SrpsPathData.TALENT_RUNTIME);
         if(r.until(path)==0 && !r.nextPulse().containsKey(path) && !r.foodRemainders().containsKey(path)
             && r.repairs().keySet().stream().noneMatch(key -> key.startsWith(path.getSerializedName()+"/")))return;
@@ -135,8 +150,17 @@ public final class PathDetectorTalents {
     }
     public static long remainingTicks(ServerPlayer player,PathType path) {return Math.max(0,player.getData(SrpsPathData.TALENT_RUNTIME).until(path)-PathRewards.time(player));}
     public static int activeTier(ServerPlayer player,PathType path,AffixType affix) {
-        if(affix==AffixType.SPEED && (!player.isSprinting() || player.isInWater() && ExclusiveTalents.activeLevel(player,AffixType.UNDERWATER_SPEED)<=0))return -1;
-        return eligible(player,path) && remainingTicks(player,path)>0?installedTier(player,path,affix):-1;
+        int tier=installedTier(player,path,affix);
+        if(!eligible(player,path) || tier<0)return -1;
+        long now=PathRewards.time(player);
+        for(int i=0;i<PathTalentRules.slotCount(PathData.getLevel(player,path));i++) {
+            var slot=slot(player,path,i);
+            if(slot.isEmpty() || slot.affix()!=affix)continue;
+            long until=slot.rule().equals(PathAbilityRule.DEFAULT)?player.getData(SrpsPathData.TALENT_RUNTIME).until(path)
+                :player.getData(SrpsPathData.ABILITY_RUNTIME).until(path,i);
+            return until>now && slot.rule().matches(player)?tier:-1;
+        }
+        return -1;
     }
     public static double activeMultiplier(ServerPlayer player,AffixType affix) {
         double result=1;
@@ -172,7 +196,7 @@ public final class PathDetectorTalents {
     public static String preview(Player player,PathType path,AffixType affix,int tier) {
         double value=affix.value(tier);
         return switch(affix) {
-            case SPEED -> "仅疾跑时速度 "+(int)(value*100)+"%，停止疾跑立即失效";
+            case SPEED -> "触发窗口内陆地移动速度 "+(int)(value*100)+"%，适用于行走、疾跑和下蹲";
             case DEFENSE -> {double defense=Math.clamp(unboostedDefense(player,path)*value,0,9000);yield String.format(Locale.ROOT,"防御 %.0f · 减伤 %.1f%%",defense,defense/100);}
             case DAMAGE -> "造成伤害 ×"+value;
             case HEALING -> "受到治疗 ×"+value+"，不自动回血";
@@ -185,6 +209,7 @@ public final class PathDetectorTalents {
     }
     @SubscribeEvent public static void tick(PlayerTickEvent.Post event) {
         if(!(event.getEntity() instanceof ServerPlayer player))return;
+        if(player.isSprinting())PathAbilityRuntime.trigger(player,PathAbilityRule.Trigger.SPRINT);
         if(eligible(player,PathType.TRAILBLAZE) && hasInstalled(player,PathType.TRAILBLAZE) && player.isSprinting())trigger(player,PathType.TRAILBLAZE,0);
         if(eligible(player,PathType.DESTRUCTION) && hasInstalled(player,PathType.DESTRUCTION) && player.getHealth()<player.getMaxHealth())trigger(player,PathType.DESTRUCTION,0);
         PathTalentEffects.pulse(player);refresh(player);

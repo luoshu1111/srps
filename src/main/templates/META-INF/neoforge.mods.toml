@@ -39,3 +39,10 @@ type="required"
 versionRange="[${ldlib2_version},2.3)"
 ordering="AFTER"
 side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="cloth_config"
+type="optional"
+versionRange="[${cloth_config_version},16)"
+ordering="AFTER"
+side="CLIENT"

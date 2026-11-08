@@ -13,8 +13,9 @@ import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.path.general.progression.MainPathManager;
 import net.luoshu.srps.neoforge.path.general.talent.AffixType;
 import net.luoshu.srps.neoforge.path.general.talent.PathTalentLoadout;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityRule;
+import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;
 import net.luoshu.srps.neoforge.ui.PathAbilityMenu;
-import net.luoshu.srps.neoforge.ui.PathMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,170 +29,163 @@ import org.joml.Vector3f;
 
 import java.util.function.Consumer;
 
-// 真实鼠标操作回归能力画布、连接持久化、购买同步及多槽配置。
+// 验证接口浮层、规则草稿、原子连接、隐藏接口和缩放交互。
 @EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT)
 public final class AbilityUISmokeTest {
-    private static int stage, ticks, pathIndex, visibilityAttempts;
-    private static float oldOffset, oldScale, oldNodeX, oldRenderX;
+    private static int stage,ticks,visibilityAttempts;
     private static int originalGuiScale;
+    private static Vector2f expectedDrag;
+    private static String draggedId;
+    private static int purchaseCost;
     private AbilityUISmokeTest() {}
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
-        if (Boolean.getBoolean("srps.holdPurchaseSmoke")) return;
-        if (Boolean.getBoolean("srps.exclusiveSmoke")) return;
-        if (Boolean.getBoolean("srps.earlyPathsSmoke")) return;
-        if (!Boolean.getBoolean("srps.abilitySmoke")) return;
-        var mc = Minecraft.getInstance();
-        if (++ticks > 1800) throw new IllegalStateException("Ability UI timeout: stage " + stage);
-        if (mc.player == null || mc.getSingleplayerServer() == null || ticks < (stage == 0 ? 100 : stage == 4 || stage == 5 || stage == 18 || stage == 21 ? 80 : 25)) return;
-        if (stage == 0) {
-            originalGuiScale = mc.options.guiScale().get();
-            setup(); next(); return;
-        }
-        if (!(mc.screen instanceof ModularUIContainerScreen screen)) return;
-        if (!ensureVisible(screen)) { ticks = 0; return; }
-        System.out.println("Ability UI stage " + stage + " path " + path());
-        switch (stage) {
-            case 1 -> {
-                element(screen, "#path-convert-nihility");
-                click(screen, "#open-ability-editor-" + path().getSerializedName());
-            }
-            case 2 -> {
-                element(screen, "#ability-shell");
-                for (int i = 0; i < 5; i++) element(screen, "#ability-port-" + i);
-                for (var affix : PathTalentRules.availableAffixes(path())) element(screen, "#affix-card-" + affix.getSerializedName());
-                shot("overview"); click(screen, "#affix-toggle-" + primary());
-            }
-            case 3 -> {
-                require(!element(screen, "#affix-tier-" + primary() + "-1").isActive(), "Locked tier selectable");
-                click(screen, "#affix-buy-" + primary() + "-1");
-            }
-            case 4 -> {
-                require(points() == 490, "First purchase must cost 10");
-                click(screen, "#affix-buy-" + primary() + "-2");
-            }
-            case 5 -> {
-                require(points() == 470, "Second purchase must cost 20");
-                click(screen, "#affix-tier-" + primary() + "-2");
-                drag(screen, center(screen, element(screen, "#ability-port-0")), center(screen, element(screen, "#affix-input-" + primary())), 0);
-            }
-            case 6 -> {
-                assertSlot(0, primaryType(), 2); shot("connected");
-                var canvas = canvas(screen); oldScale = canvas.getScale();
-                var point = canvasPoint(screen, .94f, .85f);
-                hover(screen, point); screen.mouseScrolled(point.x, point.y, 0, -1);
-            }
-            case 7 -> {
-                require(canvas(screen).getScale() < oldScale, "Wheel failed to zoom");
-                var header = element(screen, "#detector-header");
-                oldNodeX = element(screen, "#detector-card").getLayoutX();
-                var from = center(screen, header); oldRenderX = from.x;
-                drag(screen, from, new Vector2f(from).add(18, 12), 0);
-            }
-            case 8 -> {
-                require(Math.abs(element(screen, "#detector-card").getLayoutX() - oldNodeX) > 1, "Zoomed node drag failed");
-                require(Math.abs(center(screen, element(screen, "#detector-header")).x - oldRenderX - 18) < 3, "Zoomed node did not follow actual rendered cursor distance");
-                assertSlot(0, primaryType(), 2); shot("zoomed-node-moved");
-                oldOffset = canvas(screen).getOffsetX();
-                var from = canvasPoint(screen, .94f, .85f); drag(screen, from, new Vector2f(from).add(-25, 0), 2);
-            }
-            case 9 -> {
-                require(Math.abs(canvas(screen).getOffsetX() - oldOffset) > 1, "Middle drag failed to pan");
-                assertSlot(0, primaryType(), 2); shot("panned");
-                rightClick(screen);
-            }
-            case 10 -> {
-                element(screen, "#ability-shell");
-                rightClick(screen);
-            }
-            case 11 -> {
-                element(screen, "#path-page-" + path().getSerializedName());
-                server(player -> PathAbilityMenu.open(player, path()));
-            }
-            case 12 -> {
-                assertSlot(0, primaryType(), 2);
-                click(screen, "#affix-toggle-" + primary());
-            }
-            case 13 -> {
-                click(screen, "#affix-tier-" + primary() + "-1");
-                click(screen, "#ability-port-0"); click(screen, "#affix-input-" + primary());
-            }
-            case 14 -> {
-                assertSlot(0, primaryType(), 1);
-                click(screen, "#ability-port-0"); rightClick(screen);
-            }
-            case 15 -> {
-                element(screen, "#ability-shell"); assertSlot(0, primaryType(), 1);
-                server(player -> { PathData.setLevel(player, path(), 60); PathAbilityMenu.open(player, path()); });
-            }
-            case 16 -> click(screen, "#affix-toggle-damage");
-            case 17 -> {
-                require(!element(screen, "#affix-tier-damage-0").isActive(), "Unowned general tier selectable");
-                click(screen, "#affix-buy-damage-0");
-            }
-            case 18 -> {
-                require(points() == 460, "General first tier must cost 10");
-                click(screen, "#affix-tier-damage-0");
-                drag(screen, center(screen, element(screen, "#ability-port-1")), center(screen, element(screen, "#affix-input-damage")), 0);
-            }
-            case 19 -> { assertSlot(1, AffixType.DAMAGE, 0); click(screen, "#affix-toggle-food"); }
-            case 20 -> click(screen, "#affix-buy-food-0");
-            case 21 -> {
-                require(points() == 450, "Second general first tier must cost 10");
-                click(screen, "#affix-tier-food-0"); click(screen, "#ability-port-2"); click(screen, "#affix-input-food");
-            }
-            case 22 -> {
-                assertSlot(0, primaryType(), 1); assertSlot(1, AffixType.DAMAGE, 0); assertSlot(2, AffixType.FOOD, 0);
-                shot("three-slots"); server(player -> PathAbilityMenu.open(player, path()));
-            }
-            case 23 -> {
-                assertSlot(0, primaryType(), 1); assertSlot(1, AffixType.DAMAGE, 0); assertSlot(2, AffixType.FOOD, 0);
-                click(screen, "#ability-unlink-1");
-            }
-            case 24 -> {
-                require(entry().connections().get(1).isEmpty(), "Unlink failed");
-                assertSlot(0, primaryType(), 1); assertSlot(2, AffixType.FOOD, 0);
-                mc.options.guiScale().set(2); mc.resizeDisplay();
-            }
-            case 25 -> {
-                shot("gui-scale-2");
-                click(screen, "#affix-toggle-damage");
-            }
-            case 26 -> {
-                click(screen, "#affix-tier-damage-0");
-                drag(screen, center(screen, element(screen, "#ability-port-1")), center(screen, element(screen, "#affix-input-damage")), 0);
-            }
-            case 27 -> {
-                assertSlot(1, AffixType.DAMAGE, 0); shot("gui-scale-2-connected");
-                mc.options.guiScale().set(originalGuiScale); mc.resizeDisplay();
-                if (++pathIndex < 2) { setup(); stage = 1; ticks = 0; return; }
-                System.out.println("Ability UI smoke completed: actual clicks, drag wiring, scaled node drag, pan, zoom, purchase, locked tiers, three slots, persistence, unlink and right-click verified.");
-                mc.stop(); return;
-            }
-            default -> throw new IllegalStateException("Unknown ability test stage " + stage);
-        }
-        next();
+        if(!Boolean.getBoolean("srps.abilitySmoke") && !Boolean.getBoolean("srps.dynamicAbilitySmoke"))return;
+        if(Boolean.getBoolean("srps.holdPurchaseSmoke") || Boolean.getBoolean("srps.exclusiveSmoke") || Boolean.getBoolean("srps.earlyPathsSmoke"))return;
+        HoldPurchaseUISmokeTest.advanceInput();dynamicTick();
     }
 
     private static void next() { stage++; ticks = 0; visibilityAttempts = 0; }
-    private static PathType path() { return pathIndex == 0 ? PathType.TRAILBLAZE : PathType.PRESERVATION; }
-    private static AffixType primaryType() { return pathIndex == 0 ? AffixType.SPEED : AffixType.DEFENSE; }
-    private static String primary() { return primaryType().getSerializedName(); }
+    private static void dynamicTick() {
+        var mc=Minecraft.getInstance();
+        if(++ticks>1800)throw new IllegalStateException("Compact ability UI timeout at "+stage);
+        if(mc.player==null || mc.getSingleplayerServer()==null || ticks<(stage==0?100:stage==118?12:stage==120?50:35))return;
+        if(stage==0) {
+            originalGuiScale=mc.options.guiScale().get();
+            server(p -> {
+                PathRewards.unlock(p,path());PathData.setLevel(p,path(),40);PathData.setPathExp(p,path(),500);
+                MainPathManager.select(p,path());p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);
+                PathDetectorTalents.purchaseBulk(p,path(),AffixType.DAMAGE,1);
+                PathDetectorTalents.install(p,path(),0,AffixType.DAMAGE,1);PathAbilityMenu.open(p,path());
+            });stage=100;ticks=0;return;
+        }
+        if(!(mc.screen instanceof ModularUIContainerScreen screen))return;
+        if(!ensureVisible(screen)) {ticks=0;return;}
+        switch(stage) {
+            case 100 -> {
+                require(element(screen,"#ability-interface-row-1").isDisplayed(),"Unlocked interface hidden");
+                require(!element(screen,"#ability-interface-row-2").isDisplayed(),"Locked interface visible");
+                require(!element(screen,"#ability-link-editor").isDisplayed(),"Editor initially visible");
+                shot("compact-overview");click(screen,"#ability-interface-0");
+            }
+            case 101 -> {
+                require(element(screen,"#ability-link-editor").isDisplayed(),"Interface did not open editor");
+                selectTrigger(screen,PathAbilityRule.Trigger.HIT);
+            }
+            case 102 -> {
+                require(entry().connections().get(0).rule().equals(PathAbilityRule.DEFAULT),"Draft changed server state before confirm");
+                shot("compact-editor");click(screen,"#ability-link-cancel");
+            }
+            case 103 -> {
+                require(entry().connections().get(0).rule().equals(PathAbilityRule.DEFAULT),"Cancel changed server rule");click(screen,"#ability-interface-0");
+            }
+            case 104 -> {
+                selectTrigger(screen,PathAbilityRule.Trigger.HIT);click(screen,"#ability-link-confirm");
+            }
+            case 105 -> {
+                require(entry().connections().get(0).rule().trigger()==PathAbilityRule.Trigger.HIT
+                    && entry().connections().get(0).rule().modifiers().isEmpty(),"Atomic connection did not synchronize");
+                server(p -> PathAbilityMenu.open(p,path()));
+            }
+            case 106 -> {require(entry().connections().get(0).rule().trigger()==PathAbilityRule.Trigger.HIT,"Reopen lost rule");click(screen,"#ability-interface-0");}
+            case 107 -> {selectTrigger(screen,PathAbilityRule.Trigger.PATH);click(screen,"#ability-link-confirm");}
+            case 108 -> {require(entry().connections().get(0).rule().equals(PathAbilityRule.DEFAULT),"Default rule not restored");click(screen,"#ability-link-cancel");click(screen,"#ability-unlink-0");}
+            case 109 -> {require(entry().connections().get(0).isEmpty(),"Unlink failed");click(screen,"#affix-toggle-damage");}
+            case 110 -> {
+                click(screen,"#affix-tier-damage-1");
+                drag(screen,center(screen,element(screen,"#ability-port-0")),center(screen,element(screen,"#affix-input-damage")),0);
+            }
+            case 111 -> {
+                require(element(screen,"#ability-link-editor").isDisplayed(),"Drag did not open connection settings");
+                require(entry().connections().get(0).isEmpty(),"Drag committed before confirmation");
+                ((com.lowdragmc.lowdraglib2.gui.ui.elements.Slider)element(screen,"#ability-slider-damage")).setValue(1f);click(screen,"#ability-link-confirm");
+            }
+            case 112 -> {
+                assertSlot(0,AffixType.DAMAGE,1);require(points()==470,"Connection edits spent unlock points");
+                server(p -> {PathData.setLevel(p,path(),20);PathAbilityMenu.open(p,path());});
+            }
+            case 113 -> {
+                require(!element(screen,"#ability-interface-row-1").isDisplayed(),"Lowering level did not hide interface");shot("compact-level20");
+                mc.options.guiScale().set(2);mc.resizeDisplay();click(screen,"#ability-interface-0");
+            }
+            case 114 -> {
+                require(element(screen,"#ability-link-editor").isDisplayed(),"Editor failed at GUI scale 2");shot("compact-editor-gui2");
+                click(screen,"#ability-link-cancel");mc.options.guiScale().set(originalGuiScale);mc.resizeDisplay();
+                server(p -> PathData.setLevel(p,path(),40));click(screen,"#ability-conditions-0");
+            }
+            case 115 -> {
+                click(screen,"#ability-link-modifier-low_health");click(screen,"#ability-link-confirm");
+                beginDragCheck(screen,"ability-editor-title",24,0);
+
+            }
+            case 116 -> {
+                assertDragCheck(screen);shot("conditions-draggable");
+                require(entry().connections().get(0).rule().modifiers().contains(PathAbilityRule.Modifier.LOW_HEALTH),"Condition did not synchronize");
+                var slider=(com.lowdragmc.lowdraglib2.gui.ui.elements.Slider)element(screen,"#ability-slider-damage");
+                var from=center(screen,slider.handle);var track=slider.trackContainer;
+                var end=rendered(screen,track.localToWorld(new Vector2f(track.getContentX()+track.getContentWidth(),track.getContentY()+track.getContentHeight()/2)));
+                drag(screen,from,end,0);
+            }
+            case 117 -> {
+                var slider=(com.lowdragmc.lowdraglib2.gui.ui.elements.Slider)element(screen,"#ability-slider-damage");
+                require(slider.getValue()==slider.getMaxValue(),"Slider did not reach locked tier");
+                require(points()==470,"Preview spent points");assertSlot(0,AffixType.DAMAGE,1);
+                shot("locked-tier-preview");
+                purchaseCost=PathDetectorTalents.bulkPrice(mc.player,path(),AffixType.DAMAGE,2);
+                HoldPurchaseUISmokeTest.press(screen,"affix-buy-damage-2");
+            }
+            case 118 -> {HoldPurchaseUISmokeTest.release();require(points()==470,"Early hold spent points");}
+            case 119 -> {
+                require(points()==470 && PathDetectorTalents.unlockedTier(mc.player,path(),AffixType.DAMAGE)==1,"Release failed to cancel");
+                HoldPurchaseUISmokeTest.press(screen,"affix-buy-damage-2");
+            }
+            case 120 -> {
+                HoldPurchaseUISmokeTest.release();
+                require(points()==470-purchaseCost,"Hold did not charge exactly once");assertSlot(0,AffixType.DAMAGE,2);shot("unlocked-and-applied");
+                ((com.lowdragmc.lowdraglib2.gui.ui.elements.Slider)element(screen,"#ability-slider-damage")).setValue(1f);
+            }
+            case 121 -> {click(screen,"#affix-buy-damage-1");}
+            case 122 -> {
+                assertSlot(0,AffixType.DAMAGE,1);require(points()==470-purchaseCost,"Using owned tier spent points");
+                mc.options.guiScale().set(2);mc.resizeDisplay();
+            }
+            case 123 -> beginDragCheck(screen,"ability-editor-title",24,0);
+            case 124 -> {assertDragCheck(screen);beginDragCheck(screen,"ability-editor-title",-24,0);}
+            case 125 -> {
+                assertDragCheck(screen);click(screen,"#ability-link-cancel");
+                mc.options.guiScale().set(originalGuiScale);mc.resizeDisplay();
+                canvas(screen).setScale(.5f);
+            }
+            case 126 -> beginDragCheck(screen,"detector-header",24,12);
+            case 127 -> {assertDragCheck(screen);beginDragCheck(screen,"detector-header",-24,-12);}
+            case 128 -> {
+                assertDragCheck(screen);
+                System.out.println("Ability UI smoke completed: exact repeated dragging at GUI scales, scaled node movement, trigger and condition sync, slider preview, hold and owned click verified.");mc.stop();return;
+            }
+            default -> throw new IllegalStateException("Unknown compact ability stage "+stage);
+        }
+        next();
+    }
+    @SuppressWarnings("unchecked")
+    private static void selectTrigger(ModularUIContainerScreen screen,PathAbilityRule.Trigger trigger) {
+        click(screen,"#ability-trigger-"+trigger.getSerializedName());
+    }
+    private static void beginDragCheck(ModularUIContainerScreen screen,String id,float dx,float dy) {
+        draggedId=id;var before=center(screen,element(screen,"#"+id));expectedDrag=new Vector2f(before).add(dx,dy);
+        drag(screen,before,expectedDrag,0);
+    }
+    private static void assertDragCheck(ModularUIContainerScreen screen) {
+        var actual=center(screen,element(screen,"#"+draggedId));
+        require(actual.distance(expectedDrag)<1.5f,"Drag must follow pointer exactly: "+draggedId+" expected "+expectedDrag+", got "+actual);
+    }
+    private static PathType path() { return PathType.TRAILBLAZE; }
     private static double points() { return PathData.getPathExp(Minecraft.getInstance().player, path()); }
     private static PathTalentLoadout.Entry entry() { return Minecraft.getInstance().player.getData(SrpsPathData.TALENTS).entry(path()); }
-    private static void require(boolean value, String message) { if (!value) throw new IllegalStateException("Ability UI stage " + stage + ": " + message); }
+    private static void require(boolean value, String message) { if (!value) {HoldPurchaseUISmokeTest.release();throw new IllegalStateException("Ability UI stage " + stage + ": " + message);} }
     private static void assertSlot(int index, AffixType type, int tier) {
         var slot = entry().connections().get(index);
         require(slot.affix() == type && slot.tier() == tier, "Slot " + index + " expected " + type + "/" + tier + ", got " + slot);
-    }
-    private static void setup() {
-        server(player -> {
-            player.removeAllEffects(); player.setHealth(player.getMaxHealth());
-            player.setData(SrpsPathData.TALENTS, PathTalentLoadout.EMPTY); PathRewards.unlock(player, path());
-            PathData.setLevel(player, path(), 20); PathData.setPathExp(player, path(), 500);
-            MainPathManager.select(player, path()); PathMenu.open(player, path());
-        });
     }
     private static void server(Consumer<ServerPlayer> action) {
         var mc = Minecraft.getInstance(); var id = mc.player.getUUID();
@@ -203,20 +197,11 @@ public final class AbilityUISmokeTest {
     private static GraphView canvas(ModularUIContainerScreen screen) { return (GraphView) element(screen, "#ability-canvas"); }
     private static boolean ensureVisible(ModularUIContainerScreen screen) {
         String[] targets = switch (stage) {
-            case 2, 12 -> new String[]{"affix-toggle-" + primary()};
-            case 3 -> new String[]{"affix-buy-" + primary() + "-1"};
-            case 4 -> new String[]{"affix-buy-" + primary() + "-2"};
-            case 5 -> new String[]{"affix-tier-" + primary() + "-2", "ability-port-0", "affix-input-" + primary()};
-            case 7 -> new String[]{"detector-header"};
-            case 13 -> new String[]{"affix-tier-" + primary() + "-1", "ability-port-0", "affix-input-" + primary()};
-            case 14 -> new String[]{"ability-port-0"};
-            case 16, 25 -> new String[]{"affix-toggle-damage"};
-            case 17 -> new String[]{"affix-buy-damage-0"};
-            case 18, 26 -> new String[]{"affix-tier-damage-0", "ability-port-1", "affix-input-damage"};
-            case 19 -> new String[]{"affix-toggle-food"};
-            case 20 -> new String[]{"affix-buy-food-0"};
-            case 21 -> new String[]{"affix-tier-food-0", "ability-port-2", "affix-input-food"};
-            case 23 -> new String[]{"ability-unlink-1"};
+            case 126 -> new String[]{"detector-header"};
+            case 100,103,106,113 -> new String[]{"ability-interface-0"};
+            case 108 -> new String[]{"ability-unlink-0"};
+            case 109 -> new String[]{"affix-toggle-damage"};
+            case 110 -> new String[]{"affix-tier-damage-1","ability-port-0","affix-input-damage"};
             default -> new String[0];
         };
         if (targets.length == 0) return true;

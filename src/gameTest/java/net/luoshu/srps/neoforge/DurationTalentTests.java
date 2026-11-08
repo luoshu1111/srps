@@ -67,7 +67,7 @@ public final class DurationTalentTests {
         h.succeed();
     }
     @GameTest(template="empty")
-    public static void bothDetectorsUsePurchasedDurationAndSprintStillStops(GameTestHelper h) {
+    public static void detectorsUsePurchasedDurationForMovement(GameTestHelper h) {
         for(var path:PathTalentRules.SUPPORTED_PATHS) {
             var p=player(h,path,20);PathTalentDurationUpgrades.purchase(p,path,20);
             PathDetectorTalents.purchase(p,path,1);PathDetectorTalents.install(p,path,0,1);
@@ -76,7 +76,7 @@ public final class DurationTalentTests {
             else PathDetectorTalents.detected(p,path);
             h.assertTrue(PathDetectorTalents.remainingTicks(p,path)==300,"Detector did not use purchased 15 seconds");
             p.setSprinting(false);PathDetectorTalents.refresh(p);
-            h.assertTrue(PathDetectorTalents.activeTier(p,path,AffixType.SPEED)==-1,"Duration upgrade allowed walking speed bonus");
+            h.assertTrue(PathDetectorTalents.activeTier(p,path,AffixType.SPEED)>=0,"Movement speed did not persist while walking");
             long now=PathRewards.time(p);
             p.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(now,now,0));PathDetectorTalents.refresh(p);
             h.assertTrue(PathDetectorTalents.remainingTicks(p,path)==0,"Expired duration remained");

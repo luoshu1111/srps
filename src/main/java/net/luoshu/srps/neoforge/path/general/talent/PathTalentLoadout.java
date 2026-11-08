@@ -10,13 +10,15 @@ import net.minecraft.network.codec.StreamCodec;
 
 // 保存逐词条解锁与五槽配置，并迁移旧版单词条存档。
 public record PathTalentLoadout(Map<PathType,Entry> paths) {
-    public record Slot(AffixType affix,int tier) {
+    public record Slot(AffixType affix,int tier,PathAbilityRule rule) {
         public static final Slot EMPTY=new Slot(AffixType.SPEED,-1);
         public static final Codec<Slot> CODEC=RecordCodecBuilder.create(i -> i.group(
             AffixType.CODEC.fieldOf("affix").forGetter(Slot::affix),
-            Codec.intRange(-1,9).fieldOf("tier").forGetter(Slot::tier)
+            Codec.intRange(-1,9).fieldOf("tier").forGetter(Slot::tier),
+            PathAbilityRule.CODEC.optionalFieldOf("rule",PathAbilityRule.DEFAULT).forGetter(Slot::rule)
         ).apply(i,Slot::new));
-        public Slot {Objects.requireNonNull(affix);if(tier< -1 || tier>9)throw new IllegalArgumentException("Invalid affix tier");}
+        public Slot(AffixType affix,int tier) {this(affix,tier,PathAbilityRule.DEFAULT);}
+        public Slot {Objects.requireNonNull(affix);Objects.requireNonNull(rule);rule.validate(affix);if(tier< -1 || tier>9)throw new IllegalArgumentException("Invalid affix tier");}
         public boolean isEmpty() {return tier<0;}
     }
     public record Entry(Map<AffixType,Integer> unlockedAffixes,List<Slot> connections,AffixType primary,boolean legacy) {
@@ -73,7 +75,16 @@ public record PathTalentLoadout(Map<PathType,Entry> paths) {
                 for(int i=0;i<5;i++) {
                     int id=buffer.readInt(),tier=buffer.readInt();
                     if(id<0 || id>=AffixType.values().length)throw new IllegalArgumentException("Invalid affix id");
-                    slots.add(new Slot(AffixType.values()[id],tier));
+                    int triggerId=buffer.readInt(),count=buffer.readInt();
+                    if(triggerId<0 || triggerId>=PathAbilityRule.Trigger.values().length || count<0 || count>3)
+                        throw new IllegalArgumentException("Invalid ability rule");
+                    var modifiers=new ArrayList<PathAbilityRule.Modifier>();
+                    for(int j=0;j<count;j++) {
+                        int modifierId=buffer.readInt();
+                        if(modifierId<0 || modifierId>=PathAbilityRule.Modifier.values().length)throw new IllegalArgumentException("Invalid ability modifier");
+                        modifiers.add(PathAbilityRule.Modifier.values()[modifierId]);
+                    }
+                    slots.add(new Slot(AffixType.values()[id],tier,new PathAbilityRule(PathAbilityRule.Trigger.values()[triggerId],modifiers)));
                 }
                 values.put(path,new Entry(tiers,slots,AffixType.SPEED,false));
             }
@@ -83,7 +94,11 @@ public record PathTalentLoadout(Map<PathType,Entry> paths) {
             for(var path:PathType.values()) {
                 var entry=value.entry(path);
                 for(var affix:AffixType.values())buffer.writeInt(entry.unlockedAffixes().getOrDefault(affix,-1));
-                for(var slot:entry.connections()){buffer.writeInt(slot.affix().ordinal());buffer.writeInt(slot.tier());}
+                for(var slot:entry.connections()) {
+                    buffer.writeInt(slot.affix().ordinal());buffer.writeInt(slot.tier());
+                    buffer.writeInt(slot.rule().trigger().ordinal());buffer.writeInt(slot.rule().modifiers().size());
+                    for(var modifier:slot.rule().modifiers())buffer.writeInt(modifier.ordinal());
+                }
             }
         }
     };

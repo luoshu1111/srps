@@ -12,6 +12,15 @@ base.archivesName = "${mod_id}-neoforge-1.21.1"
 
 repositories {
     exclusiveContent {
+        forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+    maven {
+        name = 'Shedaniel'
+        url = 'https://maven.shedaniel.me/'
+        content { includeGroupByRegex 'me\\.shedaniel.*'; includeGroup 'dev.architectury' }
+    }
+    exclusiveContent {
         forRepository {
             maven {
                 name = 'LowDragLib'
@@ -39,9 +48,20 @@ repositories {
     }
 }
 
+configurations {
+    localRuntime {
+        canBeConsumed = false
+        canBeResolved = false
+    }
+    runtimeClasspath.extendsFrom localRuntime
+}
+
 dependencies {
     implementation "com.lowdragmc.ldlib2:ldlib2-neoforge-1.21.1:${ldlib2_version}:all"
     implementation "software.bernie.geckolib:geckolib-neoforge-1.21.1:${geckolib_version}"
+    localRuntime "maven.modrinth:jade:${jade_version}"
+    compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
+    localRuntime "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
 }
 
 sourceSets {
@@ -110,10 +130,6 @@ neoForge {
     }
 }
 
-configurations {
-    runtimeClasspath.extendsFrom localRuntime
-}
-
 def platformMetadata = [
     minecraft_version_range: '[1.21.1]',
     neo_version_range: '[21.1.259,21.2)',
@@ -136,7 +152,8 @@ def metadataProperties = [
     mod_authors: mod_authors,
     mod_description: mod_description,
     geckolib_version: geckolib_version,
-    ldlib2_version: ldlib2_version
+    ldlib2_version: ldlib2_version,
+    cloth_config_version: cloth_config_version
 ]
 metadataProperties.putAll(platformMetadata)
 

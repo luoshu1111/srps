@@ -10,6 +10,8 @@ import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.path.general.data.PathSelection;
 import net.luoshu.srps.neoforge.path.general.data.PathState;
 import net.luoshu.srps.neoforge.path.general.talent.PathTalentLoadout;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityRule;
+import net.luoshu.srps.neoforge.path.general.talent.AffixType;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.progression.PathUnlocks;
 
@@ -22,6 +24,31 @@ import net.minecraft.nbt.NbtOps;
 
 // 验证独立等级、升级消费、九命途隔离与存档同步。
 public final class PathProgressChecks {
+    private static void abilityRuleChecks() {
+        var rule=new PathAbilityRule(PathAbilityRule.Trigger.HIT,java.util.List.of(PathAbilityRule.Modifier.LOW_HEALTH,PathAbilityRule.Modifier.DRY));
+        var entry=PathTalentLoadout.EMPTY.entry(PathType.TRAILBLAZE).withUnlocked(AffixType.DAMAGE,2)
+            .withSlot(0,new PathTalentLoadout.Slot(AffixType.DAMAGE,1,rule));
+        var loadout=PathTalentLoadout.EMPTY.with(PathType.TRAILBLAZE,entry);
+        var tag=PathTalentLoadout.CODEC.encodeStart(NbtOps.INSTANCE,loadout).getOrThrow();
+        check(PathTalentLoadout.CODEC.parse(NbtOps.INSTANCE,tag).getOrThrow().equals(loadout),"ability rules survive NBT");
+        var buffer=Unpooled.buffer();
+        try {
+            PathTalentLoadout.STREAM_CODEC.encode(buffer,loadout);
+            var synced=PathTalentLoadout.STREAM_CODEC.decode(buffer);
+            for(var path:PathType.values())check(synced.entry(path).equals(loadout.entry(path)),"ability rules network isolation");
+        } finally {buffer.release();}
+        var legacySlot=new CompoundTag();legacySlot.putString("affix","speed");legacySlot.putInt("tier",1);
+        check(PathTalentLoadout.Slot.CODEC.parse(NbtOps.INSTANCE,legacySlot).getOrThrow().rule().equals(PathAbilityRule.DEFAULT),"old connections retain path detector");
+        rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.PATH,java.util.List.of(PathAbilityRule.Modifier.GROUNDED,PathAbilityRule.Modifier.AIRBORNE)));
+        rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.PATH,java.util.List.of(PathAbilityRule.Modifier.IN_WATER,PathAbilityRule.Modifier.DRY)));
+        rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.SPRINT,java.util.List.of(PathAbilityRule.Modifier.SNEAKING)));
+        rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.HIT,java.util.List.of(PathAbilityRule.Modifier.DRY,PathAbilityRule.Modifier.DRY)));
+        rejects(() -> rule.toggle(PathAbilityRule.Modifier.SNEAKING).toggle(PathAbilityRule.Modifier.GROUNDED));
+        rejects(() -> new PathTalentLoadout.Slot(AffixType.WATER_WALK,0,rule));
+        check(new PathTalentLoadout.Slot(AffixType.SPEED,0,new PathAbilityRule(PathAbilityRule.Trigger.PATH,java.util.List.of(PathAbilityRule.Modifier.SNEAKING))).rule().modifiers().contains(PathAbilityRule.Modifier.SNEAKING),"movement speed permits sneaking modifier");
+        var malformed=(CompoundTag)PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,rule).getOrThrow();malformed.putString("trigger","unknown");
+        check(PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,malformed).error().isPresent(),"unknown trigger rejected");
+    }
     public static void main(String[] args) {
         for (var path : PathType.values()) {
             String[] conditions=PathUnlocks.condition(path).split("\n");
@@ -96,6 +123,7 @@ public final class PathProgressChecks {
             var synced=PathTalentLoadout.STREAM_CODEC.decode(talentBuffer);
             for(var path:PathType.values())check(synced.entry(path).equals(talents.entry(path)),"talent network isolation");
         } finally {talentBuffer.release();}
+        abilityRuleChecks();
         int talentTotal=0;
         for(int tier=1;tier<=8;tier++) {check(PathTalentRules.price(tier)==tier*10,"tier cost rises by ten");talentTotal+=PathTalentRules.price(tier);}
         check(talentTotal==360,"full sprint unlock cost");

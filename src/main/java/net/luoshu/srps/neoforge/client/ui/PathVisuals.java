@@ -10,6 +10,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.function.IntSupplier;
 import net.luoshu.srps.neoforge.path.general.PathType;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityRule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -205,6 +206,38 @@ public final class PathVisuals {
         DrawerHelper.drawLines(g,List.of(new Vector2f(x,y),new Vector2f(ex,ey)),color,color,width);
     }
     public static void rect(GuiGraphics g,float x,float y,float w,float h,int color) { DrawerHelper.drawSolidRect(g,x,y,w,h,color); }
+    public static void abilityRuleIcon(UIElement button,PathAbilityRule.Trigger trigger) {
+        abilityRuleIcon(button,switch(trigger) {case PATH -> 0;case SPRINT -> 1;case HIT -> 2;case HURT -> 3;});
+    }
+    public static void abilityRuleIcon(UIElement button,PathAbilityRule.Modifier modifier) {
+        abilityRuleIcon(button,switch(modifier) {
+            case SNEAKING -> 4;case LOW_HEALTH -> 5;case GROUNDED -> 6;
+            case AIRBORNE -> 7;case IN_WATER -> 8;case DRY -> 9;
+        });
+    }
+    private static void abilityRuleIcon(UIElement button,int column) {
+        var icon=new UIElement().addClass("ability-rule-icon");icon.setAllowHitTest(false);
+        icon.layout(l -> l.positionType(dev.vfyjxf.taffy.style.TaffyPosition.ABSOLUTE).left(3).top(3));
+        var atlas=ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_rules/atlas.png");
+        var states=new SpriteTexture[4];
+        for(int state=0;state<states.length;state++)states[state]=SpriteTexture.of(atlas).setSprite(column*16,state*16,16,16);
+        icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
+            int state=!button.isActive()?3:button.hasClass("selected-rule")?2:button.isSelfOrChildHover()?1:0;
+            states[state].draw(g,mx,my,Math.round(x),Math.round(y),w,h,pt);
+        });
+        button.addChild(icon);
+    }
+    public static void abilityGlyph(UIElement element,int rank,java.util.function.BooleanSupplier selected) {
+        frame(element,false);
+        IGuiTexture glyph=(g,mx,my,x,y,w,h,pt) -> {
+            int color=selected.getAsBoolean()?0xFFF0F4F8:0xFF8796A5;
+            float cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.26f;
+            arc(g,cx,cy,r,-90,360,.65f,color);
+            for(int i=0;i<=rank;i++)radial(g,cx,cy,r*.45f,r*.85f,-90+i*360f/(rank+1),.8f,color);
+            rect(g,cx-1,cy-1,2,2,color);
+        };
+        ((com.lowdragmc.lowdraglib2.gui.ui.elements.Button)element).buttonStyle(st -> st.baseTexture(glyph).hoverTexture(glyph).pressedTexture(glyph));
+    }
     public static void curve(GuiGraphics g,float x1,float y1,float x2,float y2,int color) {
         float bend=Math.max(45,Math.abs(x2-x1)*.45f),lastX=x1,lastY=y1;
         for(int i=1;i<=28;i++) {

@@ -6,6 +6,15 @@ import net.luoshu.srps.neoforge.path.general.progression.PathLeveling;
 import net.luoshu.srps.neoforge.path.general.data.PathProgress;
 import net.luoshu.srps.neoforge.path.general.data.PathState;
 import net.luoshu.srps.neoforge.path.general.PathType;
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+import net.luoshu.srps.neoforge.path.general.data.PathSelection;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityRuntime;
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentDurations;
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentLoadout;
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentPurchases;
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentRules;
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentRuntime;
+import net.minecraft.server.level.ServerPlayer;
 
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -37,6 +46,8 @@ public final class PathCommands {
 
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("srps")
+            .then(allChange("unlock_all",true))
+            .then(allChange("lock_all",false))
             .then(Commands.literal("ui").executes(context -> perform(context, net.luoshu.srps.neoforge.ui.PathMenu::open)))
             .then(Commands.literal("get")
                 .executes(context -> show(context.getSource(), context.getSource().getEntityOrException()))
@@ -79,6 +90,46 @@ public final class PathCommands {
                     (state, value) -> state.withImaginaryEnergy(state.imaginaryEnergy() + value)))
                 .then(energyChange("max", DoubleArgumentType.doubleArg(0),
                     (state, value) -> state.withMaxImaginaryEnergy(value)))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> allChange(String name,boolean unlock) {
+        return Commands.literal(name).requires(source -> source.hasPermission(2))
+            .executes(context -> changeAll(context.getSource(),java.util.List.of(context.getSource().getPlayerOrException()),unlock))
+            .then(Commands.argument("targets",EntityArgument.players())
+                .executes(context -> changeAll(context.getSource(),EntityArgument.getPlayers(context,"targets"),unlock)));
+    }
+    private static int changeAll(CommandSourceStack source,Collection<ServerPlayer> targets,boolean unlock) {
+        for(var player:targets) {
+            PathTalentPurchases.cancel(player);player.closeContainer();
+            var state=PathData.get(player);
+            if(unlock) {
+                var loadout=player.getData(SrpsPathData.TALENTS);
+                var durations=new java.util.EnumMap<PathType,Integer>(PathType.class);
+                durations.putAll(player.getData(SrpsPathData.TALENT_DURATIONS).purchased());
+                for(var path:PathType.ENABLED) {
+                    state=state.withProgress(path,state.progress(path).withLevel(PathProgress.MAX_LEVEL))
+                        .withSelection(state.selection().unlock(path));
+                    if(!PathTalentRules.supported(path))continue;
+                    var entry=loadout.entry(path);
+                    for(var affix:PathTalentRules.configurableAffixes(path))entry=entry.withUnlocked(affix,PathTalentRules.maxTier(path,affix));
+                    loadout=loadout.with(path,entry);durations.put(path,9);
+                }
+                if(state.selection().primary().filter(PathType::enabled).isEmpty() && !PathType.ENABLED.isEmpty())
+                    state=state.withSelection(state.selection().select(PathType.ENABLED.getFirst()));
+                player.setData(SrpsPathData.TALENTS,loadout);
+                player.setData(SrpsPathData.TALENT_DURATIONS,new PathTalentDurations(durations));
+            } else {
+                state=new PathState(java.util.Map.of(),state.imaginaryEnergy(),state.baseMaxImaginaryEnergy(),PathSelection.EMPTY);
+                player.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);
+                player.setData(SrpsPathData.TALENT_DURATIONS,PathTalentDurations.EMPTY);
+            }
+            player.setData(SrpsPathData.TALENT_RUNTIME,PathTalentRuntime.EMPTY);
+            player.setData(SrpsPathData.ABILITY_RUNTIME,PathAbilityRuntime.EMPTY);
+            PathData.set(player,state);
+            net.luoshu.srps.neoforge.path.trailblaze.TrailblazeExclusiveTalents.refresh(player);
+        }
+        source.sendSuccess(() -> Component.literal((unlock?"已全开":"已锁定所有命途并重置等级、点数和技能配置")+"："+targets.size()+"名玩家"),true);
+        return targets.size();
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> progressChange(String operation, ArgumentType<?> argument,

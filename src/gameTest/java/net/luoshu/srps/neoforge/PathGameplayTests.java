@@ -13,6 +13,9 @@ import net.luoshu.srps.neoforge.path.general.progression.PathLeveling;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.path.general.talent.PathTalentLoadout;
 import net.luoshu.srps.neoforge.path.general.talent.PathTalentRuntime;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityRule;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityRuntime;
+import net.luoshu.srps.neoforge.path.general.talent.AffixType;
 import net.luoshu.srps.neoforge.path.general.PathType;
 
 import com.mojang.authlib.GameProfile;
@@ -41,6 +44,118 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class PathGameplayTests {
+    @GameTest(template="empty")
+    public static void adminUnlockAndLockAll(GameTestHelper helper) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var p=player(helper);var other=player(helper);var path=PathType.TRAILBLAZE;
+        PathData.setPathExp(p,path,100);
+        var dispatcher=p.getServer().getCommands().getDispatcher();var source=p.createCommandSourceStack();
+        try {
+            dispatcher.execute("srps unlock_all",source.withPermission(0));
+            helper.fail("Unprivileged player could unlock all");
+        } catch(com.mojang.brigadier.exceptions.CommandSyntaxException expected) {}
+        dispatcher.execute("srps unlock_all @s",source.withPermission(2));
+        for(var enabled:PathType.ENABLED) {
+            helper.assertTrue(PathData.getLevel(p,enabled)==100 && PathData.get(p).selection().unlocked().contains(enabled),"Unlock all missed enabled path");
+            if(!PathTalentRules.supported(enabled))continue;
+            for(var affix:PathTalentRules.configurableAffixes(enabled))
+                helper.assertTrue(PathDetectorTalents.unlockedTier(p,enabled,affix)==PathTalentRules.maxTier(enabled,affix),"Unlock all missed affix tier");
+        }
+        helper.assertTrue(p.getData(SrpsPathData.TALENT_DURATIONS).purchased().get(path)==9,"Unlock all missed duration");
+        helper.assertTrue(PathData.getPathExp(p,path)==100 && PathData.get(other).equals(net.luoshu.srps.neoforge.path.general.data.PathState.EMPTY),"Unlock all affected balance or another player");
+        PathDetectorTalents.install(p,path,0,2);p.setSprinting(true);
+        PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
+        dispatcher.execute("srps lock_all",source.withPermission(2));
+        helper.assertTrue(PathData.get(p).selection().unlocked().isEmpty() && PathData.get(p).selection().primary().isEmpty(),"Lock all retained path selection");
+        helper.assertTrue(PathData.getLevel(p,path)==0 && PathData.getPathExp(p,path)==0,"Lock all retained unlock thresholds");
+        helper.assertTrue(p.getData(SrpsPathData.TALENT_RUNTIME).equals(PathTalentRuntime.EMPTY)
+            && p.getData(SrpsPathData.ABILITY_RUNTIME).equals(PathAbilityRuntime.EMPTY),"Lock all retained runtime effects");
+        helper.assertTrue(p.getData(SrpsPathData.TALENTS).entry(path).connections().stream().allMatch(PathTalentLoadout.Slot::isEmpty),"Lock all retained installed skills");
+        helper.succeed();
+    }
+    @GameTest(template="empty")
+    public static void connectionRuleAndEffectCommitTogether(GameTestHelper helper) {
+        var p=player(helper);var path=PathType.TRAILBLAZE;activate(p,path);PathData.setLevel(p,path,40);PathData.setPathExp(p,path,100);
+        PathDetectorTalents.install(p,path,0,0);
+        var before=p.getData(SrpsPathData.TALENTS);var rule=new PathAbilityRule(PathAbilityRule.Trigger.HIT,java.util.List.of(PathAbilityRule.Modifier.SNEAKING));
+        rejectsTalent(helper,() -> PathDetectorTalents.install(p,path,0,AffixType.DAMAGE,2,rule));
+        helper.assertTrue(p.getData(SrpsPathData.TALENTS).equals(before),"Failed connection partially changed rule");
+        PathDetectorTalents.purchaseBulk(p,path,AffixType.SPEED,1);
+        PathDetectorTalents.install(p,path,0,AffixType.SPEED,1,rule);
+        p.setSprinting(false);p.setShiftKeyDown(true);PathAbilityRuntime.trigger(p,PathAbilityRule.Trigger.HIT);PathDetectorTalents.refresh(p);
+        helper.assertTrue(PathDetectorTalents.activeTier(p,path,AffixType.SPEED)==1,"Movement speed still requires sprinting");
+        helper.assertTrue(PathDetectorTalents.slot(p,path,0).rule().equals(rule),"Connection lost modifier rule");
+        helper.succeed();
+    }
+    @GameTest(template="empty")
+    public static void abilityConditionsControlAttributeWindows(GameTestHelper helper) {
+        var p=player(helper);var path=PathType.TRAILBLAZE;activate(p,path);
+        PathData.setLevel(p,path,20);PathData.setPathExp(p,path,100);
+        PathDetectorTalents.purchaseBulk(p,path,AffixType.SPEED,2);PathDetectorTalents.install(p,path,0,2);
+        PathDetectorTalents.configureRule(p,path,0,new PathAbilityRule(PathAbilityRule.Trigger.PATH,java.util.List.of(PathAbilityRule.Modifier.LOW_HEALTH)));
+        p.setHealth(p.getMaxHealth());p.setSprinting(true);
+        var attribute=p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);double base=attribute.getValue();
+        PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
+        helper.assertTrue(Math.abs(attribute.getValue()-base)<1e-6,"Condition failed to block path trigger");
+        p.setHealth(p.getMaxHealth()*.5f);PathDetectorTalents.refresh(p);
+        helper.assertTrue(Math.abs(attribute.getValue()-base)<1e-6,"Unmatched trigger leaked shared path window");
+        PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
+        helper.assertTrue(Math.abs(attribute.getValue()-base*2)<1e-6,"Matched branch did not apply attribute");
+        p.setHealth(p.getMaxHealth());PathDetectorTalents.refresh(p);
+        helper.assertTrue(Math.abs(attribute.getValue()-base)<1e-6,"Changing condition retained attribute");
+        MainPathManager.abandon(p,path);
+        helper.assertTrue(p.getData(SrpsPathData.ABILITY_RUNTIME).untils().isEmpty(),"Abandon retained branch windows");
+        helper.succeed();
+    }
+    @GameTest(template="empty")
+    public static void dynamicAbilityBranchesAreIndependent(GameTestHelper helper) {
+        var p=player(helper);var path=PathType.TRAILBLAZE;activate(p,path);
+        PathData.setLevel(p,path,60);PathData.setPathExp(p,path,500);
+        var damage=AffixType.DAMAGE;
+        var food=AffixType.FOOD;
+        var hit=PathAbilityRule.Trigger.HIT;
+        var hurt=PathAbilityRule.Trigger.HURT;
+        var low=PathAbilityRule.Modifier.LOW_HEALTH;
+        PathDetectorTalents.purchaseBulk(p,path,damage,1);PathDetectorTalents.purchaseBulk(p,path,food,0);
+        PathDetectorTalents.install(p,path,0,damage,1);PathDetectorTalents.install(p,path,1,food,0);
+        PathDetectorTalents.configureRule(p,path,0,new PathAbilityRule(hit,java.util.List.of(low)));
+        PathDetectorTalents.configureRule(p,path,1,new PathAbilityRule(hurt,java.util.List.of()));
+        double balance=PathData.getPathExp(p,path);
+        rejectsTalent(helper,() -> PathDetectorTalents.configureRule(p,path,3,PathAbilityRule.DEFAULT));
+        p.setHealth(p.getMaxHealth());
+        PathAbilityRuntime.trigger(p,hit);
+        helper.assertTrue(PathDetectorTalents.activeTier(p,path,damage)==-1,"Unmet condition activated branch");
+        p.setHealth(p.getMaxHealth()*.5f);
+        var victim=cow(helper);victim.setHealth(victim.getMaxHealth());victim.hurt(p.damageSources().playerAttack(p),1);
+        helper.assertTrue(PathDetectorTalents.activeTier(p,path,damage)==1,"Actual hit did not activate selected branch");
+        helper.assertTrue(PathDetectorTalents.activeTier(p,path,food)==-1,"Hit activated hurt branch");
+        p.setHealth(p.getMaxHealth());PathDetectorTalents.refresh(p);
+        helper.assertTrue(PathDetectorTalents.activeTier(p,path,damage)==-1,"Live condition did not disable branch");
+        p.setHealth(p.getMaxHealth()*.5f);
+        helper.assertTrue(PathDetectorTalents.activeTier(p,path,damage)==1,"Condition did not resume within window");
+        p.getFoodData().setFoodLevel(10);
+        NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post(p,
+            new net.neoforged.neoforge.common.damagesource.DamageContainer(p.damageSources().generic(),1)));
+        helper.assertTrue(PathDetectorTalents.activeTier(p,path,food)==0,"Final damage event did not activate hurt branch");
+        verifyAbilityPulse(p,path,food,helper);
+        helper.assertTrue(PathData.getPathExp(p,path)==balance,"Rule editing or triggering spent unlock points");
+        PathAbilityRuntime.trigger(p,hurt);
+        helper.assertTrue(PathDetectorTalents.activeTier(p,path,food)==0,"Hurt branch did not retrigger");
+        PathDetectorTalents.uninstall(p,path,0);
+        helper.assertTrue(p.getData(SrpsPathData.ABILITY_RUNTIME).untils().isEmpty(),"Editing left stale branch windows");
+        helper.assertTrue(PathDetectorTalents.activeTier(p,path,food)==-1,"Editing retained active branch effect");
+        PathAbilityRuntime.trigger(p,hurt);MainPathManager.abandon(p,path);
+        helper.assertTrue(p.getData(SrpsPathData.ABILITY_RUNTIME).untils().isEmpty(),"Abandon retained active branch windows");
+        helper.succeed();
+    }
+    private static void verifyAbilityPulse(ServerPlayer p,PathType path,AffixType food,GameTestHelper helper) {
+        long now=PathRewards.time(p);
+        var old=p.getData(SrpsPathData.TALENT_RUNTIME);
+        p.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(0,0,0,java.util.Map.of(path,now),old.foodRemainders(),old.repairs()));
+        net.luoshu.srps.neoforge.path.general.talent.PathTalentEffects.pulse(p);
+        helper.assertTrue(p.getFoodData().getFoodLevel()==11,"Custom trigger did not run periodic effect");
+        p.setData(SrpsPathData.ABILITY_RUNTIME,new PathAbilityRuntime(java.util.Map.of("trailblaze/1",now)));
+        helper.assertTrue(PathDetectorTalents.activeTier(p,path,food)==-1,"Expired branch stayed active");
+    }
     private static ServerPlayer player(GameTestHelper helper) {
         var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "PathTest"));
         var pos = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -106,7 +221,7 @@ public final class PathGameplayTests {
         helper.assertTrue(Math.abs(speed.getValue()-sprintBase*2)<0.000001,"Sprint multiplier did not apply");
         long now=PathRewards.time(p);helper.assertTrue(PathDetectorTalents.remainingTicks(p,path)==200,"Sprint did not refresh ten seconds");
         p.setSprinting(false);PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
-        helper.assertTrue(Math.abs(speed.getValue()-base)<0.000001,"Stopped sprint retained speed bonus");
+        helper.assertTrue(Math.abs(speed.getValue()-base*2)<0.000001,"Walking lost active movement speed window");
         helper.assertTrue(PathDetectorTalents.remainingTicks(p,path)>0,"Speed cleanup incorrectly removed the detector window for other affixes");
         p.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(now,0,0));PathDetectorTalents.refresh(p);
         helper.assertTrue(Math.abs(speed.getValue()-base)<0.000001,"Expired sprint buff remained");
@@ -618,7 +733,7 @@ public final class PathGameplayTests {
             var ability=net.luoshu.srps.neoforge.ui.PathAbilityMenu.create(player,path).ui.rootElement;
             helper.assertTrue(ability.select("#ability-back").count()==1,"Ability menu cannot construct on server for "+path);
             if(net.luoshu.srps.neoforge.path.general.talent.PathTalentRules.supported(path))
-                helper.assertTrue(ability.select(".ability-port").count()==5+net.luoshu.srps.neoforge.path.general.talent.PathTalentRules.configurableAffixes(path).size(),"Detector or affix ports missing for "+path);
+                helper.assertTrue(ability.select(".ability-port").count()==5+net.luoshu.srps.neoforge.path.general.talent.PathTalentRules.configurableAffixes(path).size(),"Interface or affix ports missing for "+path);
             helper.assertTrue(dossier.select(".path-info-tab").count()==2,"Two information buttons missing for "+path);
             helper.assertTrue(dossier.select(".point-source").count()==net.luoshu.srps.neoforge.ui.PathPointSources.entries(path).size(),
                 "Point source entries missing for "+path);

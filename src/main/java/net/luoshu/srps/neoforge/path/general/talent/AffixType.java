@@ -7,7 +7,7 @@ import java.util.List;
 
 // 通用与专有词条使用稳定标识，归属和等级上限集中定义。
 public enum AffixType implements StringRepresentable {
-    SPEED("speed","疾跑加速"), DEFENSE("defense","防御提升"), DAMAGE("damage","增伤"),
+    SPEED("speed","移动速度"), DEFENSE("defense","防御提升"), DAMAGE("damage","增伤"),
     HEALING("healing","回血强化"), ARMOR_REPAIR("armor_repair","盔甲耐久恢复"),
     WEAPON_REPAIR("weapon_repair","武器耐久恢复"), SHIELD_REPAIR("shield_repair","盾牌耐久恢复"),
     FOOD("food","饱食度恢复"),

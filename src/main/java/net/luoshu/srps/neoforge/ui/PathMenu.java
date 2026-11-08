@@ -65,7 +65,9 @@ public final class PathMenu {
             net.luoshu.srps.neoforge.client.ui.UiSounds.attach(root);
             root.select("button").forEach(button -> {
                 if (!button.getClasses().contains("path-card") && !button.getClasses().contains("level-node") && !button.getClasses().contains("branch-node")
-                    && !button.getClasses().contains("ability-port"))
+                    && !button.getClasses().contains("ability-port")
+                    && !button.getClasses().contains("ability-square")
+                    && !button.getClasses().contains("ability-expand") && !button.getClasses().contains("__slider_handle__"))
                     PathVisuals.button(button);
             });
             java.util.List.of(".path-card", "#path-back", "#skill-tree-back", "#ability-back", ".primary-action", ".ability-navigation")
@@ -239,7 +241,7 @@ public final class PathMenu {
         button.onMessage("purchase.end",tag -> {if(player instanceof ServerPlayer server)net.luoshu.srps.neoforge.path.general.talent.PathTalentPurchases.cancel(server,tag.getString("token"));});
         if(player.level().isClientSide()) {
             button.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.MOUSE_DOWN,event -> {
-                if(event.button==0 && button.isActive())net.luoshu.srps.neoforge.client.PurchaseHoldClient.start(button);
+                if(event.button==0 && button.isActive() && net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents.unlockedTier(player,path,affix)<tier)net.luoshu.srps.neoforge.client.PurchaseHoldClient.start(button);
             });
             button.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.MOUSE_UP,event -> {if(event.button==0)net.luoshu.srps.neoforge.client.PurchaseHoldClient.release(button);});
         }

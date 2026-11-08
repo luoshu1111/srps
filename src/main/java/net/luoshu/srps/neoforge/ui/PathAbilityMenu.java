@@ -28,7 +28,7 @@ public final class PathAbilityMenu {
     public static ModularUI create(Player player,PathType path) {
         path.requireEnabled();
         var root=new UIElement().setId("ability-shell");
-        String[] message={"选择已解锁档位，再从检测接口拖线到词条；也可依次点击接口和词条左侧端口。"};
+        String[] message={"拖动接口圆点连接词条；滑动选档，点击使用，长按解锁。触发器和条件可分别配置。"};
         var header=new UIElement().addClass("tree-header");
         header.addChild(new Label().setText(path.displayName()+" · 命途能力编辑").addClass("tree-heading"));
         var info=new Label();info.addClass("tree-summary");
@@ -44,7 +44,7 @@ public final class PathAbilityMenu {
             var canvas=new PathAbilityCanvas(player,path,message);
             tools.addChild(new UIElement().addClass("ability-toolbar-spacer"));
             tools.addChild(new Button().setText("重置视图").setOnClick(e -> {if(e.button==0)canvas.resetView();}));
-            var collapse=new Button().setText("收起词条").setOnClick(e -> {if(e.button==0)canvas.collapseAll();});
+            var collapse=new Button().setText("收起节点").setOnClick(e -> {if(e.button==0)canvas.collapseAll();});
             collapse.setActive(PathTalentRules.supported(path));tools.addChild(collapse);
             root.addChild(canvas);
         }

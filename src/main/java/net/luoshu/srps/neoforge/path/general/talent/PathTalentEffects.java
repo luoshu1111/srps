@@ -30,9 +30,11 @@ public final class PathTalentEffects {
         var repairs=new HashMap<>(runtime.repairs());boolean changed=false;
         for(var path:PathTalentRules.SUPPORTED_PATHS) {
             if(!PathDetectorTalents.eligible(player,path) || !PathDetectorTalents.hasInstalled(player,path)
-                || runtime.until(path)<=0 || runtime.until(path)<now || !pulses.containsKey(path) || pulses.get(path)>now)continue;
+                || PathTalentRules.configurableAffixes(path).stream().noneMatch(a -> PathDetectorTalents.activeTier(player,path,a)>=0))continue;
+            if(!pulses.containsKey(path)) {pulses.put(path,now+20);changed=true;continue;}
+            if(pulses.get(path)>now)continue;
             changed=true;pulses.put(path,now+20);
-            int tier=PathDetectorTalents.installedTier(player,path,AffixType.FOOD);
+            int tier=PathDetectorTalents.activeTier(player,path,AffixType.FOOD);
             if(tier>=0) {
                 if(player.getFoodData().getFoodLevel()<20) {
                     double total=food.getOrDefault(path,0.0)+AffixType.FOOD.value(tier);int whole=(int)Math.floor(total+1e-9);
@@ -40,13 +42,13 @@ public final class PathTalentEffects {
                     food.put(path,player.getFoodData().getFoodLevel()==20?0:total-whole);
                 } else food.remove(path);
             }
-            int armor=PathDetectorTalents.installedTier(player,path,AffixType.ARMOR_REPAIR);
+            int armor=PathDetectorTalents.activeTier(player,path,AffixType.ARMOR_REPAIR);
             if(armor>=0)for(var equipment:List.of(EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET)) {
                 var stack=player.getItemBySlot(equipment);
                 repair(stack,path,"armor/"+equipment.getName(),armor,stack.getItem() instanceof ArmorItem,repairs);
             }
-            int weapon=PathDetectorTalents.installedTier(player,path,AffixType.WEAPON_REPAIR);
-            int shield=PathDetectorTalents.installedTier(player,path,AffixType.SHIELD_REPAIR);
+            int weapon=PathDetectorTalents.activeTier(player,path,AffixType.WEAPON_REPAIR);
+            int shield=PathDetectorTalents.activeTier(player,path,AffixType.SHIELD_REPAIR);
             for(var equipment:List.of(EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND)) {
                 var stack=player.getItemBySlot(equipment);
                 if(weapon>=0)repair(stack,path,"weapon/"+equipment.getName(),weapon,isWeapon(stack),repairs);
