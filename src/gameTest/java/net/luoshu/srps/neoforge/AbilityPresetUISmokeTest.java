@@ -29,7 +29,7 @@ public final class AbilityPresetUISmokeTest {
     private static volatile Throwable failure;
     private AbilityPresetUISmokeTest() {}
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
-        if(!Boolean.getBoolean("srps.presetSmoke") || finished)return;
+        if(!(Boolean.getBoolean("srps.presetSmoke") || Boolean.getBoolean("srps.presetPasteSmoke")) || finished)return;
         if(failure!=null)throw new IllegalStateException("Preset server check",failure);
         var mc=Minecraft.getInstance();if(++ticks>1200)throw new IllegalStateException("Preset timeout "+stage);
         if(mc.player==null || mc.getSingleplayerServer()==null || ticks<(stage==0?100:30))return;
@@ -38,11 +38,31 @@ public final class AbilityPresetUISmokeTest {
                 PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,40);
                 p.setData(SrpsPathData.ABILITY_PRESETS,PathAbilityPresets.EMPTY);
                 PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);PathAbilityMenu.open(p,PATH);
-            });next();return;
+            });if(Boolean.getBoolean("srps.presetPasteSmoke")) {stage=900;ticks=0;}else next();return;
         }
         if(!(mc.screen instanceof ModularUIContainerScreen screen))return;
         System.out.println("Preset UI stage "+stage);
         switch(stage) {
+            case 900 -> {click(screen,"ability-preset-more");stage=901;ticks=0;return;}
+            case 901 -> {
+                var code=PathAbilityPresets.share(PATH,PathAbilityPresets.capture(mc.player,PATH));
+                mc.keyboardHandler.setClipboard("unrelated clipboard text");
+                ((TextField)element(screen,"ability-preset-name")).setText(code);
+                stage=902;ticks=0;return;
+            }
+            case 902 -> {click(screen,"ability-preset-import");stage=903;ticks=0;return;}
+            case 903 -> {
+                require(((Label)element(screen,"ability-preset-feedback")).getText().getString().contains("已导入：预设1"),"Pasted share code was treated as a preset name");
+                require(((TextField)element(screen,"ability-preset-name")).getText().isEmpty(),"Successful import did not clear pasted code");
+                server(p -> require(PathAbilityPresets.get(p,PATH,"预设1").graph().equals(PathAbilityDesign.Graph.EMPTY),"Pasted code did not save on server"));
+                click(screen,"ability-preset-apply");stage=904;ticks=0;return;
+            }
+            case 904 -> {
+                require(((Label)element(screen,"ability-preset-feedback")).getText().getString().contains("已应用：预设1"),"Imported preset could not be applied");
+                Screenshot.grab(mc.gameDirectory,"ability-presets-pasted-code.png",mc.getMainRenderTarget(),message -> {});
+                System.out.println("Ability preset pasted-code UI passed: unrelated clipboard, automatic name, server import and application.");
+                finished=true;mc.stop();return;
+            }
             case 1 -> {
                 require(!element(screen,"ability-preset-dialog").isDisplayed(),"Preset menu should start collapsed");
                 require(element(screen,"ability-presets").getSizeHeight()<=20,"Collapsed presets still occupy multiple rows");

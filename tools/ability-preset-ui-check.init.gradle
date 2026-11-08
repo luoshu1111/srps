@@ -5,6 +5,7 @@ gradle.beforeProject { project ->
             sourceSet = project.sourceSets.maybeCreate('gameTest')
             gameDirectory = project.layout.buildDirectory.dir('abilityPresetSmokeRun')
             systemProperty 'srps.presetSmoke', 'true'
+            systemProperty 'srps.presetPasteSmoke', project.providers.gradleProperty('verifyPastedPreset').isPresent() ? 'true' : 'false'
             systemProperty 'srps.tooltipAfterPresets', project.providers.gradleProperty('verifyPresetAndTooltip').isPresent() ? 'true' : 'false'
             programArguments.addAll '--quickPlaySingleplayer', 'srps-preset-test', '--width', '1280', '--height', '720'
         }

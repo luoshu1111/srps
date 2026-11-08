@@ -85,7 +85,7 @@ public final class PathAbilityPresetUI {
         var create=new UIElement().addClass("preset-section");
         create.addChild(new Label().setText("保存 / 导入").addClass("preset-heading"));
         var name=new TextField();name.setId("ability-preset-name");name.setAnyString();
-        name.textFieldStyle(s -> s.placeholder(Component.literal("预设名称（留空自动命名）")));
+        name.textFieldStyle(s -> s.placeholder(Component.literal("预设名称，或粘贴完整分享码")));
         var save=new Button().setText("保存当前");save.addClass("preset-primary");
         var load=new Button().setText("粘贴导入");
         create.addChildren(name,new UIElement().addClass("preset-row").addChildren(save,load),new Label().setText("导入仅保存，点击应用后生效").addClass("preset-hint"));
@@ -148,7 +148,10 @@ public final class PathAbilityPresetUI {
                 var tag=new CompoundTag();tag.putString("op",op);
                 tag.putString("name",op.equals("save") || op.equals("import")?name.getText().strip():Objects.toString(selected[0],""));
                 if(op.equals("import")) {
-                    var code=AbilityPresetClipboard.read();
+                    var entered=name.getText().strip();
+                    boolean pastedCode=entered.startsWith("SRPS1:");
+                    var code=pastedCode?entered:AbilityPresetClipboard.read();
+                    if(pastedCode)tag.putString("name","");
                     try {PathAbilityPresets.unshare(path,code);}catch(IllegalArgumentException error) {local.setText(error.getMessage());return;}
                     tag.putString("code",code);
                 }
