@@ -218,4 +218,185 @@ public final class AbilityGraphGameTests {
         var saved=PathAbilityCircuits.graph(p,PATH).nodes().stream().filter(node -> node.id().equals(effect.id())).findFirst().orElseThrow();
         h.assertTrue(saved.x()==520 && saved.y()==160 && saved.tier()==1,"Retiering lost placed position");h.succeed();
     }
+    @GameTest(template="empty") public static void stateNumbersControlOwnedStrengthWithoutCreatingDamage(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
+        p.setHealth(p.getMaxHealth()*.5f);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.MISSING_HEALTH,PathAbilityDesign.Kind.STRENGTH,PathAbilityDesign.Kind.AFFIX));
+        signal(p,10000);near(h,1.1,PathDetectorTalents.activeMultiplier(p,AffixType.SPEED),"State strength did not scale the purchased bonus");
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.STRENGTH,PathAbilityDesign.Kind.AFFIX));
+        signal(p,10000);near(h,1.2,PathDetectorTalents.activeMultiplier(p,AffixType.SPEED),"Strength exceeded owned tier");
+        signal(p,.5);near(h,1.01,PathDetectorTalents.activeMultiplier(p,AffixType.SPEED),"Small damage was normalized as a state fraction");
+        var before=PathAbilityCircuits.graph(p,PATH);
+        try {PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.MISSING_HEALTH,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.OTHER,PathAbilityDesign.Kind.HARM));h.fail("Missing health minted damage");}
+        catch(IllegalArgumentException expected) {}
+        h.assertTrue(before.equals(PathAbilityCircuits.graph(p,PATH)),"Rejected conversion changed graph");h.succeed();
+    }
+    @GameTest(template="empty") public static void everyStateReaderFeedsTheSameAttributeLibrary(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        for(var affix:AffixType.COMMON)PathDetectorTalents.purchaseBulk(p,PATH,affix,1);
+        for(var reader:List.of(PathAbilityDesign.Kind.HEALTH,PathAbilityDesign.Kind.MISSING_HEALTH,PathAbilityDesign.Kind.ENERGY,PathAbilityDesign.Kind.EQUIPMENT))
+            for(var affix:AffixType.COMMON) {
+                var read=PathAbilityDesign.Node.module("read",reader,0,0);var strength=PathAbilityDesign.Node.module("strength",PathAbilityDesign.Kind.STRENGTH,90,0);var effect=PathAbilityDesign.Node.effect(affix,1);
+                PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(read,strength,effect),List.of(new PathAbilityDesign.Edge("root.0","read"),new PathAbilityDesign.Edge("read","strength"),new PathAbilityDesign.Edge("strength",effect.id()))));
+                signal(p,1);h.assertTrue(PathDetectorTalents.activeTier(p,PATH,affix)==1,"State reader failed for "+reader+" / "+affix);
+                double amount=PathDetectorTalents.activeStrength(p,PATH,affix);h.assertTrue(amount>=0 && amount<=1,"Invalid strength");
+            }
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void nonCombatBaseNumbersProvideBoundedPaidHealing(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.PATH);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.BASE_VALUE,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL));
+        float before=p.getHealth();double energy=PathData.getImaginaryEnergy(p);
+        for(int i=0;i<100;i++)PathAbilityRuntime.trigger(p,PATH,PathAbilityRule.Trigger.PATH);
+        near(h,before+.5,p.getHealth(),"Repeated continuous signals duplicated supply");near(h,energy-1,PathData.getImaginaryEnergy(p),"Support healing was free");
+        try {PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.BASE_VALUE,PathAbilityDesign.Kind.ENEMIES,PathAbilityDesign.Kind.HARM));h.fail("Support supply allowed damage");}
+        catch(IllegalArgumentException expected) {}
+        PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
+        try {PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.BASE_VALUE,PathAbilityDesign.Kind.STRENGTH,PathAbilityDesign.Kind.AFFIX));h.fail("Support supply escaped into attribute strength");}
+        catch(IllegalArgumentException expected) {}
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void sourceNumbersAreSplitAcrossInterfacesBeforeAccumulation(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
+        var first=chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.STORE,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL);
+        var nodes=new ArrayList<>(first.nodes());var edges=new ArrayList<>(first.edges());String previous="root.1";
+        for(var n:first.nodes()) {
+            var copy=new PathAbilityDesign.Node("copy."+n.id(),n.kind(),n.affix(),n.tier(),n.condition(),n.x(),n.y());nodes.add(copy);edges.add(new PathAbilityDesign.Edge(previous,copy.id()));previous=copy.id();
+        }
+        PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(nodes,edges));float before=p.getHealth();signal(p,5);signal(p,5);signal(p,5);
+        near(h,before,p.getHealth(),"Each interface accumulated a copy of the source");signal(p,5);near(h,before+2,p.getHealth(),"Split stores did not release bounded value");h.succeed();
+    }
+    @GameTest(template="empty") public static void budgetsSurviveSerializationButChargesAndStrengthDoNot(GameTestHelper h) {
+        var state=new PathAbilityCircuitState();state.activate(PATH);state.reserve(100,2);state.supply(100);state.receive(100,3);
+        state.repaired(100,4);state.feed(100,2);state.phased(100);
+        state.accumulate("store",1,100);state.activateEffect("effect.speed",200,.5);
+        var encoded=PathAbilityCircuitState.CODEC.encodeStart(NbtOps.INSTANCE,state).getOrThrow();
+        var restored=PathAbilityCircuitState.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow();restored.activate(PATH);
+        near(h,0,restored.allowance(100),"Reload reset cooldown");near(h,2,restored.allowance(121),"Reload reset rolling budget");
+        near(h,0,restored.supply(100),"Reload reset support interval");near(h,1,restored.receivable(100),"Reload reset received healing budget");
+        near(h,1,restored.repairAllowance(100),"Reload reset combined repair budget");near(h,0,restored.foodAllowance(100),"Reload reset food budget");
+        h.assertTrue(!restored.canPhase(119) && restored.canPhase(120),"Reload reset phase cooldown");
+        near(h,0,restored.charge("store",100),"Reload retained charge");h.assertTrue(!restored.active("effect.speed",100),"Reload retained activation window");
+        near(h,.5,restored.supply(120),"Restored supply never recovered");h.succeed();
+    }
+    @GameTest(template="empty") public static void completionFinishesStateChainsAndRejectsStalePreviews(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
+        var prefix=chain(PathAbilityDesign.Kind.MISSING_HEALTH);PathAbilityCircuits.save(p,PATH,prefix);
+        var suggested=PathAbilityCircuits.completion(p,PATH,"n0").orElseThrow();
+        h.assertTrue(suggested.size()==2 && suggested.getFirst().kind()==PathAbilityDesign.Kind.STRENGTH && suggested.getLast().affix()==AffixType.SPEED,"Completion did not reuse owned skill");
+        PathAbilityCircuits.finish(p,PATH,"n0",prefix);h.assertTrue(PathAbilityCircuits.routes(p,PATH).size()==1,"Completion did not make executable graph");
+        signal(p,1);h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)==2,"Completed skill did not execute");
+        var before=PathAbilityCircuits.graph(p,PATH);
+        try {PathAbilityCircuits.finish(p,PATH,"n0",prefix);h.fail("Stale preview accepted");}catch(IllegalArgumentException expected) {}
+        h.assertTrue(before.equals(PathAbilityCircuits.graph(p,PATH)),"Stale preview changed graph");h.succeed();
+    }
+    @GameTest(template="empty") public static void pickerRejectsPrefixesThatCannotFinishWithinLimits(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.COUNT));
+        h.assertTrue(!PathAbilityCircuits.canConnect(p,PATH,"n5",PathAbilityDesign.Node.module("state",PathAbilityDesign.Kind.HEALTH,0,0)),"Picker offered a state reader with no room to convert and finish");
+        h.assertTrue(PathAbilityCircuits.canConnect(p,PATH,"n5",PathAbilityDesign.Node.effect(AffixType.SPEED,0)),"Picker hid direct finish");
+        PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);rule(p,PathAbilityRule.Trigger.PATH);
+        h.assertTrue(!PathAbilityCircuits.canConnect(p,PATH,"root.0",PathAbilityDesign.Node.module("other",PathAbilityDesign.Kind.OTHER,0,0)),"Non-event source offered missing opponent");h.succeed();
+    }
+    @GameTest(template="empty") public static void supportSupplyAndRecipientHaveIndependentRollingCaps(GameTestHelper h) {
+        var state=new PathAbilityCircuitState();double total=0;
+        for(long time:List.of(0L,20L,40L,60L,80L))total+=state.supply(time);
+        near(h,2,total,"Support supply exceeded five-second cap");near(h,.5,state.supply(100),"Support supply failed to recover");
+        state.receive(100,4);near(h,0,state.receivable(199),"Recipient cap ended early");near(h,4,state.receivable(200),"Recipient cap did not recover");h.succeed();
+    }
+    @GameTest(template="empty") public static void sprintDistanceIgnoresTeleportAndRiding(GameTestHelper h) {
+        var p=player(h);p.setSprinting(true);var state=p.getData(SrpsPathData.CIRCUIT_STATE);state.activate(PATH);state.trackMovement(p);
+        p.setPos(p.getX()+100,p.getY(),p.getZ());state.trackMovement(p);h.assertTrue(!state.moved("distance"),"Teleport counted as sprinting");
+        for(int i=0;i<10;i++) {p.setPos(p.getX()+1,p.getY(),p.getZ());state.trackMovement(p);}
+        h.assertTrue(state.moved("distance") && !state.moved("distance"),"Distance did not trigger exactly once");h.succeed();
+    }
+    @GameTest(template="empty") public static void accumulationConvertsSmallSupportNumbersIntoActualDurability(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.PATH);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.BASE_VALUE,PathAbilityDesign.Kind.STORE,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.REPAIR));
+        var sword=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD);sword.setDamageValue(10);p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,sword);
+        PathAbilityRuntime.trigger(p,PATH,PathAbilityRule.Trigger.PATH);h.assertTrue(sword.getDamageValue()==10,"Fraction repaired too early");
+        h.runAfterDelay(21,() -> PathAbilityRuntime.trigger(p,PATH,PathAbilityRule.Trigger.PATH));
+        h.runAfterDelay(42,() -> PathAbilityRuntime.trigger(p,PATH,PathAbilityRule.Trigger.PATH));
+        h.runAfterDelay(63,() -> {PathAbilityRuntime.trigger(p,PATH,PathAbilityRule.Trigger.PATH);h.assertTrue(sword.getDamageValue()==8,"Maintenance did not produce two real durability points");h.succeed();});
+    }
+    @GameTest(template="empty") public static void referenceTargetsCanBeReadBeforeReturningToSelfAttributes(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.OTHER,PathAbilityDesign.Kind.TARGET_HEALTH,PathAbilityDesign.Kind.STRENGTH,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.AFFIX));
+        var cow=h.spawn(EntityType.COW,new BlockPos(3,2,3));cow.setNoAi(true);cow.setHealth(cow.getMaxHealth()*.5f);
+        PathAbilityRuntime.trigger(p,null,PathAbilityRule.Trigger.HIT,cow,10);near(h,1.1,PathDetectorTalents.activeMultiplier(p,AffixType.SPEED),"Reference target's state was lost");h.succeed();
+    }
+    @GameTest(template="empty") public static void stateComparisonsCanGateDamageNumbersWithoutLosingTheOriginalEvent(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);p.setHealth(p.getMaxHealth()*.4f);float before=p.getHealth();
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.HEALTH,PathAbilityDesign.Kind.BELOW,PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL));
+        signal(p,5);near(h,before+1,p.getHealth(),"Comparison lost original damage or converted health into healing");
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.HEALTH,PathAbilityDesign.Kind.BELOW,PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL));
+        p.setHealth(p.getMaxHealth()*.8f);before=p.getHealth();signal(p,10000);near(h,before,p.getHealth(),"Failed comparison still executed numeric chain");h.succeed();
+    }
+    @GameTest(template="empty") public static void nodeParameterSelectionPersistsAndResetsOnlySessionProgress(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.AFFIX));
+        PathAbilityCircuits.configurePreset(p,PATH,"n0",1);signal(p,1);h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)<0,"Two-count fired early");
+        signal(p,1);h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)==2,"Two-count did not fire");
+        PathAbilityCircuits.move(p,PATH,"n0",333,222);
+        var graph=PathAbilityCircuits.graph(p,PATH);h.assertTrue(graph.nodes().getFirst().preset()==1,"Moving reset selected preset");
+        var encoded=PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,graph).getOrThrow();
+        h.assertTrue(PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().equals(graph),"Preset failed NBT roundtrip");
+        var buffer=io.netty.buffer.Unpooled.buffer();try {
+            PathAbilityDesign.STREAM_CODEC.encode(buffer,new PathAbilityDesign(Map.of(PATH,graph)));
+            h.assertTrue(PathAbilityDesign.STREAM_CODEC.decode(buffer).paths().get(PATH).equals(graph),"Preset failed network roundtrip");
+        }finally {buffer.release();}
+        try {PathAbilityCircuits.configurePreset(p,PATH,"n0",3);h.fail("Invalid preset accepted");}catch(IllegalArgumentException expected) {}
+        h.assertTrue(graph.equals(PathAbilityCircuits.graph(p,PATH)),"Invalid preset mutated graph");
+        PathAbilityCircuits.configurePreset(p,PATH,"n0",2);for(int i=0;i<4;i++)signal(p,1);
+        h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)<0,"Five-count preserved old progress");
+        signal(p,1);h.assertTrue(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)==2,"Five-count did not fire");h.succeed();
+    }
+    @GameTest(template="empty") public static void chosenThresholdRatioAndCapacityExecuteWithoutRaisingSharedLimits(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);p.setHealth(p.getMaxHealth()*.4f);
+        var original=chain(PathAbilityDesign.Kind.HEALTH,PathAbilityDesign.Kind.BELOW,PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL);
+        PathAbilityCircuits.save(p,PATH,original);PathAbilityCircuits.configurePreset(p,PATH,"n1",1);float before=p.getHealth();signal(p,5);
+        near(h,before,p.getHealth(),"25% threshold behaved like 50%");
+        PathAbilityCircuits.configurePreset(p,PATH,"n1",2);PathAbilityCircuits.configurePreset(p,PATH,"n3",1);signal(p,5);
+        near(h,before+.5,p.getHealth(),"Selected 10% ratio or 75% threshold ignored");
+        var state=p.getData(SrpsPathData.CIRCUIT_STATE);double budget=state.allowance(PathRewards.time(p));
+        PathAbilityCircuits.configurePreset(p,PATH,"n3",2);near(h,budget,state.allowance(PathRewards.time(p)),"Parameter edit refreshed cooldown");
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.BASE_VALUE,PathAbilityDesign.Kind.STORE,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL));
+        PathAbilityCircuits.configurePreset(p,PATH,"n1",1);
+        h.assertTrue(PathAbilityCircuits.graph(p,PATH).nodes().get(1).setting()==1,"One-point capacity was not saved");h.succeed();
+    }
+    @GameTest(template="empty") public static void fiveInterfacesCannotMultiplyOneDamageEvent(GameTestHelper h) {
+        var p=player(h);var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
+        for(int root=0;root<5;root++) {
+            PathDetectorTalents.configureRule(p,PATH,root,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));String previous="root."+root;
+            int i=0;for(var kind:List.of(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL)) {
+                var node=PathAbilityDesign.Node.module("r"+root+"n"+i++,kind,0,0);nodes.add(node);edges.add(new PathAbilityDesign.Edge(previous,node.id()));previous=node.id();
+            }
+        }
+        PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(nodes,edges));float before=p.getHealth();signal(p,10000);
+        near(h,before+2,p.getHealth(),"Five interfaces duplicated the source event");h.succeed();
+    }
+    @GameTest(template="empty") public static void nodeParameterControlUsesOnlyServerAcceptedOptions(GameTestHelper h) {
+        var node=PathAbilityDesign.Node.module("control",PathAbilityDesign.Kind.COUNT,0,0);var selected=new java.util.concurrent.atomic.AtomicInteger(-1);
+        var element=net.luoshu.srps.neoforge.ui.PathAbilityNodeSettings.create(node,selected::set);
+        var selector=(com.lowdragmc.lowdraglib2.gui.ui.elements.Selector<Integer>)element;
+        h.assertTrue(selector.getCandidates().equals(List.of(1,0,2)) && selector.getValue()==0,"Default parameter or ascending choices incorrect");
+        selector.setSelected(1);h.assertTrue(selected.get()==1,"Parameter control did not submit selection");h.succeed();
+    }
+    @GameTest(template="empty") public static void passiveRecoveryPaysEnergyAndSharesEquipmentQuota(GameTestHelper h) {
+        var p=player(h);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.ARMOR_REPAIR,9);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.WEAPON_REPAIR,9);
+        PathDetectorTalents.install(p,PATH,0,AffixType.ARMOR_REPAIR,9);PathDetectorTalents.install(p,PATH,1,AffixType.WEAPON_REPAIR,9);
+        var sword=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD);sword.setDamageValue(1000);p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,sword);
+        var chest=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE);chest.setDamageValue(400);p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,chest);
+        PathData.setImaginaryEnergy(p,0);p.setSprinting(true);PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));p.setSprinting(false);
+        for(int i=0;i<10;i++)recoveryPulse(p);
+        h.assertTrue(sword.getDamageValue()+chest.getDamageValue()==1400,"Zero-energy passive repair was free");
+        PathData.setImaginaryEnergy(p,2);recoveryPulse(p);
+        h.assertTrue(sword.getDamageValue()+chest.getDamageValue()==1399,"Two equipment types did not share one repair point");
+        near(h,0,PathData.getImaginaryEnergy(p),"Passive repair energy cost incorrect");h.succeed();
+    }
+    private static void recoveryPulse(ServerPlayer p) {
+        var r=p.getData(SrpsPathData.TALENT_RUNTIME);
+        p.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(r.sprintUntil(),r.defenseUntil(),r.blockedDamage(),Map.of(PATH,PathRewards.time(p)),r.foodRemainders(),r.repairs(),r.untils()));
+        PathTalentEffects.pulse(p);
+    }
 }

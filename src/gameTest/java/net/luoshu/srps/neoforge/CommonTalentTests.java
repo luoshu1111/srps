@@ -101,9 +101,9 @@ public final class CommonTalentTests {
         PathDetectorTalents.install(p,path,0,AffixType.DAMAGE,2);PathDetectorTalents.install(p,path,1,AffixType.HEALING,2);
         p.getAttribute(SrpsAttributes.ATTACK).setBaseValue(1-PathGrowth.total(path,40).attack());p.setHealth(5);
         p.heal(1);h.assertTrue(p.getHealth()==6,"Disconnected detector unexpectedly amplified healing");
-        trigger(p);p.heal(2);h.assertTrue(p.getHealth()==10,"Healing affix did not multiply actual healing");
+        trigger(p);p.heal(2);h.assertTrue(Math.abs(p.getHealth()-8.2)<.00001,"Healing affix did not apply balanced actual healing");
         var cow=h.spawn(EntityType.COW,new BlockPos(3,2,3));cow.setNoAi(true);cow.hurt(p.damageSources().playerAttack(p),2);
-        h.assertTrue(Math.abs(cow.getHealth()-6)<0.00001,"Damage affix was not multiplied after custom attack scaling");
+        h.assertTrue(Math.abs(cow.getHealth()-7.8)<0.00001,"Damage affix was not multiplied after custom attack scaling");
         float health=p.getHealth();forcePulse(p,path);h.assertTrue(p.getHealth()==health,"Healing multiplier generated automatic healing");
         MainPathManager.abandon(p,path);p.heal(1);h.assertTrue(p.getHealth()==health+1,"Inactive healing affix remained effective");
         h.succeed();
@@ -117,13 +117,14 @@ public final class CommonTalentTests {
         var sword=new ItemStack(Items.WOODEN_SWORD);sword.setDamageValue(40);p.setItemSlot(EquipmentSlot.MAINHAND,sword);
         var armor=new ItemStack(Items.LEATHER_HELMET);armor.setDamageValue(40);p.setItemSlot(EquipmentSlot.HEAD,armor);
         var shield=new ItemStack(Items.SHIELD);shield.setDamageValue(200);p.setItemSlot(EquipmentSlot.OFFHAND,shield);
-        p.getFoodData().setFoodLevel(0);p.getFoodData().setSaturation(0);trigger(p);
+        PathData.setImaginaryEnergy(p,100);p.getFoodData().setFoodLevel(0);p.getFoodData().setSaturation(0);trigger(p);
         h.assertTrue(sword.getDamageValue()==40 && p.getFoodData().getFoodLevel()==0,"Periodic recovery applied immediately on trigger");
         for(int i=0;i<10;i++)forcePulse(p,path);
-        h.assertTrue(sword.getDamageValue()==35 && armor.getDamageValue()==35 && shield.getDamageValue()==167,"Percent repairs lost fractional durability or over-repaired");
-        h.assertTrue(p.getFoodData().getFoodLevel()==15 && p.getFoodData().getSaturationLevel()==0,"Food recovery lost half points or added saturation");
-        PathTalentEffects.pulse(p);h.assertTrue(p.getFoodData().getFoodLevel()==15,"Repeated same-tick pulse restored food twice");
-        PathDetectorTalents.uninstall(p,path,0);forcePulse(p,path);h.assertTrue(sword.getDamageValue()==35,"Uninstall did not stop recovery");
+        h.assertTrue(sword.getDamageValue()==40 && armor.getDamageValue()==40 && shield.getDamageValue()==199,"Recovery ignored its balanced fractional rate");
+        h.assertTrue(p.getFoodData().getFoodLevel()==2 && p.getFoodData().getSaturationLevel()==0,"Food recovery exceeded rolling limit or added saturation");
+        h.assertTrue(Math.abs(PathData.getImaginaryEnergy(p)-94)<.001,"Recovery did not pay for real output");
+        PathTalentEffects.pulse(p);h.assertTrue(p.getFoodData().getFoodLevel()==2,"Repeated same-tick pulse restored food twice");
+        PathDetectorTalents.uninstall(p,path,0);forcePulse(p,path);h.assertTrue(sword.getDamageValue()==40,"Uninstall did not stop recovery");
         h.succeed();
     }
 }

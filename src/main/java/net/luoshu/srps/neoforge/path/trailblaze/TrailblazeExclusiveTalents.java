@@ -52,9 +52,12 @@ public final class TrailblazeExclusiveTalents {
     public static boolean phase(ServerPlayer player) {
         int rank=ExclusiveTalents.activeLevel(player,AffixType.PHASE_STEP);
         if(rank<=0 || !player.horizontalCollision || player.isPassenger() || !player.onGround())return false;
+        var budget=player.getData(net.luoshu.srps.neoforge.initial.SrpsPathData.CIRCUIT_STATE);long now=net.luoshu.srps.neoforge.path.general.gameplay.PathRewards.time(player);
+        if(!budget.canPhase(now))return false;
         var target=phaseDestination(player,rank);if(target.isEmpty())return false;
         Vec3 destination=target.get();double cost=5*destination.distanceTo(player.position());
         if(!ExclusiveTalents.spend(player,cost))return false;
+        budget.phased(now);
         player.teleportTo(destination.x,destination.y,destination.z);return true;
     }
     public static void refresh(ServerPlayer player) {
@@ -65,7 +68,7 @@ public final class TrailblazeExclusiveTalents {
         var swim=player.getAttribute(NeoForgeMod.SWIM_SPEED);if(swim==null)return;
         int tier=player.isInWater() && player.isSprinting() && ExclusiveTalents.activeLevel(player,AffixType.UNDERWATER_SPEED)>0
             ?PathDetectorTalents.activeTier(player,PathType.TRAILBLAZE,AffixType.SPEED):-1;
-        double amount=tier<0?0:AffixType.SPEED.value(tier)-1;
+        double amount=tier<0?0:(AffixType.SPEED.value(tier)-1)*PathDetectorTalents.activeStrength(player,PathType.TRAILBLAZE,AffixType.SPEED);
         var old=swim.getModifier(SWIM);if(old!=null && old.amount()==amount)return;
         if(old!=null)swim.removeModifier(SWIM);
         if(amount>0)swim.addTransientModifier(new AttributeModifier(SWIM,amount,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));

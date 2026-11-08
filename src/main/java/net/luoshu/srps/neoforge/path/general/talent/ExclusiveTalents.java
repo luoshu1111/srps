@@ -31,7 +31,7 @@ public final class ExclusiveTalents {
     public static String description(AffixType affix,int level) {
         int n=Math.clamp(level,1,Math.max(1,affix.maxLevel()));
         return switch(affix) {
-            case PHASE_STEP -> "撞墙时向前闪到"+n+"格内的安全位置，每格耗5虚数能";
+            case PHASE_STEP -> "撞墙时向前闪到"+n+"格内的安全位置，每格耗5虚数能，共用1秒冷却";
             case WATER_WALK -> n==1?"可在水上行走，下蹲落水":"可在水上行走和疾跑，下蹲落水";
             case UNDERWATER_SPEED -> "已装的疾跑加速在水下也能用";
             case ARMOR_BURST -> "触发时修好盔甲"+(10*n)+"%耐久，每修100耐久耗1虚数能";

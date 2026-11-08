@@ -45,7 +45,11 @@ public final class SrpsPathData {
         () -> AttachmentType.builder(() -> PathAbilityDesign.EMPTY).serialize(PathAbilityDesign.CODEC).copyOnDeath().sync(PathAbilityDesign.STREAM_CODEC).build());
 
     public static final Supplier<AttachmentType<PathAbilityCircuitState>> CIRCUIT_STATE = TYPES.register("path_ability_circuit_state",
-        () -> AttachmentType.builder(PathAbilityCircuitState::new).build());
+        () -> AttachmentType.builder(PathAbilityCircuitState::new).serialize(PathAbilityCircuitState.CODEC).copyOnDeath().build());
+
+    public static final Supplier<AttachmentType<net.luoshu.srps.neoforge.path.general.talent.PathAbilityPresets>> ABILITY_PRESETS = TYPES.register("path_ability_presets",
+        () -> AttachmentType.builder(() -> net.luoshu.srps.neoforge.path.general.talent.PathAbilityPresets.EMPTY)
+            .serialize(net.luoshu.srps.neoforge.path.general.talent.PathAbilityPresets.CODEC).copyOnDeath().build());
 
     public static final Supplier<AttachmentType<HuntMarkView>> HUNT_MARKS = TYPES.register("hunt_marks",
         () -> AttachmentType.builder(() -> HuntMarkView.EMPTY)

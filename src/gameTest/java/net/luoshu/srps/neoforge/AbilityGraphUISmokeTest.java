@@ -31,6 +31,18 @@ public final class AbilityGraphUISmokeTest {
     private static String countId;
     private static float windowBefore,offsetBefore,pickerWidth,pickerHeight,pickerX,pickerY;
     private static volatile Throwable failure;
+    private interface WindowsKeyboard extends com.sun.jna.win32.StdCallLibrary {
+        boolean SetForegroundWindow(com.sun.jna.Pointer window);
+        boolean ClientToScreen(com.sun.jna.Pointer window,CursorPoint point);
+        boolean SetCursorPos(int x,int y);
+        boolean PostMessageW(com.sun.jna.Pointer window,int message,com.sun.jna.platform.win32.WinDef.WPARAM keys,com.sun.jna.platform.win32.WinDef.LPARAM position);
+        void keybd_event(byte key,byte scan,int flags,com.sun.jna.Pointer extra);
+    }
+    public static class CursorPoint extends com.sun.jna.Structure {
+        public int x,y;
+        @Override protected List<String> getFieldOrder() {return List.of("x","y");}
+    }
+    private static WindowsKeyboard keyboard;
     private AbilityGraphUISmokeTest() {}
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(!Boolean.getBoolean("srps.abilityGraphSmoke"))return;
@@ -44,8 +56,11 @@ public final class AbilityGraphUISmokeTest {
                 PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,40);MainPathManager.select(p,PATH);
                 p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
                 PathData.setPathExp(p,PATH,1000);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
-                PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));PathAbilityMenu.open(p,PATH);
-            });next();return;
+                var trigger=Boolean.getBoolean("srps.variableGraphSmoke")?PathAbilityRule.Trigger.SPRINT:PathAbilityRule.Trigger.HIT;
+                PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(trigger,List.of()));
+                if(Boolean.getBoolean("srps.variableGraphSmoke")) {PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(trigger,List.of()));p.getFoodData().setFoodLevel(10);p.setHealth(p.getMaxHealth()*.5f);}
+                PathAbilityMenu.open(p,PATH);
+            });if(Boolean.getBoolean("srps.variableGraphSmoke")) {stage=270;ticks=0;}else next();return;
         }
         if(!(mc.screen instanceof ModularUIContainerScreen screen))return;
         System.out.println("Node picker UI stage "+stage);
@@ -77,8 +92,27 @@ public final class AbilityGraphUISmokeTest {
                 require(element(screen,"graph-add-event_value").isDisplayed(),"Valid value reader hidden");
                 require(element(screen,"graph-palette-search").isDisplayed() && element(screen,"graph-categories").isDisplayed(),"Search/categories not always visible");
                 pickerWidth=element(screen,"ability-node-palette").getSizeWidth();pickerHeight=element(screen,"ability-node-palette").getSizeHeight();
+                tooltipHover(screen,"graph-add-count");stage=71;ticks=0;return;
+            }
+            case 71 -> {
+                shot("tooltip-summary");tooltip(screen,false,"触发");
+                keyboard=com.sun.jna.Native.load("user32",WindowsKeyboard.class);
+                keyboard.SetForegroundWindow(new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(mc.getWindow().getWindow())));
+                shift(true);
+                stage=72;ticks=0;return;
+            }
+            case 72 -> {
+                try {require(net.minecraft.client.gui.screens.Screen.hasShiftDown(),"Native Shift input missing");tooltip(screen,true,"触发");shot("tooltip-shift");}
+                finally {shift(false);}
+                stage=73;ticks=0;return;
+            }
+            case 73 -> {
+                tooltip(screen,false,"触发");tooltipHover(screen,"graph-palette-title");stage=74;ticks=0;return;
+            }
+            case 74 -> {
+                require(!element(screen,"ability-node-tooltip").isDisplayed(),"Tooltip remained after leaving node");
                 shot("picker-grid");windowBefore=element(screen,"ability-node-palette").getLayoutX();offsetBefore=canvas(screen).getOffsetX();
-                dragBy(screen,element(screen,"graph-palette-title"),14,0);
+                dragBy(screen,element(screen,"graph-palette-title"),14,0);stage=8;ticks=0;return;
             }
             case 8 -> {
                 require(element(screen,"ability-node-palette").getLayoutX()>windowBefore+4,"Picker cannot drag");near(offsetBefore,canvas(screen).getOffsetX(),"Picker drag panned graph");
@@ -143,17 +177,92 @@ public final class AbilityGraphUISmokeTest {
                 shot("auto-connected");server(p -> {
                     PathAbilityRuntime.trigger(p,PathAbilityRule.Trigger.HIT);PathAbilityRuntime.trigger(p,PathAbilityRule.Trigger.HIT);
                     require(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)<0,"Count fired early");PathAbilityRuntime.trigger(p,PathAbilityRule.Trigger.HIT);
-                    require(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)==2,"Placed graph did not execute");PathAbilityMenu.open(p,PATH);
+                    require(PathDetectorTalents.activeTier(p,PATH,AffixType.SPEED)==2,"Placed graph did not execute");
+                    PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));PathAbilityMenu.open(p,PATH);
                 });
             }
             case 23 -> {socket(screen,PathAbilityRule.Trigger.HIT);mc.options.guiScale().set(2);mc.resizeDisplay();}
             case 24 -> {
-                require(element(screen,"affix-card-speed").isDisplayed(),"Reopen hid connected skill");shot("scale-2");mc.options.guiScale().set(3);mc.resizeDisplay();
+                require(element(screen,"affix-card-speed").isDisplayed(),"Reopen hid connected skill");shot("scale-2");
+                click(screen,"ability-port-1");search(screen,"伤害数值");stage=241;ticks=0;return;
             }
+            case 241 -> {tooltipHover(screen,"graph-add-event_value");stage=242;ticks=0;return;}
+            case 242 -> {
+                tooltip(screen,false,"数字");shot("tooltip-scale-2");mc.options.guiScale().set(3);mc.resizeDisplay();stage=243;ticks=0;return;
+            }
+            case 243 -> {click(screen,"ability-port-1");search(screen,"伤害数值");stage=244;ticks=0;return;}
+            case 244 -> {tooltipHover(screen,"graph-add-event_value");stage=245;ticks=0;return;}
+            case 245 -> {
+                tooltip(screen,false,"数字");shot("tooltip-scale-3");
+                server(p -> {
+                    var before=PathAbilityCircuits.graph(p,PATH);var nodes=new ArrayList<>(before.nodes());var edges=new ArrayList<>(before.edges());
+                    nodes.add(PathAbilityDesign.Node.module("tooltip-value",PathAbilityDesign.Kind.EVENT_VALUE,100,90));
+                    nodes.add(PathAbilityDesign.Node.module("tooltip-ratio",PathAbilityDesign.Kind.RATIO,190,90));
+                    nodes.add(PathAbilityDesign.Node.module("tooltip-self",PathAbilityDesign.Kind.SELF,280,90));
+                    edges.add(new PathAbilityDesign.Edge("root.1","tooltip-value"));edges.add(new PathAbilityDesign.Edge("tooltip-value","tooltip-ratio"));edges.add(new PathAbilityDesign.Edge("tooltip-ratio","tooltip-self"));
+                    PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(nodes,edges));PathAbilityMenu.open(p,PATH);
+                });stage=246;ticks=0;return;
+            }
+            case 246 -> {click(screen,"graph-out-tooltip-self");stage=247;ticks=0;return;}
+            case 247 -> {search(screen,"治疗");stage=248;ticks=0;return;}
+            case 248 -> {tooltipHover(screen,"graph-add-heal");stage=249;ticks=0;return;}
+            case 249 -> {tooltip(screen,false,"无");shift(true);stage=250;ticks=0;return;}
+            case 250 -> {
+                try {shot("tooltip-action-details");tooltip(screen,true,"无");}
+                finally {shift(false);}
+                stage=251;ticks=0;return;
+            }
+            case 251 -> {tooltip(screen,false,"无");click(screen,"graph-palette-close");stage=25;ticks=0;return;}
             case 25 -> {shot("scale-3");click(screen,"graph-disconnect-speed");}
             case 26 -> {
-                require(!hasEdge(countId,"effect.speed"),"Disconnect did not persist");mc.options.guiScale().set(originalScale);mc.resizeDisplay();
-                System.out.println("Node picker UI passed: icons, draggable windows, category/search/scroll, follow-pointer preview, cancellation, atomic auto-link, owned tier, execution, saved positions and GUI 2/3.");mc.stop();return;
+                require(!hasEdge(countId,"effect.speed"),"Disconnect did not persist");
+                server(p -> {
+                    PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);
+                    PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.SPRINT,List.of()));
+                    PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(PathAbilityRule.Trigger.SPRINT,List.of()));
+                    p.getFoodData().setFoodLevel(10);p.setHealth(p.getMaxHealth()*.5f);PathAbilityMenu.open(p,PATH);
+                });stage=270;ticks=0;return;
+            }
+            case 270 -> {click(screen,"ability-port-0");stage=271;ticks=0;return;}
+            case 271 -> {click(screen,"graph-category-number");search(screen,"自身缺血");stage=272;ticks=0;return;}
+            case 272 -> {require(element(screen,"graph-add-missing_health").isDisplayed(),"New state variable missing");click(screen,"graph-add-missing_health");stage=273;ticks=0;return;}
+            case 273 -> {place(screen,289,160);stage=274;ticks=0;return;}
+            case 274 -> {
+                var state=graph().nodes().stream().filter(n -> n.kind()==PathAbilityDesign.Kind.MISSING_HEALTH).findFirst().orElseThrow();
+                countId=state.id();click(screen,"graph-out-"+state.id());stage=275;ticks=0;return;
+            }
+            case 275 -> {click(screen,"graph-finish");stage=276;ticks=0;return;}
+            case 276 -> {
+                require(element(screen,"graph-finish-preview").isDisplayed() && graph().nodes().size()==1,"Completion preview mutated graph");
+                require(((Label)element(screen,"graph-finish-preview")).getText().getString().contains("转为强度"),"State completion omitted strength mapping");
+                shot("completion-preview");click(screen,"graph-finish");stage=277;ticks=0;return;
+            }
+            case 277 -> {
+                require(graph().nodes().size()==3 && PathAbilityCircuits.installedTier(mc.player,PATH,AffixType.SPEED)==2,"Completion failed to install owned skill");
+                var saved=graph().nodes().stream().filter(n -> n.id().equals("effect.speed")).findFirst().orElseThrow();
+                near(saved.x(),element(screen,"affix-card-speed").getLayoutX(),"Completion did not position skill immediately");
+                server(p -> {PathAbilityRuntime.trigger(p,PATH,PathAbilityRule.Trigger.SPRINT);require(Math.abs(PathDetectorTalents.activeMultiplier(p,AffixType.SPEED)-1.1)<.01,"Completed state strength incorrect");});
+                shot("state-completed");click(screen,"ability-port-1");stage=278;ticks=0;return;
+            }
+            case 278 -> {click(screen,"graph-show-unavailable");stage=279;ticks=0;return;}
+            case 279 -> {
+                require(element(screen,"graph-add-ratio").isDisplayed() && !element(screen,"graph-add-ratio").isActive(),"Unavailable nodes were hidden or executable");
+                tooltipHover(screen,"graph-add-ratio");stage=280;ticks=0;return;
+            }
+            case 280 -> {
+                require(((Label)element(screen,"ability-tooltip-summary")).getText().getString().contains("不可接"),"Missing compatibility explanation");
+                shot("blocked-explanation");
+                require(screen.getMenu().getModularUI().select("#graph-recipe-heal").findAny().isEmpty(),"Removed recipe button still present");
+                click(screen,"graph-finish");stage=281;ticks=0;return;
+            }
+            case 281 -> {
+                require(element(screen,"graph-finish-preview").isDisplayed() && graph().nodes().size()==3,"Completion was not a preview");
+                click(screen,"graph-finish");stage=282;ticks=0;return;
+            }
+            case 282 -> {
+                require(PathAbilityCircuits.routes(mc.player,PATH).size()==2 && graph().nodes().stream().anyMatch(n -> n.kind()==PathAbilityDesign.Kind.BASE_VALUE),"Completion did not finish second interface");
+                shot("support-completion");mc.options.guiScale().set(originalScale);mc.resizeDisplay();
+                System.out.println("Node picker UI passed: tooltips, native Shift, numbered parameters, GUI 2/3, new state variables, completion preview and execution, blocked reasons, node settings and recipe removal.");mc.stop();return;
             }
             default -> throw new IllegalStateException("Unknown picker stage "+stage);
         }
@@ -164,6 +273,38 @@ public final class AbilityGraphUISmokeTest {
         near(pickerWidth,picker.getSizeWidth(),"Filtering changed picker width");near(pickerHeight,picker.getSizeHeight(),"Filtering changed picker height");
         near(pickerX,picker.getLayoutX(),"Filtering moved picker horizontally");near(pickerY,picker.getLayoutY(),"Filtering moved picker vertically");
         require(element(screen,"graph-palette-search").isDisplayed() && element(screen,"graph-categories").isDisplayed(),"Filtering hid search or categories");
+    }
+    private static void tooltip(ModularUIContainerScreen screen,boolean expanded,String parameter) {
+        var panel=element(screen,"ability-node-tooltip");require(panel.isDisplayed(),"Custom tooltip missing");
+        require(!screen.getMenu().getModularUI().isDrawTooltips(),"Vanilla tooltip still enabled");
+        var provided=element(screen,"ability-tooltip-provided");var required=element(screen,"ability-tooltip-required");
+        require(((Label)provided.getChildren().getFirst()).getText().getString().equals("提供参数：")
+            && ((Label)provided.getChildren().get(1)).getText().getString().equals("1、"+parameter),"Wrong provided parameters, hovered="+screen.getMenu().getModularUI().getLastHoveredElement());
+        require(((Label)required.getChildren().getFirst()).getText().getString().equals("需求参数："),"Required parameters missing");
+        require(required.getLayoutY()>provided.getLayoutY(),"Parameters were not on separate lines");
+        for(var group:List.of(provided,required))for(int i=1;i<group.getChildren().size();i++) {
+            var line=(Label)group.getChildren().get(i);require(line.getText().getString().startsWith(i+"、"),"Parameter numbering missing");
+            require(line.getLayoutY()>group.getChildren().get(i-1).getLayoutY(),"Parameter items were not on separate lines");
+        }
+        require(element(screen,"ability-tooltip-details").isDisplayed()==expanded,"Shift details did not update");
+        var root=element(screen,"ability-shell");
+        require(panel.getLayoutX()>=0 && panel.getLayoutY()>=0 && panel.getLayoutX()+panel.getSizeWidth()<=root.getSizeWidth()+1
+            && panel.getLayoutY()+panel.getSizeHeight()<=root.getSizeHeight()+1,"Tooltip escaped menu bounds");
+    }
+    private static void tooltipHover(ModularUIContainerScreen screen,String id) {
+        var point=center(screen,element(screen,id));var window=Minecraft.getInstance().getWindow();
+        if(keyboard==null)keyboard=com.sun.jna.Native.load("user32",WindowsKeyboard.class);
+        var handle=new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window.getWindow()));keyboard.SetForegroundWindow(handle);
+        var physical=new CursorPoint();physical.x=(int)Math.round(point.x*window.getGuiScale());physical.y=(int)Math.round(point.y*window.getGuiScale());
+        long packed=(physical.x&0xffffL)|((physical.y&0xffffL)<<16);
+        require(keyboard.ClientToScreen(handle,physical) && keyboard.SetCursorPos(physical.x,physical.y),"Could not move native pointer to tooltip node");
+        require(keyboard.PostMessageW(handle,0x0200,new com.sun.jna.platform.win32.WinDef.WPARAM(0),new com.sun.jna.platform.win32.WinDef.LPARAM(packed)),"Could not post tooltip pointer move");
+        hover(screen,point);
+    }
+    private static void shift(boolean down) {
+        var window=Minecraft.getInstance().getWindow();var handle=new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window.getWindow()));
+        keyboard.SetForegroundWindow(handle);keyboard.keybd_event((byte)0xA0,(byte)0x2A,down?0:2,null);
+        keyboard.PostMessageW(handle,down?0x0100:0x0101,new com.sun.jna.platform.win32.WinDef.WPARAM(0x10),new com.sun.jna.platform.win32.WinDef.LPARAM(down?0x002a0001L:0xc02a0001L));
     }
     private static PathAbilityCanvas canvas(ModularUIContainerScreen screen) {return (PathAbilityCanvas)element(screen,"ability-canvas");}
     private static PathAbilityDesign.Graph graph() {return PathAbilityCircuits.graph(Minecraft.getInstance().player,PATH);}

@@ -99,7 +99,7 @@ public final class PathGameplayTests {
         p.setHealth(p.getMaxHealth()*.5f);PathDetectorTalents.refresh(p);
         helper.assertTrue(Math.abs(attribute.getValue()-base)<1e-6,"Unmatched trigger leaked shared path window");
         PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
-        helper.assertTrue(Math.abs(attribute.getValue()-base*2)<1e-6,"Matched branch did not apply attribute");
+        helper.assertTrue(Math.abs(attribute.getValue()-base*1.2)<1e-6,"Matched branch did not apply attribute");
         p.setHealth(p.getMaxHealth());PathDetectorTalents.refresh(p);
         helper.assertTrue(Math.abs(attribute.getValue()-base)<1e-6,"Changing condition retained attribute");
         MainPathManager.abandon(p,path);
@@ -152,7 +152,7 @@ public final class PathGameplayTests {
         var old=p.getData(SrpsPathData.TALENT_RUNTIME);
         p.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(0,0,0,java.util.Map.of(path,now),old.foodRemainders(),old.repairs()));
         net.luoshu.srps.neoforge.path.general.talent.PathTalentEffects.pulse(p);
-        helper.assertTrue(p.getFoodData().getFoodLevel()==11,"Custom trigger did not run periodic effect");
+        helper.assertTrue(p.getFoodData().getFoodLevel()==10 && Math.abs(p.getData(SrpsPathData.TALENT_RUNTIME).foodRemainders().getOrDefault(path,0.0)-.1)<.00001,"Custom trigger did not accumulate balanced periodic effect");
         p.setData(SrpsPathData.ABILITY_RUNTIME,new PathAbilityRuntime(java.util.Map.of("trailblaze/1",now)));
         helper.assertTrue(PathDetectorTalents.activeTier(p,path,food)==-1,"Expired branch stayed active");
     }
@@ -218,17 +218,17 @@ public final class PathGameplayTests {
         var speed=p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);double base=speed.getValue();
         p.setSprinting(true);double sprintBase=speed.getValue();
         PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
-        helper.assertTrue(Math.abs(speed.getValue()-sprintBase*2)<0.000001,"Sprint multiplier did not apply");
+        helper.assertTrue(Math.abs(speed.getValue()-sprintBase*1.2)<0.000001,"Sprint multiplier did not apply");
         long now=PathRewards.time(p);helper.assertTrue(PathDetectorTalents.remainingTicks(p,path)==200,"Sprint did not refresh ten seconds");
         p.setSprinting(false);PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
-        helper.assertTrue(Math.abs(speed.getValue()-base*2)<0.000001,"Walking lost active movement speed window");
+        helper.assertTrue(Math.abs(speed.getValue()-base*1.2)<0.000001,"Walking lost active movement speed window");
         helper.assertTrue(PathDetectorTalents.remainingTicks(p,path)>0,"Speed cleanup incorrectly removed the detector window for other affixes");
         p.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(now,0,0));PathDetectorTalents.refresh(p);
         helper.assertTrue(Math.abs(speed.getValue()-base)<0.000001,"Expired sprint buff remained");
         p.setSprinting(true);PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
         PathDetectorTalents.install(p,path,0,1);
         PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
-        helper.assertTrue(Math.abs(speed.getValue()-sprintBase*1.5)<0.000001,"Selected lower tier was ignored");
+        helper.assertTrue(Math.abs(speed.getValue()-sprintBase*1.1)<0.000001,"Selected lower tier was ignored");
         MainPathManager.abandon(p,path);
         helper.assertTrue(Math.abs(speed.getValue()-sprintBase)<0.000001 && PathDetectorTalents.remainingTicks(p,path)==0,"Abandoned path kept sprint buff");
         helper.succeed();

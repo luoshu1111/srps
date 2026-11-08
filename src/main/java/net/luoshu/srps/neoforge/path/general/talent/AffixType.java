@@ -43,6 +43,9 @@ public enum AffixType implements StringRepresentable {
     @Override public String getSerializedName() {return id;}
     public String displayName() {return name;}
     public boolean isRepair() {return this==ARMOR_REPAIR || this==WEAPON_REPAIR || this==SHIELD_REPAIR;}
-    public double value(int tier) {return isRepair()?tier+1:1+tier*.5;}
-    public String tierLabel(int tier) {return exclusive()?"Lv."+(tier+1):isRepair()?(tier+1)+"%":this==FOOD?value(tier)+"点/秒":"×"+value(tier);}
+    public double value(int tier) {return PathTalentRules.value(this,tier);}
+    public String tierLabel(int tier) {
+        String value=java.math.BigDecimal.valueOf(value(tier)).setScale(4,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+        return exclusive()?"Lv."+(tier+1):isRepair()?value+"%/秒":this==FOOD?value+"点/秒":"×"+value;
+    }
 }

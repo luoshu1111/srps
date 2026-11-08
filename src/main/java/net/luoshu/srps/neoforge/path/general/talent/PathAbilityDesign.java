@@ -13,29 +13,66 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
     public enum Kind implements StringRepresentable {
         CONDITION("condition","条件"), COUNT("count","每三次触发"), CHANCE("chance","概率触发"), EVENT_VALUE("event_value","伤害数值"), RATIO("ratio","取两成"), STORE("store","积攒"),
         SELF("self","自身"), OTHER("other","事件对方"), ALLY("ally","附近队友"), ENEMIES("enemies","附近敌人"),
-        HEAL("heal","治疗"), HARM("harm","伤害"), REPAIR("repair","修复"), AFFIX("affix","词条效果");
+        HEAL("heal","治疗"), HARM("harm","伤害"), REPAIR("repair","修复"), AFFIX("affix","词条效果"),
+        HEALTH("health","自身生命"), MISSING_HEALTH("missing_health","自身缺血"), ENERGY("energy","虚数能余量"),
+        TARGET_HEALTH("target_health","生物生命"), TARGET_MISSING("target_missing","生物缺血"), EQUIPMENT("equipment","装备损耗"),
+        BASE_VALUE("base_value","基础数字"), STRENGTH("strength","转为强度"), BELOW("below","至多一半"), ABOVE("above","至少一半"),
+        INTERVAL("interval","每秒一次"), DISTANCE("distance","每跑十格");
         private final String id,label;
         Kind(String id,String label) {this.id=id;this.label=label;}
         public String getSerializedName() {return id;}
         public String label() {return label;}
         public boolean terminal() {return this==HEAL || this==HARM || this==REPAIR || this==AFFIX;}
+        public boolean stateNumber() {return this==HEALTH || this==MISSING_HEALTH || this==ENERGY || this==TARGET_HEALTH || this==TARGET_MISSING || this==EQUIPMENT;}
+        public List<String> presets() {
+            return switch(this) {
+                case COUNT -> List.of("3次","2次","5次");case CHANCE -> List.of("20%","10%","50%");
+                case BELOW,ABOVE -> List.of("50%","25%","75%");case INTERVAL -> List.of("1秒","3秒","5秒");
+                case DISTANCE -> List.of("10格","5格","20格");case RATIO -> List.of("20%","10%","5%");
+                case STORE -> List.of("2点","1点");case ALLY,ENEMIES -> List.of("6格","3格","9格");
+                case STRENGTH -> List.of("100%","50%","75%");case BASE_VALUE -> List.of("0.5点","0.25点","0.1点");
+                default -> List.of();
+            };
+        }
         public static final Codec<Kind> CODEC=StringRepresentable.fromEnum(Kind::values);
     }
-    public record Node(String id,Kind kind,AffixType affix,int tier,PathAbilityRule.Modifier condition,int x,int y) {
+    public record Node(String id,Kind kind,AffixType affix,int tier,PathAbilityRule.Modifier condition,int x,int y,int preset) {
         public static final Codec<Node> CODEC=RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.fieldOf("id").forGetter(Node::id),Kind.CODEC.fieldOf("kind").forGetter(Node::kind),
             AffixType.CODEC.optionalFieldOf("affix",AffixType.SPEED).forGetter(Node::affix),Codec.intRange(0,9).optionalFieldOf("tier",0).forGetter(Node::tier),
             PathAbilityRule.Modifier.CODEC.optionalFieldOf("condition",PathAbilityRule.Modifier.LOW_HEALTH).forGetter(Node::condition),
-            Codec.intRange(-500,1500).optionalFieldOf("x",240).forGetter(Node::x),Codec.intRange(-500,1200).optionalFieldOf("y",260).forGetter(Node::y)
+            Codec.intRange(-500,1500).optionalFieldOf("x",240).forGetter(Node::x),Codec.intRange(-500,1200).optionalFieldOf("y",260).forGetter(Node::y),
+            Codec.intRange(0,2).optionalFieldOf("preset",0).forGetter(Node::preset)
         ).apply(i,Node::new));
         public Node {
             Objects.requireNonNull(kind);Objects.requireNonNull(affix);Objects.requireNonNull(condition);
-            if(id==null || !id.matches("[a-z0-9_.-]{1,48}") || id.startsWith("root.") || tier<0 || tier>9 || x< -500 || x>1500 || y< -500 || y>1200)
+            if(id==null || !id.matches("[a-z0-9_.-]{1,48}") || id.startsWith("root.") || tier<0 || tier>9 || x< -500 || x>1500 || y< -500 || y>1200
+                || preset<0 || preset>=Math.max(1,kind.presets().size()))
                 throw new IllegalArgumentException("节点数据无效");
         }
+        public Node(String id,Kind kind,AffixType affix,int tier,PathAbilityRule.Modifier condition,int x,int y) {this(id,kind,affix,tier,condition,x,y,0);}
         public static Node module(String id,Kind kind,int x,int y) {return new Node(id,kind,AffixType.SPEED,0,PathAbilityRule.Modifier.LOW_HEALTH,x,y);}
         public static Node effect(AffixType affix,int tier) {return new Node(effectId(affix),Kind.AFFIX,affix,tier,PathAbilityRule.Modifier.LOW_HEALTH,0,0);}
-        public Node withTier(int value) {return new Node(id,kind,affix,value,condition,x,y);}
+        public Node withTier(int value) {return new Node(id,kind,affix,value,condition,x,y,preset);}
+        public Node withPreset(int value) {return new Node(id,kind,affix,tier,condition,x,y,value);}
+        public double setting() {
+            return switch(kind) {
+                case COUNT -> new double[]{3,2,5}[preset];case CHANCE -> new double[]{.2,.1,.5}[preset];case RATIO -> new double[]{.2,.1,.05}[preset];
+                case BELOW,ABOVE -> new double[]{.5,.25,.75}[preset];case INTERVAL -> new double[]{20,60,100}[preset];
+                case DISTANCE -> new double[]{10,5,20}[preset];case STORE -> new double[]{2,1}[preset];
+                case ALLY,ENEMIES -> new double[]{6,3,9}[preset];case STRENGTH -> new double[]{1,.5,.75}[preset];
+                case BASE_VALUE -> new double[]{.5,.25,.1}[preset];default -> 0;
+            };
+        }
+        public String presetLabel() {return kind.presets().isEmpty()?"":kind.presets().get(preset);}
+        public String label() {
+            if(preset==0)return kind==Kind.CONDITION?condition.displayName():kind.label();
+            return switch(kind) {
+                case COUNT -> "每"+presetLabel()+"触发";case CHANCE -> presetLabel()+"概率";
+                case BELOW -> "至多"+presetLabel();case ABOVE -> "至少"+presetLabel();case INTERVAL -> "每"+presetLabel()+"一次";
+                case DISTANCE -> "每跑"+presetLabel();case RATIO -> "取"+presetLabel();case STORE -> "积攒"+presetLabel();default -> kind.label();
+            };
+        }
     }
     public record Edge(String from,String to) {
         public static final Codec<Edge> CODEC=RecordCodecBuilder.create(i -> i.group(Codec.STRING.fieldOf("from").forGetter(Edge::from),Codec.STRING.fieldOf("to").forGetter(Edge::to)).apply(i,Edge::new));
@@ -87,17 +124,43 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             }
         }
         public static void validateRoute(List<Node> steps) {
-            boolean value=false,ratio=false,target=false;int stores=0;var conditions=new HashSet<PathAbilityRule.Modifier>();
+            boolean value=false,ratio=false,strength=false,state=false,support=false,referenced=false;Kind target=null;int stores=0;var conditions=new HashSet<PathAbilityRule.Modifier>();
             for(var node:steps) {
                 switch(node.kind()) {
                     case EVENT_VALUE -> {if(value)throw new IllegalArgumentException("事件数值不能重复读取");value=true;}
-                    case RATIO -> {if(!value || ratio)throw new IllegalArgumentException("比例节点需要事件数值且不能重复");ratio=true;}
-                    case STORE -> {if(!ratio || ++stores>1)throw new IllegalArgumentException("积蓄前需要比例节点，且不能重复积蓄");}
-                    case SELF,OTHER,ALLY,ENEMIES -> {if(target)throw new IllegalArgumentException("一路只能选择一次目标");target=true;}
+                    case HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> {
+                        if(value)throw new IllegalArgumentException("一路只读取一种数字，请分叉比较不同状态");
+                        if((node.kind()==Kind.TARGET_HEALTH || node.kind()==Kind.TARGET_MISSING) && target==null)throw new IllegalArgumentException("先选择一个生物");
+                        value=true;state=true;if(node.kind()==Kind.TARGET_HEALTH || node.kind()==Kind.TARGET_MISSING)referenced=true;
+                    }
+                    case BASE_VALUE -> {if(value)throw new IllegalArgumentException("已有数字，不需要再提供基础数字");value=true;ratio=true;support=true;}
+                    case STRENGTH -> {
+                        if(!value || strength)throw new IllegalArgumentException("先读取数字，再转为强度；不能重复转换");
+                        if(support)throw new IllegalArgumentException("基础数字只用于治疗或修复，不能转为属性强度");strength=true;
+                    }
+                    case BELOW,ABOVE -> {
+                        if(!value || !state || strength)throw new IllegalArgumentException("先读取生命、能量或装备状态，再比较比例");
+                        value=false;state=false;
+                    }
+                    case RATIO -> {if(!value || ratio || state || strength)throw new IllegalArgumentException("取两成需要伤害数字且不能重复");ratio=true;}
+                    case STORE -> {if(!ratio || strength || ++stores>1)throw new IllegalArgumentException("积蓄前需要效果数字，且不能重复积蓄");}
+                    case SELF,OTHER,ALLY,ENEMIES -> {
+                        if(target!=null && !referenced)throw new IllegalArgumentException("已经选过生物；读取它的状态后才能改选自身");
+                        if(target!=null && node.kind()!=Kind.SELF)throw new IllegalArgumentException("读取生物状态后，只能改选自身属性");
+                        target=node.kind();referenced=false;
+                    }
                     case CONDITION -> conditions.add(node.condition());
-                    case COUNT,CHANCE -> {}
-                    case HEAL,HARM,REPAIR -> {if(!ratio || !target)throw new IllegalArgumentException("即时效果需要数值→比例和目标节点");}
-                    case AFFIX -> {if(value || target)throw new IllegalArgumentException("属性词条接受条件/触发信号；数值链请连接治疗、伤害或修复节点");}
+                    case COUNT,CHANCE,INTERVAL,DISTANCE -> {}
+                    case HEAL,HARM,REPAIR -> {
+                        if(!ratio || target==null || strength || state)throw new IllegalArgumentException("先准备效果数字并选择一个生物");
+                        if(node.kind()==Kind.HARM && (support || target==Kind.SELF))throw new IllegalArgumentException("基础数字不能造成伤害，也不能伤害自己");
+                    }
+                    case AFFIX -> {
+                        if(stores>0)throw new IllegalArgumentException("积蓄请用于治疗、伤害或修复");
+                        if(value && !strength)throw new IllegalArgumentException("先把数字转为强度，再接属性技能");
+                        if(target!=null && target!=Kind.SELF)throw new IllegalArgumentException("此技能只对自己生效，请先选自身");
+                        if(strength && node.affix().exclusive())throw new IllegalArgumentException("专有动作只接受触发和条件，不接受强度数字");
+                    }
                 }
             }
             new PathAbilityRule(PathAbilityRule.Trigger.PATH,List.copyOf(conditions));

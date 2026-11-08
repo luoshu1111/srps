@@ -52,7 +52,25 @@ public final class PathTalentRules {
         if(tier<1 || tier>8)throw new IllegalArgumentException("倍率档位无效");
         return tier*10;
     }
-    public static double multiplier(int tier) {return 1+tier*.5;}
+    public static double multiplier(int tier) {return AffixType.SPEED.value(tier);}
+    public static double value(AffixType affix,int tier) {
+        if(affix.exclusive())return Math.clamp(tier+1,1,affix.maxLevel());
+        int rank=Math.max(0,tier);
+        return switch(affix) {
+            case SPEED -> 1+Math.min(8,rank)*.1;case DEFENSE -> 1+Math.min(4,rank)*.0375;
+            case DAMAGE,HEALING -> 1+Math.min(6,rank)*.05;case FOOD -> (Math.min(2,rank)+1)*.1;
+            default -> (Math.min(9,rank)+1)*.05;
+        };
+    }
+    public static double boostedDefense(double base,double multiplier) {
+        base=Math.max(0,Double.isFinite(base)?base:0);
+        if(base>=9000)return base;
+        return Math.min(Math.min(9000,base*Math.clamp(multiplier,1,1.15)),base+(10000-base)*.2);
+    }
+    public static double repairRate(double maximum,double percent,double strength) {
+        if(!Double.isFinite(maximum) || !Double.isFinite(percent) || !Double.isFinite(strength))return 0;
+        return Math.min(1,Math.max(0,maximum)*Math.clamp(percent,0,.5)/100*Math.clamp(strength,0,1));
+    }
     public static int slotCount(long level) {return (int)Math.clamp(level/20,0,5);}
     public static String affixName(PathType path) {return baseAffix(path).displayName();}
     public static String detectorName(PathType path) {

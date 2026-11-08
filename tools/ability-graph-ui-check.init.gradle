@@ -6,6 +6,7 @@ gradle.beforeProject { project ->
             def original = project.providers.gradleProperty('verifyOriginalAbility').isPresent()
             gameDirectory = project.layout.buildDirectory.dir(original ? 'abilityGraphOriginalSmokeRun' : 'abilityGraphSmokeRun')
             systemProperty 'srps.abilityGraphSmoke', original ? 'false' : 'true'
+            systemProperty 'srps.variableGraphSmoke', project.providers.gradleProperty('verifyVariableGraph').isPresent() ? 'true' : 'false'
             systemProperty 'srps.abilitySmoke', original ? 'true' : 'false'
             systemProperty 'srps.ruleIconSmoke', original ? 'true' : 'false'
             programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'

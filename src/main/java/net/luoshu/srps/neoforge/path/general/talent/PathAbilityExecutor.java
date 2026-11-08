@@ -16,9 +16,11 @@ import net.neoforged.neoforge.event.entity.living.*;
 // 依图执行共享上下文，原属性效果和数值动作都由实际连线驱动。
 @EventBusSubscriber(modid="srps")
 public final class PathAbilityExecutor {
-    private record Context(double value,List<LivingEntity> targets,List<String> stores) {}
+    private record Context(double actual,double value,double maximum,double credit,double share,boolean support,double strength,List<LivingEntity> targets,List<String> stores) {
+        Context share(double next) {return new Context(actual,value,maximum,share>0?credit*next/share:0,next,support,strength,targets,stores);}
+    }
     private record Execution(LivingEntity target,double maximum) {}
-    private static final class Budget {double remaining;Budget(double remaining) {this.remaining=remaining;}}
+    private static final class Budget {double remaining;Double supply;Budget(double remaining) {this.remaining=remaining;}}
     private static final ThreadLocal<Execution> EXECUTION=new ThreadLocal<>();
     private PathAbilityExecutor() {}
     public static void signal(ServerPlayer player,PathType only,PathAbilityRule.Trigger trigger,LivingEntity other,double actual) {
@@ -29,68 +31,108 @@ public final class PathAbilityExecutor {
         List<PathAbilityDesign.Route> routes;
         try {routes=PathAbilityCircuits.routes(player,path);}catch(IllegalArgumentException exception) {state.clear();return;}
         long now=PathRewards.time(player);var memo=new HashMap<String,Optional<Context>>();var budget=new Budget(Math.min(2,state.allowance(now)));
-        var branches=new HashMap<Integer,Long>();for(var route:routes)branches.merge(route.root(),1L,Long::sum);
+        var descendants=new HashMap<String,Integer>();var roots=new HashMap<Integer,Integer>();int numeric=0;
+        for(var route:routes)if(route.output().kind()!=PathAbilityDesign.Kind.AFFIX && PathDetectorTalents.slot(player,path,route.root()).rule().trigger()==trigger) {
+            numeric++;roots.merge(route.root(),1,Integer::sum);for(var node:route.steps())descendants.merge(node.id(),1,Integer::sum);
+        }
         for(var route:routes) {
             var rule=PathDetectorTalents.slot(player,path,route.root()).rule();
             if(rule.trigger()!=trigger || !rule.matches(player))continue;
-            Context context=new Context(actual,List.of(),List.of());
+            Context context=new Context(actual,actual,10,0,numeric==0?0:(double)roots.getOrDefault(route.root(),0)/numeric,false,1,List.of(),List.of());
             for(var node:route.steps()) {
+                context=context.share(numeric==0?0:(double)descendants.getOrDefault(node.id(),0)/numeric);
                 if(node.kind().terminal())break;
                 String key=route.root()+"/"+node.id();
-                if(!memo.containsKey(key))memo.put(key,Optional.ofNullable(step(player,other,state,key,node,context,now)));
+                if(!memo.containsKey(key))memo.put(key,Optional.ofNullable(step(player,other,state,key,node,context,now,budget)));
                 context=memo.get(key).orElse(null);if(context==null)break;
             }
             if(context==null)continue;
             var output=route.output();
             if(output.kind()==PathAbilityDesign.Kind.AFFIX) {
-                state.activateEffect(output.id(),now+PathTalentDurationUpgrades.seconds(player,path)*20L);
-            } else emit(player,state,output,context,now,branches.get(route.root()).intValue(),budget);
+                state.activateEffect(output.id(),now+PathTalentDurationUpgrades.seconds(player,path)*20L,context.strength());state.status("技能已触发");
+            } else emit(player,state,output,context,now,budget);
         }
     }
-    private static Context step(ServerPlayer player,LivingEntity other,PathAbilityCircuitState state,String key,PathAbilityDesign.Node node,Context context,long now) {
-        double value=context.value();var targets=context.targets();var stores=context.stores();
+    private static Context step(ServerPlayer player,LivingEntity other,PathAbilityCircuitState state,String key,PathAbilityDesign.Node node,Context context,long now,Budget budget) {
+        double value=context.value(),maximum=context.maximum(),credit=context.credit(),strength=context.strength();boolean support=context.support();var targets=context.targets();var stores=context.stores();
+        if(node.kind().stateNumber())maximum=1;
         switch(node.kind()) {
-            case CONDITION -> {if(!node.condition().matches(player))return null;}
-            case COUNT -> {if(!state.count(key))return null;}
-            case CHANCE -> {if(player.getRandom().nextFloat()>=.2f)return null;}
-            case EVENT_VALUE -> {if(!Double.isFinite(value) || value<=0)return null;}
-            case RATIO -> value=Math.min(2,value*.2);
+            case CONDITION -> {if(!node.condition().matches(player)) {state.status("等待满足条件");return null;}}
+            case COUNT -> {if(!state.count(key,(int)node.setting())) {state.status("次数还不够（每"+node.presetLabel()+"）");return null;}}
+            case CHANCE -> {if(player.getRandom().nextFloat()>=node.setting()) {state.status("本次概率未通过");return null;}}
+            case INTERVAL -> {if(!state.interval(key,now,(long)node.setting())) {state.status("等待"+node.presetLabel()+"间隔");return null;}}
+            case DISTANCE -> {if(!state.moved(key,node.setting())) {state.status("继续疾跑，累计"+node.presetLabel());return null;}}
+            case EVENT_VALUE -> {value=context.actual();maximum=10;if(!Double.isFinite(value) || value<=0)return null;}
+            case HEALTH -> value=player.getHealth()/Math.max(1,player.getMaxHealth());
+            case MISSING_HEALTH -> value=1-player.getHealth()/Math.max(1,player.getMaxHealth());
+            case ENERGY -> value=PathData.getImaginaryEnergy(player)/Math.max(1,PathData.getMaxImaginaryEnergy(player));
+            case TARGET_HEALTH,TARGET_MISSING -> {
+                if(targets.isEmpty()) {state.status("没有合适的生物");return null;}
+                var target=targets.getFirst();value=target.getHealth()/Math.max(1,target.getMaxHealth());
+                if(node.kind()==PathAbilityDesign.Kind.TARGET_MISSING)value=1-value;
+            }
+            case EQUIPMENT -> {
+                value=0;for(var slot:EquipmentSlot.values()) {var stack=player.getItemBySlot(slot);if(stack.isDamageableItem())value=Math.max(value,(double)stack.getDamageValue()/stack.getMaxDamage());}
+            }
+            case BASE_VALUE -> {
+                if(budget.supply==null)budget.supply=state.supply(now);
+                value=Math.min(budget.supply,node.setting());maximum=2;credit=value*context.share();support=true;
+                if(value<=0) {state.status("基础数字正在恢复");return null;}
+            }
+            case STRENGTH -> strength=Math.clamp(value/maximum,0,1)*node.setting();
+            case BELOW -> {if(value>node.setting()) {state.status("数字高于"+node.presetLabel());return null;}value=0;maximum=10;}
+            case ABOVE -> {if(value<node.setting()) {state.status("数字不足"+node.presetLabel());return null;}value=0;maximum=10;}
+            case RATIO -> {value=Math.min(2,value*node.setting());maximum=2;credit=value*context.share();}
             case STORE -> {
-                value=state.accumulate(key,value,now);if(value<2-1e-8)return null;
+                value=state.accumulate(key,credit,now,node.setting());maximum=2;credit=value;if(value<node.setting()-1e-8) {state.status("数字还在积攒");return null;}
                 var copy=new ArrayList<>(stores);copy.add(key);stores=List.copyOf(copy);
             }
             case SELF -> targets=List.of(player);
             case OTHER -> targets=other!=null && other.isAlive() && other.level()==player.level()?List.of(other):List.of();
-            case ALLY -> targets=player.getTeam()==null?List.of():player.serverLevel().getEntitiesOfClass(ServerPlayer.class,player.getBoundingBox().inflate(6),
-                ally -> ally!=player && ally.isAlive() && !ally.isSpectator() && player.isAlliedTo(ally) && player.distanceToSqr(ally)<=36 && player.hasLineOfSight(ally))
+            case ALLY -> targets=player.getTeam()==null?List.of():player.serverLevel().getEntitiesOfClass(ServerPlayer.class,player.getBoundingBox().inflate(node.setting()),
+                ally -> ally!=player && ally.isAlive() && !ally.isSpectator() && player.isAlliedTo(ally) && player.distanceToSqr(ally)<=node.setting()*node.setting() && player.hasLineOfSight(ally))
                 .stream().sorted(Comparator.comparingDouble(ally -> ally.getHealth()/ally.getMaxHealth())).limit(1).map(ally -> (LivingEntity)ally).toList();
-            case ENEMIES -> targets=player.serverLevel().getEntitiesOfClass(LivingEntity.class,player.getBoundingBox().inflate(6),
+            case ENEMIES -> targets=player.serverLevel().getEntitiesOfClass(LivingEntity.class,player.getBoundingBox().inflate(node.setting()),
                 entity -> entity.isAlive() && entity!=player && (entity==other || entity instanceof Enemy) && !player.isAlliedTo(entity)
-                    && !(entity instanceof TamableAnimal pet && pet.isOwnedBy(player)) && player.distanceToSqr(entity)<=36 && player.hasLineOfSight(entity))
+                    && !(entity instanceof TamableAnimal pet && pet.isOwnedBy(player)) && player.distanceToSqr(entity)<=node.setting()*node.setting() && player.hasLineOfSight(entity))
                 .stream().sorted(Comparator.comparingDouble(player::distanceToSqr)).limit(3).toList();
             default -> throw new IllegalArgumentException("效果不能作为修饰器执行");
         }
-        return new Context(value,targets,stores);
+        if(!Double.isFinite(value) || !Double.isFinite(credit) || !Double.isFinite(strength)) {state.status("数字无效，已停止本次效果");return null;}
+        return new Context(context.actual(),value,maximum,credit,context.share(),support,strength,targets,stores);
     }
-    private static void emit(ServerPlayer player,PathAbilityCircuitState state,PathAbilityDesign.Node output,Context context,long now,int branches,Budget budget) {
+    private static void emit(ServerPlayer player,PathAbilityCircuitState state,PathAbilityDesign.Node output,Context context,long now,Budget budget) {
         var targets=context.targets().stream().filter(target -> target.isAlive() && target.level()==player.level())
             .filter(target -> output.kind()!=PathAbilityDesign.Kind.HARM || target!=player && !player.isAlliedTo(target)
                 && (!(target instanceof Player p) || player.canHarmPlayer(p))).toList();
-        if(targets.isEmpty())return;
-        double total=Math.min(budget.remaining,context.value()/branches);double planned=0;
+        if(targets.isEmpty()) {state.status("没有合适的生物");return;}
+        if(output.kind()==PathAbilityDesign.Kind.HARM && context.support())return;
+        double total=Math.min(budget.remaining,context.credit());double planned=0;
+        if(output.kind()==PathAbilityDesign.Kind.REPAIR)total=Math.min(total,state.repairAllowance(now));
+        for(String id:context.stores())total=Math.min(total,state.charge(id,now));
         var amounts=new ArrayList<Double>();
         for(var target:targets) {
             double amount=total/targets.size();
             if(output.kind()==PathAbilityDesign.Kind.HEAL)amount=Math.min(amount,target.getMaxHealth()-target.getHealth());
-            if(output.kind()==PathAbilityDesign.Kind.REPAIR)amount=Math.floor(amount);
+            if(output.kind()==PathAbilityDesign.Kind.HEAL && target instanceof ServerPlayer recipient)amount=Math.min(amount,recipient.getData(SrpsPathData.CIRCUIT_STATE).receivable(now));
+            if(output.kind()==PathAbilityDesign.Kind.REPAIR) {
+                double missing=0;for(var slot:EquipmentSlot.values()) {var stack=target.getItemBySlot(slot);if(stack.isDamageableItem())missing+=stack.getDamageValue();}
+                amount=Math.min(Math.floor(amount),missing);
+            }
             amount=Double.isFinite(amount) && amount>=.01?amount:0;amounts.add(amount);planned+=amount;
         }
-        if(planned<.01 || !ExclusiveTalents.spend(player,planned*2))return;
+        if(planned<.01) {state.status(budget.remaining<=0?"等待冷却或额度恢复":output.kind()==PathAbilityDesign.Kind.REPAIR && total>0 && total<1?"数字不足1，先接积攒":"暂时无需恢复");return;}
+        if(!ExclusiveTalents.spend(player,planned*2)) {state.status("虚数能不足");return;}
         state.reserve(now,planned);budget.remaining-=planned;double delivered=0;
-        for(int i=0;i<targets.size();i++)if(amounts.get(i)>0)delivered+=execute(player,targets.get(i),output.kind(),amounts.get(i));
+        if(output.kind()==PathAbilityDesign.Kind.REPAIR)state.repaired(now,planned);
+        for(int i=0;i<targets.size();i++)if(amounts.get(i)>0) {
+            var target=targets.get(i);double amount=amounts.get(i);
+            if(output.kind()==PathAbilityDesign.Kind.HEAL && target instanceof ServerPlayer recipient)recipient.getData(SrpsPathData.CIRCUIT_STATE).receive(now,amount);
+            delivered+=execute(player,target,output.kind(),amount);
+        }
         if(delivered<planned)PathData.addImaginaryEnergy(player,(planned-delivered)*2);
         boolean consumed=delivered>0;
-        if(consumed)for(String id:context.stores())state.consume(id);
+        if(consumed) {for(String id:context.stores())state.consume(id,delivered);state.status("效果已生效");}
     }
     private static double execute(ServerPlayer player,LivingEntity target,PathAbilityDesign.Kind kind,double amount) {
         if(kind==PathAbilityDesign.Kind.REPAIR) {

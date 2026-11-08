@@ -109,7 +109,7 @@ public final class WorldExclusiveTalentTests {
         h.assertTrue(PathDetectorTalents.remainingTicks(p,PathType.TRAILBLAZE)==0 && Math.abs(swim.getValue()-1)<0.001,
             "Changing equipment retained the previous detection window");
         PathDetectorTalents.detected(p,PathType.TRAILBLAZE);TrailblazeExclusiveTalents.refresh(p);
-        h.assertTrue(Math.abs(swim.getValue()-1.5)<0.001,"Installed sprint multiplier was not applied to swimming attribute");
+        h.assertTrue(Math.abs(swim.getValue()-1.1)<0.001,"Installed sprint multiplier was not applied to swimming attribute");
         p.setSprinting(false);TrailblazeExclusiveTalents.refresh(p);
         h.assertTrue(Math.abs(swim.getValue()-1)<0.001,"Swimming multiplier survived stopped sprint");h.succeed();
     }

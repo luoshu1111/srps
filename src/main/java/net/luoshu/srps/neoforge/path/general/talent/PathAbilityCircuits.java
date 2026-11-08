@@ -12,6 +12,12 @@ public final class PathAbilityCircuits {
     private PathAbilityCircuits() {}
     public static boolean composable(AffixType affix) {return !affix.exclusive() || affix.owner()==PathType.TRAILBLAZE;}
     public static boolean canConnect(Player player,PathType path,String from,PathAbilityDesign.Node target) {
+        if(!compatible(player,path,from,target))return false;
+        if(target.kind().terminal())return true;
+        try {return completion(player,path,append(graph(player,path),from,List.of(target)),target.id()).isPresent();}
+        catch(IllegalArgumentException exception) {return false;}
+    }
+    private static boolean compatible(Player player,PathType path,String from,PathAbilityDesign.Node target) {
         if(from==null || from.equals(target.id()))return false;
         try {
             var graph=graph(player,path);var byId=new HashMap<String,PathAbilityDesign.Node>();
@@ -62,6 +68,10 @@ public final class PathAbilityCircuits {
     }
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {validate(player,path,graph,-1,null);}
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph,int overrideRoot,PathAbilityRule overrideRule) {
+        validateAccess(player,path,graph);
+        validateRules(player,path,graph,overrideRoot,overrideRule);
+    }
+    private static void validateAccess(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {
         if(player.getServer()==null || !player.getServer().isSameThread() || !player.isAlive() || player.isSpectator()
             || !PathTalentRules.supported(path) || !PathData.get(player).selection().unlocked().contains(path) || PathData.getLevel(player,path)<20)
             throw new IllegalArgumentException("当前不能编辑技能图");
@@ -71,7 +81,13 @@ public final class PathAbilityCircuits {
                 || node.tier()>PathTalentRules.maxTier(path,node.affix()) || node.tier()>PathDetectorTalents.unlockedTier(player,path,node.affix()))
                 throw new IllegalArgumentException("图中效果未解锁或档位无效");
         }
-        validateRules(player,path,graph,overrideRoot,overrideRule);
+    }
+    public static void applyPreset(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph,List<PathAbilityRule> rules) {
+        if(rules.size()!=5)throw new IllegalArgumentException("预设必须包含五个来源规则");
+        validateAccess(player,path,graph);validateRules(player,path,graph,rules::get);
+        var loadout=player.getData(SrpsPathData.TALENTS);var entry=loadout.entry(path);
+        for(int i=0;i<5;i++)entry=entry.withSlot(i,new PathTalentLoadout.Slot(AffixType.SPEED,-1,rules.get(i)));
+        player.setData(SrpsPathData.TALENTS,loadout.with(path,entry));commit(player,path,graph);
     }
     public static boolean canConfigureRule(Player player,PathType path,int root,PathAbilityRule rule) {
         try {
@@ -89,12 +105,17 @@ public final class PathAbilityCircuits {
             var combined=new PathAbilityRule(rule.trigger(),conditions);
             if(node.kind()==PathAbilityDesign.Kind.EVENT_VALUE && rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT)
                 throw new IllegalArgumentException("伤害数值需要命中或受伤触发");
+            if(node.kind()==PathAbilityDesign.Kind.OTHER && rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT)
+                throw new IllegalArgumentException("事件对方需要命中或受伤触发");
             validateRulePrefix(graph,node.id(),combined,new HashSet<>(visited));
         }
     }
     private static void validateRules(Player player,PathType path,PathAbilityDesign.Graph graph,int overrideRoot,PathAbilityRule overrideRule) {
+        validateRules(player,path,graph,root -> root==overrideRoot?overrideRule:PathDetectorTalents.slot(player,path,root).rule());
+    }
+    private static void validateRules(Player player,PathType path,PathAbilityDesign.Graph graph,java.util.function.IntFunction<PathAbilityRule> rules) {
         for(var route:graph.compile(PathTalentRules.slotCount(PathData.getLevel(player,path)))) {
-            var rule=route.root()==overrideRoot?overrideRule:PathDetectorTalents.slot(player,path,route.root()).rule();
+            var rule=rules.apply(route.root());
             var conditions=new ArrayList<>(rule.modifiers());
             for(var node:route.steps())if(node.kind()==PathAbilityDesign.Kind.CONDITION && !conditions.contains(node.condition()))conditions.add(node.condition());
             var combined=new PathAbilityRule(rule.trigger(),conditions);
@@ -103,9 +124,11 @@ public final class PathAbilityCircuits {
                     combined.validate(route.output().affix());
                     if(route.steps().size()>1)throw new IllegalArgumentException("此专有动作尚未开放修饰器输入");
                 }
-            } else if(rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT)
-                throw new IllegalArgumentException("数值动作需要造成伤害或受到伤害事件，请先配置来源接口");
+            } else if(route.output().kind()==PathAbilityDesign.Kind.HARM && rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT)
+                throw new IllegalArgumentException("伤害需要真实命中或受伤事件");
         }
+        for(int root=0;root<PathTalentRules.slotCount(PathData.getLevel(player,path));root++)
+            validateRulePrefix(graph,PathAbilityDesign.rootId(root),rules.apply(root),new HashSet<>());
     }
     public static void save(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {
         validate(player,path,graph);commit(player,path,graph);
@@ -173,12 +196,110 @@ public final class PathAbilityCircuits {
     }
     public static void move(ServerPlayer player,PathType path,String id,int x,int y) {
         var before=graph(player,path);var nodes=before.nodes().stream().map(node -> node.id().equals(id)
-            ?new PathAbilityDesign.Node(node.id(),node.kind(),node.affix(),node.tier(),node.condition(),x,y):node).toList();
+            ?new PathAbilityDesign.Node(node.id(),node.kind(),node.affix(),node.tier(),node.condition(),x,y,node.preset()):node).toList();
         var graph=new PathAbilityDesign.Graph(nodes,before.edges());validate(player,path,graph);
         player.setData(SrpsPathData.ABILITY_DESIGNS,player.getData(SrpsPathData.ABILITY_DESIGNS).with(path,graph));
     }
     public static int installedTier(Player player,PathType path,AffixType affix) {
         try {return routes(player,path).stream().map(PathAbilityDesign.Route::output).filter(node -> node.kind()==PathAbilityDesign.Kind.AFFIX && node.affix()==affix)
             .mapToInt(PathAbilityDesign.Node::tier).findFirst().orElse(-1);}catch(IllegalArgumentException exception) {return -1;}
+    }
+    private static PathAbilityDesign.Graph append(PathAbilityDesign.Graph graph,String from,List<PathAbilityDesign.Node> additions) {
+        var nodes=new ArrayList<>(graph.nodes());var edges=new ArrayList<>(graph.edges());String previous=from;
+        for(var node:additions) {
+            nodes.removeIf(n -> n.id().equals(node.id()));nodes.add(node);
+            edges.removeIf(e -> e.to().equals(node.id()));edges.add(new PathAbilityDesign.Edge(previous,node.id()));previous=node.id();
+        }
+        return new PathAbilityDesign.Graph(nodes,edges);
+    }
+    public static Optional<List<PathAbilityDesign.Node>> completion(Player player,PathType path,String from) {return completion(player,path,graph(player,path),from);}
+    private static Optional<List<PathAbilityDesign.Node>> completion(Player player,PathType path,PathAbilityDesign.Graph graph,String from) {
+        if(from==null)return Optional.empty();int slots=PathTalentRules.slotCount(PathData.getLevel(player,path));
+        try {
+            var routes=graph.compile(slots);
+            if(routes.stream().anyMatch(r -> from.equals(PathAbilityDesign.rootId(r.root())) || r.steps().stream().anyMatch(n -> n.id().equals(from))))return Optional.of(List.of());
+            if(routes.size()>=slots)return Optional.empty();
+        }catch(IllegalArgumentException exception) {return Optional.empty();}
+        var outputs=new ArrayList<PathAbilityDesign.Node>();
+        for(var affix:PathTalentRules.configurableAffixes(path)) {
+            int tier=PathDetectorTalents.unlockedTier(player,path,affix);
+            if(tier<0 || PathData.getLevel(player,path)<PathTalentRules.requiredLevel(path,affix) || graph.edges().stream().anyMatch(e -> e.to().equals(PathAbilityDesign.effectId(affix))))continue;
+            if(!affix.exclusive() && !affix.isRepair() && affix!=AffixType.FOOD && affix.value(tier)<=1)continue;
+            outputs.add(PathAbilityDesign.Node.effect(affix,tier));
+        }
+        for(var kind:List.of(PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.REPAIR,PathAbilityDesign.Kind.HARM))
+            outputs.add(PathAbilityDesign.Node.module(freeId(graph,"finish."+kind.getSerializedName()),kind,0,0));
+        var self=PathAbilityDesign.Kind.SELF;var strength=PathAbilityDesign.Kind.STRENGTH;var ratio=PathAbilityDesign.Kind.RATIO;var base=PathAbilityDesign.Kind.BASE_VALUE;
+        List<List<PathAbilityDesign.Kind>> prefixes=List.of(List.of(),List.of(self),List.of(strength),List.of(ratio),List.of(base),
+            List.of(self,strength),List.of(strength,self),List.of(ratio,self),List.of(self,ratio),List.of(base,self),List.of(self,base));
+        for(var prefix:prefixes)for(var output:outputs) {
+            var additions=new ArrayList<PathAbilityDesign.Node>();int x=230,y=170;
+            var origin=graph.nodes().stream().filter(n -> n.id().equals(from)).findFirst().orElse(null);
+            if(origin!=null) {x=Math.min(1200,origin.x()+96);y=origin.y();}
+            for(int attempt=0;attempt<12 && overlaps(graph,x,y,prefix.size()+1);attempt++)y=y+90>1100?-400:y+90;
+            for(int i=0;i<prefix.size();i++)additions.add(PathAbilityDesign.Node.module(freeId(graph,"finish."+prefix.get(i).getSerializedName()+"."+i),prefix.get(i),Math.min(1500,x+i*90),y));
+            additions.add(new PathAbilityDesign.Node(output.id(),output.kind(),output.affix(),output.tier(),output.condition(),Math.min(1500,x+prefix.size()*90),y));
+            try {
+                var candidate=append(graph,from,additions);var compiled=candidate.compile(slots);
+                var route=compiled.stream().filter(r -> r.output().id().equals(output.id())).findFirst().orElse(null);
+                if(output.kind()==PathAbilityDesign.Kind.REPAIR && route!=null && route.steps().stream().anyMatch(n -> n.kind()==PathAbilityDesign.Kind.BASE_VALUE)
+                    && route.steps().stream().noneMatch(n -> n.kind()==PathAbilityDesign.Kind.STORE)) {
+                    var end=additions.removeLast();
+                    additions.add(PathAbilityDesign.Node.module(freeId(graph,"finish.store"),PathAbilityDesign.Kind.STORE,end.x(),end.y()));
+                    additions.add(new PathAbilityDesign.Node(end.id(),end.kind(),end.affix(),end.tier(),end.condition(),Math.min(1500,end.x()+90),end.y()));
+                    candidate=append(graph,from,additions);compiled=candidate.compile(slots);
+                }
+                validateRules(player,path,candidate,-1,null);
+                if(compiled.stream().anyMatch(r -> r.output().id().equals(output.id())))return Optional.of(List.copyOf(additions));
+            }catch(IllegalArgumentException exception) {}
+        }
+        return Optional.empty();
+    }
+    private static String freeId(PathAbilityDesign.Graph graph,String prefix) {
+        var ids=new HashSet<String>();for(var node:graph.nodes())ids.add(node.id());String id=prefix;int suffix=0;
+        while(ids.contains(id))id=prefix+"."+(++suffix);return id;
+    }
+    private static boolean overlaps(PathAbilityDesign.Graph graph,int x,int y,int length) {
+        for(var node:graph.nodes()) {
+            int width=node.kind()==PathAbilityDesign.Kind.AFFIX?220:78;
+            if(node.x()+width+12>x && node.x()<x+length*90+220 && node.y()+78>y && node.y()<y+78)return true;
+        }
+        return false;
+    }
+    public static void finish(ServerPlayer player,PathType path,String from,PathAbilityDesign.Graph expected) {
+        finish(player,path,from,expected,null);
+    }
+    public static String completionSignature(List<PathAbilityDesign.Node> nodes) {
+        return String.join(";",nodes.stream().map(n -> n.kind().getSerializedName()+":"+n.affix().getSerializedName()+":"+n.tier()).toList());
+    }
+    public static void finish(ServerPlayer player,PathType path,String from,PathAbilityDesign.Graph expected,String signature) {
+        var before=graph(player,path);if(!before.equals(expected))throw new IllegalArgumentException("技能图已改变，请重新预览");
+        var additions=completion(player,path,from).filter(nodes -> !nodes.isEmpty()).orElseThrow(() -> new IllegalArgumentException("没有可补齐的路线，可能已接好或效果槽已满"));
+        if(signature!=null && !signature.equals(completionSignature(additions)))throw new IllegalArgumentException("可用档位已改变，请重新预览");
+        save(player,path,append(before,from,additions));
+    }
+    public static void configurePreset(ServerPlayer player,PathType path,String id,int preset) {
+        var before=graph(player,path);var node=before.nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("节点已删除"));
+        if(node.kind().presets().isEmpty())throw new IllegalArgumentException("这个节点没有可调参数");
+        var changed=node.withPreset(preset);if(changed.equals(node))return;
+        save(player,path,new PathAbilityDesign.Graph(before.nodes().stream().map(n -> n.id().equals(id)?changed:n).toList(),before.edges()));
+    }
+    public static String unavailable(Player player,PathType path,String from,PathAbilityDesign.Node node) {
+        if(from==null)return "先选一个输出圆点";
+        try {
+            var graph=graph(player,path);var steps=new ArrayList<PathAbilityDesign.Node>();steps.add(node);String current=from;var visited=new HashSet<String>();
+            while(!current.matches("root\\.[0-4]")) {
+                if(!visited.add(current) || current.equals(node.id()))return "不能连成环";
+                String id=current;var parent=graph.nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow();
+                if(parent.kind().terminal())return "技能已经是终点";steps.addFirst(parent);
+                current=graph.edges().stream().filter(e -> e.to().equals(id)).map(PathAbilityDesign.Edge::from).findFirst().orElseThrow();
+            }
+            if(steps.size()>8)return "每条连线最多8个节点";
+            PathAbilityDesign.Graph.validateRoute(steps);
+            if(node.kind()==PathAbilityDesign.Kind.AFFIX && PathData.getLevel(player,path)<PathTalentRules.requiredLevel(path,node.affix()))return "尚未达到技能开放等级";
+            var candidate=append(graph,from,List.of(node));candidate.compile(PathTalentRules.slotCount(PathData.getLevel(player,path)));validateRules(player,path,candidate,-1,null);
+        }catch(IllegalArgumentException exception) {return exception.getMessage();}
+        catch(NoSuchElementException exception) {return "这条线尚未接到来源";}
+        return "剩余节点或效果槽不够，请换成技能收尾";
     }
 }

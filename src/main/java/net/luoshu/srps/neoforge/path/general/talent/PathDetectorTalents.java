@@ -179,8 +179,11 @@ public final class PathDetectorTalents {
     }
     public static double activeMultiplier(ServerPlayer player,AffixType affix) {
         double result=1;
-        for(var path:PathTalentRules.SUPPORTED_PATHS) {int tier=activeTier(player,path,affix);if(tier>=0)result*=affix.value(tier);}
+        for(var path:PathTalentRules.SUPPORTED_PATHS) {int tier=activeTier(player,path,affix);if(tier>=0)result=Math.max(result,1+(affix.value(tier)-1)*activeStrength(player,path,affix));}
         return result;
+    }
+    public static double activeStrength(ServerPlayer player,PathType path,AffixType affix) {
+        return PathAbilityCircuits.managed(player,path)?player.getData(SrpsPathData.CIRCUIT_STATE).strength(PathAbilityDesign.effectId(affix)):1;
     }
     public static void refresh(ServerPlayer player) {
         var active=PathData.get(player).selection().primary().orElse(null);
@@ -188,8 +191,9 @@ public final class PathDetectorTalents {
         for(var path:PathType.values()) {
             if(!eligible(player,path) || !hasInstalled(player,path))clearRuntime(player,path);
             int speed=activeTier(player,path,AffixType.SPEED),defense=activeTier(player,path,AffixType.DEFENSE);
-            update(player,Attributes.MOVEMENT_SPEED,path,speed<0 || player.isInWater()?0:speed*.5);
-            update(player,SrpsAttributes.DEFENSE,path,defense<0?0:defense*.5);
+            update(player,Attributes.MOVEMENT_SPEED,path,speed<0 || player.isInWater()?0:(AffixType.SPEED.value(speed)-1)*activeStrength(player,path,AffixType.SPEED));
+            double base=unboostedDefense(player,path),factor=defense<0?1:1+(AffixType.DEFENSE.value(defense)-1)*activeStrength(player,path,AffixType.DEFENSE);
+            update(player,SrpsAttributes.DEFENSE,path,base<=0?0:PathTalentRules.boostedDefense(base,factor)/base-1);
         }
     }
     private static void update(ServerPlayer player,Holder<Attribute> attribute,PathType path,double amount) {
@@ -214,18 +218,17 @@ public final class PathDetectorTalents {
         double value=affix.value(tier);
         return switch(affix) {
             case SPEED -> "地面移速为原来的"+(int)(value*100)+"%，走路、疾跑、潜行都生效";
-            case DEFENSE -> {double defense=Math.clamp(unboostedDefense(player,path)*value,0,9000);yield String.format(Locale.ROOT,"防御 %.0f，少受 %.1f%% 伤害",defense,defense/100);}
+            case DEFENSE -> {double defense=Math.min(9000,PathTalentRules.boostedDefense(unboostedDefense(player,path),value));yield String.format(Locale.ROOT,"防御 %.0f，减伤 %.1f%%；额外减伤不超过剩余伤害20%%",defense,defense/100);}
             case DAMAGE -> "打出的伤害变为"+value+"倍";
             case HEALING -> "回血效果变为"+value+"倍，不会自动回血";
-            case ARMOR_REPAIR -> "每秒修复身上盔甲"+(int)value+"%耐久";
-            case WEAPON_REPAIR -> "每秒修复手中武器"+(int)value+"%耐久";
-            case SHIELD_REPAIR -> "每秒修复手中盾牌"+(int)value+"%耐久";
-            case FOOD -> "每秒回"+value+"点饱食度，不加饱和度";
+            case ARMOR_REPAIR,WEAPON_REPAIR,SHIELD_REPAIR -> affix.tierLabel(tier)+"；所有装备每秒合计至多1耐久，每点耗2虚数能";
+            case FOOD -> String.format(Locale.ROOT,"每秒回%.1f饱食度，每点耗2虚数能；不加饱和度",value);
             default -> ExclusiveTalents.description(affix,tier+1);
         };
     }
     @SubscribeEvent public static void tick(PlayerTickEvent.Post event) {
         if(!(event.getEntity() instanceof ServerPlayer player))return;
+        player.getData(SrpsPathData.CIRCUIT_STATE).trackMovement(player);
         if(player.isSprinting())PathAbilityRuntime.trigger(player,PathAbilityRule.Trigger.SPRINT);
         if(eligible(player,PathType.TRAILBLAZE) && hasInstalled(player,PathType.TRAILBLAZE) && player.isSprinting())trigger(player,PathType.TRAILBLAZE,0);
         if(eligible(player,PathType.DESTRUCTION) && hasInstalled(player,PathType.DESTRUCTION) && player.getHealth()<player.getMaxHealth())trigger(player,PathType.DESTRUCTION,0);

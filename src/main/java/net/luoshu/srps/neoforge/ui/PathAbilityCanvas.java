@@ -52,6 +52,7 @@ public final class PathAbilityCanvas extends GraphView {
     private boolean wireMoved;
     private AffixType expanded;
     private boolean initialized;
+    private PathAbilityDesign.Graph affixLayout;
     private record Move(Card card,float x,float y) {}
     record Connection(String node) {}
     private static final class Card {
@@ -123,6 +124,16 @@ public final class PathAbilityCanvas extends GraphView {
             addEventListener(UIEvents.TICK,e -> {
                 if(!initialized && getContentWidth()>0) {resetView();initialized=true;}
                 var graph=PathAbilityCircuits.graph(player,path);
+                if(!graph.equals(affixLayout)) {
+                    if(affixLayout!=null)for(var previous:affixLayout.nodes())if(previous.kind()==PathAbilityDesign.Kind.AFFIX
+                        && graph.nodes().stream().noneMatch(node -> node.id().equals(previous.id())))hideAffixCard(previous.affix());
+                    affixLayout=graph;
+                    for(var node:graph.nodes())if(node.kind()==PathAbilityDesign.Kind.AFFIX) {
+                        var card=cards.get(node.affix());if(card==null)continue;
+                        selected.put(node.affix(),node.tier());
+                        if(node.x()!=0 || node.y()!=0) {card.x=node.x();card.y=node.y();card.moved=true;card.element.layout(l -> l.left(card.x).top(card.y));}
+                    }
+                }
                 for(var affix:cards.keySet()) {
                     if(graph.edges().stream().anyMatch(edge -> edge.to().equals(PathAbilityDesign.effectId(affix))))showAffixCard(affix);
                     if(selected.getOrDefault(affix,-1)<0)for(int i=0;i<5;i++) {
@@ -445,6 +456,12 @@ public final class PathAbilityCanvas extends GraphView {
     private void selectOutput(String id) {closeEditor();selectedSource=id;pendingNode=id;graphEditor.showPalette();localHint.setText("选一个节点，移到合适位置，左键放下会自动接线");}
     boolean affixShown(AffixType affix) {return shownAffixes.contains(affix);}
     private void showAffixCard(AffixType affix) {shownAffixes.add(affix);cards.get(affix).element.setDisplay(true);}
+    void hideAffixCard(AffixType affix) {
+        shownAffixes.remove(affix);var card=cards.get(affix);card.element.setDisplay(false);card.options.setDisplay(false);
+        card.element.layout(l -> l.height(66));
+        if(expanded==affix)expanded=null;
+        if(editingAffix==affix)closeEditor();
+    }
     void showAffix(AffixType affix) {showAffixCard(affix);localHint.setText("技能已放到右侧，拖线到它左边的圆点，再选档位");}
     void nodeAddedHint() {localHint.setText("节点已添加，把输出圆点拖到新节点左侧即可连线");}
     public void openNodePalette() {
@@ -452,6 +469,7 @@ public final class PathAbilityCanvas extends GraphView {
         if(selectedSource==null && visibleSlots>0)selectOutput(PathAbilityDesign.rootId(0));else graphEditor.togglePalette();
     }
     void placementHint(String text) {localHint.setText(text);localHint.setDisplay(true);}
+    public void attachNodeTooltips(UIElement root) {if(graphEditor!=null)graphEditor.attachTooltips(root);}
     int affixTier(AffixType affix) {return Math.max(0,selected.getOrDefault(affix,PathDetectorTalents.unlockedTier(player,path,affix)));}
     void placeAffix(AffixType affix,int x,int y) {
         var card=cards.get(affix);card.x=x;card.y=y;card.moved=true;card.element.layout(l -> l.left(x).top(y));showAffixCard(affix);

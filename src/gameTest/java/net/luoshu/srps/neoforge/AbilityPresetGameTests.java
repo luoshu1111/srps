@@ -1,0 +1,88 @@
+package net.luoshu.srps.neoforge;
+
+import com.mojang.authlib.GameProfile;
+import java.util.*;
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+import net.luoshu.srps.neoforge.path.general.PathType;
+import net.luoshu.srps.neoforge.path.general.data.PathData;
+import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
+import net.luoshu.srps.neoforge.path.general.talent.*;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.gametest.*;
+
+// 验证预设持久化、分享码格式、切换规则与失败时的状态隔离。
+@GameTestHolder(SrpsNeoForge.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class AbilityPresetGameTests {
+    private static final PathType PATH=PathType.TRAILBLAZE;
+    private static ServerPlayer player(GameTestHelper h) {
+        var p=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"PresetTest"));
+        PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,100);return p;
+    }
+    private static void rule(ServerPlayer p,PathAbilityRule.Trigger trigger) {PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(trigger,List.of()));}
+    private static PathAbilityDesign.Graph chain(PathAbilityDesign.Kind... kinds) {
+        var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();String previous="root.0";
+        for(int i=0;i<kinds.length;i++) {
+            var node=kinds[i]==PathAbilityDesign.Kind.AFFIX?PathAbilityDesign.Node.effect(AffixType.SPEED,2):PathAbilityDesign.Node.module("n"+i,kinds[i],240+i*90,240);
+            nodes.add(node);edges.add(new PathAbilityDesign.Edge(previous,node.id()));previous=node.id();
+        }
+        return new PathAbilityDesign.Graph(nodes,edges);
+    }
+    @GameTest(template="empty") public static void namedPresetsRoundTripAndRejectLockedEffects(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        var original=chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL);
+        var graph=new PathAbilityDesign.Graph(original.nodes().stream().map(n -> n.kind()==PathAbilityDesign.Kind.RATIO?n.withPreset(2):n).toList(),original.edges());
+        PathAbilityCircuits.save(p,PATH,graph);
+        var snapshot=PathAbilityPresets.capture(p,PATH);PathAbilityPresets.store(p,PATH,"测试1",snapshot);
+        var code=PathAbilityPresets.share(PATH,snapshot);
+        h.assertTrue(PathAbilityPresets.unshare(PATH,"  "+code+"\n").equals(snapshot),"Share code did not round trip");
+        for(var invalid:List.of("", "SRPS2:invalid", "SRPS1:broken", code.substring(0,code.length()/2), "SRPS1:"+"a".repeat(45000))) {
+            boolean failed=false;try {PathAbilityPresets.unshare(PATH,invalid);}catch(IllegalArgumentException expected) {failed=true;}
+            h.assertTrue(failed,"Invalid share code was accepted");
+        }
+        boolean wrongPath=false;
+        try {PathAbilityPresets.unshare(PathType.values()[1],code);}catch(IllegalArgumentException expected) {wrongPath=true;}
+        h.assertTrue(wrongPath,"Share code crossed paths");
+        var saved=p.getData(SrpsPathData.ABILITY_PRESETS);
+        var nbt=PathAbilityPresets.CODEC.encodeStart(NbtOps.INSTANCE,saved).getOrThrow();
+        h.assertTrue(PathAbilityPresets.CODEC.parse(NbtOps.INSTANCE,nbt).getOrThrow().equals(saved),"Preset attachment did not round trip");
+        var data=new PathAbilityPresets.ShareData(1,PATH,snapshot);
+        var json=PathAbilityPresets.ShareData.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,data).getOrThrow();
+        h.assertTrue(PathAbilityPresets.ShareData.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,json).getOrThrow().equals(data),"JSON preset did not round trip");
+        PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);rule(p,PathAbilityRule.Trigger.PATH);
+        PathAbilityPresets.apply(p,PATH,"测试1");
+        h.assertTrue(PathAbilityCircuits.graph(p,PATH).equals(graph),"Preset graph was not restored");
+        h.assertTrue(PathDetectorTalents.slot(p,PATH,0).rule().trigger()==PathAbilityRule.Trigger.HIT,"Preset source rule was not restored");
+        var locked=new PathAbilityPresets.Snapshot(chain(PathAbilityDesign.Kind.AFFIX),snapshot.rules());
+        PathAbilityPresets.store(p,PATH,"未解锁",locked);
+        var before=p.getData(SrpsPathData.TALENTS);
+        boolean rejected=false;try {PathAbilityPresets.apply(p,PATH,"未解锁");}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && PathAbilityCircuits.graph(p,PATH).equals(graph) && p.getData(SrpsPathData.TALENTS).equals(before),"Rejected preset changed live state");
+        rejected=false;try {PathAbilityPresets.store(p,PATH,"测试1",locked);}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && PathAbilityPresets.get(p,PATH,"测试1").equals(snapshot),"Duplicate name overwrote saved preset");
+        PathAbilityPresets.delete(p,PATH,"测试1");
+        h.assertTrue(!p.getData(SrpsPathData.ABILITY_PRESETS).entries(PATH).containsKey("测试1"),"Preset deletion failed");
+        rejected=false;try {PathAbilityPresets.name("../escape");}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected,"Preset name allowed a path traversal");
+        System.out.println("Ability preset persistence passed: NBT, JSON, node parameters, rules, locked effects and duplicate protection.");h.succeed();
+    }
+    @GameTest(template="empty") public static void presetsStayIsolatedAndEnforceCapacity(GameTestHelper h) {
+        var p=player(h);var other=player(h);var snapshot=PathAbilityPresets.capture(p,PATH);
+        for(int i=0;i<16;i++)PathAbilityPresets.store(p,PATH,"preset_"+i,snapshot);
+        var before=p.getData(SrpsPathData.ABILITY_PRESETS);
+        boolean rejected=false;try {PathAbilityPresets.store(p,PATH,"overflow",snapshot);}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && p.getData(SrpsPathData.ABILITY_PRESETS).equals(before),"Preset capacity failure changed stored data");
+        h.assertTrue(other.getData(SrpsPathData.ABILITY_PRESETS).equals(PathAbilityPresets.EMPTY),"Presets leaked between players");
+        h.assertTrue(before.paths().keySet().equals(Set.of(PATH)),"Presets leaked between paths");
+        PathAbilityPresets.delete(p,PATH,"preset_0");PathAbilityPresets.store(p,PATH,"replacement",snapshot);
+        h.assertTrue(p.getData(SrpsPathData.ABILITY_PRESETS).entries(PATH).size()==16,"Deleted preset did not release capacity");
+        var data=new PathAbilityPresets.ShareData(1,PATH,snapshot);
+        var json=PathAbilityPresets.ShareData.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,data).getOrThrow().getAsJsonObject();
+        json.addProperty("version",2);
+        h.assertTrue(PathAbilityPresets.ShareData.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,json).error().isPresent(),"Unknown file version was accepted");
+        System.out.println("Ability preset isolation passed: player/path isolation, capacity and file version checks.");h.succeed();
+    }
+}

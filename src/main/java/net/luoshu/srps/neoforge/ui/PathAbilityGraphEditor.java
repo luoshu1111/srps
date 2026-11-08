@@ -19,12 +19,12 @@ import org.joml.Vector2f;
 // 在原画布直接增删可拖动中间节点，所有端口连线写入同一技能图。
 public final class PathAbilityGraphEditor {
     private enum Category {
-        ALL("全部"),SKILL("技能"),CONDITION("条件"),PROCESS("处理"),TARGET("目标"),ACTION("动作");
+        ALL("全部"),SKILL("技能"),CONDITION("条件"),PROCESS("处理"),NUMBER("数字"),TARGET("目标"),ACTION("动作");
         final String name;
         Category(String name) {this.name=name;}
     }
     private static final class Card {
-        UIElement element;float x,y;
+        UIElement element;float x,y;int preset;
     }
     private final PathAbilityCanvas canvas;
     private final Player player;
@@ -33,7 +33,15 @@ public final class PathAbilityGraphEditor {
     private final UIElement palette=new UIElement();
     private final ScrollerView paletteScroll=new ScrollerView();
     private final Label emptyHint=new Label();
+    private final Label finishPreview=new Label();
+    private final Button finishButton=new Button().setText("补齐");
+    private PathAbilityDesign.Graph finishExpected;
+    private String finishSource;
+    private String finishSignature="";
+    private final Map<UIElement,String> choiceIssues=new WeakHashMap<>();
+    private boolean showUnavailable;
     private final Map<Button,PathAbilityDesign.Node> choices=new LinkedHashMap<>();
+    private final Map<UIElement,PathAbilityDesign.Node> tooltipNodes=new WeakHashMap<>();
     private final Map<Button,Category> choiceCategories=new HashMap<>();
     private final Map<Button,String> choiceNames=new HashMap<>();
     private final Map<Category,Button> categoryButtons=new EnumMap<>(Category.class);
@@ -64,6 +72,8 @@ public final class PathAbilityGraphEditor {
                     case "remove" -> PathAbilityCircuits.remove(server,path,tag.getString("id"));
                     case "disconnect" -> PathAbilityCircuits.disconnect(server,path,tag.getString("id"));
                     case "move" -> PathAbilityCircuits.move(server,path,tag.getString("id"),tag.getInt("x"),tag.getInt("y"));
+                    case "finish" -> PathAbilityCircuits.finish(server,path,tag.getString("from"),PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("expected")).getOrThrow(IllegalArgumentException::new),tag.getString("signature"));
+                    case "setting" -> PathAbilityCircuits.configurePreset(server,path,tag.getString("id"),tag.getInt("preset"));
                     default -> throw new IllegalArgumentException("未知图操作");
                 }
                 message[0]=tag.getString("operation").equals("connect")?"已连好":tag.getString("operation").equals("move")?"位置已保存":"节点已更新";
@@ -81,8 +91,8 @@ public final class PathAbilityGraphEditor {
         for(var affix:PathTalentRules.configurableAffixes(path))canvas.select("#affix-card-"+affix.getSerializedName()).findFirst().ifPresent(card -> {
             var disconnect=new Button().setText("×");disconnect.addClass("graph-disconnect");disconnect.setId("graph-disconnect-"+affix.getSerializedName());
             disconnect.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(-22).top(5).width(12).height(12));
-            disconnect.style(st -> st.tooltips(Component.literal("断开此效果的输入连线")));
-            disconnect.setOnClick(e -> {if(e.button==0)operation("disconnect",PathAbilityDesign.effectId(affix));});card.addChild(disconnect);
+            disconnect.style(st -> st.tooltips(Component.literal("删除技能节点及相连的线，保留已解锁档位")));
+            disconnect.setOnClick(e -> {if(e.button==0) {operation("remove",PathAbilityDesign.effectId(affix));canvas.hideAffixCard(affix);}});card.addChild(disconnect);
         });
     }
     private void buildPalette() {
@@ -96,6 +106,9 @@ public final class PathAbilityGraphEditor {
         search.setTextResponder(value -> {query=value.strip().toLowerCase(Locale.ROOT);choiceGraph=null;refreshChoices();});header.addChild(search);
         var clear=new Button().setText("清空");clear.setId("graph-search-clear");clear.addClass("graph-search-clear");
         clear.setOnClick(e -> {if(e.button==0)search.setText("");});header.addChild(clear);
+        finishButton.setId("graph-finish");finishButton.addClass("graph-finish");
+        finishButton.style(s -> s.tooltips(Component.literal("先预览，再确认补齐；只使用已解锁技能")));
+        finishButton.setOnClick(e -> {if(e.button==0)finish();});header.addChild(finishButton);
         var close=new Button().setText("x");close.setId("graph-palette-close");close.addClass("graph-palette-close");
         close.setOnClick(e -> {if(e.button==0)closePalette();});header.addChild(close);palette.addChild(header);
         var tabs=categoryBar;tabs.setId("graph-categories");tabs.addClass("graph-categories");
@@ -104,11 +117,17 @@ public final class PathAbilityGraphEditor {
             button.setOnClick(e -> {if(e.button==0) {category=value;choiceGraph=null;refreshChoices();}});categoryButtons.put(value,button);tabs.addChild(button);
         }
         palette.addChild(tabs);
+        var blocked=new Button().setText("查看不可接");blocked.setId("graph-show-unavailable");blocked.addClass("graph-show-unavailable");
+        blocked.setOnClick(e -> {if(e.button==0) {showUnavailable=!showUnavailable;blocked.setText(showUnavailable?"只看可接":"查看不可接");choiceGraph=null;refreshChoices();}});palette.addChild(blocked);
+        finishPreview.setId("graph-finish-preview");finishPreview.addClass("graph-finish-preview");finishPreview.setDisplay(false);palette.addChild(finishPreview);
         paletteScroll.setId("graph-palette-scroll");paletteScroll.addClass("graph-palette-scroll");
         paletteScroll.scrollerStyle(st -> st.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.ALWAYS).horizontalScrollDisplay(ScrollDisplay.NEVER).scrollerViewStyle(3).minScrollPixel(24).maxScrollPixel(48));
         paletteScroll.viewContainer.addClass("graph-icon-grid");paletteScroll.viewContainer.layout(l -> l.widthPercent(100));paletteScroll.viewPort.layout(l -> l.paddingAll(0));palette.addChild(paletteScroll);
         var processing=Category.PROCESS;
-        for(var kind:List.of(PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.CHANCE,PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.STORE))addChoice(processing,kind,PathAbilityRule.Modifier.LOW_HEALTH);
+        for(var kind:List.of(PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.CHANCE,PathAbilityDesign.Kind.INTERVAL,PathAbilityDesign.Kind.DISTANCE,
+            PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.STORE,PathAbilityDesign.Kind.STRENGTH,PathAbilityDesign.Kind.BELOW,PathAbilityDesign.Kind.ABOVE))addChoice(processing,kind,PathAbilityRule.Modifier.LOW_HEALTH);
+        for(var kind:List.of(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.BASE_VALUE,PathAbilityDesign.Kind.HEALTH,PathAbilityDesign.Kind.MISSING_HEALTH,
+            PathAbilityDesign.Kind.ENERGY,PathAbilityDesign.Kind.TARGET_HEALTH,PathAbilityDesign.Kind.TARGET_MISSING,PathAbilityDesign.Kind.EQUIPMENT))addChoice(Category.NUMBER,kind,PathAbilityRule.Modifier.LOW_HEALTH);
         var conditions=Category.CONDITION;
         for(var condition:PathAbilityRule.Modifier.values())addChoice(conditions,PathAbilityDesign.Kind.CONDITION,condition);
         var targets=Category.TARGET;
@@ -118,7 +137,7 @@ public final class PathAbilityGraphEditor {
         var skills=Category.SKILL;
         for(var affix:PathTalentRules.configurableAffixes(path)) {
             var button=choiceButton(skills,"graph-add-effect-"+affix.getSerializedName(),affix.displayName(),skillDescription(affix));
-            var node=PathAbilityDesign.Node.effect(affix,0);choices.put(button,node);
+            var node=PathAbilityDesign.Node.effect(affix,0);choices.put(button,node);tooltipNodes.put(button,node);
             button.setOnClick(e -> {if(e.button==0)beginPlacement(node,e);});
             if(player.level().isClientSide())AbilityGraphVisuals.skillIcon((Button)button.getChildren().stream().filter(c -> c.hasClass("graph-choice-icon")).findFirst().orElseThrow(),affix);
         }
@@ -138,6 +157,7 @@ public final class PathAbilityGraphEditor {
         var button=choiceButton(row,"graph-add-"+(kind==PathAbilityDesign.Kind.CONDITION?condition.getSerializedName():kind.getSerializedName()),kind==PathAbilityDesign.Kind.CONDITION?condition.displayName():kind.label(),description(kind,condition));
         button.style(st -> st.tooltips(nodeTooltips(kind,condition)));
         choices.put(button,new PathAbilityDesign.Node("preview",kind,AffixType.SPEED,0,condition,0,0));
+        tooltipNodes.put(button,choices.get(button));
         button.setOnClick(e -> {if(e.button==0)beginPlacement(choices.get(button),e);});
         if(player.level().isClientSide())AbilityGraphVisuals.icon((Button)button.getChildren().stream().filter(c -> c.hasClass("graph-choice-icon")).findFirst().orElseThrow(),kind,condition);
     }
@@ -149,35 +169,48 @@ public final class PathAbilityGraphEditor {
             palette.layout(l -> l.height(height));
         }
         var source=canvas.selectedSource();var graph=PathAbilityCircuits.graph(player,path);var loadout=player.getData(net.luoshu.srps.neoforge.initial.SrpsPathData.TALENTS).entry(path);
+        if(finishExpected!=null && (!finishExpected.equals(graph) || !Objects.equals(finishSource,source)))resetFinish();
         if(Objects.equals(source,paletteSource) && graph.equals(choiceGraph) && loadout.equals(choiceLoadout))return;
         paletteSource=source;choiceGraph=graph;choiceLoadout=loadout;int count=0;
+        finishButton.setActive(PathAbilityCircuits.completion(player,path,source).filter(nodes -> !nodes.isEmpty()).isPresent());
         for(var entry:choices.entrySet()) {
-            var node=entry.getValue();boolean shown=PathAbilityCircuits.canConnect(player,path,source,node)
+            var node=entry.getValue();boolean available=PathAbilityCircuits.canConnect(player,path,source,node)
                 && (node.kind()!=PathAbilityDesign.Kind.AFFIX || !canvas.affixShown(node.affix()));
+            boolean shown=available || showUnavailable;
             var group=choiceCategories.get(entry.getKey());
             shown&=(category==Category.ALL || category==group) && (query.isBlank() || (choiceNames.get(entry.getKey())+" "+description(node.kind(),node.condition())).toLowerCase(Locale.ROOT).contains(query));
-            entry.getKey().setDisplay(shown);if(shown)count++;
+            entry.getKey().setDisplay(shown);entry.getKey().setActive(available);
+            entry.getKey().style(s -> s.color(available?0xFFFFFFFF:0xFF637586));
+            choiceIssues.put(entry.getKey(),available || !shown?"":node.kind()==PathAbilityDesign.Kind.AFFIX && canvas.affixShown(node.affix())?"已经放在画布上":PathAbilityCircuits.unavailable(player,path,source,node));
+            if(shown)count++;
         }
         paletteTitleText(count);
         for(var entry:categoryButtons.entrySet()) {if(entry.getKey()==category)entry.getValue().addClass("selected-category");else entry.getValue().removeClass("selected-category");}
-        emptyHint.setText(source==null?"从接口右边的圆点开始":"没找到，试试清空搜索或换个分类");emptyHint.setDisplay(count==0);
+        int slots=PathTalentRules.slotCount(net.luoshu.srps.neoforge.path.general.data.PathData.getLevel(player,path));
+        emptyHint.setText(source==null?"从接口右边的圆点开始":PathAbilityCircuits.routes(player,path).size()>=slots?"效果槽已满，请替换技能或开放下个接口":"没有可接项：试试补齐、清空搜索或换个输出点");emptyHint.setDisplay(count==0);
         paletteScroll.verticalScroller.setValue(0f);
     }
     private void refresh() {
         var graph=PathAbilityCircuits.graph(player,path);if(graph.equals(rendered))return;rendered=graph;
+        var source=canvas.selectedSource();
+        if(source!=null && !source.startsWith("root.") && graph.nodes().stream().noneMatch(node -> node.id().equals(source))) {
+            cancelPlacement();closePalette();canvas.clearNodeWire();
+        }
         var present=new HashSet<String>();
         for(var node:graph.nodes())if(node.kind()!=PathAbilityDesign.Kind.AFFIX) {
             present.add(node.id());var card=cards.get(node.id());
-            if(card==null) {card=buildNode(node);cards.put(node.id(),card);canvas.addContentChild(card.element);}
+            if(card==null || card.preset!=node.preset()) {
+                if(card!=null)card.element.removeSelf();card=buildNode(node);cards.put(node.id(),card);canvas.addContentChild(card.element);
+            }
             card.x=node.x();card.y=node.y();card.element.layout(l -> l.left(node.x()).top(node.y()));
         }
         for(String id:List.copyOf(cards.keySet()))if(!present.contains(id)) {cards.get(id).element.removeSelf();cards.remove(id);}
     }
     private Card buildNode(PathAbilityDesign.Node node) {
-        var card=new Card();card.x=node.x();card.y=node.y();var body=new UIElement();card.element=body;
+        var card=new Card();card.x=node.x();card.y=node.y();card.preset=node.preset();var body=new UIElement();card.element=body;
         body.setId("graph-node-"+node.id());body.addClass("graph-node");
         body.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.x()).top(node.y()).width(78).height(66));
-        var title=new Label().setText(node.kind()==PathAbilityDesign.Kind.CONDITION?node.condition().displayName():node.kind().label());title.setId("graph-title-"+node.id());title.addClass("graph-node-title");body.addChild(title);
+        var title=new Label().setText(node.label());title.setId("graph-title-"+node.id());title.addClass("graph-node-title");body.addChild(title);
         final float[] start=new float[2];
         title.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==0) {e.stopPropagation();start[0]=card.x;start[1]=card.y;title.startDrag(node.id(),null);}});
         title.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
@@ -191,6 +224,7 @@ public final class PathAbilityGraphEditor {
         });
         var icon=new Button().setText("");icon.addClass("graph-node-icon");icon.addClass("ability-square");
         icon.style(st -> st.tooltips(nodeTooltips(node.kind(),node.condition())));
+        tooltipNodes.put(icon,node);
         icon.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(27).top(22).width(24).height(24));
         if(player.level().isClientSide())AbilityGraphVisuals.icon(icon,node.kind(),node.condition());body.addChild(icon);
         var remove=new Button().setText("×");remove.addClass("graph-remove");remove.setId("graph-remove-"+node.id());
@@ -210,6 +244,9 @@ public final class PathAbilityGraphEditor {
             output.addEventListener(UIEvents.TICK,e -> {if(node.id().equals(canvas.selectedSource()))output.addClass("selected-source");else output.removeClass("selected-source");});
             output.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,canvas::updateNodeWire);output.addEventListener(UIEvents.DRAG_END,e -> canvas.finishNodeWire());body.addChild(output);
         }
+        if(!node.kind().presets().isEmpty())body.addChild(PathAbilityNodeSettings.create(node,value -> {
+            var tag=new CompoundTag();tag.putString("operation","setting");tag.putString("id",node.id());tag.putInt("preset",value);channel.sendMessage("ability.graph",tag);
+        }));
         if(player.level().isClientSide())PathVisuals.frame(body,false);return card;
     }
     public Vector2f position(String id,boolean output) {var card=cards.get(id);return card==null?null:new Vector2f(card.x+(output?78:0),card.y+32);}
@@ -245,7 +282,22 @@ public final class PathAbilityGraphEditor {
         choiceGraph=null;palette.setDisplay(true);refreshChoices();
     }
     public boolean paletteHovered() {return palette.isDisplayed() && palette.isSelfOrChildHover();}
-    public boolean closePalette() {boolean was=palette.isDisplayed();palette.setDisplay(false);return was;}
+    public boolean closePalette() {boolean was=palette.isDisplayed();palette.setDisplay(false);resetFinish();return was;}
+    private void resetFinish() {finishExpected=null;finishSource=null;finishSignature="";finishPreview.setDisplay(false);finishButton.setText("补齐");}
+    private void previewFinish() {
+        var source=canvas.selectedSource();var additions=PathAbilityCircuits.completion(player,path,source).filter(nodes -> !nodes.isEmpty());if(additions.isEmpty())return;
+        finishSource=source;finishExpected=PathAbilityCircuits.graph(player,path);finishSignature=PathAbilityCircuits.completionSignature(additions.get());
+        finishPreview.setText("将补："+String.join(" → ",additions.get().stream().map(n -> n.kind()==PathAbilityDesign.Kind.AFFIX?n.affix().displayName()+" "+n.affix().tierLabel(n.tier()):n.kind().label()).toList()));
+        finishPreview.setDisplay(true);finishButton.setText("确认");finishButton.setActive(true);
+    }
+    private void finish() {
+        if(finishExpected==null) {
+            previewFinish();return;
+        }
+        var tag=new CompoundTag();tag.putString("operation","finish");tag.putString("from",finishSource);
+        tag.putString("signature",finishSignature);
+        tag.put("expected",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,finishExpected).getOrThrow());channel.sendMessage("ability.graph",tag);closePalette();canvas.clearNodeWire();
+    }
     private void paletteTitleText(int count) {
         palette.select("#graph-palette-title",Label.class).findFirst().ifPresent(title -> title.setText("节点  "+count));
     }
@@ -258,7 +310,7 @@ public final class PathAbilityGraphEditor {
         title.addClass("graph-preview-title");title.setAllowHitTest(false);preview.addChild(title);
         var icon=new Button().setText("");icon.addClass("graph-preview-icon");icon.addClass("ability-square");icon.setAllowHitTest(false);preview.addChild(icon);
         if(player.level().isClientSide()) {
-            if(node.kind()==PathAbilityDesign.Kind.AFFIX)PathVisuals.abilityGlyph(icon,0,() -> true);else AbilityGraphVisuals.icon(icon,node.kind(),node.condition());
+            if(node.kind()==PathAbilityDesign.Kind.AFFIX)AbilityGraphVisuals.skillIcon(icon,node.affix());else AbilityGraphVisuals.icon(icon,node.kind(),node.condition());
         }
         preview.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).width(node.kind()==PathAbilityDesign.Kind.AFFIX?220:78).height(66));
         preview.setDisplay(true);updatePreview(event.x,event.y);canvas.placementHint("移动鼠标选位置，左键放下并接线，右键取消");
@@ -287,6 +339,91 @@ public final class PathAbilityGraphEditor {
     public boolean cancelPlacement() {
         if(placing==null)return false;placing=null;placingSource=null;preview.setDisplay(false);canvas.placementHint("已取消放置");return true;
     }
+    public void attachTooltips(UIElement root) {
+        if(player.level().isClientSide())AbilityNodeTooltip.install(root,element -> {
+            var node=tooltipNodes.get(element);if(node==null)return null;
+            var content=tooltipContent(node);var issue=choiceIssues.getOrDefault(element,"");
+            return issue.isEmpty()?content:new AbilityNodeTooltip.Content(content.title(),content.summary()+" · 不可接："+issue,content.provided(),content.required(),content.details());
+        });
+    }
+    private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node) {
+        var kind=node.kind();var condition=node.condition();
+        if(kind==PathAbilityDesign.Kind.AFFIX) {
+            var affix=node.affix();int tier=canvas.affixTier(affix),owned=PathDetectorTalents.unlockedTier(player,path,affix);
+            var details=new ArrayList<String>();
+            details.add("当前档位："+affix.tierLabel(tier)+(owned>=tier?" · 已解锁":" · 需解锁"));
+            details.add(PathDetectorTalents.preview(player,path,affix,tier));
+            details.add("持续"+PathTalentDurationUpgrades.seconds(player,path)+"秒；重复触发只刷新时间");
+            details.add(affix.exclusive()?"仍需满足技能原本的状态、落点与耗能要求":"数字先转为强度；最高100%，不会超过已购档位");
+            boolean empty=!affix.exclusive() && !affix.isRepair() && affix!=AffixType.FOOD && affix.value(tier)<=1;
+            return new AbilityNodeTooltip.Content(affix.displayName(),empty?"此档无额外增益，解锁更高档后才有提升":skillDescription(affix),List.of("无"),affix.exclusive()?List.of("触发"):List.of("触发","强度（可选）"),List.copyOf(details));
+        }
+        String provided=switch(kind) {
+            case CONDITION,COUNT,CHANCE -> "触发";
+            case EVENT_VALUE,RATIO,STORE,BASE_VALUE,HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> "数字";
+            case STRENGTH -> "强度";
+            case INTERVAL,DISTANCE,BELOW,ABOVE -> "触发";
+            case SELF,OTHER,ALLY,ENEMIES -> "生物";
+            default -> "无";
+        };
+        List<String> required=switch(kind) {
+            case CONDITION,COUNT,CHANCE,SELF,INTERVAL,DISTANCE,BASE_VALUE,HEALTH,MISSING_HEALTH,ENERGY,EQUIPMENT -> List.of("触发");
+            case EVENT_VALUE -> List.of("伤害");
+            case RATIO,STORE,STRENGTH,BELOW,ABOVE -> List.of("数字");
+            case TARGET_HEALTH,TARGET_MISSING -> List.of("生物");
+            case OTHER -> List.of("触发","对方");
+            case ALLY -> List.of("触发","队友");
+            case ENEMIES -> List.of("触发","敌人");
+            default -> List.of("数字","生物","虚数能");
+        };
+        var details=new ArrayList<String>();
+        if(!kind.presets().isEmpty())details.add("当前参数："+node.presetLabel()+"；放下后可在节点底部选择");
+        switch(kind) {
+            case HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> {
+                details.add("数字是比例：0表示没有，1表示全部");
+                details.add("可比较一半，或转为强度接属性技能");
+                details.add("状态不能换成伤害或凭空回血");
+            }
+            case BASE_VALUE -> {details.add("每秒最多提供0.5；5秒内所有接口合计最多2");details.add("只用于治疗或修复，不能造成伤害");}
+            case STRENGTH -> {details.add("数字映射到所选强度上限，最高100%");details.add("状态1、伤害10或效果数字2，达到所选上限");details.add("仅控制自己已购的属性技能，不增加档位");}
+            case BELOW,ABOVE -> {details.add("触发时比较生命、能量或装备的比例，满足才继续");details.add("用掉这次状态数字，之后可以再读数字");}
+            case INTERVAL -> details.add("这条连线每秒最多通过一次，不增加效果");
+            case DISTANCE -> {details.add("服务端累计真实疾跑距离，每10格通过一次");details.add("传送、乘骑和异常位移不计入距离");}
+            case CONDITION -> {
+                details.add("触发时检查“"+condition.displayName()+"”，满足才继续");
+                details.add("放在计数前：只数符合条件的次数");
+                details.add("放在计数后：先数次数，再检查条件");
+            }
+            case COUNT -> {details.add("每"+node.presetLabel()+"放行一次；不会增强效果");details.add("同一处连线分叉，不会重复计数");}
+            case CHANCE -> {details.add("每次独立抽取"+node.presetLabel()+"概率，没有保底次数");details.add("成功不增强效果，失败就停在这里");}
+            case EVENT_VALUE -> {details.add("数字来自这次真正打出或承受的伤害");details.add("疾跑没有伤害可读；同一条连线只能读取一次");}
+            case RATIO -> {details.add("取伤害数字的"+node.presetLabel()+"，最多2；不能重复取比例");details.add("先接“伤害数值”；一次事件的数字在接口间平分");}
+            case STORE -> {details.add("攒满"+node.presetLabel()+"再释放，10秒不用会清空");details.add("没生效就先留着；修改参数或连线会清空积攒");}
+            case SELF -> details.add("选择自己；接“伤害”不会伤到自己");
+            case OTHER -> {details.add("选择这次交手的活着的生物；没有对方就不生效");details.add("伤害不会打到队友，也不会绕过服务器PVP规则");}
+            case ALLY -> {details.add(node.presetLabel()+"内选1名看得见的队友，不包括自己");details.add("优先选剩余生命比例最低的人；没有队友就不生效");}
+            case ENEMIES -> {details.add(node.presetLabel()+"内按远近选最多3个看得见的敌人，平分数字");details.add("排除自己、队友和自己的宠物；不绕过PVP规则");}
+            default -> {
+                details.add("先接“伤害数值→取两成”或“基础数字”，再选生物");
+                if(kind==PathAbilityDesign.Kind.HARM)details.add("伤害只接受真实伤害数字，不能选自己");
+                details.add(kind==PathAbilityDesign.Kind.REPAIR?"只修整数耐久，小数舍去；多人平分后可能不足1":"每1数字最多改变1点生命；多个生物平分数字");
+                details.add("每点消耗2虚数能；此类效果共用1秒冷却");
+                details.add("每次最多2点；5秒内合计最多4点");
+                details.add("没生效的部分退还能量；不能触发连锁");
+            }
+        }
+        if(!kind.terminal() && kind!=PathAbilityDesign.Kind.BELOW && kind!=PathAbilityDesign.Kind.ABOVE)details.add("这里只列新提供的参数，前面已有的参数会保留");
+        String summary=switch(kind) {
+            case COUNT -> "每触发"+node.presetLabel()+"，继续一次";case CHANCE -> "每次有"+node.presetLabel()+"概率继续";
+            case BELOW -> "数字不超过"+node.presetLabel()+"时继续";case ABOVE -> "数字达到"+node.presetLabel()+"时继续";
+            case INTERVAL -> "每"+node.presetLabel()+"最多继续一次";case DISTANCE -> "每实际疾跑"+node.presetLabel()+"，继续一次";
+            case RATIO -> "留下数字的"+node.presetLabel()+"，最多2";case STORE -> "攒满"+node.presetLabel()+"再释放";
+            case BASE_VALUE -> "每次申请至多"+node.presetLabel()+"恢复数字";
+            case ALLY -> "选择"+node.presetLabel()+"内最缺血的队友";case ENEMIES -> "选择"+node.presetLabel()+"内最多3个敌人";
+            default -> description(kind,condition);
+        };
+        return new AbilityNodeTooltip.Content(node.label(),summary,List.of(provided),required,List.copyOf(details));
+    }
     public void moveAffix(AffixType affix,int x,int y) {
         if(!PathAbilityCircuits.managed(player,path))return;
         var tag=new CompoundTag();tag.putString("operation","move");tag.putString("id",PathAbilityDesign.effectId(affix));tag.putInt("x",x);tag.putInt("y",y);channel.sendMessage("ability.graph",tag);
@@ -299,6 +436,18 @@ public final class PathAbilityGraphEditor {
     }
     private static String description(PathAbilityDesign.Kind kind,PathAbilityRule.Modifier condition) {
         return switch(kind) {
+            case HEALTH -> "读出自己剩余生命的比例";
+            case MISSING_HEALTH -> "缺血越多，数字越大";
+            case ENERGY -> "读出剩余虚数能的比例";
+            case TARGET_HEALTH -> "读出所选生物的剩余生命比例";
+            case TARGET_MISSING -> "所选生物缺血越多，数字越大";
+            case EQUIPMENT -> "读出自己最破损装备的损耗比例";
+            case BASE_VALUE -> "提供少量用于恢复的数字";
+            case STRENGTH -> "用数字控制技能强弱，不超过已购档位";
+            case BELOW -> "数字不超过一半时继续";
+            case ABOVE -> "数字达到一半时继续";
+            case INTERVAL -> "每秒最多继续一次";
+            case DISTANCE -> "每实际疾跑10格，继续一次";
             case CONDITION -> switch(condition) {
                 case SNEAKING -> "蹲下时才继续";case LOW_HEALTH -> "生命剩下一半或更少时才继续";
                 case GROUNDED -> "站在地面时才继续";case AIRBORNE -> "离开地面时才继续";
@@ -306,15 +455,15 @@ public final class PathAbilityGraphEditor {
             };
             case COUNT -> "每触发3次，继续1次";
             case CHANCE -> "每次有20%概率继续";
-            case EVENT_VALUE -> "记下这次打了多少或受了多少伤害";
-            case RATIO -> "取传入数值的20%，最多2点";
+            case EVENT_VALUE -> "把这次伤害变成数字";
+            case RATIO -> "留下数字的20%，最多2";
             case STORE -> "攒满2点再释放，10秒不用会清空";
-            case SELF -> "后面的效果对自己生效";
-            case OTHER -> "选中这次攻击的对方";
+            case SELF -> "选择自己";
+            case OTHER -> "选择这次交手的生物";
             case ALLY -> "选6格内血量比例最低的可见队友";
             case ENEMIES -> "选6格内最多3个可见敌人，平分效果";
-            case HEAL -> "按传来的点数回血";
-            case HARM -> "按传来的点数造成伤害，不伤队友";
+            case HEAL -> "给选中的生物回血";
+            case HARM -> "伤害选中的生物，不伤队友";
             case REPAIR -> "修复目标装备，最多2点耐久";
             case AFFIX -> "沿用技能已解锁的档位和持续时间";
         };

@@ -216,14 +216,24 @@ public final class PathVisuals {
         });
     }
     private static void abilityRuleIcon(UIElement button,int column) {
+        var id=switch(column) {
+            case 0 -> "path";case 1 -> "sprint";case 2 -> "hit";case 3 -> "hurt";case 4 -> "sneaking";
+            case 5 -> "low_health";case 6 -> "grounded";case 7 -> "airborne";case 8 -> "in_water";case 9 -> "dry";
+            default -> throw new IllegalArgumentException("Unknown rule icon: "+column);
+        };
+        pixelIcon(button,ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_rules/"+id+".png"),0);
+    }
+    public static void pixelIcon(UIElement button,ResourceLocation atlas,int column) {
         var icon=new UIElement().addClass("ability-rule-icon");icon.setAllowHitTest(false);
-        icon.layout(l -> l.positionType(dev.vfyjxf.taffy.style.TaffyPosition.ABSOLUTE).left(3).top(3));
-        var atlas=ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_rules/atlas.png");
-        var states=new SpriteTexture[4];
-        for(int state=0;state<states.length;state++)states[state]=SpriteTexture.of(atlas).setSprite(column*16,state*16,16,16);
+        icon.layout(l -> l.positionType(dev.vfyjxf.taffy.style.TaffyPosition.ABSOLUTE).left(0).top(0).widthPercent(100).heightPercent(100));
+        var texture=SpriteTexture.of(atlas).setSprite(column*16,0,16,16);
+        var selection=new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFFD5B77B);
         icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
-            int state=!button.isActive()?3:button.hasClass("selected-rule")?2:button.isSelfOrChildHover()?1:0;
-            states[state].draw(g,mx,my,x,y,w,h,pt);
+            var control=button.hasClass("graph-choice-icon") && button.getParent()!=null?button.getParent():button;
+            boolean selected=control.hasClass("selected-rule");
+            int tint=!control.isActive()?0xFF687581:selected || control.isSelfOrChildHover()?0xFFFFFFFF:0xFFDCE6EE;
+            texture.setColor(tint).draw(g,mx,my,x+(w-16)/2,y+(h-16)/2,16,16,pt);
+            if(selected)selection.draw(g,mx,my,x,y,w,h,pt);
         });
         button.addChild(icon);
     }

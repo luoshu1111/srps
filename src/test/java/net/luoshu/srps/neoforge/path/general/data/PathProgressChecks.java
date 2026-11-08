@@ -50,6 +50,7 @@ public final class PathProgressChecks {
         check(PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,malformed).error().isPresent(),"unknown trigger rejected");
     }
     public static void main(String[] args) {
+        net.luoshu.srps.neoforge.path.general.talent.AbilityBalanceChecks.run();
         for (var path : PathType.values()) {
             String[] conditions=PathUnlocks.condition(path).split("\n");
             check(conditions.length==PathUnlocks.specialConditions(path).size()+(PathUnlocks.hasFallback(path)?1:0),"numbered conditions include applicable fallback");
