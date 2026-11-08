@@ -48,7 +48,7 @@ public final class PropagationExclusiveTalents {
         if(level>0) {
             PathDetectorTalents.detected(player,PathType.PROPAGATION);cap=Math.max(cap,level);
             for(var a:InheritedGenes.POOL) {
-                int tier=-1;for(var path:PathDetectorTalents.SUPPORTED_PATHS)tier=Math.max(tier,PathDetectorTalents.activeTier(player,path,a));
+                int tier=-1;for(var path:PathTalentRules.SUPPORTED_PATHS)tier=Math.max(tier,PathDetectorTalents.activeTier(player,path,a));
                 if(tier>=0 && tier>pool.getOrDefault(a,-1))pool.put(a,tier);
             }
         }

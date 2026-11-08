@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.path.voracity;
 
-import net.luoshu.srps.neoforge.path.general.data.PathData;
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import net.luoshu.srps.neoforge.path.general.data.PathHistory;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.path.general.PathType;
@@ -42,10 +43,10 @@ public final class VoracityRewards {
     private static void cake(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         long count = player.getStats().getValue(Stats.CUSTOM.get(Stats.EAT_CAKE_SLICE));
-        PathHistory history = player.getData(PathData.HISTORY);
+        PathHistory history = player.getData(SrpsPathData.HISTORY);
         long previous = history.counter("voracity/cake_stat");
         if (count == previous) return;
-        player.setData(PathData.HISTORY, history.withCounter("voracity/cake_stat", count));
+        player.setData(SrpsPathData.HISTORY, history.withCounter("voracity/cake_stat", count));
         if (previous < 0 || count <= previous) return;
         for (long i = previous; i < count; i++) {
             PathRewards.grant(player, PathType.VORACITY, 1);

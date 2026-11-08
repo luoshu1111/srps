@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphView;
@@ -60,14 +62,14 @@ public final class ExclusiveUISmokeTest {
         switch(phase) {
             case TREE_FOCUS -> {
                 require(PathData.getLevel(mc.player,path())==40,"Level must be exactly forty");
-                require(PathDetectorTalents.slotCount(40)==2,"Forty did not expose exactly two shared slots");
-                require(PathDetectorTalents.availableAffixes(path()).equals(AffixType.COMMON),"Common library must remain the original eight affixes");
+                require(PathTalentRules.slotCount(40)==2,"Forty did not expose exactly two shared slots");
+                require(PathTalentRules.availableAffixes(path()).equals(AffixType.COMMON),"Common library must remain the original eight affixes");
                 require(!exclusives().isEmpty(),"Exclusive library empty");tree(screen).focusLevel(40);
             }
             case TREE_OPEN -> click(screen,"tree-exclusive-library");
             case TREE_AFFIX -> {
                 for(var affix:exclusives()) {
-                    require(affix.owner()==path() && PathDetectorTalents.requiredLevel(path(),affix)==40,"Exclusive owner or level gate changed");
+                    require(affix.owner()==path() && PathTalentRules.requiredLevel(path(),affix)==40,"Exclusive owner or level gate changed");
                     require(element(screen,"tree-affix-"+affix.getSerializedName()).getParent().isDisplayed(),"Exclusive entry missing from expanded library");
                 }
                 shot("tree-library-scale2");click(screen,"tree-affix-"+current().getSerializedName());
@@ -76,12 +78,12 @@ public final class ExclusiveUISmokeTest {
                 require(element(screen,treeBuy(current(),0)).isActive(),"First exclusive tier unavailable at forty");
                 require(element(screen,treeBuy(current(),current().maxLevel()-1)).getParent().isDisplayed(),"Highest exclusive tier unreachable");
                 shot("tree-"+current().getSerializedName()+"-ranks-scale2");
-                double cost=0;for(int tier=0;tier<=purchaseTier();tier++)cost+=PathDetectorTalents.price(path(),current(),tier);
+                double cost=0;for(int tier=0;tier<=purchaseTier();tier++)cost+=PathTalentRules.price(path(),current(),tier);
                 expectedPoints-=cost;HoldPurchaseUISmokeTest.press(screen,treeBuy(current(),purchaseTier()));
             }
             case TREE_PROGRESS -> {
                 require(PathDetectorTalents.unlockedTier(mc.player,path(),current())<0,"Purchase completed before three-second channel");
-                double cost=0;for(int tier=0;tier<=purchaseTier();tier++)cost+=PathDetectorTalents.price(path(),current(),tier);
+                double cost=0;for(int tier=0;tier<=purchaseTier();tier++)cost+=PathTalentRules.price(path(),current(),tier);
                 require(points()==expectedPoints+cost,"Pending channel deducted points early");
                 var value=element(screen,treeBuy(current(),purchaseTier())).getChildren().stream()
                     .filter(child -> child instanceof BindableValue<?>).map(child -> (BindableValue<?>)child).findFirst().orElseThrow();
@@ -100,7 +102,7 @@ public final class ExclusiveUISmokeTest {
             }
             case COMMON_OPEN -> click(screen,"tree-common-library");
             case COMMON_VISIBLE -> {
-                require(PathDetectorTalents.availableAffixes(path()).size()==8,"Exclusive entries leaked into common library");
+                require(PathTalentRules.availableAffixes(path()).size()==8,"Exclusive entries leaked into common library");
                 for(var affix:AffixType.COMMON)require(element(screen,"tree-affix-"+affix.getSerializedName()).getParent().isDisplayed(),"Common entry missing");
                 shot("tree-both-libraries-scale2");rightClick(screen);
             }
@@ -112,7 +114,7 @@ public final class ExclusiveUISmokeTest {
                 require(!element(screen,"tree-affix-speed").getParent().isDisplayed(),"Common library did not collapse");click(screen,"skill-tree-ability-editor");
             }
             case ABILITY_CARDS -> {
-                for(var affix:PathDetectorTalents.configurableAffixes(path()))element(screen,"affix-card-"+affix.getSerializedName());
+                for(var affix:PathTalentRules.configurableAffixes(path()))element(screen,"affix-card-"+affix.getSerializedName());
                 for(int i=0;i<5;i++)element(screen,"ability-port-"+i);
                 require(element(screen,"affix-card-"+exclusives().get(cardIndex).getSerializedName()).isDisplayed(),"Exclusive ability card missing");
                 if(++cardIndex<exclusives().size()) {ticks=0;panAttempts=0;return;}
@@ -186,7 +188,7 @@ public final class ExclusiveUISmokeTest {
     static void resetPan() {panAttempts=0;}
     private static void go(Phase target) {phase=target;ticks=0;panAttempts=0;}
     private static PathType path() {return PATHS.get(Math.min(pathIndex,PATHS.size()-1));}
-    private static List<AffixType> exclusives() {return PathDetectorTalents.exclusiveAffixes(path());}
+    private static List<AffixType> exclusives() {return PathTalentRules.exclusiveAffixes(path());}
     private static AffixType current() {return exclusives().get(Math.min(affixIndex,exclusives().size()-1));}
     private static int purchaseTier() {return current()==AffixType.ARMOR_BURST?9:0;}
     private static AffixType primary() {return exclusives().stream().max(Comparator.comparingInt(AffixType::maxLevel)).orElseThrow();}
@@ -195,17 +197,17 @@ public final class ExclusiveUISmokeTest {
     private static void require(boolean value,String message) {if(!value)throw new IllegalStateException("Exclusive UI "+path()+" / "+phase+": "+message);}
     private static void assertSlots() {
         var player=Minecraft.getInstance().player;var base=PathDetectorTalents.slot(player,path(),0);var exclusive=PathDetectorTalents.slot(player,path(),1);
-        require(base.affix()==PathDetectorTalents.baseAffix(path()) && base.tier()==0,"Exclusive installation replaced existing shared slot zero");
+        require(base.affix()==PathTalentRules.baseAffix(path()) && base.tier()==0,"Exclusive installation replaced existing shared slot zero");
         require(exclusive.affix()==primary() && exclusive.tier()==0,"Exclusive wire did not install purchased tier into shared slot one");
-        require(PathData.getLevel(player,path())==40 && PathDetectorTalents.slotCount(40)==2,"Exclusive library created additional slots");
+        require(PathData.getLevel(player,path())==40 && PathTalentRules.slotCount(40)==2,"Exclusive library created additional slots");
     }
     private static void setup() {
         expectedPoints=10000;var selectedPath=path();
         server(player -> {
-            player.setData(PathData.TALENTS,PathTalentLoadout.EMPTY);player.setData(PathData.TALENT_DURATIONS,PathTalentDurations.EMPTY);
+            player.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);player.setData(SrpsPathData.TALENT_DURATIONS,PathTalentDurations.EMPTY);
             PathRewards.unlock(player,selectedPath);PathData.setLevel(player,selectedPath,40);PathData.setPathExp(player,selectedPath,10000);
             MainPathManager.select(player,selectedPath);player.removeAllEffects();player.setHealth(player.getMaxHealth());player.getFoodData().setFoodLevel(20);
-            PathDetectorTalents.install(player,selectedPath,0,PathDetectorTalents.baseAffix(selectedPath),0);PathSkillTreeMenu.open(player,selectedPath);
+            PathDetectorTalents.install(player,selectedPath,0,PathTalentRules.baseAffix(selectedPath),0);PathSkillTreeMenu.open(player,selectedPath);
         });
     }
     private static void server(Consumer<ServerPlayer> action) {

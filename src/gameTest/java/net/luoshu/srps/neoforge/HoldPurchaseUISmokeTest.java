@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.BindableValue;
 import com.sun.jna.Native;
@@ -59,7 +61,7 @@ public final class HoldPurchaseUISmokeTest {
         if(stage==0) {
             var id=mc.player.getUUID();mc.getSingleplayerServer().execute(() -> {
                 var p=mc.getSingleplayerServer().getPlayerList().getPlayer(id);
-                p.setData(PathData.TALENTS,PathTalentLoadout.EMPTY);PathRewards.unlock(p,PATH);
+                p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);PathRewards.unlock(p,PATH);
                 PathData.setLevel(p,PATH,40);PathData.setPathExp(p,PATH,10000);MainPathManager.select(p,PATH);
                 p.removeAllEffects();p.setHealth(p.getMaxHealth());PathSkillTreeMenu.open(p,PATH);
             });next();return;

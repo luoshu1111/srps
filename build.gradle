@@ -168,7 +168,7 @@ tasks.register('testPathProgress', JavaExec) {
     description = 'Checks path progress bounds, persistence and network encoding.'
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'net.luoshu.srps.neoforge.path.PathProgressChecks'
+    mainClass = 'net.luoshu.srps.neoforge.path.general.data.PathProgressChecks'
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(21)
     }

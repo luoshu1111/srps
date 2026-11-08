@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.player;
+package net.luoshu.srps.neoforge.path.general.progression;
 
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;

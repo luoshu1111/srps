@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
 import java.util.*;
@@ -39,8 +41,8 @@ public final class CommonTalentTests {
         p.setSprinting(true);PathDetectorTalents.tick(new PlayerTickEvent.Post(p));p.setSprinting(false);
     }
     private static void forcePulse(ServerPlayer p,PathType path) {
-        var r=p.getData(PathData.TALENT_RUNTIME);var next=new EnumMap<PathType,Long>(PathType.class);next.putAll(r.nextPulse());next.put(path,PathRewards.time(p));
-        p.setData(PathData.TALENT_RUNTIME,new PathTalentRuntime(r.sprintUntil(),r.defenseUntil(),r.blockedDamage(),next,r.foodRemainders(),r.repairs()));
+        var r=p.getData(SrpsPathData.TALENT_RUNTIME);var next=new EnumMap<PathType,Long>(PathType.class);next.putAll(r.nextPulse());next.put(path,PathRewards.time(p));
+        p.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(r.sprintUntil(),r.defenseUntil(),r.blockedDamage(),next,r.foodRemainders(),r.repairs()));
         PathTalentEffects.pulse(p);
     }
     @GameTest(template="empty")
@@ -76,10 +78,10 @@ public final class CommonTalentTests {
     }
     @GameTest(template="empty")
     public static void specialtyCapsAndCommonSprintGate(GameTestHelper h) {
-        h.assertTrue(PathDetectorTalents.maxTier(PathType.TRAILBLAZE,AffixType.SPEED)==8
-            && PathDetectorTalents.maxTier(PathType.PRESERVATION,AffixType.SPEED)==2
-            && PathDetectorTalents.maxTier(PathType.PRESERVATION,AffixType.DEFENSE)==4
-            && PathDetectorTalents.maxTier(PathType.TRAILBLAZE,AffixType.DEFENSE)==1,"Specialty caps were flattened into common caps");
+        h.assertTrue(PathTalentRules.maxTier(PathType.TRAILBLAZE,AffixType.SPEED)==8
+            && PathTalentRules.maxTier(PathType.PRESERVATION,AffixType.SPEED)==2
+            && PathTalentRules.maxTier(PathType.PRESERVATION,AffixType.DEFENSE)==4
+            && PathTalentRules.maxTier(PathType.TRAILBLAZE,AffixType.DEFENSE)==1,"Specialty caps were flattened into common caps");
         var path=PathType.PRESERVATION;var p=player(h,path,40);buy(p,path,AffixType.SPEED,2);
         reject(() -> PathDetectorTalents.purchase(p,path,AffixType.SPEED,3));
         PathDetectorTalents.install(p,path,0,AffixType.SPEED,2);

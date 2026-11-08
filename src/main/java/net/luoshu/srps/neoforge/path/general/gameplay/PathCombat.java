@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.player;
+package net.luoshu.srps.neoforge.path.general.gameplay;
 
 import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;
 import net.luoshu.srps.neoforge.path.general.talent.AffixType;

@@ -52,15 +52,15 @@ public final class PathTalentBranches extends UIElement {
         });
         for(int level=20;level<=100;level+=10) {
             int required=level;float x=24+24*(level-1);
-            var buy=PathMenu.action(player,"时长＋5秒",p -> PathTalentDurations.purchase(p,path,required),message);
+            var buy=PathMenu.action(player,"时长＋5秒",p -> PathTalentDurationUpgrades.purchase(p,path,required),message);
             buy.setId("tree-buy-duration-"+required);
-            var node=glyph(buy,() -> "持续时间 ＋5秒\n"+(PathTalentDurations.owned(player,path)>=PathTalentDurations.index(required)?"已解锁":PathTalentDurations.price(required)+"点 · "+required+"级"),
-                () -> PathData.getLevel(player,path)>=required,() -> PathTalentDurations.owned(player,path)>=PathTalentDurations.index(required),() -> false,108);
+            var node=glyph(buy,() -> "持续时间 ＋5秒\n"+(PathTalentDurationUpgrades.owned(player,path)>=PathTalentDurationUpgrades.index(required)?"已解锁":PathTalentDurationUpgrades.price(required)+"点 · "+required+"级"),
+                () -> PathData.getLevel(player,path)>=required,() -> PathTalentDurationUpgrades.owned(player,path)>=PathTalentDurationUpgrades.index(required),() -> false,108);
             PathMenu.enabled(this,buy,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)>=required
-                && PathTalentDurations.owned(player,path)+1==PathTalentDurations.index(required));
+                && PathTalentDurationUpgrades.owned(player,path)+1==PathTalentDurationUpgrades.index(required));
             node.place(x+54,88,true,false);
         }
-        var specialties=PathDetectorTalents.specialtyAffixes(path);
+        var specialties=PathTalentRules.specialtyAffixes(path);
         for(int i=0;i<specialties.size();i++) {
             var affix=specialties.get(i);
             var specialty=new Button().setText("");specialty.setId(i==0?"tree-specialty-affix":"tree-specialty-affix-"+affix.getSerializedName());
@@ -76,24 +76,24 @@ public final class PathTalentBranches extends UIElement {
         exclusiveLibrary.addClass("branch-library-node");
         exclusiveLibrary.setOnClick(e -> {if(e.button==0) {exclusiveOpen=!exclusiveOpen;if(!exclusiveOpen && expanded!=null && expanded.exclusive())expanded=null;relayout(true);}});
         glyph(exclusiveLibrary,() -> "专有词条库\n"+(exclusiveOpen?"点击收起":"40级 · 展开专有词条"),() -> PathData.getLevel(player,path)>=40,() -> false,() -> exclusiveOpen,104).captionAbove().place(906,88,true,false);
-        for(var affix:PathDetectorTalents.configurableAffixes(path)) {
+        for(var affix:PathTalentRules.configurableAffixes(path)) {
             var node=new Button().setText("");node.setId("tree-affix-"+affix.getSerializedName());
             node.addClass("branch-affix-node");
             if(affix.exclusive())node.style(style -> style.tooltips(Component.literal(ExclusiveTalents.description(affix,1))));
             node.setOnClick(e -> {if(e.button==0) {expanded=expanded==affix && !specialtyAnchor?null:affix;specialtyAnchor=false;relayout(true);}});
-            common.put(affix,glyph(node,() -> affix.displayName()+(PathDetectorTalents.isSpecialty(path,affix)?" · 专长":"")+"\n"+(PathDetectorTalents.unlockedTier(player,path,affix)<0?"未解锁":"已解锁至 "+affix.tierLabel(PathDetectorTalents.unlockedTier(player,path,affix))),
-                () -> PathData.getLevel(player,path)>=PathDetectorTalents.requiredLevel(path,affix),() -> PathDetectorTalents.unlockedTier(player,path,affix)>=0,
+            common.put(affix,glyph(node,() -> affix.displayName()+(PathTalentRules.isSpecialty(path,affix)?" · 专长":"")+"\n"+(PathDetectorTalents.unlockedTier(player,path,affix)<0?"未解锁":"已解锁至 "+affix.tierLabel(PathDetectorTalents.unlockedTier(player,path,affix))),
+                () -> PathData.getLevel(player,path)>=PathTalentRules.requiredLevel(path,affix),() -> PathDetectorTalents.unlockedTier(player,path,affix)>=0,
                 () -> expanded==affix && !specialtyAnchor,104));
             var ranks=new ArrayList<Glyph>();tiers.put(affix,ranks);
-            for(int tier=0;tier<=PathDetectorTalents.maxTier(path,affix);tier++) {
+            for(int tier=0;tier<=PathTalentRules.maxTier(path,affix);tier++) {
                 int rank=tier;var buy=PathMenu.purchaseAction(player,path,affix,rank,message);
                 buy.setId("tree-buy-"+affix.getSerializedName()+"-"+rank);
                 buy.addClass("branch-rank-node");
                 if(affix.exclusive())buy.style(style -> style.tooltips(Component.literal(ExclusiveTalents.description(affix,rank+1))));
                 ranks.add(glyph(buy,() -> affix.tierLabel(rank)+" · "+(PathDetectorTalents.unlockedTier(player,path,affix)>=rank?"已解锁":PathDetectorTalents.bulkPrice(player,path,affix,rank)+"点累计"),
-                    () -> PathData.getLevel(player,path)>=PathDetectorTalents.requiredLevel(path,affix),
+                    () -> PathData.getLevel(player,path)>=PathTalentRules.requiredLevel(path,affix),
                     () -> PathDetectorTalents.unlockedTier(player,path,affix)>=rank,() -> false,104));
-                PathMenu.enabled(this,buy,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)>=PathDetectorTalents.requiredLevel(path,affix)
+                PathMenu.enabled(this,buy,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)>=PathTalentRules.requiredLevel(path,affix)
                     && PathDetectorTalents.unlockedTier(player,path,affix)<rank);
             }
         }
@@ -120,8 +120,8 @@ public final class PathTalentBranches extends UIElement {
             if(level==20 || level==30 || level==40)links.add(new Link(x,113,x-54,88,false));
         }
         tiers.values().forEach(list -> list.forEach(node -> node.place(node.x,node.y,false,false)));
-        for(int i=1;i<PathDetectorTalents.specialtyAffixes(path).size();i++)links.add(new Link(426,88,426-i*124,88,false));
-        float rowY=16;var values=PathDetectorTalents.availableAffixes(path);
+        for(int i=1;i<PathTalentRules.specialtyAffixes(path).size();i++)links.add(new Link(426,88,426-i*124,88,false));
+        float rowY=16;var values=PathTalentRules.availableAffixes(path);
         for(int row=0;row<4;row++) {
             float extra=0;
             for(int col=0;col<2;col++) {
@@ -138,7 +138,7 @@ public final class PathTalentBranches extends UIElement {
             rowY-=48+extra;
         }
         if(libraryOpen)links.add(new Link(666,88,666,56,true));
-        var exclusives=PathDetectorTalents.exclusiveAffixes(path);
+        var exclusives=PathTalentRules.exclusiveAffixes(path);
         for(int i=0;i<exclusives.size();i++) {
             var affix=exclusives.get(i);var node=common.get(affix);float x=906+i*150;
             node.place(x,16,exclusiveOpen,animate && player.level().isClientSide());
@@ -147,7 +147,7 @@ public final class PathTalentBranches extends UIElement {
                 if(expanded==affix && !specialtyAnchor)showRanks(affix,x,16,animate);
             }
         }
-        if(expanded!=null && specialtyAnchor)showRanks(expanded,426-PathDetectorTalents.specialtyAffixes(path).indexOf(expanded)*124,88,animate);
+        if(expanded!=null && specialtyAnchor)showRanks(expanded,426-PathTalentRules.specialtyAffixes(path).indexOf(expanded)*124,88,animate);
     }
     private void showRanks(AffixType affix,float x,float y,boolean animate) {
         var list=tiers.get(affix);links.add(new Link(x,y,x-16,y,true));

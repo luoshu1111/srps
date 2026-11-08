@@ -1,10 +1,11 @@
 package net.luoshu.srps.neoforge.path.hunt;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import java.util.*;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -36,10 +37,10 @@ public record HuntMarkView(List<Mark> targets) {
             if(target!=null)values.add(new Mark(entry.getKey(),target.getX(),target.getY()+target.getBbHeight()*.8,target.getZ(),
                 player.level().getGameTime()+entry.getValue()-net.luoshu.srps.neoforge.path.general.gameplay.PathRewards.time(player)));
         }
-        if(values.isEmpty()) {if(!player.getData(PathData.HUNT_MARKS).targets.isEmpty())player.setData(PathData.HUNT_MARKS,EMPTY);return;}
+        if(values.isEmpty()) {if(!player.getData(SrpsPathData.HUNT_MARKS).targets.isEmpty())player.setData(SrpsPathData.HUNT_MARKS,EMPTY);return;}
         if(player.tickCount%4!=0)return;
         values.sort(Comparator.comparing(m -> m.id.toString()));
         var view=new HuntMarkView(values);
-        if(!view.equals(player.getData(PathData.HUNT_MARKS)))player.setData(PathData.HUNT_MARKS,view);
+        if(!view.equals(player.getData(SrpsPathData.HUNT_MARKS)))player.setData(SrpsPathData.HUNT_MARKS,view);
     }
 }

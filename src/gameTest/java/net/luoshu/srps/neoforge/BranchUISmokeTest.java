@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import net.luoshu.srps.neoforge.path.general.PathType;
@@ -56,7 +58,7 @@ public final class BranchUISmokeTest {
             case 6 -> {require(points()==480 && seconds()==15,"Direct duration purchase failed");shot("duration");server(p -> PathData.setLevel(p,path(),30));canvas(screen).focusLevel(30);}
             case 7 -> click(screen,"tree-common-library");
             case 8 -> {
-                for(var affix:PathDetectorTalents.availableAffixes(path()))require(element(screen,"tree-affix-"+affix.getSerializedName()).getParent().isDisplayed(),"Common affix missing");
+                for(var affix:PathTalentRules.availableAffixes(path()))require(element(screen,"tree-affix-"+affix.getSerializedName()).getParent().isDisplayed(),"Common affix missing");
                 require(screen.getMenu().getModularUI().select("#tree-common-combat").findAny().isEmpty(),"Category intermediary retained");
                 shot("library");click(screen,"tree-affix-damage");
             }
@@ -88,12 +90,12 @@ public final class BranchUISmokeTest {
     }
     private static void next() {stage++;ticks=0;panAttempts=0;}
     private static PathType path() {return pathIndex==0?PathType.TRAILBLAZE:PathType.PRESERVATION;}
-    private static String base() {return PathDetectorTalents.baseAffix(path()).getSerializedName();}
+    private static String base() {return PathTalentRules.baseAffix(path()).getSerializedName();}
     private static double points() {return PathData.getPathExp(Minecraft.getInstance().player,path());}
-    private static int seconds() {return PathTalentDurations.seconds(Minecraft.getInstance().player,path());}
+    private static int seconds() {return PathTalentDurationUpgrades.seconds(Minecraft.getInstance().player,path());}
     private static void require(boolean value,String message) {if(!value)throw new IllegalStateException("Branch stage "+stage+": "+message);}
     private static void setup() {server(p -> {
-        p.setData(PathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(PathData.TALENT_DURATIONS,PathTalentDurations.EMPTY);
+        p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(SrpsPathData.TALENT_DURATIONS,PathTalentDurations.EMPTY);
         PathRewards.unlock(p,path());PathData.setLevel(p,path(),20);PathData.setPathExp(p,path(),500);MainPathManager.select(p,path());PathSkillTreeMenu.open(p,path());
     });}
     private static void server(Consumer<ServerPlayer> action) {var mc=Minecraft.getInstance();var id=mc.player.getUUID();mc.getSingleplayerServer().execute(() -> action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)));}

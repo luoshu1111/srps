@@ -1,10 +1,13 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentRules;
+
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphView;
 import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.path.general.progression.MainPathManager;
@@ -57,7 +60,7 @@ public final class AbilityUISmokeTest {
             case 2 -> {
                 element(screen, "#ability-shell");
                 for (int i = 0; i < 5; i++) element(screen, "#ability-port-" + i);
-                for (var affix : PathDetectorTalents.availableAffixes(path())) element(screen, "#affix-card-" + affix.getSerializedName());
+                for (var affix : PathTalentRules.availableAffixes(path())) element(screen, "#affix-card-" + affix.getSerializedName());
                 shot("overview"); click(screen, "#affix-toggle-" + primary());
             }
             case 3 -> {
@@ -176,7 +179,7 @@ public final class AbilityUISmokeTest {
     private static AffixType primaryType() { return pathIndex == 0 ? AffixType.SPEED : AffixType.DEFENSE; }
     private static String primary() { return primaryType().getSerializedName(); }
     private static double points() { return PathData.getPathExp(Minecraft.getInstance().player, path()); }
-    private static PathTalentLoadout.Entry entry() { return Minecraft.getInstance().player.getData(PathData.TALENTS).entry(path()); }
+    private static PathTalentLoadout.Entry entry() { return Minecraft.getInstance().player.getData(SrpsPathData.TALENTS).entry(path()); }
     private static void require(boolean value, String message) { if (!value) throw new IllegalStateException("Ability UI stage " + stage + ": " + message); }
     private static void assertSlot(int index, AffixType type, int tier) {
         var slot = entry().connections().get(index);
@@ -185,7 +188,7 @@ public final class AbilityUISmokeTest {
     private static void setup() {
         server(player -> {
             player.removeAllEffects(); player.setHealth(player.getMaxHealth());
-            player.setData(PathData.TALENTS, PathTalentLoadout.EMPTY); PathRewards.unlock(player, path());
+            player.setData(SrpsPathData.TALENTS, PathTalentLoadout.EMPTY); PathRewards.unlock(player, path());
             PathData.setLevel(player, path(), 20); PathData.setPathExp(player, path(), 500);
             MainPathManager.select(player, path()); PathMenu.open(player, path());
         });

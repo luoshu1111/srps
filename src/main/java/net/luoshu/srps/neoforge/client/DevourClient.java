@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.client;
 
 import com.mojang.math.Axis;
+import net.luoshu.srps.neoforge.network.SrpsDevourNetwork;
 import net.luoshu.srps.neoforge.initial.*;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.talent.*;

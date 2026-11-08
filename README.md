@@ -38,11 +38,13 @@ PathData.setMaxImaginaryEnergy(player, 750);
 
 所有更改在服务端游戏线程执行。`setLevel`只改等级；增减命途点数只改余额；`upgrade`同时检查余额、扣费并提升一级。服务端持久化与同步使用NeoForge Attachment。
 
-批量注册集中到`initial`；UI位于`ui`与各命途的独立技能树入口，外观样式在`assets/srps/lss`；HUD位于`client/hud`。正式资源只维护`src/main/resources`，build为生成输出。
+批量注册集中到`initial`，其中`SrpsPathData`负责命途 Attachment，`PathData`只负责数据访问与服务端修改；网络协议位于`network`，由主类显式注册。UI位于`ui`与各命途的独立技能树入口，外观样式在`assets/srps/lss`；HUD位于`client/hud`。正式资源只维护`src/main/resources`，build为生成输出。
 
 `path/general`根目录保留`PathType`；其余分为`data`（存档与状态）、`progression`（成长、升级、开启与主命途）、`gameplay`（玩法事件与奖励）、`command`（命令）、`talent`（词条定义、配置与运行效果）。调用这些类时使用对应子包导入。
 
-Java 包目录统一小写；`PathEXPManager`归入`path/general/progression`。路径与职责划分遵循[项目结构 skill](.agents/skills/srps-project-structure/SKILL.md)，保持玩法和 UI 原样。
+词条静态规则集中于`PathTalentRules`；`PathTalentLoadout`与`PathTalentDurations`负责存档及编码，时长升级由`PathTalentDurationUpgrades`校验和执行。查询规则无需依赖检测事件处理类。
+
+Java 包目录统一小写；`PathEXPManager`、等级属性、虚数能恢复与背离惩罚归入`path/general/progression`，`PathCombat`归入`path/general/gameplay`。轻量数据检查位于`src/test`的`path/general/data`包。具体职责与迁移位置见[代码结构](docs/code-structure.md)，遵循[项目结构 skill](.agents/skills/srps-project-structure/SKILL.md)。
 
 等级正式封顶100级；90个属性节点与新版天赋规则见[等级成长方案](docs/path-growth.md)，插槽、时长节点与解锁价格建议见[新版天赋制作方案](docs/for-human/talent-system-plan.md)。等级收益仅在对应主命途生效。`setMaxImaginaryEnergy`设置不含技能树的容量，实际总容量另加主命途成长。
 

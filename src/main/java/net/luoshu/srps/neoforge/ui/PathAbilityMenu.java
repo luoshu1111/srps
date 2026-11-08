@@ -1,12 +1,13 @@
 package net.luoshu.srps.neoforge.ui;
 
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentRules;
+
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.*;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
-import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -42,7 +43,7 @@ public final class PathAbilityMenu {
             tools.addChild(new UIElement().addClass("ability-toolbar-spacer"));
             tools.addChild(new Button().setText("重置视图").setOnClick(e -> {if(e.button==0)canvas.resetView();}));
             var collapse=new Button().setText("收起词条").setOnClick(e -> {if(e.button==0)canvas.collapseAll();});
-            collapse.setActive(PathDetectorTalents.supported(path));tools.addChild(collapse);
+            collapse.setActive(PathTalentRules.supported(path));tools.addChild(collapse);
             root.addChild(canvas);
         }
         root.addChild(new Label().setText("空白拖动平移 · 滚轮缩放 · 拖动标题移动组件 · 右键取消连线 / 收起 / 返回").addClass("ability-hint"));

@@ -1,7 +1,8 @@
 package net.luoshu.srps.neoforge.path.elation;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import net.luoshu.srps.neoforge.path.general.gameplay.IgnitionChecks;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.data.PathHistory;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.path.general.data.PathState;
@@ -45,10 +46,10 @@ public final class ElationRewards {
     private static void cake(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         long count = player.getStats().getValue(Stats.CUSTOM.get(Stats.EAT_CAKE_SLICE));
-        PathHistory history = player.getData(PathData.HISTORY);
+        PathHistory history = player.getData(SrpsPathData.HISTORY);
         long previous = history.counter("elation/cake_stat");
         if (count == previous) return;
-        player.setData(PathData.HISTORY, history.withCounter("elation/cake_stat", count));
+        player.setData(SrpsPathData.HISTORY, history.withCounter("elation/cake_stat", count));
         if (previous < 0 || count <= previous) return;
         PathRewards.grant(player, PathType.ELATION, (count - previous) * 2);
         if (PathRewards.first(player, "elation/firsts", "cake")) {

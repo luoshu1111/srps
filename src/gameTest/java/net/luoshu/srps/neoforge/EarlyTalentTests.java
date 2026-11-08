@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -77,7 +79,7 @@ public final class EarlyTalentTests {
         });
         helper.runAfterDelay(4,() -> {
             helper.assertTrue(PathDetectorTalents.remainingTicks(p,PathType.ABUNDANCE)>0,"Actual healing did not trigger");
-            p.setData(PathData.TALENT_RUNTIME,PathTalentRuntime.EMPTY);
+            p.setData(SrpsPathData.TALENT_RUNTIME,PathTalentRuntime.EMPTY);
             Consumer<LivingHealEvent> cancel=e -> {if(e.getEntity()==p)e.setCanceled(true);};
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,cancel);
             try {p.heal(2);} finally {NeoForge.EVENT_BUS.unregister(cancel);}
@@ -140,7 +142,7 @@ public final class EarlyTalentTests {
         PathDetectorTalents.install(p,PathType.VORACITY,0,AffixType.HEALING,0);
         VoracityTalents.consumed(new LivingEntityUseItemEvent.Finish(p,new ItemStack(Items.MILK_BUCKET),0,new ItemStack(Items.BUCKET)));
         helper.assertTrue(PathDetectorTalents.remainingTicks(p,PathType.VORACITY)>0,"Milk consumption did not trigger");
-        p.setData(PathData.TALENT_RUNTIME,PathTalentRuntime.EMPTY);
+        p.setData(SrpsPathData.TALENT_RUNTIME,PathTalentRuntime.EMPTY);
         VoracityTalents.consumed(new LivingEntityUseItemEvent.Finish(p,new ItemStack(Items.BOW),0,new ItemStack(Items.BOW)));
         helper.assertTrue(PathDetectorTalents.remainingTicks(p,PathType.VORACITY)==0,"Bow use triggered food detector");helper.succeed();
     }

@@ -1,5 +1,9 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentRules;
+
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import net.luoshu.srps.neoforge.path.general.progression.MainPathManager;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;
@@ -14,7 +18,6 @@ import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.path.nihility.NihilityConversion;
-import net.luoshu.srps.neoforge.initial.SrpsEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -82,12 +85,12 @@ public final class PathGameplayTests {
         PathData.setLevel(p,path,40);
         rejectsTalent(helper,() -> PathDetectorTalents.install(p,path,1,1));
         PathDetectorTalents.install(p,path,0,-1);PathDetectorTalents.install(p,path,1,1);
-        helper.assertTrue(p.getData(PathData.TALENTS).entry(path).slots().get(1)==1,"Second slot did not unlock at forty");
+        helper.assertTrue(p.getData(SrpsPathData.TALENTS).entry(path).slots().get(1)==1,"Second slot did not unlock at forty");
         PathData.setLevel(p,path,20);
         helper.assertTrue(PathDetectorTalents.installedTier(p,path)==-1,"Over-level slot stayed active");
         PathData.setLevel(p,path,100);PathData.setPathExp(p,path,0);
         rejectsTalent(helper,() -> PathDetectorTalents.purchase(p,path,3));
-        helper.assertTrue(p.getData(PathData.TALENTS).entry(path).unlocked()==2 && PathData.getPathExp(p,path)==0,"Failed purchase changed state");
+        helper.assertTrue(p.getData(SrpsPathData.TALENTS).entry(path).unlocked()==2 && PathData.getPathExp(p,path)==0,"Failed purchase changed state");
         rejectsTalent(helper,() -> PathDetectorTalents.install(p,PathType.HUNT,0,0));
         helper.succeed();
     }
@@ -104,7 +107,7 @@ public final class PathGameplayTests {
         p.setSprinting(false);PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
         helper.assertTrue(Math.abs(speed.getValue()-base)<0.000001,"Stopped sprint retained speed bonus");
         helper.assertTrue(PathDetectorTalents.remainingTicks(p,path)>0,"Speed cleanup incorrectly removed the detector window for other affixes");
-        p.setData(PathData.TALENT_RUNTIME,new PathTalentRuntime(now,0,0));PathDetectorTalents.refresh(p);
+        p.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(now,0,0));PathDetectorTalents.refresh(p);
         helper.assertTrue(Math.abs(speed.getValue()-base)<0.000001,"Expired sprint buff remained");
         p.setSprinting(true);PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
         PathDetectorTalents.install(p,path,0,1);
@@ -126,7 +129,7 @@ public final class PathGameplayTests {
         NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre(p,container));
         helper.assertTrue(Math.abs(container.getNewDamage()-4)<0.00001,"Triggering hit should use original sixty percent reduction");
         helper.assertTrue(defense.getValue()==9000 && PathDetectorTalents.remainingTicks(p,path)==200,"Defense detector did not cap boosted defense at nine thousand");
-        helper.assertTrue(Math.abs(p.getData(PathData.TALENT_RUNTIME).blockedDamage()-6)<0.00001,"Detector did not record actual independent reduction");
+        helper.assertTrue(Math.abs(p.getData(SrpsPathData.TALENT_RUNTIME).blockedDamage()-6)<0.00001,"Detector did not record actual independent reduction");
         var second=new net.neoforged.neoforge.common.damagesource.DamageContainer(p.damageSources().generic(),10);
         NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre(p,second));
         helper.assertTrue(Math.abs(second.getNewDamage()-1)<0.00001,"Following hit should use ninety percent reduction");
@@ -193,12 +196,12 @@ public final class PathGameplayTests {
         PathData.setLevel(player,PathType.PRESERVATION,10);
         activate(player,PathType.PRESERVATION);
         long now=PathRewards.time(player);
-        helper.assertTrue(player.getAbsorptionAmount()==0 && player.getData(PathData.HISTORY).counter(counter)==now+200,
+        helper.assertTrue(player.getAbsorptionAmount()==0 && player.getData(SrpsPathData.HISTORY).counter(counter)==now+200,
             "Shield should wait ten seconds on first activation");
-        player.setData(PathData.HISTORY,player.getData(PathData.HISTORY).withCounter(counter,now+1));
+        player.setData(SrpsPathData.HISTORY,player.getData(SrpsPathData.HISTORY).withCounter(counter,now+1));
         NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
         helper.assertTrue(player.getAbsorptionAmount()==0,"Shield was granted before its timer");
-        player.setData(PathData.HISTORY,player.getData(PathData.HISTORY).withCounter(counter,now));
+        player.setData(SrpsPathData.HISTORY,player.getData(SrpsPathData.HISTORY).withCounter(counter,now));
         NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
         helper.assertTrue(player.getAbsorptionAmount()==2 && player.hasEffect(effect),"Will did not grant two absorption points");
         var shielded=cow(helper);
@@ -207,12 +210,12 @@ public final class PathGameplayTests {
         helper.assertTrue(shielded.getHealth()==10 && shielded.getAbsorptionAmount()==1,"Will shield did not absorb actual damage");
         player.setAbsorptionAmount(1);
         for(int i=0;i<3;i++) {
-            player.setData(PathData.HISTORY,player.getData(PathData.HISTORY).withCounter(counter,now));
+            player.setData(SrpsPathData.HISTORY,player.getData(SrpsPathData.HISTORY).withCounter(counter,now));
             NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
             helper.assertTrue(player.getAbsorptionAmount()==2,"Will shield stacked or failed to refill");
         }
         player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.ABSORPTION,1200,0));
-        player.setData(PathData.HISTORY,player.getData(PathData.HISTORY).withCounter(counter,now));
+        player.setData(SrpsPathData.HISTORY,player.getData(SrpsPathData.HISTORY).withCounter(counter,now));
         NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
         helper.assertTrue(player.getAbsorptionAmount()==4,"Will overwrote a stronger absorption shield");
         MainPathManager.abandon(player,PathType.PRESERVATION);
@@ -481,8 +484,8 @@ public final class PathGameplayTests {
     public static void deathClonePreservesProgress(GameTestHelper helper) {
         var player = player(helper);
         var talents=PathTalentLoadout.EMPTY.with(PathType.TRAILBLAZE,new PathTalentLoadout.Entry(2,java.util.List.of(1,-1,-1,-1,-1)));
-        player.setData(PathData.TALENTS,talents);
-        player.setData(PathData.TALENT_RUNTIME,new PathTalentRuntime(PathRewards.time(player)+200,0,0));
+        player.setData(SrpsPathData.TALENTS,talents);
+        player.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(PathRewards.time(player)+200,0,0));
         PathData.setLevel(player, PathType.HUNT, 30);
         PathRewards.unlock(player, PathType.HUNT);
         PathData.setMaxImaginaryEnergy(player, 750);
@@ -497,9 +500,9 @@ public final class PathGameplayTests {
         helper.assertTrue(PathData.getLevel(reborn, PathType.HUNT) == 30, "Death respawn lost path progress");
         helper.assertTrue(PathData.get(reborn).selection().primary().orElseThrow() == PathType.HUNT,
             "Death respawn lost primary path");
-        helper.assertTrue(reborn.getData(PathData.HISTORY).contains("test/first", "persistent"), "Death respawn lost first-discovery history");
-        helper.assertTrue(reborn.getData(PathData.TALENTS).equals(talents),"Death lost owned tiers or selected lower-tier slot");
-        helper.assertTrue(reborn.getData(PathData.TALENT_RUNTIME).equals(PathTalentRuntime.EMPTY),"Death copied an active detector timer");
+        helper.assertTrue(reborn.getData(SrpsPathData.HISTORY).contains("test/first", "persistent"), "Death respawn lost first-discovery history");
+        helper.assertTrue(reborn.getData(SrpsPathData.TALENTS).equals(talents),"Death lost owned tiers or selected lower-tier slot");
+        helper.assertTrue(reborn.getData(SrpsPathData.TALENT_RUNTIME).equals(PathTalentRuntime.EMPTY),"Death copied an active detector timer");
         helper.succeed();
     }
 
@@ -552,7 +555,7 @@ public final class PathGameplayTests {
         helper.assertTrue(!player.hasEffect(curse), "First selection applied curse");
         MainPathManager.select(player, PathType.DESTRUCTION);
         helper.assertTrue(player.getEffect(curse).getDuration() == 1200, "Switch did not apply 60 second curse");
-        net.luoshu.srps.neoforge.player.WeatheringCurseEffect.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
+        net.luoshu.srps.neoforge.path.general.progression.WeatheringCurseEffect.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
         helper.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.WITHER), "Curse did not sustain wither");
         MainPathManager.abandon(player, PathType.DESTRUCTION);
         helper.assertTrue(PathData.get(player).selection().primary().isEmpty(), "Abandon did not clear primary path");
@@ -587,8 +590,8 @@ public final class PathGameplayTests {
             var dossier=net.luoshu.srps.neoforge.ui.PathMenu.create(player,path).ui.rootElement;
             var ability=net.luoshu.srps.neoforge.ui.PathAbilityMenu.create(player,path).ui.rootElement;
             helper.assertTrue(ability.select("#ability-back").count()==1,"Ability menu cannot construct on server for "+path);
-            if(net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents.supported(path))
-                helper.assertTrue(ability.select(".ability-port").count()==5+net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents.configurableAffixes(path).size(),"Detector or affix ports missing for "+path);
+            if(net.luoshu.srps.neoforge.path.general.talent.PathTalentRules.supported(path))
+                helper.assertTrue(ability.select(".ability-port").count()==5+net.luoshu.srps.neoforge.path.general.talent.PathTalentRules.configurableAffixes(path).size(),"Detector or affix ports missing for "+path);
             helper.assertTrue(dossier.select(".path-info-tab").count()==2,"Two information buttons missing for "+path);
             helper.assertTrue(dossier.select(".point-source").count()==net.luoshu.srps.neoforge.ui.PathPointSources.entries(path).size(),
                 "Point source entries missing for "+path);

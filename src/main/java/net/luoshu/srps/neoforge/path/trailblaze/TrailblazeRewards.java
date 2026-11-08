@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.path.trailblaze;
 
-import net.luoshu.srps.neoforge.path.general.data.PathData;
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import net.luoshu.srps.neoforge.path.general.data.PathHistory;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.path.general.PathType;
@@ -43,10 +44,10 @@ public final class TrailblazeRewards {
         }
         long time = player.server.overworld().getDayTime();
         if (time < 0 || time % 24000 >= 20 || !player.getInventory().contains(new ItemStack(SrpsItems.STAR_RAIL_TICKET.get()))) return;
-        PathHistory history = player.getData(PathData.HISTORY);
+        PathHistory history = player.getData(SrpsPathData.HISTORY);
         long day = time / 24000;
         if (history.counter("trailblaze/ticket_day") >= day) return;
-        player.setData(PathData.HISTORY, history.withCounter("trailblaze/ticket_day", day));
+        player.setData(SrpsPathData.HISTORY, history.withCounter("trailblaze/ticket_day", day));
         PathRewards.grant(player, PathType.TRAILBLAZE, 10);
     }
 }

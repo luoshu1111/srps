@@ -52,10 +52,10 @@ public record PathTalentLoadout(Map<PathType,Entry> paths) {
             return new Entry(copy,connections,primary,false);
         }
         private Entry forPath(PathType path) {
-            var base=PathDetectorTalents.baseAffix(path);
+            var base=PathTalentRules.baseAffix(path);
             var tiers=new EnumMap<AffixType,Integer>(AffixType.class);
             if(legacy)tiers.put(base,unlocked());else tiers.putAll(unlockedAffixes);
-            for(var affix:PathDetectorTalents.specialtyAffixes(path))tiers.putIfAbsent(affix,0);
+            for(var affix:PathTalentRules.specialtyAffixes(path))tiers.putIfAbsent(affix,0);
             return new Entry(tiers,legacy?connections.stream().map(s -> s.isEmpty()?Slot.EMPTY:new Slot(base,s.tier())).toList():connections,base,false);
         }
     }

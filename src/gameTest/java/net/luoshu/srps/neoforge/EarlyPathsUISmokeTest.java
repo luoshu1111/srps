@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import java.util.List;
@@ -39,12 +41,12 @@ public final class EarlyPathsUISmokeTest {
         if(mc.player==null || mc.getSingleplayerServer()==null || ticks<(stage==0?100:stage==4 || stage==7 && specialties().size()==2?80:25))return;
         if(stage==0) {setup();next();return;}
         if(stage==20) {
-            if(!hudReady || mc.screen!=null || mc.player.getData(PathData.HUNT_MARKS).targets().size()<2)return;
+            if(!hudReady || mc.screen!=null || mc.player.getData(SrpsPathData.HUNT_MARKS).targets().size()<2)return;
             require(PathData.getLevel(mc.player,PathType.HUNT)>=10,"Hunt HUD level not synchronized");
             shot("hunt-markers-start");next();return;
         }
         if(stage==21) {
-            require(mc.screen==null && mc.player.getData(PathData.HUNT_MARKS).targets().size()>=2,"Multiple hunt markers vanished before capture");
+            require(mc.screen==null && mc.player.getData(SrpsPathData.HUNT_MARKS).targets().size()>=2,"Multiple hunt markers vanished before capture");
             shot("hunt-markers-through-wall");
             System.out.println("Early paths UI smoke completed: five paths, dual specialties, real purchases and installation, two-way navigation and multi-target occluded hunt HUD.");
             mc.stop();return;
@@ -91,7 +93,7 @@ public final class EarlyPathsUISmokeTest {
             case 10 -> {
                 var slot=PathDetectorTalents.slot(mc.player,path(),0);
                 require(slot.affix()==primary() && slot.tier()==1,"Real editor clicks failed to install purchased specialty");
-                require(PathDetectorTalents.slotCount(PathData.getLevel(mc.player,path()))==1,"Dual specialty incorrectly added a slot");
+                require(PathTalentRules.slotCount(PathData.getLevel(mc.player,path()))==1,"Dual specialty incorrectly added a slot");
                 shot("ability-connected");click(screen,"ability-skill-tree");
             }
             case 11 -> {
@@ -107,13 +109,13 @@ public final class EarlyPathsUISmokeTest {
     }
     private static void next() {stage++;ticks=0;panAttempts=0;}
     private static PathType path() {return PATHS.get(pathIndex);}
-    private static List<AffixType> specialties() {return PathDetectorTalents.specialtyAffixes(path());}
+    private static List<AffixType> specialties() {return PathTalentRules.specialtyAffixes(path());}
     private static AffixType primary() {return specialties().getFirst();}
     private static double points() {return PathData.getPathExp(Minecraft.getInstance().player,path());}
     private static void require(boolean value,String message) {if(!value)throw new IllegalStateException("Early paths stage "+stage+": "+message);}
     private static void setup() {
         var path=path();server(p -> {
-            p.setData(PathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(PathData.TALENT_DURATIONS,PathTalentDurations.EMPTY);
+            p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(SrpsPathData.TALENT_DURATIONS,PathTalentDurations.EMPTY);
             PathRewards.unlock(p,path);PathData.setLevel(p,path,30);PathData.setPathExp(p,path,1000);MainPathManager.select(p,path);
             p.removeAllEffects();p.setHealth(p.getMaxHealth());p.getFoodData().setFoodLevel(20);PathSkillTreeMenu.open(p,path);
         });
@@ -121,7 +123,7 @@ public final class EarlyPathsUISmokeTest {
     private static void setupHuntScene() {
         server(p -> {
             PathRewards.unlock(p,PathType.HUNT);PathData.setLevel(p,PathType.HUNT,20);MainPathManager.select(p,PathType.HUNT);
-            p.setData(PathData.TALENTS,PathTalentLoadout.EMPTY);p.removeAllEffects();p.setHealth(p.getMaxHealth());
+            p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.removeAllEffects();p.setHealth(p.getMaxHealth());
             var world=p.serverLevel();world.setDayTime(1000);world.setWeatherParameters(6000,0,false,false);
             int x=p.blockPosition().getX(),y=p.blockPosition().getY(),z=p.blockPosition().getZ();
             for(int dx=-5;dx<=5;dx++)for(int dz=-1;dz<=10;dz++) {

@@ -1,9 +1,10 @@
 package net.luoshu.srps.neoforge.ui;
 
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentRules;
+
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
 import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
@@ -66,7 +67,7 @@ public final class PathSkillTreeUI {
         var end=new Button().setText("终点").setOnClick(e -> {if(e.button==0)canvas.focusLevel(100);});end.setId("tree-end");
         navigation.addChildren(home,begin,end,new Label().setText("拖动平移 · 滚轮缩放").addClass("micro"));
         root.addChildren(detail,canvas,navigation,level,active);
-        if(PathDetectorTalents.supported(path)) {
+        if(PathTalentRules.supported(path)) {
             root.addChild(PathTalentBranches.attach(root,canvas,player,path));
         }
         return root;

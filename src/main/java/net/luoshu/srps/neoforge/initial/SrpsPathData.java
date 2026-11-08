@@ -1,0 +1,51 @@
+package net.luoshu.srps.neoforge.initial;
+
+import java.util.function.Supplier;
+import net.luoshu.srps.neoforge.SrpsNeoForge;
+import net.luoshu.srps.neoforge.path.general.data.PathHistory;
+import net.luoshu.srps.neoforge.path.general.data.PathState;
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentDurations;
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentLoadout;
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentRuntime;
+import net.luoshu.srps.neoforge.path.hunt.HuntMarkView;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+
+// 集中注册命途状态、历史、词条与巡猎标记数据。
+public final class SrpsPathData {
+    private static final DeferredRegister<AttachmentType<?>> TYPES =
+        DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SrpsNeoForge.MOD_ID);
+
+    public static final Supplier<AttachmentType<PathState>> PROGRESS = TYPES.register("path_progress",
+        () -> AttachmentType.builder(() -> PathState.EMPTY)
+            .serialize(PathState.CODEC)
+            .copyOnDeath()
+            .sync(PathState.STREAM_CODEC)
+            .build());
+
+    public static final Supplier<AttachmentType<PathHistory>> HISTORY = TYPES.register("path_history",
+        () -> AttachmentType.builder(() -> PathHistory.EMPTY).serialize(PathHistory.CODEC).copyOnDeath().build());
+
+    public static final Supplier<AttachmentType<PathTalentLoadout>> TALENTS = TYPES.register("path_talents",
+        () -> AttachmentType.builder(() -> PathTalentLoadout.EMPTY).serialize(PathTalentLoadout.CODEC)
+            .copyOnDeath().sync(PathTalentLoadout.STREAM_CODEC).build());
+
+    public static final Supplier<AttachmentType<PathTalentRuntime>> TALENT_RUNTIME = TYPES.register("path_talent_runtime",
+        () -> AttachmentType.builder(() -> PathTalentRuntime.EMPTY).build());
+
+    public static final Supplier<AttachmentType<HuntMarkView>> HUNT_MARKS = TYPES.register("hunt_marks",
+        () -> AttachmentType.builder(() -> HuntMarkView.EMPTY)
+            .sync(HuntMarkView.STREAM_CODEC).build());
+
+    public static final Supplier<AttachmentType<PathTalentDurations>> TALENT_DURATIONS = TYPES.register("path_talent_durations",
+        () -> AttachmentType.builder(() -> PathTalentDurations.EMPTY).serialize(PathTalentDurations.CODEC)
+            .copyOnDeath().sync(PathTalentDurations.STREAM_CODEC).build());
+
+    private SrpsPathData() {}
+
+    public static void register(IEventBus modBus) {
+        TYPES.register(modBus);
+    }
+}

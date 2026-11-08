@@ -44,7 +44,7 @@ public final class PathAbilityCanvas extends GraphView {
         graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.35f).maxScale(1.5f)
             .gridLineColor(0x162C3B47).gridAccentColor(0x24455665));
         contentRoot.setAllowHitTest(false);contentRoot.layout(l -> l.width(1800).height(1400));
-        if(!PathDetectorTalents.supported(path)) {
+        if(!PathTalentRules.supported(path)) {
             message[0]="能力配置尚未开放，效果与组件待确认。";
             var notice=new Label().setText("能力与词条待配置").addClass("ability-local-hint");
             notice.setAllowHitTest(false);notice.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(12).top(12));
@@ -69,13 +69,13 @@ public final class PathAbilityCanvas extends GraphView {
                 var link=PathDetectorTalents.slot(player,path,slot);
                 if(link.isEmpty())continue;
                 var card=cards.get(link.affix());if(card==null)continue;
-                boolean available=slot<PathDetectorTalents.slotCount(PathData.getLevel(player,path));
+                boolean available=slot<PathTalentRules.slotCount(PathData.getLevel(player,path));
                 PathVisuals.curve(g,x+detector.x+198,y+detector.y+54+slot*28,x+card.x,y+card.y+12,available?0xFFD5E7EF:0xFF4E5A65);
             }
             if(pendingSlot>=0)PathVisuals.curve(g,x+detector.x+198,y+detector.y+54+pendingSlot*28,x+pointerX,y+pointerY,0xFF9BACB9);
         });
         buildDetector();
-        for(var affix:PathDetectorTalents.configurableAffixes(path))buildAffix(affix);
+        for(var affix:PathTalentRules.configurableAffixes(path))buildAffix(affix);
         layoutCards();
         localHint.setId("ability-local-hint");localHint.addClass("ability-local-hint");
         localHint.setText("拖动右侧端口连接词条");localHint.setAllowHitTest(false);
@@ -98,16 +98,16 @@ public final class PathAbilityCanvas extends GraphView {
         var box=detector.element;box.setId("detector-card");box.addClass("ability-detector-card");
         box.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(detector.x).top(detector.y).width(198).height(198));
         var title=new Label();title.setId("detector-header");title.addClass("ability-node-heading");
-        title.setText(PathDetectorTalents.detectorName(path));movable(title,detector);box.addChild(title);
+        title.setText(PathTalentRules.detectorName(path));movable(title,detector);box.addChild(title);
         var note=new Label();note.addClass("ability-node-note");
-        note.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathData.getLevel(player,path)<20?"20级开启 · 可预览连接组件":"持续"+PathTalentDurations.seconds(player,path)+"秒 · 设为主命途生效")).build());box.addChild(note);
+        note.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathData.getLevel(player,path)<20?"20级开启 · 可预览连接组件":"持续"+PathTalentDurationUpgrades.seconds(player,path)+"秒 · 设为主命途生效")).build());box.addChild(note);
         for(int i=0;i<5;i++) {
             final int slot=i;
             var label=new Label();label.addClass("ability-socket-label");
             label.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(47+slot*28).width(152).height(18));
             label.bind(DataBindingBuilder.componentS2C(() -> {
                 var link=PathDetectorTalents.slot(player,path,slot);
-                return Component.literal("槽"+(slot+1)+" · "+(slot>=PathDetectorTalents.slotCount(PathData.getLevel(player,path))
+                return Component.literal("槽"+(slot+1)+" · "+(slot>=PathTalentRules.slotCount(PathData.getLevel(player,path))
                     ?((slot+1)*20)+"级开放":link.isEmpty()?"未连接":link.affix().displayName()+" "+link.affix().tierLabel(link.tier())));
             }).build());box.addChild(label);
             var unlink=PathMenu.action(player,"×",p -> PathDetectorTalents.uninstall(p,path,slot),message);unlink.setId("ability-unlink-"+slot);
@@ -133,7 +133,7 @@ public final class PathAbilityCanvas extends GraphView {
     private void buildAffix(AffixType affix) {
         String id=affix.name().toLowerCase(Locale.ROOT);
         var card=new Card();cards.put(affix,card);
-        selected.put(affix,PathDetectorTalents.isSpecialty(path,affix)?0:-1);
+        selected.put(affix,PathTalentRules.isSpecialty(path,affix)?0:-1);
         for(int slot=0;slot<5;slot++) {
             var installed=PathDetectorTalents.slot(player,path,slot);
             if(!installed.isEmpty() && installed.affix()==affix)selected.put(affix,installed.tier());
@@ -147,7 +147,7 @@ public final class PathAbilityCanvas extends GraphView {
         var owned=new Label();owned.setId("affix-state-"+id);owned.addClass("ability-node-note");
         owned.bind(DataBindingBuilder.componentS2C(() -> {
             int tier=PathDetectorTalents.unlockedTier(player,path,affix);
-            int level=PathDetectorTalents.requiredLevel(path,affix);
+            int level=PathTalentRules.requiredLevel(path,affix);
             return Component.literal(PathData.getLevel(player,path)<level?level+"级开放 · 可展开预览":tier<0?"未解锁 · 展开后解锁档位":"已解锁至 "+affix.tierLabel(tier));
         }).build());card.element.addChild(owned);
         var choice=new Label();choice.addClass("ability-node-note");choice.setId("affix-choice-"+id);card.element.addChild(choice);
@@ -156,19 +156,19 @@ public final class PathAbilityCanvas extends GraphView {
             choice.setText(tier<0?"尚未选档位":"当前选档 "+affix.tierLabel(tier));
         });
         var options=new UIElement().addClass("ability-affix-options");options.setId("affix-options-"+id);options.setDisplay(false);card.options=options;
-        for(int i=0;i<=PathDetectorTalents.maxTier(path,affix);i++) {
+        for(int i=0;i<=PathTalentRules.maxTier(path,affix);i++) {
             final int tier=i;var row=new UIElement().addClass("ability-tier-row");
             var select=new Button().setText(affix.tierLabel(tier));select.setId("affix-tier-"+id+"-"+tier);select.addClass("ability-tier-select");
             select.setOnClick(e -> {
                 if(e.button!=0)return;
-                if(PathDetectorTalents.unlockedTier(player,path,affix)<tier || PathData.getLevel(player,path)<PathDetectorTalents.requiredLevel(path,affix))return;
+                if(PathDetectorTalents.unlockedTier(player,path,affix)<tier || PathData.getLevel(player,path)<PathTalentRules.requiredLevel(path,affix))return;
                 sendMessage("purchase.cancel",new CompoundTag());
                 selected.put(affix,tier);localHint.setText("已选 "+affix.displayName()+" "+affix.tierLabel(tier)+"；从检测接口连接到词条");
             });fixedText(select);row.addChild(select);
-            PathMenu.enabled(row,select,() -> PathData.getLevel(player,path)>=PathDetectorTalents.requiredLevel(path,affix) && PathDetectorTalents.unlockedTier(player,path,affix)>=tier);
+            PathMenu.enabled(row,select,() -> PathData.getLevel(player,path)>=PathTalentRules.requiredLevel(path,affix) && PathDetectorTalents.unlockedTier(player,path,affix)>=tier);
             var buy=PathMenu.purchaseAction(player,path,affix,tier,message);buy.setId("affix-buy-"+id+"-"+tier);buy.addClass("ability-tier-buy");
             bindText(buy,() -> PathDetectorTalents.unlockedTier(player,path,affix)>=tier?"已解锁":"按住 "+PathDetectorTalents.bulkPrice(player,path,affix,tier)+"点累计");fixedText(buy);row.addChild(buy);
-            PathMenu.enabled(row,buy,() -> PathData.getLevel(player,path)>=PathDetectorTalents.requiredLevel(path,affix) && tier>PathDetectorTalents.unlockedTier(player,path,affix));
+            PathMenu.enabled(row,buy,() -> PathData.getLevel(player,path)>=PathTalentRules.requiredLevel(path,affix) && tier>PathDetectorTalents.unlockedTier(player,path,affix));
             options.addChild(row);
         }
         var preview=new Label();preview.addClass("ability-affix-preview");
@@ -209,7 +209,7 @@ public final class PathAbilityCanvas extends GraphView {
         expanded=expanded==affix?null:affix;
         for(var entry:cards.entrySet()) {
             boolean show=entry.getKey()==expanded;entry.getValue().options.setDisplay(show);
-            entry.getValue().element.layout(l -> l.height(show?94+(PathDetectorTalents.maxTier(path,entry.getKey())+1)*22:66));
+            entry.getValue().element.layout(l -> l.height(show?94+(PathTalentRules.maxTier(path,entry.getKey())+1)*22:66));
         }
         layoutCards();
     }
@@ -220,7 +220,7 @@ public final class PathAbilityCanvas extends GraphView {
             if(!card.moved) {
                 card.x=330+col*260;card.y=nextY[col];card.element.layout(l -> l.left(card.x).top(card.y));
             }
-            nextY[col]+=entry.getKey()==expanded?118+(PathDetectorTalents.maxTier(path,entry.getKey())+1)*22:96;
+            nextY[col]+=entry.getKey()==expanded?118+(PathTalentRules.maxTier(path,entry.getKey())+1)*22:96;
         }
     }
     public void resetView() {

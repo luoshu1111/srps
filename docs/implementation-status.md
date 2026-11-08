@@ -215,10 +215,12 @@
 
 | 范围 | 文件位置与职责 |
 | --- | --- |
-| 批量注册 | `initial/SrpsInitial`统一装配`SrpsItems`、`SrpsEntities`、`SrpsEffects`、`SrpsAttributes`及已有数据注册；主类只调用注册入口 |
+| 批量注册 | `initial/SrpsInitial`统一装配对象与数据注册，`initial/SrpsPathData`负责命途 Attachment；主类显式装配注册、网络、菜单与玩法事件 |
 | 九组数据与服务 | `path/general/data`中的`PathProgress`、`PathState`、`PathData`；`path/general/progression`中的`PathLeveling`主动升级、`MainPathManager`选择和背离 |
-| 点数工具 | `tool/PathEXPManager`继续支持指定命途增减余额，保留等级 |
-| 战斗与恢复 | `player/PathCombat`、`ImaginaryEnergyRecovery`、`WeatheringCurseEffect` |
+| 点数服务 | `path/general/progression/PathEXPManager`支持指定命途增减余额，保留等级 |
+| 成长与恢复 | `path/general/progression`中的`PathNodeAttributes`、`ImaginaryEnergyRecovery`、`WeatheringCurseEffect` |
+| 战斗结算 | `path/general/gameplay/PathCombat`负责攻击倍率与独立防御 |
+| 网络协议 | `network/SrpsDevourNetwork`由主类注册，吞食数据注册不再隐式注册网络 |
 | 玩家菜单 | `ui/PathMenu`使用LDLib2 Player Menu，Java负责组件和同步，`assets/srps/lss/paths.lss`管理布局外观 |
 | 独立技能树 | 九个命途目录各有`*SkillTreeUI.java`；`ui/PathSkillTreeUI`复用主干和滚动布局 |
 | HUD | `client/hud/ImaginaryEnergyHud`独立绘制能量条；客户端注册与按键仍位于`client/PathClient*` |

@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.client.hud;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import java.util.*;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
 import net.luoshu.srps.neoforge.path.general.PathType;
@@ -35,7 +37,7 @@ public final class HuntMarkerHud {
         if(mc.level==null || mc.player==null || mc.player.isSpectator() || !mc.player.isAlive()
             || !PathGrowth.isActive(PathData.get(mc.player),PathType.HUNT) || PathData.getLevel(mc.player,PathType.HUNT)<10) {arrivals.clear();return;}
         if(mc.options.hideGui || mc.screen!=null || capturedLevel!=mc.level || System.nanoTime()-frameAt>500000000L)return;
-        var marks=mc.player.getData(PathData.HUNT_MARKS).targets();
+        var marks=mc.player.getData(SrpsPathData.HUNT_MARKS).targets();
         var alive=new HashSet<UUID>();double now=System.nanoTime()/1e9;
         for(var mark:marks) {
             if(mark.expires()<=mc.level.getGameTime())continue;

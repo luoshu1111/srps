@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.path.general.gameplay;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.data.PathHistory;
 import net.luoshu.srps.neoforge.path.general.data.PathProgress;
@@ -43,9 +45,9 @@ public final class PathRewards {
     }
 
     public static boolean first(ServerPlayer player, String category, String id) {
-        PathHistory history = player.getData(PathData.HISTORY);
+        PathHistory history = player.getData(SrpsPathData.HISTORY);
         if (history.contains(category, id)) return false;
-        player.setData(PathData.HISTORY, history.remember(category, id));
+        player.setData(SrpsPathData.HISTORY, history.remember(category, id));
         return true;
     }
 

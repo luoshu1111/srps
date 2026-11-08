@@ -49,10 +49,10 @@ public final class ExclusiveFoundationTests {
         PathData.setLevel(p,path,39);h.assertTrue(ExclusiveTalents.level(p,AffixType.PHASE_STEP)==0,"Exclusive survived level gate");
         PathData.setLevel(p,path,40);MainPathManager.abandon(p,path);
         h.assertTrue(ExclusiveTalents.level(p,AffixType.PHASE_STEP)==0,"Exclusive survived inactive path");
-        h.assertTrue(PathDetectorTalents.availableAffixes(path).size()==8 && PathDetectorTalents.slotCount(40)==2,"Exclusive expanded common library or slot count");
-        h.assertTrue(PathDetectorTalents.price(PathType.ABUNDANCE,AffixType.GROWTH,9)==55
-            && PathDetectorTalents.price(PathType.HUNT,AffixType.ARROW_REFUND,0)==10
-            && PathDetectorTalents.price(PathType.PRESERVATION,AffixType.ARMOR_BURST,9)==55,"Exclusive price schedule changed");
+        h.assertTrue(PathTalentRules.availableAffixes(path).size()==8 && PathTalentRules.slotCount(40)==2,"Exclusive expanded common library or slot count");
+        h.assertTrue(PathTalentRules.price(PathType.ABUNDANCE,AffixType.GROWTH,9)==55
+            && PathTalentRules.price(PathType.HUNT,AffixType.ARROW_REFUND,0)==10
+            && PathTalentRules.price(PathType.PRESERVATION,AffixType.ARMOR_BURST,9)==55,"Exclusive price schedule changed");
         h.succeed();
     }
     @GameTest(template="empty")

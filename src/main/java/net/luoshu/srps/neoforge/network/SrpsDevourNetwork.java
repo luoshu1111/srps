@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.initial;
+package net.luoshu.srps.neoforge.network;
 
 import net.luoshu.srps.neoforge.path.voracity.VoracityExclusiveTalents;
 import net.minecraft.network.codec.*;

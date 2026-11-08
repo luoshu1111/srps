@@ -1,8 +1,9 @@
 package net.luoshu.srps.neoforge.path.general.talent;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import java.util.*;
 import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
@@ -23,11 +24,11 @@ public final class PathTalentEffects {
             event.setAmount((float)(event.getAmount()*PathDetectorTalents.activeMultiplier(player,AffixType.HEALING)));
     }
     public static void pulse(ServerPlayer player) {
-        var runtime=player.getData(PathData.TALENT_RUNTIME);long now=PathRewards.time(player);
+        var runtime=player.getData(SrpsPathData.TALENT_RUNTIME);long now=PathRewards.time(player);
         var pulses=new EnumMap<PathType,Long>(PathType.class);pulses.putAll(runtime.nextPulse());
         var food=new EnumMap<PathType,Double>(PathType.class);food.putAll(runtime.foodRemainders());
         var repairs=new HashMap<>(runtime.repairs());boolean changed=false;
-        for(var path:PathDetectorTalents.SUPPORTED_PATHS) {
+        for(var path:PathTalentRules.SUPPORTED_PATHS) {
             if(!PathDetectorTalents.eligible(player,path) || !PathDetectorTalents.hasInstalled(player,path)
                 || runtime.until(path)<=0 || runtime.until(path)<now || !pulses.containsKey(path) || pulses.get(path)>now)continue;
             changed=true;pulses.put(path,now+20);
@@ -52,7 +53,7 @@ public final class PathTalentEffects {
                 if(shield>=0)repair(stack,path,"shield/"+equipment.getName(),shield,stack.canPerformAction(ItemAbilities.SHIELD_BLOCK),repairs);
             }
         }
-        if(changed)player.setData(PathData.TALENT_RUNTIME,new PathTalentRuntime(runtime.sprintUntil(),runtime.defenseUntil(),runtime.blockedDamage(),pulses,food,repairs,runtime.untils()));
+        if(changed)player.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(runtime.sprintUntil(),runtime.defenseUntil(),runtime.blockedDamage(),pulses,food,repairs,runtime.untils()));
     }
     private static boolean isWeapon(ItemStack stack) {
         var item=stack.getItem();

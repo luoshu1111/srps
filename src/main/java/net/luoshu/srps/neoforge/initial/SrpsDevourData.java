@@ -11,5 +11,5 @@ public final class SrpsDevourData {
     private static final DeferredRegister<AttachmentType<?>> TYPES=DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES,"srps");
     public static final Supplier<AttachmentType<Integer>> ACTIVITY=TYPES.register("devour_activity",() -> AttachmentType.builder(() -> 0).sync(ByteBufCodecs.VAR_INT).build());
     private SrpsDevourData() {}
-    public static void register(IEventBus bus) {TYPES.register(bus);bus.addListener(SrpsDevourNetwork::register);}
+    public static void register(IEventBus bus) {TYPES.register(bus);}
 }

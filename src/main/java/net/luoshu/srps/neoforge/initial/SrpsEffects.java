@@ -1,7 +1,7 @@
 package net.luoshu.srps.neoforge.initial;
 
 import net.luoshu.srps.neoforge.SrpsNeoForge;
-import net.luoshu.srps.neoforge.player.WeatheringCurseEffect;
+import net.luoshu.srps.neoforge.path.general.progression.WeatheringCurseEffect;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.effect.MobEffect;
 import net.neoforged.neoforge.registries.DeferredHolder;

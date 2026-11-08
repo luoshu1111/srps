@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
 import java.util.*;
@@ -30,24 +32,24 @@ public final class DurationTalentTests {
     @GameTest(template="empty")
     public static void sequentialPricesAndAtomicRejection(GameTestHelper h) {
         var path=PathType.TRAILBLAZE;var p=player(h,path,19);
-        h.assertTrue(PathTalentDurations.owned(p,path)==0 && PathTalentDurations.seconds(p,path)==10,"Old save default changed");
-        reject(() -> PathTalentDurations.purchase(p,path,20));PathData.setLevel(p,path,100);
-        reject(() -> PathTalentDurations.purchase(p,path,30));reject(() -> PathTalentDurations.purchase(p,path,25));
-        PathData.setPathExp(p,path,9);reject(() -> PathTalentDurations.purchase(p,path,20));
-        h.assertTrue(PathData.getPathExp(p,path)==9 && PathTalentDurations.owned(p,path)==0,"Rejected purchase changed data");
+        h.assertTrue(PathTalentDurationUpgrades.owned(p,path)==0 && PathTalentDurationUpgrades.seconds(p,path)==10,"Old save default changed");
+        reject(() -> PathTalentDurationUpgrades.purchase(p,path,20));PathData.setLevel(p,path,100);
+        reject(() -> PathTalentDurationUpgrades.purchase(p,path,30));reject(() -> PathTalentDurationUpgrades.purchase(p,path,25));
+        PathData.setPathExp(p,path,9);reject(() -> PathTalentDurationUpgrades.purchase(p,path,20));
+        h.assertTrue(PathData.getPathExp(p,path)==9 && PathTalentDurationUpgrades.owned(p,path)==0,"Rejected purchase changed data");
         PathData.setPathExp(p,path,1000);
-        for(int level=20;level<=100;level+=10)PathTalentDurations.purchase(p,path,level);
-        h.assertTrue(PathData.getPathExp(p,path)==550 && PathTalentDurations.seconds(p,path)==55,"Nine nodes did not cost 450 or produce 55 seconds");
-        reject(() -> PathTalentDurations.purchase(p,path,100));
+        for(int level=20;level<=100;level+=10)PathTalentDurationUpgrades.purchase(p,path,level);
+        h.assertTrue(PathData.getPathExp(p,path)==550 && PathTalentDurationUpgrades.seconds(p,path)==55,"Nine nodes did not cost 450 or produce 55 seconds");
+        reject(() -> PathTalentDurationUpgrades.purchase(p,path,100));
         h.assertTrue(PathData.getPathExp(p,path)==550,"Duplicate purchase charged points");
-        PathData.setLevel(p,path,30);h.assertTrue(PathTalentDurations.seconds(p,path)==20 && PathTalentDurations.owned(p,path)==9,"Downgrade lost purchases or applied locked duration");
-        h.assertTrue(PathTalentDurations.seconds(p,PathType.PRESERVATION)==10,"Duration leaked across paths");
+        PathData.setLevel(p,path,30);h.assertTrue(PathTalentDurationUpgrades.seconds(p,path)==20 && PathTalentDurationUpgrades.owned(p,path)==9,"Downgrade lost purchases or applied locked duration");
+        h.assertTrue(PathTalentDurationUpgrades.seconds(p,PathType.PRESERVATION)==10,"Duration leaked across paths");
         h.succeed();
     }
     @GameTest(template="empty")
     public static void durationPersistsAndMenusSharePurchases(GameTestHelper h) {
-        var path=PathType.PRESERVATION;var p=player(h,path,40);PathTalentDurations.purchase(p,path,20);
-        var value=p.getData(PathData.TALENT_DURATIONS);
+        var path=PathType.PRESERVATION;var p=player(h,path,40);PathTalentDurationUpgrades.purchase(p,path,20);
+        var value=p.getData(SrpsPathData.TALENT_DURATIONS);
         var tag=PathTalentDurations.CODEC.encodeStart(NbtOps.INSTANCE,value).getOrThrow();
         h.assertTrue(PathTalentDurations.CODEC.parse(NbtOps.INSTANCE,tag).getOrThrow().equals(value),"Duration NBT roundtrip failed");
         var buffer=Unpooled.buffer();try {
@@ -61,13 +63,13 @@ public final class DurationTalentTests {
         h.assertTrue(PathDetectorTalents.unlockedTier(p,path,AffixType.DEFENSE)==1,"Second menu reset purchased tier");
         var reborn=player(h,path,40);
         p.setHealth(0);reborn.restoreFrom(p,false);
-        h.assertTrue(PathTalentDurations.owned(reborn,path)==1,"Death lost duration purchase");
+        h.assertTrue(PathTalentDurationUpgrades.owned(reborn,path)==1,"Death lost duration purchase");
         h.succeed();
     }
     @GameTest(template="empty")
     public static void bothDetectorsUsePurchasedDurationAndSprintStillStops(GameTestHelper h) {
-        for(var path:PathDetectorTalents.SUPPORTED_PATHS) {
-            var p=player(h,path,20);PathTalentDurations.purchase(p,path,20);
+        for(var path:PathTalentRules.SUPPORTED_PATHS) {
+            var p=player(h,path,20);PathTalentDurationUpgrades.purchase(p,path,20);
             PathDetectorTalents.purchase(p,path,1);PathDetectorTalents.install(p,path,0,1);
             if(path==PathType.TRAILBLAZE) {p.setSprinting(true);PathDetectorTalents.tick(new PlayerTickEvent.Post(p));}
             else if(path==PathType.PRESERVATION)PathDetectorTalents.defenseBlocked(p,1);
@@ -76,7 +78,7 @@ public final class DurationTalentTests {
             p.setSprinting(false);PathDetectorTalents.refresh(p);
             h.assertTrue(PathDetectorTalents.activeTier(p,path,AffixType.SPEED)==-1,"Duration upgrade allowed walking speed bonus");
             long now=PathRewards.time(p);
-            p.setData(PathData.TALENT_RUNTIME,new PathTalentRuntime(now,now,0));PathDetectorTalents.refresh(p);
+            p.setData(SrpsPathData.TALENT_RUNTIME,new PathTalentRuntime(now,now,0));PathDetectorTalents.refresh(p);
             h.assertTrue(PathDetectorTalents.remainingTicks(p,path)==0,"Expired duration remained");
         }
         h.succeed();

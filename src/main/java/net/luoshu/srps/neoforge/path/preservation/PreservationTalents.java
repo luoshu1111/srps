@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.path.preservation;
 
+import net.luoshu.srps.neoforge.initial.SrpsPathData;
+
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
@@ -29,9 +31,9 @@ public final class PreservationTalents {
             player.removeEffect(SrpsEffects.PRESERVATION_WILL);
             return;
         }
-        var history = player.getData(PathData.HISTORY);
+        var history = player.getData(SrpsPathData.HISTORY);
         if (!history.counters().containsKey(READY_COUNTER))
-            player.setData(PathData.HISTORY, history.withCounter(READY_COUNTER, PathRewards.time(player) + INTERVAL_TICKS));
+            player.setData(SrpsPathData.HISTORY, history.withCounter(READY_COUNTER, PathRewards.time(player) + INTERVAL_TICKS));
     }
 
     @SubscribeEvent
@@ -39,11 +41,11 @@ public final class PreservationTalents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         refresh(player);
         if (!eligible(player)) return;
-        var history = player.getData(PathData.HISTORY);
+        var history = player.getData(SrpsPathData.HISTORY);
         long now = PathRewards.time(player);
         if (history.counter(READY_COUNTER) > now) return;
         player.addEffect(new MobEffectInstance(SrpsEffects.PRESERVATION_WILL, INTERVAL_TICKS, 0, false, false, false));
         if (player.hasEffect(SrpsEffects.PRESERVATION_WILL) && player.getAbsorptionAmount() < 2) player.setAbsorptionAmount(2);
-        player.setData(PathData.HISTORY, history.withCounter(READY_COUNTER, now + INTERVAL_TICKS));
+        player.setData(SrpsPathData.HISTORY, history.withCounter(READY_COUNTER, now + INTERVAL_TICKS));
     }
 }

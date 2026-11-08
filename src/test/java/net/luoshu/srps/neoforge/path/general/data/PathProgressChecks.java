@@ -1,6 +1,7 @@
-package net.luoshu.srps.neoforge.path;
+package net.luoshu.srps.neoforge.path.general.data;
 
-import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;
+import net.luoshu.srps.neoforge.path.general.talent.PathTalentRules;
+
 import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
 import net.luoshu.srps.neoforge.path.general.data.PathHistory;
 import net.luoshu.srps.neoforge.path.general.progression.PathLeveling;
@@ -13,10 +14,9 @@ import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.progression.PathUnlocks;
 
 import io.netty.buffer.Unpooled;
-import java.util.EnumMap;
 import net.luoshu.srps.neoforge.path.nihility.NihilityConversion;
-import net.luoshu.srps.neoforge.player.PathCombat;
-import net.luoshu.srps.neoforge.player.ImaginaryEnergyRecovery;
+import net.luoshu.srps.neoforge.path.general.gameplay.PathCombat;
+import net.luoshu.srps.neoforge.path.general.progression.ImaginaryEnergyRecovery;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 
@@ -91,9 +91,9 @@ public final class PathProgressChecks {
             for(var path:PathType.values())check(synced.entry(path).equals(talents.entry(path)),"talent network isolation");
         } finally {talentBuffer.release();}
         int talentTotal=0;
-        for(int tier=1;tier<=8;tier++) {check(PathDetectorTalents.price(tier)==tier*10,"tier cost rises by ten");talentTotal+=PathDetectorTalents.price(tier);}
+        for(int tier=1;tier<=8;tier++) {check(PathTalentRules.price(tier)==tier*10,"tier cost rises by ten");talentTotal+=PathTalentRules.price(tier);}
         check(talentTotal==360,"full sprint unlock cost");
-        for(int level=0;level<=100;level++)check(PathDetectorTalents.slotCount(level)==level/20,"one extra slot every twenty levels");
+        for(int level=0;level<=100;level++)check(PathTalentRules.slotCount(level)==level/20,"one extra slot every twenty levels");
         var state = PathState.EMPTY;
         for (var path : PathType.values()) state = state.withProgress(path, new PathProgress(100 + path.ordinal(), path.ordinal()));
         state = state.withMaxImaginaryEnergy(750).withImaginaryEnergy(749.5)

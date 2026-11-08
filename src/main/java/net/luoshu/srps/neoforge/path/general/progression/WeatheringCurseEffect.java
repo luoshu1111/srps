@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.player;
+package net.luoshu.srps.neoforge.path.general.progression;
 
 import java.util.List;
 import net.minecraft.world.effect.*;
