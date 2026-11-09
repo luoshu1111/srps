@@ -81,6 +81,7 @@ public final class PathAbilityExecutor {
             case INTERVAL -> {if(!state.interval(key,now,(long)node.setting())) {state.status("等待"+node.presetLabel()+"间隔");return null;}}
             case DISTANCE -> {if(!state.moved(key,node.setting())) {state.status("继续疾跑，累计"+node.presetLabel());return null;}}
             case EVENT_VALUE -> {value=context.actual();maximum=10;if(!Double.isFinite(value) || value<=0)return null;}
+            case TB_FOOD -> value=player.getFoodData().getFoodLevel()/20.0;
             case HEALTH -> value=player.getHealth()/Math.max(1,player.getMaxHealth());
             case MISSING_HEALTH -> value=1-player.getHealth()/Math.max(1,player.getMaxHealth());
             case ENERGY -> value=PathData.getImaginaryEnergy(player)/Math.max(1,PathData.getMaxImaginaryEnergy(player));

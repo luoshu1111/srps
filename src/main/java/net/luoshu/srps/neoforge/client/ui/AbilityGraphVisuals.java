@@ -16,7 +16,7 @@ public final class AbilityGraphVisuals {
             case DEFENSE -> PathVisuals.abilityRuleIcon(button,PathAbilityRule.Trigger.HURT);
             case DAMAGE -> PathVisuals.abilityRuleIcon(button,PathAbilityRule.Trigger.HIT);
             case HEALING -> nodeIcon(button,"heal");
-            case ARMOR_REPAIR,WEAPON_REPAIR,SHIELD_REPAIR,FOOD,PHASE_STEP,WATER_WALK,UNDERWATER_SPEED,
+            case LONG_JUMP,CLIMBING,AIR_STEER,ARMOR_REPAIR,WEAPON_REPAIR,SHIELD_REPAIR,FOOD,PHASE_STEP,WATER_WALK,UNDERWATER_SPEED,
                 ARMOR_BURST,SHIELD_BURST,WEAPON_BURST,ARROW_REFUND,HOMING,ABUNDANCE_HEAL,HEAL_SPREAD,GROWTH,
                 THORNS,THORNS_SPREAD,DESTRUCTION_HEAL,TWINS,INHERITANCE,DEVOUR_ENTITY,DEVOUR_BLOCK,DEVOUR_ITEM ->
                 nodeIcon(button,"affix_"+affix.getSerializedName());
@@ -27,7 +27,7 @@ public final class AbilityGraphVisuals {
         switch(kind) {
             case CONDITION -> PathVisuals.abilityRuleIcon(button,condition);
             case HARM -> PathVisuals.abilityRuleIcon(button,PathAbilityRule.Trigger.HIT);
-            case COUNT,CHANCE,EVENT_VALUE,RATIO,STORE,SELF,OTHER,ALLY,ENEMIES,HEAL,REPAIR,AFFIX,
+            case TB_FOOD,COUNT,CHANCE,EVENT_VALUE,RATIO,STORE,SELF,OTHER,ALLY,ENEMIES,HEAL,REPAIR,AFFIX,
                 HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT,BASE_VALUE,STRENGTH,
                 BELOW,ABOVE,INTERVAL,DISTANCE -> nodeIcon(button,kind.getSerializedName());
         }

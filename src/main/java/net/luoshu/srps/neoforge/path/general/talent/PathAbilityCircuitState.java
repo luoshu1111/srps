@@ -22,7 +22,10 @@ public final class PathAbilityCircuitState {
         Emission.CODEC.sizeLimitedListOf(512).optionalFieldOf("received",List.of()).forGetter(s -> List.copyOf(s.received)),
         Emission.CODEC.sizeLimitedListOf(512).optionalFieldOf("repaired",List.of()).forGetter(s -> List.copyOf(s.repaired)),
         Emission.CODEC.sizeLimitedListOf(512).optionalFieldOf("food",List.of()).forGetter(s -> List.copyOf(s.food)),
-        Codec.LONG.optionalFieldOf("next_phase",Long.MIN_VALUE).forGetter(s -> s.nextPhase)
+        Codec.LONG.optionalFieldOf("next_phase",Long.MIN_VALUE).forGetter(s -> s.nextPhase),
+        Codec.LONG.optionalFieldOf("next_leap",Long.MIN_VALUE).forGetter(s -> s.nextLeap),
+        Codec.LONG.optionalFieldOf("next_traversal",Long.MIN_VALUE).forGetter(s -> s.nextTraversal),
+        Codec.BOOL.optionalFieldOf("air_dash_used",false).forGetter(s -> s.airDashUsed)
     ).apply(i,PathAbilityCircuitState::restore));
     private final Map<String,Charge> charges=new HashMap<>();
     private final Map<String,Integer> counts=new HashMap<>();
@@ -35,7 +38,9 @@ public final class PathAbilityCircuitState {
     private PathType path;
     private long nextUse=Long.MIN_VALUE;
     private long nextSupply=Long.MIN_VALUE;
-    private long nextPhase=Long.MIN_VALUE;
+    private long nextPhase=Long.MIN_VALUE,nextLeap=Long.MIN_VALUE,nextTraversal=Long.MIN_VALUE;
+    private boolean airDashUsed;
+    private long climbUntil=Long.MIN_VALUE;
     private Vec3 lastPosition;
     private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> lastDimension;
     private double distance,walkDistance,swimDistance;
@@ -49,7 +54,7 @@ public final class PathAbilityCircuitState {
         return routes;
     }
     public void activate(PathType active) {if(path!=active) {path=active;clear();}}
-    public void clear() {charges.clear();counts.clear();windows.clear();strengths.clear();intervals.clear();distances.clear();lastPosition=null;distance=0;walkDistance=0;swimDistance=0;travelMotion=Vec3.ZERO;status="等待触发";}
+    public void clear() {climbUntil=Long.MIN_VALUE;charges.clear();counts.clear();windows.clear();strengths.clear();intervals.clear();distances.clear();lastPosition=null;distance=0;walkDistance=0;swimDistance=0;travelMotion=Vec3.ZERO;status="等待触发";}
     public void clearPath(PathType changed) {if(path==changed)clear();}
     public double accumulate(String id,double input,long now) {
         return accumulate(id,input,now,2);
@@ -77,9 +82,9 @@ public final class PathAbilityCircuitState {
         return now<nextUse?0:Math.max(0,4-emissions.stream().mapToDouble(Emission::amount).sum());
     }
     public void reserve(long now,double amount) {emissions.addLast(new Emission(now,amount));nextUse=now+20;}
-    private static PathAbilityCircuitState restore(long next,List<Emission> spent,long supplyNext,List<Emission> supply,List<Emission> received,List<Emission> repaired,List<Emission> food,long nextPhase) {
+    private static PathAbilityCircuitState restore(long next,List<Emission> spent,long supplyNext,List<Emission> supply,List<Emission> received,List<Emission> repaired,List<Emission> food,long nextPhase,long nextLeap,long nextTraversal,boolean airDashUsed) {
         var state=new PathAbilityCircuitState();state.nextUse=next;state.emissions.addAll(spent);state.nextSupply=supplyNext;
-        state.supplies.addAll(supply);state.received.addAll(received);state.repaired.addAll(repaired);state.food.addAll(food);state.nextPhase=nextPhase;return state;
+        state.supplies.addAll(supply);state.received.addAll(received);state.repaired.addAll(repaired);state.food.addAll(food);state.nextPhase=nextPhase;state.nextLeap=nextLeap;state.nextTraversal=nextTraversal;state.airDashUsed=airDashUsed;return state;
     }
     private static double remaining(Deque<Emission> entries,long now,double maximum) {
         entries.removeIf(e -> e.time()<=now-100);return Math.max(0,maximum-entries.stream().mapToDouble(Emission::amount).sum());
@@ -96,6 +101,15 @@ public final class PathAbilityCircuitState {
     public void repaired(long now,double amount) {repaired.addLast(new Emission(now,amount));}
     public double foodAllowance(long now) {return remaining(food,now,2);}
     public void feed(long now,double amount) {food.addLast(new Emission(now,amount));}
+    public void climbInput(boolean held,long now) {climbUntil=held?now+10:Long.MIN_VALUE;}
+    public boolean climbHeld(long now) {return now<climbUntil;}
+    public boolean canAirDash() {return !airDashUsed;}
+    public void airDashed() {airDashUsed=true;}
+    public void landed() {airDashUsed=false;}
+    public boolean canLeap(long now) {return now>=nextLeap;}
+    public void leaped(long now) {nextLeap=now+20;}
+    public boolean canTraverse(long now) {return now>=nextTraversal;}
+    public void traversed(long now,int duration) {nextTraversal=now+duration;}
     public boolean canPhase(long now) {return now>=nextPhase;}
     public void phased(long now) {nextPhase=now+20;}
     public boolean interval(String key,long now) {
@@ -108,14 +122,14 @@ public final class PathAbilityCircuitState {
         var position=player.position();travelMotion=Vec3.ZERO;
         if(lastPosition!=null && player.level().dimension()==lastDimension && !player.isPassenger() && !player.getAbilities().flying && !player.isFallFlying()) {
             var delta=position.subtract(lastPosition);
-            if(delta.length()<=2.5 && Math.abs(delta.y)<=1.5) {
+            if(delta.horizontalDistance()<=2.5 && Math.abs(delta.y)<=1.5) {
                 travelMotion=delta;
                 if(player.isInWater())swimDistance+=delta.length();
                 else if(player.onGround())walkDistance+=delta.horizontalDistance();
             }
         }
         if(lastPosition!=null && player.level().dimension()==lastDimension && player.isSprinting() && !player.isPassenger()) {
-            double moved=position.distanceTo(lastPosition);
+            double moved=position.subtract(lastPosition).horizontalDistance();
             if(moved<=2.5 && Math.abs(position.y-lastPosition.y)<=1.5)distance+=Math.sqrt(Math.pow(position.x-lastPosition.x,2)+Math.pow(position.z-lastPosition.z,2));
         }
         lastPosition=position;lastDimension=player.level().dimension();

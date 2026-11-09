@@ -31,7 +31,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         TB_AIR("tb_air","开拓"),
         TB_FALL("tb_fall","开拓"),
         TB_ALTITUDE("tb_altitude","开拓"),
-        TB_FOOD("tb_food","开拓"),
+        TB_FOOD("tb_food","饱食余量"),
         TB_LIGHT("tb_light","开拓"),
         TB_WALK_DISTANCE("tb_walk_distance","开拓"),
         TB_SWIM_DISTANCE("tb_swim_distance","开拓"),
@@ -42,10 +42,10 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         private final String id,label;
         Kind(String id,String label) {this.id=id;this.label=label;}
         public String getSerializedName() {return id;}
-        public boolean trailblaze() {return name().startsWith("TB_");}
+        public boolean trailblaze() {return this!=TB_FOOD && name().startsWith("TB_");}
         public String label() {return trailblaze()?TrailblazeNode.of(this).label():label;}
         public boolean terminal() {return trailblaze() && TrailblazeNode.of(this).action() || this==HEAL || this==HARM || this==REPAIR || this==AFFIX;}
-        public boolean stateNumber() {return trailblaze() && TrailblazeNode.of(this).action() || this==HEALTH || this==MISSING_HEALTH || this==ENERGY || this==TARGET_HEALTH || this==TARGET_MISSING || this==EQUIPMENT;}
+        public boolean stateNumber() {return this==TB_FOOD || trailblaze() && TrailblazeNode.of(this).number() || this==HEALTH || this==MISSING_HEALTH || this==ENERGY || this==TARGET_HEALTH || this==TARGET_MISSING || this==EQUIPMENT;}
         public List<String> presets() {
             if(trailblaze())return TrailblazeNode.of(this).action()?List.of("1倍","2倍","3倍"):TrailblazeNode.of(this).category()==2?List.of("10格","5格","20格"):List.of();
             return switch(this) {
@@ -117,7 +117,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             if(kind.trailblaze())return TrailblazeNode.of(kind).cost();
             return switch(kind) {
                 case CONDITION,COUNT,CHANCE,INTERVAL,DISTANCE,SELF,OTHER -> 1;
-                case EVENT_VALUE,RATIO,HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT,BELOW,ABOVE -> 2;
+                case TB_FOOD,EVENT_VALUE,RATIO,HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT,BELOW,ABOVE -> 2;
                 case STORE,STRENGTH,ALLY -> 3;
                 case BASE_VALUE,ENEMIES,HEAL,REPAIR -> 4;
                 case HARM -> 6;
@@ -213,7 +213,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
                 }
                 switch(node.kind()) {
                     case EVENT_VALUE -> {if(value)throw new IllegalArgumentException("事件数值不能重复读取");value=true;}
-                    case HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> {
+                    case TB_FOOD,HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> {
                         if(value)throw new IllegalArgumentException("一路只读取一种数字，请分叉比较不同状态");
                         if((node.kind()==Kind.TARGET_HEALTH || node.kind()==Kind.TARGET_MISSING) && target==null)throw new IllegalArgumentException("先选择一个生物");
                         value=true;state=true;if(node.kind()==Kind.TARGET_HEALTH || node.kind()==Kind.TARGET_MISSING)referenced=true;

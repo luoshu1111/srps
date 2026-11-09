@@ -55,18 +55,52 @@ public final class AbilityGraphUISmokeTest {
         if(stage==0) {
             originalScale=mc.options.guiScale().get();
             server(p -> {
-                PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,Boolean.getBoolean("srps.explorationSmoke")?100:40);MainPathManager.select(p,PATH);
+                PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,Boolean.getBoolean("srps.explorationSmoke") || Boolean.getBoolean("srps.mobilitySmoke")?100:40);MainPathManager.select(p,PATH);
                 p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
                 PathData.setPathExp(p,PATH,1000);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
+                if(Boolean.getBoolean("srps.mobilitySmoke"))for(var affix:List.of(AffixType.LONG_JUMP,AffixType.CLIMBING,AffixType.AIR_STEER))PathDetectorTalents.purchaseBulk(p,PATH,affix,2);
                 var trigger=Boolean.getBoolean("srps.variableGraphSmoke")?PathAbilityRule.Trigger.SPRINT:PathAbilityRule.Trigger.HIT;
                 PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(trigger,List.of()));
                 if(Boolean.getBoolean("srps.variableGraphSmoke")) {PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(trigger,List.of()));p.getFoodData().setFoodLevel(10);p.setHealth(p.getMaxHealth()*.5f);}
                 if(Boolean.getBoolean("srps.costGraphSmoke"))setupCost(p);else PathAbilityMenu.open(p,PATH);
-            });if(Boolean.getBoolean("srps.explorationSmoke")) {stage=400;ticks=0;}else if(Boolean.getBoolean("srps.costGraphSmoke")) {stage=283;ticks=0;}else if(Boolean.getBoolean("srps.variableGraphSmoke")) {stage=270;ticks=0;}else next();return;
+            });if(Boolean.getBoolean("srps.mobilitySmoke")) {stage=500;ticks=0;}else if(Boolean.getBoolean("srps.explorationSmoke")) {stage=400;ticks=0;}else if(Boolean.getBoolean("srps.costGraphSmoke")) {stage=283;ticks=0;}else if(Boolean.getBoolean("srps.variableGraphSmoke")) {stage=270;ticks=0;}else next();return;
         }
         if(!(mc.screen instanceof ModularUIContainerScreen screen))return;
         System.out.println("Node picker UI stage "+stage);
         switch(stage) {
+            case 500 -> {mc.options.guiScale().set(2);mc.resizeDisplay();}
+            case 501 -> {click(screen,"ability-port-0");}
+            case 502 -> {click(screen,"graph-category-skill");search(screen,"");}
+            case 503 -> {
+                for(var affix:List.of(AffixType.LONG_JUMP,AffixType.CLIMBING,AffixType.AIR_STEER)) {
+                    require(element(screen,"graph-add-effect-"+affix.getSerializedName()).isDisplayed(),"New skill missing from skill category");
+                    require(mc.getResourceManager().getResource(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_nodes/affix_"+affix.getSerializedName()+".png")).isPresent(),"Missing mobility texture");
+                }
+                search(screen,"奋跃");
+            }
+            case 504 -> {tooltipHover(screen,"graph-add-effect-long_jump");}
+            case 505 -> {tooltip(screen,false,"触发");shot("mobility-skill-scale2");click(screen,"graph-add-effect-long_jump");}
+            case 506 -> {place(screen,440,160);}
+            case 507 -> {((Slider)element(screen,"ability-slider-long_jump")).setValue(2f);}
+            case 508 -> {click(screen,"affix-buy-long_jump-2");}
+            case 509 -> {
+                require(hasEdge("root.0","effect.long_jump") && graph().nodes().getFirst().tier()==2,"Purchased mobility skill did not connect");
+                server(p -> {
+                    var mode=p.gameMode.getGameModeForPlayer();p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);p.setSprinting(true);p.setYRot(0);p.setXRot(0);p.setDeltaMovement(0,.42,.2);
+                    PathData.setImaginaryEnergy(p,100);PathAbilityRuntime.trigger(p,null,PathAbilityRule.Trigger.HIT,null,1);
+                    require(net.luoshu.srps.neoforge.path.trailblaze.TrailblazeMobilityTalents.leap(p),"Placed leap did not execute");
+                    require(Math.abs(p.getDeltaMovement().z-1.5)<.001 && PathData.getImaginaryEnergy(p)==96,"Placed leap settlement incorrect");
+                    p.setDeltaMovement(0,0,0);p.setSprinting(false);p.setGameMode(mode);PathAbilityMenu.open(p,PATH);
+                });
+            }
+            case 510 -> {mc.options.guiScale().set(3);mc.resizeDisplay();}
+            case 511 -> {require(graph().nodes().getFirst().tier()==2,"Skill tier lost on reopen");click(screen,"affix-toggle-long_jump");}
+            case 512 -> {shot("mobility-expanded-scale3");tooltipHover(screen,"affix-card-long_jump");}
+            case 513 -> {shot("mobility-tooltip-scale3");click(screen,"ability-port-1");}
+            case 514 -> {click(screen,"graph-category-number");search(screen,"饱食余量");}
+            case 515 -> {require(element(screen,"graph-add-tb_food").isDisplayed(),"Common food reader missing");tooltipHover(screen,"graph-add-tb_food");}
+            case 516 -> {tooltip(screen,false,"数字");shot("mobility-common-food-scale3");mc.options.guiScale().set(originalScale);System.out.println("Mobility UI passed: three skills, owned tier placement, real leap, expansion, persistence, common food and GUI 2/3.");mc.stop();return;}
+
             case 400 -> {mc.options.guiScale().set(2);mc.resizeDisplay();}
             case 401 -> {click(screen,"ability-port-0");click(screen,"graph-category-all");}
             case 402 -> {

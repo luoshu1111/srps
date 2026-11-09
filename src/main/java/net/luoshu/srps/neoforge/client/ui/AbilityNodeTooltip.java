@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import net.luoshu.srps.neoforge.ui.PathUiConfig;
+import net.luoshu.srps.neoforge.ui.PathUiLayers;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -40,7 +41,7 @@ public final class AbilityNodeTooltip {
     private float panelWidth=210,left=Float.NaN,top=Float.NaN,scale=1;
     private AbilityNodeTooltip(UIElement root,Function<UIElement,Content> source) {
         panel.setId("ability-node-tooltip");panel.addClass("ability-tooltip");panel.setAllowHitTest(false);panel.setDisplay(false);
-        panel.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(panelWidth));panel.style(s -> s.zIndex(500));
+        panel.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(panelWidth));panel.style(s -> s.zIndex(PathUiLayers.TOOLTIP));
         var header=new UIElement().addClass("ability-tooltip-header");
         title.setId("ability-tooltip-title");title.addClass("ability-tooltip-title");
         cost.setId("ability-tooltip-cost");cost.addClass("ability-tooltip-cost");

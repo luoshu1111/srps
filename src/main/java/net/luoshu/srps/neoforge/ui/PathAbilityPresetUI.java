@@ -34,7 +34,7 @@ public final class PathAbilityPresetUI {
         com.lowdragmc.lowdraglib2.gui.util.WindowDragHelper.setDragMove(dialog.overlay,dialog.overlay,
             e -> e.button==0 && PathAbilitySelection.isDragArea(dialog.overlay,e.target),e -> dialog.overlay.adaptPositionToElement(root));
         dialog.allowInteraction().setAutoClose(true).setClickOutsideClose(true);
-        dialog.layout(l -> l.left(0).top(0));dialog.style(s -> s.zIndex(200));
+        dialog.layout(l -> l.left(0).top(0));dialog.style(s -> s.zIndex(PathUiLayers.PRESETS));
         dialog.overlay.layout(l -> l.width(216));dialog.buttonContainer.setDisplay(false);dialog.setDisplay(false);
         var close=new Button().setText("×");close.addClass("preset-control");close.setId("ability-preset-close");close.layout(l -> l.width(16).height(16));
         close.setOnClick(e -> {if(e.button==0)dialog.close();});dialog.titleBar.addChild(close);
@@ -70,7 +70,7 @@ public final class PathAbilityPresetUI {
         for(var button:actions)button.setActive(false);
         selector.setCandidateUIProvider(value -> new Label().setText(value==null?"选择已保存的预设":value).addClass("path-selector-option"));
         selector.selectorStyle(s -> s.maxItemCount(4).closeAfterSelect(true).showOverlay(true));
-        selector.dialog.addClass("preset-popup");selector.dialog.style(s -> s.zIndex(450));
+        selector.dialog.addClass("preset-popup");
         selector.setOnValueChanged(value -> {selected[0]=value;for(var button:actions)button.setActive(value!=null);delete.setText("删除");});
         var list=new Label();list.setId("ability-preset-list");list.setDisplay(false);
         list.bind(DataBindingBuilder.componentS2C(() -> Component.literal(String.join("、",player.getData(SrpsPathData.ABILITY_PRESETS).entries(path).keySet().stream().sorted().toList())))

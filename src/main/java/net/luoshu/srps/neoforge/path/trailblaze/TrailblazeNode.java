@@ -25,7 +25,6 @@ public enum TrailblazeNode {
     TB_AIR("剩余氧气",1,"读出剩余氧气比例"),
     TB_FALL("坠落距离",1,"累计下落10格对应满强度"),
     TB_ALTITUDE("世界高度",1,"读出在当前世界建筑高度内的位置比例"),
-    TB_FOOD("饱食余量",1,"读出剩余饱食度比例"),
     TB_LIGHT("环境亮度",1,"亮度15对应满强度"),
     TB_WALK_DISTANCE("步行里程",2,"每实际地面行进10格继续一次"),
     TB_SWIM_DISTANCE("游泳里程",2,"每实际水中行进10格继续一次"),
@@ -86,7 +85,6 @@ public enum TrailblazeNode {
             case TB_AIR -> (double)p.getAirSupply()/Math.max(1,p.getMaxAirSupply());
             case TB_FALL -> p.fallDistance/10.0;
             case TB_ALTITUDE -> (p.getY()-p.level().getMinBuildHeight())/(p.level().getMaxBuildHeight()-p.level().getMinBuildHeight());
-            case TB_FOOD -> p.getFoodData().getFoodLevel()/20.0;
             case TB_LIGHT -> p.level().getMaxLocalRawBrightness(p.blockPosition())/15.0;
             default -> 0;
         };

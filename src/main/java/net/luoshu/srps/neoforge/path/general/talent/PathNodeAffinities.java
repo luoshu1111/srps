@@ -20,7 +20,7 @@ public final class PathNodeAffinities {
     static {
         register(PathType.TRAILBLAZE,"移动",node -> node.kind().trailblaze() || node.kind()==PathAbilityDesign.Kind.DISTANCE
             || node.kind()==PathAbilityDesign.Kind.AFFIX && switch(node.affix()) {
-                case SPEED,PHASE_STEP,WATER_WALK,UNDERWATER_SPEED -> true;
+                case LONG_JUMP,CLIMBING,AIR_STEER,SPEED,PHASE_STEP,WATER_WALK,UNDERWATER_SPEED -> true;
                 default -> false;
             });
     }

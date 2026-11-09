@@ -6,6 +6,8 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.*;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.*;
+import java.util.function.Supplier;
+import net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
@@ -44,6 +46,7 @@ public final class PathAbilityCanvas extends GraphView {
     private int editorPlacementTicks;
     private final EnumMap<AffixType,List<Button>> useButtons=new EnumMap<>(AffixType.class);
     private final List<UIElement> socketRows=new ArrayList<>();
+    private final Map<UIElement,Supplier<AbilityNodeTooltip.Content>> ruleTooltips=new IdentityHashMap<>();
     private final Label localHint=new Label();
     private int pendingSlot=-1;
     private String pendingNode;
@@ -162,6 +165,7 @@ public final class PathAbilityCanvas extends GraphView {
     }
     private void buildEditor() {
         editor.setId("ability-link-editor");editor.addClass("ability-link-editor");editor.setDisplay(false);
+        editor.style(s -> s.zIndex(PathUiLayers.LINK_EDITOR));
         editor.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(184));
         editorTitle.setId("ability-editor-title");editorTitle.addClass("ability-editor-title");editor.addChild(editorTitle);
         triggerPanel.addClass("ability-icon-row").addClass("tooltip-icon-list");
@@ -170,6 +174,7 @@ public final class PathAbilityCanvas extends GraphView {
             choice.style(st -> st.tooltips(Component.literal(trigger.displayName())));
             choice.setOnClick(e -> {if(e.button==0) {draftTrigger=trigger;refreshRuleChoices();}});
             triggerChoices.put(trigger,choice);
+            ruleTooltips.put(choice,() -> triggerTooltip(trigger));
             if(player.level().isClientSide())PathVisuals.abilityRuleIcon(choice,trigger);
             triggerPanel.addChild(choice);
         }
@@ -188,6 +193,7 @@ public final class PathAbilityCanvas extends GraphView {
                     refreshRuleChoices();
                 });
                 modifierChoices.put(modifier,button);
+                ruleTooltips.put(button,() -> conditionTooltip(modifier));
                 button.style(st -> st.tooltips(Component.literal(modifier.displayName())));button.addClass("ability-rule-choice");if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);fixedText(button);row.addChild(button);
             }
             conditionPanel.addChild(row);
@@ -271,9 +277,17 @@ public final class PathAbilityCanvas extends GraphView {
     private void buildRuleSlots(Button button,int slot,boolean trigger) {
         for(int index=0;index<(trigger?1:3);index++) {
             final int cell=index;
-            var socket=new UIElement().addClass("ability-rule-socket");socket.setAllowHitTest(false);
+            var socket=new UIElement().addClass("ability-rule-socket");
             socket.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(trigger?0:cell*20).top(0));
             button.addChild(socket);
+            ruleTooltips.put(socket,() -> {
+                var installed=PathDetectorTalents.slot(player,path,slot);
+                boolean draft=editor.isDisplayed() && editingSlot==slot;
+                if(trigger)return triggerTooltip(draft?draftTrigger:installed.rule().trigger());
+                var modifiers=draft?List.copyOf(draftModifiers):installed.rule().modifiers();
+                return cell<modifiers.size()?conditionTooltip(modifiers.get(cell)):
+                    new AbilityNodeTooltip.Content("空条件","点击选择生效条件",List.of("触发"),List.of("触发"),List.of());
+            });
             if(!player.level().isClientSide())continue;
             socket.style(st -> st.overlayTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF596B79)));
             var icons=new ArrayList<UIElement>();
@@ -292,6 +306,23 @@ public final class PathAbilityCanvas extends GraphView {
                 for(int i=0;i<icons.size();i++)icons.get(i).setDisplay(i==selected);
             });
         }
+    }
+    AbilityNodeTooltip.Content ruleTooltip(UIElement element) {
+        var source=ruleTooltips.get(element);return source==null?null:source.get();
+    }
+    private AbilityNodeTooltip.Content triggerTooltip(PathAbilityRule.Trigger trigger) {
+        String summary=switch(trigger) {
+            case PATH -> PathTalentRules.detectorName(path)+"时触发";
+            case SPRINT -> "疾跑时持续触发";
+            case HIT -> "造成实际伤害后触发";
+            case HURT -> "受到实际伤害后触发";
+        };
+        boolean damage=trigger==PathAbilityRule.Trigger.HIT || trigger==PathAbilityRule.Trigger.HURT;
+        return new AbilityNodeTooltip.Content(trigger.displayName(),summary,damage?List.of("触发","伤害","对方"):List.of("触发"),List.of(),
+            trigger==PathAbilityRule.Trigger.HURT?List.of("伤害来源是生物时提供对方"):List.of());
+    }
+    private AbilityNodeTooltip.Content conditionTooltip(PathAbilityRule.Modifier modifier) {
+        return new AbilityNodeTooltip.Content(modifier.displayName(),"满足条件时继续触发",List.of("触发"),List.of("触发"),List.of());
     }
     private void submitConnection() {
         if(editingSlot<0)return;
@@ -330,7 +361,7 @@ public final class PathAbilityCanvas extends GraphView {
             return Component.literal(PathInterfaceGrowth.nextDescription(player,path));
         }).build());
         for(int i=0;i<5;i++) {
-            final int slot=i;var row=new UIElement();row.setId("ability-interface-row-"+slot);row.setDisplay(false);socketRows.add(row);
+            final int slot=i;var row=new UIElement().addClass("tooltip-icon-list");row.setId("ability-interface-row-"+slot);row.setDisplay(false);socketRows.add(row);
             row.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(47+slot*28).width(204).height(22));
             var button=new Button();button.setId("ability-interface-"+slot);button.addClass("ability-interface");
             button.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(0).width(18).height(18));

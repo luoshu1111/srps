@@ -192,6 +192,7 @@ public final class PathAbilityGraphEditor {
     }
     private void buildPalette() {
         palette.setId("ability-node-palette");palette.addClass("graph-palette");palette.setDisplay(false);
+        palette.style(s -> s.zIndex(PathUiLayers.PALETTE));
         palette.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(244));
         var header=new UIElement().addClass("graph-palette-header");
         var title=new Label().setText("节点");title.setId("graph-palette-title");title.addClass("graph-palette-title");header.addChild(title);
@@ -230,7 +231,7 @@ public final class PathAbilityGraphEditor {
         for(var kind:List.of(PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.CHANCE,PathAbilityDesign.Kind.INTERVAL,PathAbilityDesign.Kind.DISTANCE,
             PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.STORE,PathAbilityDesign.Kind.STRENGTH,PathAbilityDesign.Kind.BELOW,PathAbilityDesign.Kind.ABOVE))addChoice(processing,kind,PathAbilityRule.Modifier.LOW_HEALTH);
         for(var kind:List.of(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.BASE_VALUE,PathAbilityDesign.Kind.HEALTH,PathAbilityDesign.Kind.MISSING_HEALTH,
-            PathAbilityDesign.Kind.ENERGY,PathAbilityDesign.Kind.TARGET_HEALTH,PathAbilityDesign.Kind.TARGET_MISSING,PathAbilityDesign.Kind.EQUIPMENT))addChoice(Category.NUMBER,kind,PathAbilityRule.Modifier.LOW_HEALTH);
+            PathAbilityDesign.Kind.TB_FOOD,PathAbilityDesign.Kind.ENERGY,PathAbilityDesign.Kind.TARGET_HEALTH,PathAbilityDesign.Kind.TARGET_MISSING,PathAbilityDesign.Kind.EQUIPMENT))addChoice(Category.NUMBER,kind,PathAbilityRule.Modifier.LOW_HEALTH);
         var conditions=Category.CONDITION;
         for(var condition:PathAbilityRule.Modifier.values())addChoice(conditions,PathAbilityDesign.Kind.CONDITION,condition);
         var targets=Category.TARGET;
@@ -487,7 +488,7 @@ public final class PathAbilityGraphEditor {
         closeParameterPopup();closePalette();canvas.clearNodeWire();canvas.placementHint("滑动选择参数和费用，确认后完成连接");
         parameterPopup=new UIElement().addClass("ability-link-editor");parameterPopup.setId("graph-parameter-popup");
         parameterPopup.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(220));
-        parameterPopup.style(st -> st.zIndex(460));
+        parameterPopup.style(st -> st.zIndex(PathUiLayers.PARAMETERS));
         var title=new Label().setText(node.label()+" · 连接参数").addClass("ability-editor-title");parameterPopup.addChild(title);
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
         var settings=PathAbilityNodeSettings.create(node,path,value -> {submit.accept(value);closeParameterPopup();});
@@ -512,6 +513,7 @@ public final class PathAbilityGraphEditor {
     public void attachTooltips(UIElement root) {
         if(player.level().isClientSide())selection.attachShortcuts(root);
         if(player.level().isClientSide())AbilityNodeTooltip.install(root,element -> {
+            var rule=canvas.ruleTooltip(element);if(rule!=null)return rule;
             if(root.getModularUI()!=null)for(var hovered=root.getModularUI().getLastHoveredElement();hovered!=null;hovered=hovered.getParent())
                 if(hovered.hasClass("graph-node-setting") || hovered.hasClass("ability-expand"))return null;
             var node=tooltipNodes.get(element);if(node==null)return null;
@@ -547,14 +549,14 @@ public final class PathAbilityGraphEditor {
         }
         String provided=switch(kind) {
             case CONDITION,COUNT,CHANCE -> "触发";
-            case EVENT_VALUE,RATIO,STORE,BASE_VALUE,HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> "数字";
+            case TB_FOOD,EVENT_VALUE,RATIO,STORE,BASE_VALUE,HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> "数字";
             case STRENGTH -> "强度";
             case INTERVAL,DISTANCE,BELOW,ABOVE -> "触发";
             case SELF,OTHER,ALLY,ENEMIES -> "生物";
             default -> "无";
         };
         List<String> required=switch(kind) {
-            case CONDITION,COUNT,CHANCE,SELF,INTERVAL,DISTANCE,BASE_VALUE,HEALTH,MISSING_HEALTH,ENERGY,EQUIPMENT -> List.of("触发");
+            case TB_FOOD,CONDITION,COUNT,CHANCE,SELF,INTERVAL,DISTANCE,BASE_VALUE,HEALTH,MISSING_HEALTH,ENERGY,EQUIPMENT -> List.of("触发");
             case EVENT_VALUE -> List.of("伤害");
             case RATIO,STORE,STRENGTH,BELOW,ABOVE -> List.of("数字");
             case TARGET_HEALTH,TARGET_MISSING -> List.of("生物");
@@ -565,7 +567,7 @@ public final class PathAbilityGraphEditor {
         };
         var details=new ArrayList<String>();
         switch(kind) {
-            case HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> {
+            case TB_FOOD,HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> {
                 details.add("比例范围0～1");
                 details.add("状态不能换成伤害或凭空回血");
             }
@@ -620,6 +622,7 @@ public final class PathAbilityGraphEditor {
     private static String description(PathAbilityDesign.Kind kind,PathAbilityRule.Modifier condition) {
         if(kind.trailblaze())return TrailblazeNode.of(kind).summary();
         return switch(kind) {
+            case TB_FOOD -> "读出剩余饱食度比例";
             case HEALTH -> "读出自己剩余生命的比例";
             case MISSING_HEALTH -> "缺血越多，数字越大";
             case ENERGY -> "读出剩余虚数能的比例";
@@ -658,6 +661,7 @@ public final class PathAbilityGraphEditor {
             case SPEED -> "让自己跑得更快";case DEFENSE -> "让自己更能扛";case DAMAGE -> "让自己打得更疼";
             case HEALING -> "让自己受到的治疗更多";case ARMOR_REPAIR -> "慢慢修好身上的盔甲";
             case WEAPON_REPAIR -> "慢慢修好手里的武器";case SHIELD_REPAIR -> "慢慢修好手里的盾牌";
+            case LONG_JUMP -> "疾跑起跳时大幅向前跃出";case CLIMBING -> "按住疾跑键和前进键，在任意位置攀升";case AIR_STEER -> "空中再按跳跃键，朝视线冲刺";
             case FOOD -> "慢慢补充饱食度";case PHASE_STEP -> "撞墙时花虚数能穿过去";
             case WATER_WALK -> "可以走在水面上";case UNDERWATER_SPEED -> "在水下游得更快";
             default -> "命途专属技能，放下后可以选档位";

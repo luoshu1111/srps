@@ -10,6 +10,7 @@ gradle.beforeProject { project ->
             gameDirectory = project.layout.projectDirectory.dir(original ? 'build/abilityGraphOriginalSmokeRun' : 'build/abilityGraphSmokeRun')
             systemProperty 'srps.abilityGraphSmoke', original || project.providers.gradleProperty('verifySliderGraph').isPresent() ? 'false' : 'true'
             systemProperty 'srps.sliderGraphSmoke', project.providers.gradleProperty('verifySliderGraph').isPresent() ? 'true' : 'false'
+            systemProperty 'srps.mobilitySmoke', project.providers.gradleProperty('verifyMobility').isPresent() ? 'true' : 'false'
             systemProperty 'srps.explorationSmoke', project.providers.gradleProperty('verifyExploration').isPresent() ? 'true' : 'false'
             systemProperty 'srps.costGraphSmoke', project.providers.gradleProperty('verifyCostGraph').isPresent() ? 'true' : 'false'
             systemProperty 'srps.variableGraphSmoke', project.providers.gradleProperty('verifyVariableGraph').isPresent() ? 'true' : 'false'

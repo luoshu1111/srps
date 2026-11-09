@@ -15,7 +15,7 @@ public final class PathSelector<T> extends Selector<T> {
         selectorStyle(s -> s.focusOverlay(com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture.EMPTY)
             .maxItemCount(4).scrollerViewHeight(64).closeAfterSelect(true).showOverlay(true));
         scrollerView.scrollerStyle(s -> s.scrollerViewStyle(3));
-        dialog.style(s -> s.zIndex(450));
+        dialog.style(s -> s.zIndex(PathUiLayers.DROPDOWN));
     }
 
     @Override protected void updateDialogPosition() {

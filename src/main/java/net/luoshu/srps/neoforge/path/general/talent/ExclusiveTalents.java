@@ -31,6 +31,9 @@ public final class ExclusiveTalents {
     public static String description(AffixType affix,int level) {
         int n=Math.clamp(level,1,Math.max(1,affix.maxLevel()));
         return switch(affix) {
+            case LONG_JUMP -> "疾跑起跳向前跃出，水平速度"+PathAbilityDesign.Node.number(.6+.3*n)+"格/刻\n耗4虚数能，冷却1秒";
+            case CLIMBING -> "按住疾跑键和前进键，在任意位置以"+PathAbilityDesign.Node.number(.15+.1*n)+"格/刻攀升\n每秒耗2虚数能，松键停止";
+            case AIR_STEER -> "空中再次按跳跃键，朝视线以"+PathAbilityDesign.Node.number(.7+.3*n)+"格/刻冲刺并止住下坠\n每次耗4虚数能，落地恢复一次";
             case PHASE_STEP -> "撞墙时向前闪到"+n+"格内的安全位置，每格耗5虚数能，共用1秒冷却";
             case WATER_WALK -> n==1?"可在水上行走，下蹲落水":"可在水上行走和疾跑，下蹲落水";
             case UNDERWATER_SPEED -> "已装的疾跑加速在水下也能用";

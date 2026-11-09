@@ -9,6 +9,7 @@ import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.path.general.progression.MainPathManager;
 import net.luoshu.srps.neoforge.path.general.talent.*;
 import net.luoshu.srps.neoforge.ui.PathAbilityMenu;
+import net.luoshu.srps.neoforge.path.trailblaze.TrailblazeMobilityTalents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.NbtOps;
@@ -23,6 +24,117 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AbilityGraphGameTests {
+    @GameTest(template="empty") public static void foodReaderIsCommonAndPreservesOldGraphs(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
+        var food=PathAbilityDesign.Node.module("old-food",PathAbilityDesign.Kind.TB_FOOD,0,0);
+        h.assertTrue(!food.kind().trailblaze() && food.kind().stateNumber() && food.kind().getSerializedName().equals("tb_food"),"Food reader retained exclusive ownership or broke old ID");
+        h.assertTrue(food.affinity(PATH)==PathNodeAffinities.Status.POOR,"Food retained movement affinity");
+        var graph=chain(PathAbilityDesign.Kind.TB_FOOD,PathAbilityDesign.Kind.STRENGTH,PathAbilityDesign.Kind.AFFIX);
+        var encoded=PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,graph).getOrThrow();
+        PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow());
+        p.getFoodData().setFoodLevel(10);signal(p,1);
+        near(h,.5,PathDetectorTalents.activeStrength(p,PATH,AffixType.SPEED),"Common food did not control strength");
+        try {PathAbilityDesign.Graph.validateRoute(List.of(food,PathAbilityDesign.Node.module("r",PathAbilityDesign.Kind.RATIO,0,0)));throw new AssertionError("Food manufactured damage");}catch(IllegalArgumentException expected) {}
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void mobilitySkillsRequirePurchaseActivationAndPayForMotion(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);p.setSprinting(true);p.setYRot(0);p.setXRot(0);p.setDeltaMovement(0,.42,.2);
+        h.assertTrue(!TrailblazeMobilityTalents.leap(p),"Unpurchased leap executed");
+        mobilityGraph(p);near(h,9820,PathData.getPathExp(p,PATH),"Three mobility skill purchases incorrect");
+        h.assertTrue(!TrailblazeMobilityTalents.leap(p),"Untriggered leap executed");signal(p,1);
+        PathData.setImaginaryEnergy(p,0);h.assertTrue(!TrailblazeMobilityTalents.leap(p),"Leap ran without energy");
+        PathData.setImaginaryEnergy(p,100);
+        TrailblazeMobilityTalents.jump(new net.neoforged.neoforge.event.entity.living.LivingEvent.LivingJumpEvent(p));
+        near(h,1.5,p.getDeltaMovement().horizontalDistance(),"Leap failed to launch");near(h,.65,p.getDeltaMovement().y,"Leap height incorrect");near(h,96,PathData.getImaginaryEnergy(p),"Leap cost incorrect");
+        h.assertTrue(!TrailblazeMobilityTalents.leap(p),"Leap ignored shared cooldown");
+        var state=p.getData(SrpsPathData.CIRCUIT_STATE);long now=PathRewards.time(p);
+        var restored=PathAbilityCircuitState.CODEC.parse(NbtOps.INSTANCE,PathAbilityCircuitState.CODEC.encodeStart(NbtOps.INSTANCE,state).getOrThrow()).getOrThrow();
+        h.assertTrue(!restored.canLeap(now) && restored.canLeap(now+20),"Leap cooldown did not persist");h.succeed();
+    }
+    @GameTest(template="empty") public static void airDashTurnsBrakesAndRequiresRealLanding(GameTestHelper h) {
+        var p=player(h);mobilityGraph(p);signal(p,1);p.setOnGround(false);p.setYRot(0);p.setXRot(0);p.setDeltaMovement(-.4,-1,0);p.fallDistance=12;
+        var state=p.getData(SrpsPathData.CIRCUIT_STATE);
+        PathData.setImaginaryEnergy(p,0);h.assertTrue(!TrailblazeMobilityTalents.dash(p) && state.canAirDash(),"Failed dash consumed charge");
+        PathData.setImaginaryEnergy(p,100);
+        TrailblazeMobilityTalents.input(p,false,true);
+        near(h,0,p.getDeltaMovement().x,"Dash retained old direction");near(h,1.6,p.getDeltaMovement().z,"Dash speed incorrect");near(h,.2,p.getDeltaMovement().y,"Dash did not brake fall");
+        near(h,0,p.fallDistance,"Dash did not reset prior fall distance");near(h,96,PathData.getImaginaryEnergy(p),"Dash cost incorrect");
+        h.assertTrue(!TrailblazeMobilityTalents.dash(p),"Repeated packet gained extra dash");
+        var restored=PathAbilityCircuitState.CODEC.parse(NbtOps.INSTANCE,PathAbilityCircuitState.CODEC.encodeStart(NbtOps.INSTANCE,state).getOrThrow()).getOrThrow();
+        restored.clear();h.assertTrue(!restored.canAirDash(),"Reload or reconnect restored airborne dash");
+        p.setOnGround(true);h.getLevel().setBlockAndUpdate(p.blockPosition().below(),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        TrailblazeMobilityTalents.landed(p);h.assertTrue(!state.canAirDash(),"Ground flag without support restored dash");
+        h.getLevel().setBlockAndUpdate(p.blockPosition().below(),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        TrailblazeMobilityTalents.landed(p);h.assertTrue(state.canAirDash(),"Landing did not restore dash");
+        h.assertTrue(!TrailblazeMobilityTalents.dash(p),"Ground dash executed");p.setOnGround(false);
+        h.assertTrue(TrailblazeMobilityTalents.dash(p),"Second jump could not dash");
+        PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);state.landed();
+        h.assertTrue(!TrailblazeMobilityTalents.dash(p),"Disconnected dash executed");h.succeed();
+    }
+    @GameTest(template="empty") public static void climbingWorksInAirOnlyWhileHeldAndPaid(GameTestHelper h) {
+        var p=player(h);mobilityGraph(p);signal(p,1);p.setOnGround(false);p.setDeltaMovement(0,-.5,0);p.fallDistance=8;
+        h.assertTrue(!p.onClimbable(),"Fixture unexpectedly has ladder");
+        h.assertTrue(!TrailblazeMobilityTalents.travel(p),"Climbing ran without key input");
+        TrailblazeMobilityTalents.input(p,true,false);var state=p.getData(SrpsPathData.CIRCUIT_STATE);long now=PathRewards.time(p);
+        var position=p.position();p.connection.aboveGroundTickCount=79;
+        h.assertTrue(TrailblazeMobilityTalents.travel(p),"Climbing in empty air failed");
+        near(h,.45,p.getDeltaMovement().y,"Climb speed incorrect");near(h,99.9,PathData.getImaginaryEnergy(p),"Climb cost incorrect");near(h,0,p.fallDistance,"Climb retained fall distance");
+        h.assertTrue(p.position().equals(position) && p.connection.aboveGroundTickCount==0,"Climb teleported or failed to clear floating count");
+        h.assertTrue(!TrailblazeMobilityTalents.travel(p),"Climbing charged twice in one tick");
+        TrailblazeMobilityTalents.input(p,false,false);state.traversed(now,0);
+        h.assertTrue(!TrailblazeMobilityTalents.travel(p),"Released key still climbed");
+        state.climbInput(true,now-10);h.assertTrue(!TrailblazeMobilityTalents.travel(p),"Expired heartbeat still climbed");
+        TrailblazeMobilityTalents.input(p,true,false);PathData.setImaginaryEnergy(p,0);p.connection.aboveGroundTickCount=50;
+        h.assertTrue(!TrailblazeMobilityTalents.travel(p) && p.connection.aboveGroundTickCount==50,"Unpaid climb altered floating allowance");
+        PathData.setImaginaryEnergy(p,100);p.getAbilities().flying=true;
+        h.assertTrue(!TrailblazeMobilityTalents.travel(p),"Climb boosted creative flight");p.getAbilities().flying=false;p.setShiftKeyDown(true);
+        h.assertTrue(!TrailblazeMobilityTalents.travel(p),"Sneaking did not stop climb");p.setShiftKeyDown(false);
+        var restored=PathAbilityCircuitState.CODEC.parse(NbtOps.INSTANCE,PathAbilityCircuitState.CODEC.encodeStart(NbtOps.INSTANCE,state).getOrThrow()).getOrThrow();
+        h.assertTrue(!restored.climbHeld(now),"Held key survived relog");
+        PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);
+        h.assertTrue(!TrailblazeMobilityTalents.travel(p),"Disconnected climb executed");h.succeed();
+    }
+    @GameTest(template="empty") public static void mobilityInputCodecPreservesIntent(GameTestHelper h) {
+        for(boolean climb:List.of(false,true))for(boolean dash:List.of(false,true)) {
+            var buffer=io.netty.buffer.Unpooled.buffer();
+            try {
+                var input=new net.luoshu.srps.neoforge.network.SrpsMobilityNetwork.Input(climb,dash);
+                net.luoshu.srps.neoforge.network.SrpsMobilityNetwork.Input.CODEC.encode(buffer,input);
+                h.assertTrue(input.equals(net.luoshu.srps.neoforge.network.SrpsMobilityNetwork.Input.CODEC.decode(buffer)),"Mobility packet lost key intent");
+            } finally {buffer.release();}
+        }
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void mobilitySixthRankPurchasesExecutesAndSamples(GameTestHelper h) {
+        var p=player(h);mobilityGraph(p,5);signal(p,1);
+        near(h,9370,PathData.getPathExp(p,PATH),"Six ranks across three skills cost incorrect");
+        for(var affix:List.of(AffixType.LONG_JUMP,AffixType.CLIMBING,AffixType.AIR_STEER)) {
+            h.assertTrue(PathDetectorTalents.unlockedTier(p,PATH,affix)==5,"Sixth rank not purchased");
+            near(h,10.5,PathAbilityDesign.Node.effect(affix,5).cost(PATH),"Sixth rank connection cost incorrect");
+            try {PathDetectorTalents.purchaseBulk(p,PATH,affix,6);throw new AssertionError("Seventh rank accepted");}catch(IllegalArgumentException expected) {}
+        }
+        var saved=PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,PathAbilityCircuits.graph(p,PATH)).getOrThrow();
+        h.assertTrue(PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,saved).getOrThrow().nodes().stream().allMatch(n -> n.tier()==5),"Sixth rank lost in codec");
+        p.setSprinting(true);p.setYRot(0);p.setXRot(0);p.setDeltaMovement(0,.42,.2);
+        h.assertTrue(TrailblazeMobilityTalents.leap(p),"Sixth rank leap failed");
+        near(h,2.4,p.getDeltaMovement().horizontalDistance(),"Sixth rank leap speed incorrect");near(h,.8,p.getDeltaMovement().y,"Sixth rank leap height incorrect");
+        p.setOnGround(false);h.assertTrue(TrailblazeMobilityTalents.dash(p),"Sixth rank dash failed");
+        near(h,2.5,p.getDeltaMovement().horizontalDistance(),"Sixth rank dash speed incorrect");
+        var state=p.getData(SrpsPathData.CIRCUIT_STATE);state.trackMovement(p);p.setPos(p.position().add(0,.2,2.5));state.trackMovement(p);
+        near(h,2.5,state.travelMotion().horizontalDistance(),"Legitimate top-rank movement treated as teleport");
+        state.traversed(PathRewards.time(p),0);TrailblazeMobilityTalents.input(p,true,false);
+        h.assertTrue(TrailblazeMobilityTalents.travel(p),"Sixth rank climbing failed");near(h,.75,p.getDeltaMovement().y,"Sixth rank climb speed incorrect");
+        near(h,91.9,PathData.getImaginaryEnergy(p),"Higher ranks changed use energy");h.succeed();
+    }
+    private static void mobilityGraph(ServerPlayer p) {mobilityGraph(p,2);}
+    private static void mobilityGraph(ServerPlayer p,int tier) {
+        var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();int root=0;
+        for(var affix:List.of(AffixType.LONG_JUMP,AffixType.CLIMBING,AffixType.AIR_STEER)) {
+            PathDetectorTalents.purchaseBulk(p,PATH,affix,tier);PathDetectorTalents.configureRule(p,PATH,root,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
+            var node=PathAbilityDesign.Node.effect(affix,tier);nodes.add(node);edges.add(new PathAbilityDesign.Edge("root."+root++,node.id()));
+        }
+        PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(nodes,edges));
+    }
     @GameTest(template="empty") public static void exclusiveOwnershipIsIndependentOfAffinity(GameTestHelper h) {
         var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
         for(var kind:PathAbilityDesign.Kind.values()) {
@@ -67,7 +179,7 @@ public final class AbilityGraphGameTests {
     @GameTest(template="empty") public static void explorationNodesPersistAndEnforceOwnership(GameTestHelper h) {
         var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
         var types=net.luoshu.srps.neoforge.path.trailblaze.TrailblazeNode.values();
-        h.assertTrue(types.length==20,"Exploration catalog incomplete");
+        h.assertTrue(types.length==19,"Exploration catalog incomplete");
         for(var type:types) {
             var node=PathAbilityDesign.Node.module("explore",type.kind(),0,0);
             var encoded=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,node).getOrThrow();
