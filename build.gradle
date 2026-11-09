@@ -194,3 +194,21 @@ tasks.register('testPathProgress', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('testPathProgress')
 }
+
+def verifyUiTheme = tasks.register('verifyUiTheme') {
+    group = 'verification'
+    description = 'Keeps page layouts from overriding the shared path appearance.'
+    def layouts = fileTree('src/main/resources/assets/srps/lss') {
+        include '**/*.lss'
+        exclude 'path_theme.lss'
+    }
+    inputs.files(layouts)
+    doLast {
+        layouts.each { layout ->
+            if (layout.getText('UTF-8') =~ /(?m)(?:^|[;{])\s*(?:background|base-background|hover-background|pressed-background|text-color|text-shadow|font-size|line-spacing)\s*:/) {
+                throw new GradleException("${layout.name}: appearance belongs in path_theme.lss")
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn verifyUiTheme }

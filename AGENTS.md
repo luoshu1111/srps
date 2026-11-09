@@ -7,8 +7,10 @@
 - 新增、重画或扩充触发器、条件、能力节点及词条像素图标时，阅读 `.agents/skills/srps-pixel-icons/SKILL.md`，沿用现有冰银金色像素风；每个图标只维护基础图，明暗和选框在界面统一处理。
 
 - 修改能力节点图的展开、连线参数滑块、动态费用或首帧布局时，阅读 `.agents/skills/srps-ability-graph/SKILL.md`。
+- 新增或修改任何列表类图标及悬浮描述框时，阅读 `.agents/skills/srps-list-tooltips/SKILL.md`；必须兼容图标间切换的延迟隐藏与连续显示，技能展开档位、横纵列表和网格均适用，不得只处理添加节点界面。
 
 - UI 优先使用 LDLib2，以 Java 构建组件与交互、LSS 管理布局和外观。优先评估现成组件、绑定、Menu 工厂，确有需要再自行实现。
+- 新增或修改任何 UI 时，必须阅读 `.agents/skills/srps-ui-style/SKILL.md`，强制统一大页面、悬浮窗、小框、按钮、等级/节点图标、参数节点、布局与其他组件外观；主题集中于 `path_theme.lss`，不得在子页面另造样式。`build/check` 的 `verifyUiTheme` 不得绕过。
 - 开始 UI 工作前，阅读 `docs/ldlib2-ui-guide.md` 和官方指南：https://low-drag-mc.github.io/LowDragMC-Doc/zh/ldlib2/ui/agent_guide.html 。
 - 用户已明确 LDLib2 为项目前置；当前构建是否已接入、具体版本和 API 仍需检查。不要将研究目录里的源码等同于项目实际依赖。
 - 本项目 Minecraft 1.21.1、NeoForge、Java 21。文档可能包含较新版本功能，编写代码时以实际依赖的源码和编译结果为准。

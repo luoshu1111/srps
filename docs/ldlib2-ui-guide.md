@@ -4,6 +4,8 @@
 
 ## 当前接入状态
 
+项目所有 UI 外观强制遵循 [统一 UI 技能](../.agents/skills/srps-ui-style/SKILL.md)。`PathMenu.finish` 为上级页、技能树和编辑页统一加载 `paths.lss`、`ability_graph.lss` 布局及最后的 `path_theme.lss` 主题；前两个文件不得重复定义配色、字体和控件三态，构建由 `verifyUiTheme` 检查。特殊图形复用 `PathVisuals`，不得在子页面替换公共按钮边框。
+
 2026-10-21：项目已接入LDLib2 2.2.41 all构件与必需依赖元数据，UI已迁移到`ui/PathMenu`的Player Menu；九命途独立入口为各目录的`*SkillTreeUI`。下文“未接入”和源码2.2.42说明保留为研究背景，不代表当前状态；API已由2.2.41真实JAR编译及服务端菜单构造验证。当前规则以`implementation-status.md`为准。
 
 ## 用户要求与研究时项目现状

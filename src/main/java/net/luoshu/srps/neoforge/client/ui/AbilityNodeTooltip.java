@@ -35,6 +35,7 @@ public final class AbilityNodeTooltip {
     private final Label title=new Label(),summary=new Label(),hint=new Label(),cost=new Label(),progress=new Label(),affinityStatus=new Label(),affinityFee=new Label();
     private Content shown;
     private UIElement hoveredSource;
+    private int listGapTicks;
     private boolean expanded,placeLeft,placeAbove;
     private float panelWidth=210,left=Float.NaN,top=Float.NaN,scale=1;
     private AbilityNodeTooltip(UIElement root,Function<UIElement,Content> source) {
@@ -86,15 +87,18 @@ public final class AbilityNodeTooltip {
         ui.setDrawTooltips(false);
         boolean choosingParameter=root.select("#graph-parameter-popup").anyMatch(UIElement::isDisplayed)
             || root.select("#ability-link-editor").anyMatch(editor -> editor.isDisplayed() && editor.select(".ability-tuner").anyMatch(UIElement::isDisplayed));
-        if(choosingParameter) {hoveredSource=null;display(panel,false);return;}
+        if(choosingParameter) {hoveredSource=null;listGapTicks=0;display(panel,false);return;}
         Content content=null;
         UIElement nextSource=null;
         if(!ui.getDragHandler().isDragging())for(var element=ui.getLastHoveredElement();element!=null;element=element.getParent()) {
             if(!element.isDisplayed() || !element.isVisible())break;
+            if(element.hasClass("tooltip-icon-list"))break;
             content=contentFor(element,source);
             if(content!=null) {nextSource=element;break;}
         }
-        if(content==null && !ui.getDragHandler().isDragging() && retainsHover(root,ui.getLastHoveredElement(),ui.getLastMouseX(),ui.getLastMouseY())) {
+        if(content!=null)listGapTicks=0;
+        if(content==null && !ui.getDragHandler().isDragging()
+            && (retainsListHover(root,ui.getLastHoveredElement()) || retainsHover(root,ui.getLastHoveredElement(),ui.getLastMouseX(),ui.getLastMouseY()))) {
             content=contentFor(hoveredSource,source);
             if(content!=null)nextSource=hoveredSource;
         }
@@ -159,6 +163,19 @@ public final class AbilityNodeTooltip {
         var mouse=hoveredSource.worldToLocalLayoutOffset(new Vector2f(screen.x,screen.y));
         return mouse.x>=-HOVER_MARGIN && mouse.x<=hoveredSource.getSizeWidth()+HOVER_MARGIN
             && mouse.y>=-HOVER_MARGIN && mouse.y<=hoveredSource.getSizeHeight()+HOVER_MARGIN;
+    }
+    private boolean retainsListHover(UIElement root,UIElement hovered) {
+        if(hoveredSource==null || hovered==null || ++listGapTicks>3)return false;
+        UIElement list=null;
+        boolean attached=false;
+        for(var element=hoveredSource;element!=null;element=element.getParent()) {
+            if(!element.isDisplayed() || !element.isVisible())return false;
+            if(list==null && element.hasClass("tooltip-icon-list"))list=element;
+            if(element==root) {attached=true;break;}
+        }
+        if(!attached || list==null)return false;
+        for(var element=hovered;element!=null;element=element.getParent())if(element==list)return true;
+        return false;
     }
     private void position(UIElement root,float mouseX,float mouseY) {
         if(!panel.isDisplayed())return;

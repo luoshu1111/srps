@@ -4,6 +4,7 @@ import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Slider;
 import net.luoshu.srps.neoforge.initial.SrpsPathData;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
@@ -109,23 +110,20 @@ public final class AbilityPresetUISmokeTest {
             }
             case 6 -> {click(screen,"ability-preset-close");stage=61;ticks=0;return;}
             case 61 -> {
-                var selector=(Selector<?>)element(screen,"graph-setting-temporary");
-                selector.show();stage=611;ticks=0;return;
+                click(screen,"graph-toggle-temporary");stage=611;ticks=0;return;
             }
             case 611 -> {
-                @SuppressWarnings("unchecked") var selector=(Selector<Integer>)element(screen,"graph-setting-temporary");
-                Screenshot.grab(mc.gameDirectory,"ability-parameter-dropdown.png",mc.getMainRenderTarget(),message -> {});
-                checkDropdown(selector,false);
-                var option=selector.listView.getChildren().get(selector.getCandidates().indexOf(1));
-                var point=center(screen,option);hover(screen,point);screen.mouseClicked(point.x,point.y,0);screen.mouseReleased(point.x,point.y,0);
-                require(!selector.isOpen(),"Selecting a parameter did not close dropdown");stage=62;ticks=0;return;
+                var slider=(Slider)element(screen,"graph-slider-temporary");
+                require(slider.isDisplayed(),"Parameter slider did not expand");slider.setValue(-50f);
+                Screenshot.grab(mc.gameDirectory,"ability-parameter-slider.png",mc.getMainRenderTarget(),message -> {});
+                click(screen,"graph-setting-confirm-temporary");stage=62;ticks=0;return;
             }
             case 62 -> {
-                require(PathAbilityCircuits.graph(mc.player,PATH).nodes().stream().anyMatch(n -> n.id().equals("temporary") && n.preset()==1),"Node parameter did not synchronize");
+                require(PathAbilityCircuits.graph(mc.player,PATH).nodes().stream().anyMatch(n -> n.id().equals("temporary") && n.preset()==1050),"Node parameter did not synchronize");
                 server(p -> PathAbilityMenu.open(p,PATH));stage=63;ticks=0;return;
             }
             case 63 -> {
-                require(PathAbilityCircuits.graph(mc.player,PATH).nodes().stream().anyMatch(n -> n.id().equals("temporary") && n.preset()==1),"Reopening lost node parameter");
+                require(PathAbilityCircuits.graph(mc.player,PATH).nodes().stream().anyMatch(n -> n.id().equals("temporary") && n.preset()==1050),"Reopening lost node parameter");
                 click(screen,"ability-preset-more");stage=64;ticks=0;return;
             }
             case 64 -> {
@@ -165,6 +163,7 @@ public final class AbilityPresetUISmokeTest {
     private static void checkDropdown(Selector<?> selector,boolean scroll) {
         require(selector.isOpen(),"Dropdown did not open");
         require(selector.scrollerView.isDisplayed()==scroll,"Wrong dropdown list mode");
+        if(scroll)require(selector.scrollerView.verticalScroller.scrollBar.getButtonStyle().baseTexture().getRawTexture() instanceof com.lowdragmc.lowdraglib2.gui.texture.RectTexture,"Dropdown scrollbar escaped shared theme");
         var preview=(Label)selector.preview.getChildren().getFirst();
         var rows=scroll?selector.scrollerView.viewContainer.getChildren():selector.listView.getChildren();
         require(!rows.isEmpty(),"Dropdown has no rows");

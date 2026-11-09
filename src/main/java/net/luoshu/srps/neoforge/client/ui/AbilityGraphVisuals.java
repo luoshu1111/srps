@@ -9,17 +9,6 @@ import net.neoforged.api.distmarker.*;
 @OnlyIn(Dist.CLIENT)
 public final class AbilityGraphVisuals {
     private AbilityGraphVisuals() {}
-    public static void controls(com.lowdragmc.lowdraglib2.gui.ui.UIElement root) {
-        root.select("button",Button.class).forEach(button -> {
-            if(button.hasClass("ability-square") || button.hasClass("ability-port") || button.hasClass("preset-control"))return;
-            button.addClass("ability-control");
-            button.style(st -> st.overlayTexture((g,mx,my,x,y,w,h,pt) -> {
-                int color=button.hasClass("selected-rule")?0xFF9B906F:button.isSelfOrChildHover()?0xFF678799:0xFF2D414F;
-                PathVisuals.line(g,x,y,x+w,y,.5f,color);PathVisuals.line(g,x,y+h,x+w,y+h,.5f,color);
-                PathVisuals.line(g,x,y,x,y+h,.5f,color);PathVisuals.line(g,x+w,y,x+w,y+h,.5f,color);
-            }));
-        });
-    }
     public static void skillIcon(Button button,AffixType affix) {
         switch(affix) {
             case SPEED -> PathVisuals.abilityRuleIcon(button,PathAbilityRule.Trigger.SPRINT);

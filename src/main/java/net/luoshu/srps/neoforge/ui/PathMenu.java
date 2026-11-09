@@ -86,7 +86,9 @@ public final class PathMenu {
         root.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
         scaledBounds.addChild(root);viewport.addScrollViewChild(scaledBounds);
         return ModularUI.of(UI.of(viewport, java.util.List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
-            StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/paths.lss"))),
+            StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/paths.lss")),
+            StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/ability_graph.lss")),
+            StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/path_theme.lss"))),
             size -> {
                 float preferred=player.level().isClientSide()?PathUiConfig.SCALE.get().floatValue():1f;
                 float availableWidth=Math.max(1,size.getWidth()-16),availableHeight=Math.max(1,size.getHeight()-16);

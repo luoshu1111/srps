@@ -54,9 +54,6 @@ public final class PathAbilityMenu {
         }
         var status=new Label();status.setId("ability-status");status.addClass("ability-status");
         status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0]+" · "+player.getData(net.luoshu.srps.neoforge.initial.SrpsPathData.CIRCUIT_STATE).status())).build());root.addChild(status);
-        var ui=PathMenu.finish(root,player);
-        if(player.level().isClientSide())net.luoshu.srps.neoforge.client.ui.AbilityGraphVisuals.controls(root);
-        ui.getStyleEngine().addStylesheet(com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps","lss/ability_graph.lss")));
-        return ui;
+        return PathMenu.finish(root,player);
     }
 }

@@ -29,6 +29,8 @@ public final class AbilityGraphUISmokeTest {
     private static final PathType PATH=PathType.TRAILBLAZE;
     private static int stage,ticks,originalScale,hoverRetries,closeAttempts;
     private static String countId;
+    private static PathAbilityDesign.Graph fullWireGraph;
+    private static AutoCloseable costAffinity;
     private static float windowBefore,offsetBefore,pickerWidth,pickerHeight,pickerX,pickerY;
     private static volatile Throwable failure;
     private interface WindowsKeyboard extends com.sun.jna.win32.StdCallLibrary {
@@ -290,7 +292,7 @@ public final class AbilityGraphUISmokeTest {
             }
             case 284 -> {
                 shot("cost-tooltip");
-                require(((Label)element(screen,"ability-tooltip-cost")).getText().getString().equals("1.2"),"Node fee is not in tooltip header");
+                require(((Label)element(screen,"ability-tooltip-cost")).getText().getString().equals("1"),"Node fee is not in tooltip header");
                 require(((Label)element(screen,"ability-tooltip-budget")).getText().getString().equals("9/12"),"Compact budget missing");
                 require(((Label)element(screen,"ability-tooltip-budget")).getText().getStyle().getColor().getValue()==0xFFD36B,"Low budget is not yellow");
                 shot("cost-tooltip");click(screen,"graph-out-cost2");click(screen,"graph-palette-close");click(screen,"graph-in-cost4");
@@ -317,18 +319,41 @@ public final class AbilityGraphUISmokeTest {
                 var budget=(Label)element(screen,"ability-tooltip-budget");
                 require(budget.getText().getString().equals("13/13") && budget.getText().getStyle().getColor().getValue()==0xFF6464,"Full budget is not red");
                 require(!element(screen,"graph-node-cost0").hasClass("ability-over-budget") && PathAbilityCircuits.activeRoutes(mc.player,PATH).size()==2,"Capacity upgrade did not recover subtree");
+                require(greenWirePixels()>30,"Exactly full interface wires were not green");
+                fullWireGraph=PathAbilityCircuits.graph(mc.player,PATH);
                 shot("cost-full");server(p -> {PathData.setLevel(p,PATH,20);PathAbilityCircuits.remove(p,PATH,"cost4");PathAbilityMenu.open(p,PATH);});stage=294;ticks=0;return;
             }
             case 294 -> {tooltipHover(screen,"graph-node-cost2");stage=295;ticks=0;return;}
             case 295 -> {
                 require(PathAbilityCircuits.activeRoutes(mc.player,PATH).size()==1 && !element(screen,"graph-node-cost0").hasClass("ability-over-budget"),"Deleting excess did not recover subtree");
-                shot("cost-recovered");System.out.println("Over-budget UI passed: allowed connection, red subtree, 13/12 progress, whole-interface disable, upgrade and deletion recovery.");mc.stop();return;
+                shot("cost-recovered");
+                server(p -> {
+                    PathData.setLevel(p,PATH,21);
+                    int[][] positions={{-480,-430},{-300,-430},{-480,-300},{-220,-230},{-300,-160}};
+                    var nodes=new ArrayList<PathAbilityDesign.Node>();
+                    for(int i=0;i<fullWireGraph.nodes().size();i++) {
+                        var n=fullWireGraph.nodes().get(i);nodes.add(new PathAbilityDesign.Node(n.id(),n.kind(),n.affix(),n.tier(),n.condition(),positions[i][0],positions[i][1],n.preset()));
+                    }
+                    PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(nodes,fullWireGraph.edges()));PathAbilityMenu.open(p,PATH);
+                });stage=296;ticks=0;return;
+            }
+            case 296 -> {mc.options.guiScale().set(2);mc.resizeDisplay();stage=297;ticks=0;return;}
+            case 297,299 -> {
+                var view=canvas(screen);view.setOffsetX(-530);view.setOffsetY(-480);view.setScale(.9f);view.setScale(1f);stage++;ticks=0;return;
+            }
+            case 298 -> {
+                require(greenWirePixels()>30,"Negative-coordinate wires disappeared at scale 2");shot("wires-negative-scale2");mc.options.guiScale().set(3);mc.resizeDisplay();stage=299;ticks=0;return;
+            }
+            case 300 -> {
+                require(greenWirePixels()>30,"Negative-coordinate wires disappeared at scale 3");shot("wires-negative-scale3");mc.options.guiScale().set(originalScale);
+                System.out.println("Wire UI passed: exact-budget green, over-budget red, negative-coordinate clipping, reverse/vertical links and GUI scales 2/3.");mc.stop();return;
             }
             default -> throw new IllegalStateException("Unknown picker stage "+stage);
         }
         next();
     }
     private static void setupCost(ServerPlayer p) {
+        if(costAffinity==null)costAffinity=PathNodeAffinities.register(PATH,"连线渲染回归",node -> node.id().startsWith("cost"));
         PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);
         PathData.setLevel(p,PATH,20);PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
         var kinds=List.of(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.HEAL);
@@ -399,6 +424,16 @@ public final class AbilityGraphUISmokeTest {
     private static void near(double expected,double actual,String message) {require(Math.abs(expected-actual)<1.5,message+": "+actual+" vs "+expected);}
     private static void server(Consumer<ServerPlayer> action) {var mc=Minecraft.getInstance();var id=mc.player.getUUID();mc.getSingleplayerServer().execute(() -> {try {action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id));}catch(Throwable error) {failure=error;}});}
     private static void next() {stage++;ticks=0;}
+    private static int greenWirePixels() {
+        int count=0;
+        try(var pixels=Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
+            for(int y=0;y<pixels.getHeight();y++)for(int x=0;x<pixels.getWidth();x++) {
+                int color=pixels.getPixelRGBA(x,y);
+                if(Math.abs((color&255)-114)<12 && Math.abs((color>>8&255)-214)<12 && Math.abs((color>>16&255)-154)<12)count++;
+            }
+        }
+        return count;
+    }
     private static void require(boolean value,String message) {if(!value)throw new IllegalStateException(message);}
     private static void shot(String name) {var mc=Minecraft.getInstance();Screenshot.grab(mc.gameDirectory,"ability-graph-"+name+".png",mc.getMainRenderTarget(),message -> {});}
 }

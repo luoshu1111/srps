@@ -19,6 +19,8 @@ description: 绘制、扩充或重画 srps 触发器、条件、能力节点与�
 
 ## 每个图标一张基础图
 
+控件、选框、等级/档位状态与外层布局遵循 [统一 UI 规范](../srps-ui-style/SKILL.md)；所有列表类图标还必须遵循 [描述框防闪烁规范](../srps-list-tooltips/SKILL.md)，不能只验证基础贴图。
+
 每个节点只生成一张 16×16 PNG。普通、悬停和禁用的明暗由 `PathVisuals.pixelIcon` 统一着色，选中时统一绘制金色选框；不生成状态变体，不把选框画进图标。使用 [生成器](scripts/GenerateNodeIcons.java) 的统一基础色板。
 
 原始规则图集是 160×16 单行，由既有十张 16×16 基础图组装，维持列顺序。新增节点资源在 `textures/ui/ability_nodes/`，稳定标识命名；技能专用图标加 `affix_` 前缀。新增枚举时同时补全源稿和显示映射，不用不相关的默认图形掩盖漏项。

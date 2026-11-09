@@ -33,7 +33,7 @@ public final class UiSounds {
         root.select("button").forEach(button -> {
             boolean[] hovered={false};
             button.addEventListener(UIEvents.MOUSE_ENTER,event -> {
-                if(!hovered[0]) {hovered[0]=true;if(enabled(button))play(SrpsSounds.MOUSE_HOVER.get());}
+                if(!hovered[0]) {hovered[0]=true;if(enabled(button) && !iconListOption(button))play(SrpsSounds.MOUSE_HOVER.get());}
             });
             button.addEventListener(UIEvents.MOUSE_LEAVE,event -> hovered[0]=false);
             button.addEventListener(UIEvents.MOUSE_DOWN,event -> {if(event.button==0 && enabled(button))play(SrpsSounds.CLICK.get());});
@@ -42,6 +42,10 @@ public final class UiSounds {
     private static boolean enabled(UIElement element) {
         for(var current=element;current!=null;current=current.getParent())if(!current.isActive() || !current.isDisplayed())return false;
         return true;
+    }
+    private static boolean iconListOption(UIElement element) {
+        for(var current=element;current!=null;current=current.getParent())if(current.hasClass("tooltip-icon-list"))return true;
+        return false;
     }
     public static void startCharge() {
         stopCharge();var mc=Minecraft.getInstance();if(!mc.isWindowActive() || !pathScreen(mc.screen))return;

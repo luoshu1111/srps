@@ -100,7 +100,9 @@ public final class PathAbilityCanvas extends GraphView {
                 PathDetectorTalents.configureRule(server,path,tag.getInt("slot"),rule);message[0]="来源规则已保存";
             } catch(IllegalArgumentException exception) {message[0]=exception.getMessage();}
         });
-        var wires=new UIElement();wires.setAllowHitTest(false);
+        var wires=new UIElement() {
+            @Override protected boolean isInsideTheScissorView(com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext context) {return true;}
+        };wires.setId("ability-wire-layer");wires.setAllowHitTest(false);
         wires.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(1800).height(1400));
         addContentChild(wires);
         if(player.level().isClientSide())wires.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
@@ -157,7 +159,7 @@ public final class PathAbilityCanvas extends GraphView {
         editor.setId("ability-link-editor");editor.addClass("ability-link-editor");editor.setDisplay(false);
         editor.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(184));
         editorTitle.setId("ability-editor-title");editorTitle.addClass("ability-editor-title");editor.addChild(editorTitle);
-        triggerPanel.addClass("ability-icon-row");
+        triggerPanel.addClass("ability-icon-row").addClass("tooltip-icon-list");
         for(var trigger:PathAbilityRule.Trigger.values()) {
             var choice=new Button().setText("");choice.setId("ability-trigger-"+trigger.getSerializedName());choice.addClass("ability-rule-choice");
             choice.style(st -> st.tooltips(Component.literal(trigger.displayName())));
@@ -167,6 +169,7 @@ public final class PathAbilityCanvas extends GraphView {
             triggerPanel.addChild(choice);
         }
         editor.addChild(triggerPanel);
+        conditionPanel.addClass("tooltip-icon-list");
         conditionPanel.addChild(new Label().setText("条件 · 最多三项").addClass("ability-editor-caption"));
         var values=PathAbilityRule.Modifier.values();
         for(int i=0;i<values.length;i+=6) {
@@ -403,13 +406,10 @@ public final class PathAbilityCanvas extends GraphView {
             int tier=selected.getOrDefault(affix,-1);
             choice.setText(tier<0?"尚未选档位":"当前选档 "+affix.tierLabel(tier));
         });
-        var options=new UIElement().addClass("ability-affix-options");options.setId("affix-options-"+id);options.setDisplay(false);card.options=options;
+        var options=new UIElement().addClass("ability-affix-options").addClass("tooltip-icon-list");options.setId("affix-options-"+id);options.setDisplay(false);card.options=options;
         var panel=new UIElement().addClass("ability-tuner");panel.setDisplay(false);tuners.put(affix,panel);tuning.addChild(panel);
         int max=PathTalentRules.maxTier(path,affix);
         var slider=new Slider.Horizontal();slider.setId("ability-slider-"+id);slider.addClass("ability-slider");sliders.put(affix,slider);
-        slider.handle.buttonStyle(st -> st.baseTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFF7B9CAF)).hoverTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFFAAC6D6)).pressedTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFF66879C)));
-        slider.track.style(st -> st.backgroundTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFF2C4352)));
-        slider.fill.style(st -> st.backgroundTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0xFF7B9CAF)));
         if(player.level().isClientSide())slider.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
             for(int tick=0;tick<=max;tick++) {float px=x+(max==0?0:tick*w/max);PathVisuals.line(g,px,y+h/2-3,px,y+h/2+3,.5f,0xFF8796A5);}
         });

@@ -59,9 +59,21 @@ public final class TooltipUISmokeTest {
             var below=new Button().setText("下方节点");below.setId("tooltip-below");
             below.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(20).top(56).width(100).height(18));
             below.style(s -> s.tooltips(Component.literal("下方节点")));root.addChild(below);
+            var card=new UIElement();card.setId("tooltip-skill-card");
+            card.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(170).top(20).width(160).height(100));
+            card.style(s -> s.tooltips(Component.literal("技能卡片")));
+            var list=new UIElement().addClass("tooltip-icon-list");list.setId("tooltip-tier-list");
+            list.layout(l -> l.width(150).height(90));card.addChild(list);root.addChild(card);
+            for(int i=0;i<3;i++) {
+                int tier=i;
+                var icon=new Button().setText("");icon.setId("tooltip-tier-"+tier);
+                icon.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(tier==1?42:0).top(tier==2?42:0).width(22).height(22));
+                icon.style(s -> s.tooltips(Component.literal("档位 "+tier)));list.addChild(icon);
+            }
             AbilityNodeTooltip.install(root,e -> e==node?content:null);
             ui=ModularUI.of(UI.of(root,StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
-                StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps","lss/ability_graph.lss"))));
+                StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps","lss/ability_graph.lss")),
+                StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps","lss/path_theme.lss"))));
             mc.setScreen(new ModularUIScreen(ui,Component.literal("Tooltip performance check")));next();return;
         }
         if(ticks<10)return;
@@ -82,6 +94,7 @@ public final class TooltipUISmokeTest {
                     } finally {PathUiConfig.SUB_UI_SCALE.set(configuredScale);}
                     hover(node);root.screenTick();render();
                     gapMovement();
+                    listMovement();hover(node);root.screenTick();render();
                     parameterRows=List.copyOf(element("ability-tooltip-provided").getChildren());
                     detailRows=List.copyOf(element("ability-tooltip-details").getChildren());
                     require(detailRows.size()==2,"Detail labels not prepared");
@@ -127,6 +140,7 @@ public final class TooltipUISmokeTest {
                     mc.options.guiScale().set(3);mc.resizeDisplay();
                 }
                 case 4 -> {
+                    listMovement();
                     content=CONTENT;hover(node);root.screenTick();render();root.screenTick();render();bounds();
                     root.layout(l -> l.height(232));
                     content=new AbilityNodeTooltip.Content("长详情节点","带可调参数的完整效果说明",List.of("无"),List.of("触发","数字","生物"),
@@ -179,6 +193,34 @@ public final class TooltipUISmokeTest {
         node.setDisplay(true);render();hover(node);root.screenTick();render();
     }
     private static void styles() {while(ui.getStyleEngine().requireCalculate())ui.getStyleEngine().calculateStyle();}
+    private static void listMovement() {
+        var first=element("tooltip-tier-0");
+        for(boolean vertical:List.of(false,true)) {
+            var second=element(vertical?"tooltip-tier-2":"tooltip-tier-1");
+            for(boolean forward:List.of(true,false)) {
+                hover(forward?first:second);root.screenTick();render();
+                String expected="档位 "+(forward?0:vertical?2:1);
+                for(int i=0;i<3;i++) {
+                    move(first.getPositionX()+(vertical?10:32),first.getPositionY()+(vertical?32:10));root.screenTick();render();
+                    require(panel().isDisplayed(),"Expanded skill list flickered in wide gap");
+                    require(((Label)element("ability-tooltip-title")).getText().getString().equals(expected),"List gap fell back to parent card");
+                }
+                hover(forward?second:first);root.screenTick();render();
+                require(((Label)element("ability-tooltip-title")).getText().getString().equals("档位 "+(forward?vertical?2:1:0)),"Tier switch was delayed");
+            }
+        }
+        hover(first);root.screenTick();render();
+        move(first.getPositionX()+32,first.getPositionY()+10);
+        for(int i=0;i<4;i++) {root.screenTick();render();}
+        require(!panel().isDisplayed(),"List gap retention never expired");
+        hover(first);root.screenTick();render();element("tooltip-tier-list").setDisplay(false);render();root.screenTick();render();
+        require(!panel().isDisplayed() || !((Label)element("ability-tooltip-title")).getText().getString().startsWith("档位"),"Collapsed list retained tier description");
+        element("tooltip-tier-list").setDisplay(true);render();hover(first);root.screenTick();render();
+        var popup=new UIElement();popup.setId("graph-parameter-popup");root.addChild(popup);root.screenTick();render();
+        require(!panel().isDisplayed(),"Parameter popup did not clear retained tooltip");popup.setDisplay(false);
+        move(root.getPositionX()+350,root.getPositionY()+250);root.screenTick();render();
+        require(!panel().isDisplayed(),"Tooltip remained after leaving list");
+    }
     private static void edgeMovement() {
         float edgeX=root.getSizeWidth()-panel().getSizeWidth()-18,edgeY=root.getSizeHeight()-panel().getSizeHeight()-18;
         for(boolean horizontal:List.of(true,false)) {

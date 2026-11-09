@@ -148,11 +148,14 @@ public final class PathAbilityGraphEditor {
         }
     }
     private int connectionColor(String from,PathAbilityDesign.Node target) {
-        return PathAbilityCircuits.canConnect(player,path,from,target) && !PathAbilityCircuits.wouldOverBudget(player,path,from,target)?progressColor(from):0xFFFF6464;
+        return PathAbilityCircuits.canConnect(player,path,from,target) && !PathAbilityCircuits.wouldOverBudget(player,path,from,target)?wireProgressColor(from):0xFFFF6464;
     }
     private int progressColor(String id) {
         double remaining=PathAbilityCircuits.remaining(player,path,id);
         return remaining<=0?0xFFFF6464:PathAbilityCircuits.skillBudgetExhausted(player,path,id)?0xFFFFD36B:0xFFD5E7EF;
+    }
+    private int wireProgressColor(String id) {
+        return PathAbilityCircuits.rootOf(PathAbilityCircuits.graph(player,path),id)>=0 && PathAbilityCircuits.remaining(player,path,id)==0?0xFF72D69A:progressColor(id);
     }
     public int wireColor(String from,float px,float py) {
         for(var node:PathAbilityCircuits.graph(player,path).nodes()) {
@@ -166,7 +169,7 @@ public final class PathAbilityGraphEditor {
             if(position!=null && px>=position.x-10 && px<=position.x+220 && Math.abs(py-position.y)<34)
                 return connectionColor(from,PathAbilityDesign.Node.effect(affix,canvas.affixTier(affix)));
         }
-        return progressColor(from);
+        return wireProgressColor(from);
     }
     private void buildPalette() {
         palette.setId("ability-node-palette");palette.addClass("graph-palette");palette.setDisplay(false);
@@ -203,7 +206,7 @@ public final class PathAbilityGraphEditor {
         finishPreview.setId("graph-finish-preview");finishPreview.addClass("graph-finish-preview");finishPreview.setDisplay(false);palette.addChild(finishPreview);
         paletteScroll.setId("graph-palette-scroll");paletteScroll.addClass("graph-palette-scroll");
         paletteScroll.scrollerStyle(st -> st.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.ALWAYS).horizontalScrollDisplay(ScrollDisplay.NEVER).scrollerViewStyle(3).minScrollPixel(24).maxScrollPixel(48));
-        paletteScroll.viewContainer.addClass("graph-icon-grid");paletteScroll.viewContainer.layout(l -> l.widthPercent(100));paletteScroll.viewPort.layout(l -> l.paddingAll(0));palette.addChild(paletteScroll);
+        paletteScroll.viewContainer.addClass("graph-icon-grid").addClass("tooltip-icon-list");paletteScroll.viewContainer.layout(l -> l.widthPercent(100));paletteScroll.viewPort.layout(l -> l.paddingAll(0));palette.addChild(paletteScroll);
         var processing=Category.PROCESS;
         for(var kind:List.of(PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.CHANCE,PathAbilityDesign.Kind.INTERVAL,PathAbilityDesign.Kind.DISTANCE,
             PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.STORE,PathAbilityDesign.Kind.STRENGTH,PathAbilityDesign.Kind.BELOW,PathAbilityDesign.Kind.ABOVE))addChoice(processing,kind,PathAbilityRule.Modifier.LOW_HEALTH);
@@ -383,7 +386,7 @@ public final class PathAbilityGraphEditor {
         }
         for(var edge:graph.edges()) {
             var from=canvas.portPosition(edge.from(),true);var to=canvas.portPosition(edge.to(),false);if(from==null || to==null)continue;
-            PathVisuals.curve(graphics,x+from.x,y+from.y,x+to.x,y+to.y,progressColor(edge.from()));
+            PathVisuals.curve(graphics,x+from.x,y+from.y,x+to.x,y+to.y,wireProgressColor(edge.from()));
         }
     }
     public void togglePalette() {if(paletteOpen)closePalette();else showPalette();}

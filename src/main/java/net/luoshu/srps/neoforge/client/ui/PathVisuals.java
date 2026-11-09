@@ -23,6 +23,7 @@ import org.joml.Vector2f;
 @OnlyIn(Dist.CLIENT)
 public final class PathVisuals {
     private static final EnumMap<PathType, ResourceLocation> LOGOS = new EnumMap<>(PathType.class);
+    private static final int ICON_LOCKED=0xFF536B7D,ICON_NORMAL=0xFF9DB4C5,ICON_BRIGHT=0xFFE4EFF5,ICON_SELECTED=0xFFD5B77B;
     private PathVisuals() {}
     public static double time() { return Boolean.getBoolean("srps.ui.reducedMotion") ? 0 : System.nanoTime() / 1e9; }
     public static IGuiTexture logo(PathType path) {
@@ -135,11 +136,11 @@ public final class PathVisuals {
     public static void node(UIElement element, IntSupplier level, int required, boolean major, java.util.function.BooleanSupplier selected) {
         element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
             float r=major?9:3.5f,cx=x+w/2,cy=y+h/2;
-            int color=level.getAsInt()>=required?0xFFF3F5F7:0xFF687582;
+            int color=level.getAsInt()>=required?ICON_BRIGHT:ICON_LOCKED;
             arc(g,cx,cy,r,0,360,major?1:.65f,color);
             if(major) arc(g,cx,cy,r+3,30,280,.45f,color);
             if(level.getAsInt()>=required) rect(g,cx-1.3f,cy-1.3f,2.6f,2.6f,color);
-            if(selected.getAsBoolean() || element.isSelfOrChildHover()) arc(g,cx,cy,r+5,(float)(time()*30),280,1,0xFFFFFFFF);
+            if(selected.getAsBoolean() || element.isSelfOrChildHover()) arc(g,cx,cy,r+5,(float)(time()*30),280,1,selected.getAsBoolean()?ICON_SELECTED:ICON_BRIGHT);
         });
     }
     public static void branch(UIElement element,java.util.function.BooleanSupplier available,java.util.function.BooleanSupplier owned) {
@@ -148,7 +149,7 @@ public final class PathVisuals {
     public static void branch(UIElement element,java.util.function.BooleanSupplier available,java.util.function.BooleanSupplier owned,java.util.function.BooleanSupplier selected) {
         element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
             float cx=x+w/2,cy=y+h/2;
-            int color=owned.getAsBoolean()?0xFFE9F5FB:available.getAsBoolean()?0xFF9BBBCB:0xFF566470;
+            int color=selected.getAsBoolean()?ICON_SELECTED:owned.getAsBoolean()?ICON_BRIGHT:available.getAsBoolean()?ICON_NORMAL:ICON_LOCKED;
             boolean highlight=element.isSelfOrChildHover() || selected.getAsBoolean();
             float phase=highlight && !Boolean.getBoolean("srps.ui.reducedMotion")?(float)(time()*22%360):0;
             if(element.hasClass("branch-library-node")) {
@@ -222,11 +223,11 @@ public final class PathVisuals {
         var icon=new UIElement().addClass("ability-rule-icon");icon.setAllowHitTest(false);
         icon.layout(l -> l.positionType(dev.vfyjxf.taffy.style.TaffyPosition.ABSOLUTE).left(0).top(0).widthPercent(100).heightPercent(100));
         var texture=SpriteTexture.of(atlas).setSprite(column*16,0,16,16);
-        var selection=new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFFD5B77B);
+        var selection=new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,ICON_SELECTED);
         icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             var control=button.hasClass("graph-choice-icon") && button.getParent()!=null?button.getParent():button;
             boolean selected=control.hasClass("selected-rule");
-            int tint=!control.isActive()?0xFF687581:selected || control.isSelfOrChildHover()?0xFFFFFFFF:0xFFDCE6EE;
+            int tint=!control.isActive()?ICON_LOCKED:selected || control.isSelfOrChildHover()?0xFFFFFFFF:ICON_BRIGHT;
             texture.setColor(tint).draw(g,mx,my,x+(w-16)/2,y+(h-16)/2,16,16,pt);
             if(selected)selection.draw(g,mx,my,x,y,w,h,pt);
         });
@@ -235,7 +236,7 @@ public final class PathVisuals {
     public static void abilityGlyph(UIElement element,int rank,java.util.function.BooleanSupplier selected) {
         frame(element,false);
         IGuiTexture glyph=(g,mx,my,x,y,w,h,pt) -> {
-            int color=selected.getAsBoolean()?0xFFF0F4F8:0xFF8796A5;
+            int color=!element.isActive()?ICON_LOCKED:selected.getAsBoolean()?ICON_SELECTED:element.isSelfOrChildHover()?ICON_BRIGHT:ICON_NORMAL;
             float cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.26f;
             arc(g,cx,cy,r,-90,360,.65f,color);
             for(int i=0;i<=rank;i++)radial(g,cx,cy,r*.45f,r*.85f,-90+i*360f/(rank+1),.8f,color);
@@ -245,11 +246,21 @@ public final class PathVisuals {
     }
     public static void curve(GuiGraphics g,float x1,float y1,float x2,float y2,int color) {
         float bend=Math.max(45,Math.abs(x2-x1)*.45f),lastX=x1,lastY=y1;
+        var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
+        var pose=g.pose().last().pose();
         for(int i=1;i<=28;i++) {
             float t=i/28f,u=1-t;
             float x=u*u*u*x1+3*u*u*t*(x1+bend)+3*u*t*t*(x2-bend)+t*t*t*x2;
             float y=u*u*u*y1+3*u*u*t*y1+3*u*t*t*y2+t*t*t*y2;
-            line(g,lastX,lastY,x,y,1f,color);lastX=x;lastY=y;
+            float dx=x-lastX,dy=y-lastY,length=(float)Math.hypot(dx,dy);
+            if(length>0.0001f) {
+                float px=-dy/length,py=dx/length;
+                buffer.addVertex(pose,lastX+px,lastY+py,0).setColor(color);
+                buffer.addVertex(pose,x+px,y+py,0).setColor(color);
+                buffer.addVertex(pose,x-px,y-py,0).setColor(color);
+                buffer.addVertex(pose,lastX-px,lastY-py,0).setColor(color);
+            }
+            lastX=x;lastY=y;
         }
     }
 }

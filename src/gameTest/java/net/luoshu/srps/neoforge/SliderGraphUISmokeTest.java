@@ -30,6 +30,7 @@ public final class SliderGraphUISmokeTest {
     private static Vector2f movedPopup;
     private static PathAbilityDesign.Graph before;
     private static AutoCloseable conflictRule;
+    private static List<Integer> editorButtonColors,parameterSliderColors;
     private SliderGraphUISmokeTest() {}
     @SubscribeEvent public static void render(RenderFrameEvent.Post event) {
         if(!Boolean.getBoolean("srps.sliderGraphSmoke") || !(Minecraft.getInstance().screen instanceof ModularUIContainerScreen screen))return;
@@ -85,6 +86,8 @@ public final class SliderGraphUISmokeTest {
         switch(stage) {
             case 1 -> {if(frames<5)return;require(screen.getMenu().getModularUI().select("#graph-toggle-value").findAny().isEmpty() && element(screen,"graph-node-value").select(".graph-node-options").findAny().isEmpty(),"Parameterless node still has expansion controls");org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(),5,mc.getWindow().getScreenHeight()-5);click(screen,"graph-toggle-ratio");}
             case 2 -> {
+                editorButtonColors=buttonColors((Button)element(screen,"ability-back"));
+                parameterSliderColors=buttonColors(((Slider)element(screen,"graph-slider-ratio")).handle);
                 var body=element(screen,"graph-node-ratio");require(body.getSizeWidth()==220,"Expanded node width differs from skill card");
                 var slider=(Slider)element(screen,"graph-slider-ratio");before=PathAbilityCircuits.graph(mc.player,PATH);
                 var handle=slider.handle;var from=center(screen,handle);var to=new Vector2f(from).add(-slider.getSizeWidth()*((PathAbilityCanvas)element(screen,"ability-canvas")).getScale()*.1f,0);
@@ -250,6 +253,7 @@ public final class SliderGraphUISmokeTest {
                 var point=new Vector2f(rendered.x,rendered.y);hover(screen,point);screen.mouseClicked(point.x,point.y,0);screen.mouseReleased(point.x,point.y,0);stage=162;ticks=0;return;
             }
             case 162 -> {
+                require(parameterSliderColors.equals(buttonColors(((Slider)element(screen,"ability-slider-speed")).handle)),"Skill and parameter slider styles differ");
                 require(element(screen,"ability-link-editor").isDisplayed(),"Skill tier picker missing");
                 require(((Label)element(screen,"ability-skill-fee-speed")).getText().getString().equals("5"),"Initial skill tier fee missing");
                 ((Slider)element(screen,"ability-slider-speed")).setValue(8f);stage=163;ticks=0;return;
@@ -271,7 +275,22 @@ public final class SliderGraphUISmokeTest {
             case 167 -> {AbilityGraphUISmokeTest.tooltipHover(screen,"affix-header-speed");stage=166;ticks=0;return;}
             case 166 -> {
                 require(((Label)element(screen,"ability-tooltip-cost")).getText().getString().equals("4.5"),"Skill tooltip ignored selected tier");
-                shot("skill-tier-tooltip");serverOpen(false);stage=15;ticks=0;return;
+                shot("skill-tier-tooltip");click(screen,"affix-toggle-speed");stage=168;ticks=0;return;
+            }
+            case 168 -> {
+                if(element(screen,"ability-node-palette").isDisplayed())click(screen,"graph-palette-close");
+                if(!ensureVisible(screen,new String[]{"affix-tier-speed-0","affix-tier-speed-1"})) {ticks=0;return;}
+                tierListMovement(screen);shot("skill-tier-list-scale2");mc.options.guiScale().set(3);mc.resizeDisplay();stage=169;ticks=0;return;
+            }
+            case 169 -> {
+                if(!ensureVisible(screen,new String[]{"affix-tier-speed-0","affix-tier-speed-1"})) {ticks=0;return;}
+                tierListMovement(screen);shot("skill-tier-list-scale3");mc.options.guiScale().set(originalScale);mc.resizeDisplay();
+                var id=mc.player.getUUID();mc.getSingleplayerServer().execute(() -> PathMenu.open(mc.getSingleplayerServer().getPlayerList().getPlayer(id),PATH));stage=170;ticks=0;return;
+            }
+            case 170 -> {
+                require(editorButtonColors.equals(buttonColors((Button)element(screen,"path-back"))),"Editor buttons differ from parent page");
+                require(editorButtonColors.equals(buttonColors((Button)element(screen,"open-ability-editor-trailblaze"))),"Parent action differs from editor controls");
+                shot("parent-shared-theme");serverOpen(false);stage=15;ticks=0;return;
             }
             case 15 -> {if(overviewFrames<5)return;shot("overview-first-layout");serverOpen(true);}
             case 16 -> {if(treeFrames<5)return;shot("growth-allowance");System.out.println("Slider graph UI passed: popup body dragging for palette/connection/interface/presets, slider and text focus isolation, first-frame graph/overview/tree, parameterless expansion removal, pointer popup and tooltip exclusion, allowance growth, signed drag, refund and extra cost, atomic preview/cancel/confirm, new and existing connections, scales 2/3.");mc.stop();return;}
@@ -285,6 +304,30 @@ public final class SliderGraphUISmokeTest {
         }
         require(affinityHoverRetries++<5,"Affinity tooltip did not settle: "+status);
         AbilityGraphUISmokeTest.tooltipHover(screen,"graph-node-"+node);ticks=0;return false;
+    }
+    private static void tierListMovement(ModularUIContainerScreen screen) {
+        var root=element(screen,"ability-shell");
+        var first=element(screen,"affix-tier-speed-0");var second=element(screen,"affix-tier-speed-1");
+        require(element(screen,"affix-options-speed").isDisplayed(),"Skill tiers did not expand");
+        var gap=center(screen,first).add(center(screen,second)).mul(.5f);
+        for(boolean forward:List.of(true,false)) {
+            hover(screen,center(screen,forward?first:second));root.screenTick();
+            String title=((Label)element(screen,"ability-tooltip-title")).getText().getString();
+            require(title.equals(AffixType.SPEED.tierLabel(forward?0:1)),"Skill tier description missing");
+            hover(screen,gap);root.screenTick();
+            require(element(screen,"ability-node-tooltip").isDisplayed(),"Expanded skill description disappeared in gap: "+screen.getMenu().getModularUI().getLastHoveredElement()+", gap="+gap+", first="+center(screen,first)+", second="+center(screen,second));
+            require(((Label)element(screen,"ability-tooltip-title")).getText().getString().equals(title),"Expanded skill gap switched to card description");
+            hover(screen,center(screen,forward?second:first));root.screenTick();
+            require(((Label)element(screen,"ability-tooltip-title")).getText().getString().equals(AffixType.SPEED.tierLabel(forward?1:0)),"Expanded skill description switch was delayed");
+        }
+    }
+    private static List<Integer> buttonColors(Button button) {
+        var style=button.getButtonStyle();
+        return List.of(style.baseTexture(),style.hoverTexture(),style.pressedTexture()).stream().map(texture -> {
+            var raw=texture.getRawTexture();
+            require(raw instanceof com.lowdragmc.lowdraglib2.gui.texture.RectTexture,"Control did not use shared flat theme: "+button.getId()+" "+raw.getClass().getName());
+            return ((com.lowdragmc.lowdraglib2.gui.texture.RectTexture)raw).getColor();
+        }).toList();
     }
     private static void serverOpen(boolean tree) {
         var mc=Minecraft.getInstance();var id=mc.player.getUUID();
