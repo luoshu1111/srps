@@ -253,6 +253,17 @@ public final class PathAbilityCircuits {
         var graph=new PathAbilityDesign.Graph(nodes,before.edges());validate(player,path,graph);
         player.setData(SrpsPathData.ABILITY_DESIGNS,player.getData(SrpsPathData.ABILITY_DESIGNS).with(path,graph));
     }
+    public static void editSelection(ServerPlayer player,PathType path,Set<String> ids,int dx,int dy,boolean remove) {
+        var before=graph(player,path);
+        var known=before.nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());
+        if(ids.isEmpty() || !known.containsAll(ids))throw new IllegalArgumentException("所选节点已变化，请重新框选");
+        var nodes=before.nodes().stream().filter(n -> !remove || !ids.contains(n.id())).map(n -> !remove && ids.contains(n.id())
+            ?new PathAbilityDesign.Node(n.id(),n.kind(),n.affix(),n.tier(),n.condition(),Math.addExact(n.x(),dx),Math.addExact(n.y(),dy),n.preset()):n).toList();
+        var edges=remove?before.edges().stream().filter(e -> !ids.contains(e.from()) && !ids.contains(e.to())).toList():before.edges();
+        var graph=new PathAbilityDesign.Graph(nodes,edges);validate(player,path,graph);
+        if(remove)commit(player,path,graph);
+        else player.setData(SrpsPathData.ABILITY_DESIGNS,player.getData(SrpsPathData.ABILITY_DESIGNS).with(path,graph));
+    }
     public static int installedTier(Player player,PathType path,AffixType affix) {
         try {return routes(player,path).stream().map(PathAbilityDesign.Route::output).filter(node -> node.kind()==PathAbilityDesign.Kind.AFFIX && node.affix()==affix)
             .mapToInt(PathAbilityDesign.Node::tier).findFirst().orElse(-1);}catch(IllegalArgumentException exception) {return -1;}

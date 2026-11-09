@@ -16,7 +16,8 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class SrpsNeoForge {
     public static final String MOD_ID = "srps";
 
-    public SrpsNeoForge(IEventBus modBus) {
+    public SrpsNeoForge(IEventBus modBus, net.neoforged.fml.ModContainer container) {
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, net.luoshu.srps.neoforge.ui.PathUiConfig.SPEC);
         SrpsInitial.register(modBus);
         // modBus.addListener(SrpsDevourNetwork::register);
         PathMenu.register();

@@ -26,7 +26,7 @@ public final class PathAbilityNodeSettings {
             var draft=node.withPreset(selected[0]);
             value.setText("参数 "+draft.presetLabel()+" · "+PathAbilityDesign.Node.number(draft.setting()/node.withPreset(0).setting())+"倍");
             double difference=draft.cost()-node.defaultCost();
-            cost.setText("额度 "+PathAbilityDesign.Node.number(draft.cost())+"（"+(difference>=0?"+":"")+PathAbilityDesign.Node.number(difference)+"）");
+            cost.setText("占用额度 "+PathAbilityDesign.Node.number(draft.cost())+" · "+(difference<0?"返还 "+PathAbilityDesign.Node.number(-difference):difference>0?"额外消耗 "+PathAbilityDesign.Node.number(difference):"默认额度"));
         };
         slider.setValue((float)Math.clamp((node.setting()/node.withPreset(0).setting()-1)*100,-100,400),false);
         slider.setOnValueChanged(v -> {selected[0]=1100+Math.round(v);update.run();});

@@ -60,6 +60,7 @@ public final class PathAbilityGraphEditor {
     private final UIElement channel=new UIElement();
     private PathAbilityDesign.Graph rendered;
     private UIElement parameterPopup;
+    private PathAbilitySelection selection;
     public PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,String[] message) {
         this.canvas=canvas;this.player=player;this.path=path;
         channel.setDisplay(false);canvas.addChild(channel);
@@ -73,6 +74,13 @@ public final class PathAbilityGraphEditor {
                     case "remove" -> PathAbilityCircuits.remove(server,path,tag.getString("id"));
                     case "disconnect" -> PathAbilityCircuits.disconnect(server,path,tag.getString("id"));
                     case "move" -> PathAbilityCircuits.move(server,path,tag.getString("id"),tag.getInt("x"),tag.getInt("y"));
+                    case "selection" -> {
+                        var ids=new HashSet<String>();
+                        for(var id:tag.getList("ids",Tag.TAG_STRING))ids.add(id.getAsString());
+                        int dx=tag.getInt("dx"),dy=tag.getInt("dy");
+                        if(Math.abs((long)dx)>2000 || Math.abs((long)dy)>1700)throw new IllegalArgumentException("移动超出画布范围");
+                        PathAbilityCircuits.editSelection(server,path,ids,dx,dy,tag.getBoolean("remove"));
+                    }
                     case "finish" -> PathAbilityCircuits.finish(server,path,tag.getString("from"),PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("expected")).getOrThrow(IllegalArgumentException::new),tag.getString("signature"));
                     case "setting" -> PathAbilityCircuits.configurePreset(server,path,tag.getString("id"),tag.getInt("preset"));
                     default -> throw new IllegalArgumentException("未知图操作");
@@ -82,6 +90,7 @@ public final class PathAbilityGraphEditor {
         });
         buildPalette();
         refresh();
+        selection=new PathAbilitySelection(canvas,player,path,this);
         canvas.addEventListener(UIEvents.TICK,e -> refresh());
         preview.setId("graph-placement-preview");preview.addClass("graph-placement-preview");preview.setAllowHitTest(false);preview.setDisplay(false);canvas.addContentChild(preview);
         if(player.level().isClientSide())preview.style(st -> st.overlayTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFFE8CC92)));
@@ -111,6 +120,21 @@ public final class PathAbilityGraphEditor {
             if(PathAbilityCircuits.overBudget(player,path,id))element.addClass("ability-over-budget");
             else element.removeClass("ability-over-budget");
         });
+    }
+    boolean beginSelection(UIEvent event) {return selection!=null && placing==null && !palette.isDisplayed() && parameterPopup==null && canvas.selectedSource()==null && selection.begin(event);}
+    boolean dragSelection(UIEvent event) {return selection!=null && selection.drag(event);}
+    boolean clearSelection() {return selection!=null && selection.clear();}
+    void sendSelection(Set<String> ids,int dx,int dy,boolean remove) {
+        var tag=new CompoundTag();tag.putString("operation","selection");
+        var list=new ListTag();ids.forEach(id -> list.add(StringTag.valueOf(id)));tag.put("ids",list);
+        tag.putInt("dx",dx);tag.putInt("dy",dy);tag.putBoolean("remove",remove);channel.sendMessage("ability.graph",tag);
+    }
+    void previewSelection(PathAbilityDesign.Node node,int dx,int dy) {
+        if(node.kind()==PathAbilityDesign.Kind.AFFIX)canvas.placeAffix(node.affix(),node.x()+dx,node.y()+dy);
+        else {
+            var card=cards.get(node.id());if(card==null)return;
+            card.x=node.x()+dx;card.y=node.y()+dy;card.element.layout(l -> l.left(card.x).top(card.y));
+        }
     }
     private int connectionColor(String from,PathAbilityDesign.Node target) {
         return PathAbilityCircuits.canConnect(player,path,from,target) && !PathAbilityCircuits.wouldOverBudget(player,path,from,target)?progressColor(from):0xFFFF6464;
@@ -283,17 +307,16 @@ public final class PathAbilityGraphEditor {
             output.addEventListener(UIEvents.TICK,e -> {if(node.id().equals(canvas.selectedSource()))output.addClass("selected-source");else output.removeClass("selected-source");});
             output.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,canvas::updateNodeWire);output.addEventListener(UIEvents.DRAG_END,e -> canvas.finishNodeWire());body.addChild(output);
         }
-        var options=new UIElement().addClass("ability-affix-options").addClass("graph-node-options");
-        options.setDisplay(false);
-        if(!node.kind().presets().isEmpty())options.addChild(PathAbilityNodeSettings.create(node,value -> {
-            var tag=new CompoundTag();tag.putString("operation","setting");tag.putString("id",node.id());tag.putInt("preset",value);channel.sendMessage("ability.graph",tag);
-        }));
-        else options.addChild(new Label().setText(description(node.kind(),node.condition())).addClass("ability-node-note"));
-        body.addChild(options);
-        var toggle=new Button().setText("");toggle.setId("graph-toggle-"+node.id());toggle.addClass("ability-expand");
-        toggle.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(47).top(1).width(12).height(12));
-        if(player.level().isClientSide())PathVisuals.abilityGlyph(toggle,3,() -> card.expanded);
-        toggle.setOnClick(e -> {if(e.button==0)expand(card,!card.expanded);});body.addChild(toggle);
+        if(!node.kind().presets().isEmpty()) {
+            var options=new UIElement().addClass("ability-affix-options").addClass("graph-node-options");options.setDisplay(false);
+            options.addChild(PathAbilityNodeSettings.create(node,value -> {
+                var tag=new CompoundTag();tag.putString("operation","setting");tag.putString("id",node.id());tag.putInt("preset",value);channel.sendMessage("ability.graph",tag);
+            }));body.addChild(options);
+            var toggle=new Button().setText("");toggle.setId("graph-toggle-"+node.id());toggle.addClass("ability-expand");
+            toggle.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(47).top(1).width(12).height(12));
+            if(player.level().isClientSide())PathVisuals.abilityGlyph(toggle,3,() -> card.expanded);
+            toggle.setOnClick(e -> {if(e.button==0)expand(card,!card.expanded);});body.addChild(toggle);
+        }
         bindBudgetState(body,node.id());
         if(player.level().isClientSide())PathVisuals.frame(body,false);return card;
     }
@@ -345,6 +368,7 @@ public final class PathAbilityGraphEditor {
     }
     public void togglePalette() {if(palette.isDisplayed())closePalette();else showPalette();}
     public void showPalette() {
+        clearSelection();
         closeParameterPopup();
         if(!Objects.equals(canvas.selectedSource(),paletteSource)) {category=Category.ALL;search.setText("");}
         choiceGraph=null;palette.setDisplay(true);refreshChoices();
@@ -422,7 +446,9 @@ public final class PathAbilityGraphEditor {
         parameterPopup.addChild(settings);
         var cancel=new Button().setText("取消连接");cancel.setId("graph-parameter-cancel");cancel.addClass("ability-editor-choice");
         cancel.setOnClick(e -> {if(e.button==0)closeParameterPopup();});parameterPopup.addChild(cancel);
-        parameterPopup.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);canvas.addChild(parameterPopup);
+        parameterPopup.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);
+        var popup=parameterPopup;popup.addEventListener(UIEvents.LAYOUT_CHANGED,e -> canvas.clampPopup(popup));
+        canvas.addChild(popup);canvas.positionParameterPopup(popup);
         if(player.level().isClientSide())PathVisuals.frame(parameterPopup,false);
     }
     public boolean closeParameterPopup() {

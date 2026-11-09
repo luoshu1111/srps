@@ -124,7 +124,7 @@ public final class PathAbilityCanvas extends GraphView {
         buildEditor();
         graphEditor=new PathAbilityGraphEditor(this,player,path,message);
         localHint.setId("ability-local-hint");localHint.addClass("ability-local-hint");
-        localHint.setText("点输出圆点选节点，左键放下自动接线，右键取消");localHint.setAllowHitTest(false);
+        localHint.setText("空白处长按0.35秒框选 · 拖动选中标题移动整组 · 立即拖动平移");localHint.setAllowHitTest(false);
         localHint.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(6).bottom(3).height(12).widthPercent(95));addChild(localHint);
         if(player.level().isClientSide()) {
             PathVisuals.frame(this,false);
@@ -191,7 +191,7 @@ public final class PathAbilityCanvas extends GraphView {
         editor.addEventListener(UIEvents.LAYOUT_CHANGED,e -> {
             if(editorPlacementTicks>0) {
                 editorPlacementTicks--;
-                editor.layout(l -> l.top(Math.clamp(editor.getLayoutY(),0,Math.max(0,getContentHeight()-editor.getSizeHeight()))));
+                clampPopup(editor);
             }
         });
         if(player.level().isClientSide())PathVisuals.frame(editor,false);
@@ -223,6 +223,7 @@ public final class PathAbilityCanvas extends GraphView {
         editorHint.setText("选好后点应用，再从圆点添加节点");editorHint.setDisplay(affix==null);
         float left=Math.clamp((detector.x+210-getOffsetX())*getScale(),4,Math.max(4,getContentWidth()-188));
         editor.layout(l -> l.left(left).top(6));editor.setDisplay(true);localHint.setDisplay(false);
+        if(affix!=null) {editorPlacementTicks=3;positionParameterPopup(editor);}
     }
     private void updateTuningButtons() {
         for(var entry:useButtons.entrySet())for(int tier=0;tier<entry.getValue().size();tier++)
@@ -497,6 +498,17 @@ public final class PathAbilityCanvas extends GraphView {
         var card=cards.get(affix);card.x=x;card.y=y;card.moved=true;card.element.layout(l -> l.left(x).top(y));showAffixCard(affix);
     }
     void connectPlacedAffix(String source,AffixType affix) {connectEndpoint(source,affix);}
+    void positionParameterPopup(UIElement popup) {
+        var ui=getModularUI();if(ui==null)return;
+        var mouse=worldToLocalLayoutOffset(new Vector2f(ui.getLastMouseX(),ui.getLastMouseY()));
+        popup.layout(l -> l.left(Math.max(0,mouse.x-8)).top(Math.max(0,mouse.y-8)));
+        ui.select("#ability-node-tooltip").forEach(tooltip -> tooltip.setDisplay(false));
+    }
+    void clampPopup(UIElement popup) {
+        float x=Math.clamp(popup.getLayoutX(),0,Math.max(0,getContentWidth()-popup.getSizeWidth()));
+        float y=Math.clamp(popup.getLayoutY(),0,Math.max(0,getContentHeight()-popup.getSizeHeight()));
+        if(x!=popup.getLayoutX() || y!=popup.getLayoutY())popup.layout(l -> l.left(x).top(y));
+    }
     void dragPopup(UIElement handle,UIElement popup,String token) {
         handle.setAllowHitTest(true);if(popup==editor)handle.layout(l -> l.widthPercent(100));final float[] origin=new float[2];
         handle.addEventListener(UIEvents.MOUSE_DOWN,e -> {
@@ -571,7 +583,16 @@ public final class PathAbilityCanvas extends GraphView {
         }
         event.stopPropagation();
     }
+    @Override protected void onMouseDown(UIEvent event) {
+        if(graphEditor!=null && graphEditor.beginSelection(event))return;
+        super.onMouseDown(event);
+    }
+    @Override protected void onDragSourceUpdate(UIEvent event) {
+        if(graphEditor!=null && graphEditor.dragSelection(event))return;
+        super.onDragSourceUpdate(event);
+    }
     public void collapseAll() {
+        if(graphEditor!=null)graphEditor.clearSelection();
         if(graphEditor!=null) {graphEditor.closeParameterPopup();graphEditor.cancelPlacement();graphEditor.closePalette();graphEditor.collapseNodes();}
         pendingSlot=-1;pendingNode=null;selectedSource=null;expanded=null;
         closeEditor();
@@ -582,6 +603,7 @@ public final class PathAbilityCanvas extends GraphView {
         layoutCards();
     }
     public boolean cancelOrCollapse() {
+        if(graphEditor!=null && graphEditor.clearSelection())return true;
         if(graphEditor!=null && graphEditor.closeParameterPopup())return true;
         if(graphEditor!=null && graphEditor.cancelPlacement())return true;
         if(graphEditor!=null && graphEditor.closePalette())return true;

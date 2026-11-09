@@ -187,3 +187,5 @@
 - 普通节点的展开面板沿用技能卡片宽度、展开图形、配色和滑块样式，参数预览不触发保存；已有图的参数在移动和导出导入时保持。
 
 验证：`build`、`compileGameTestJava`、66项服务端GameTest与真实客户端滑块专项全部通过。客户端覆盖节点图/星图/技能树首帧定位、额度成长说明、拖动滑块、预览不提交、取消不修改、新建和重新连接的参数确认、相邻节点不遮挡展开滑块，以及GUI缩放2/3。入口为 `build-local.ps1 build compileGameTestJava runGameTestServer runAbilityGraphCheck -PverifySliderGraph --init-script tools/ability-graph-ui-check.init.gradle --no-configuration-cache --offline --console=plain`；该开关将构建产物隔离到 `build/slider-verification`，截图仍保存在 `build/abilityGraphSmokeRun/screenshots/ability-graph-slider-*.png`。
+
+节点交互补充：无参数普通节点不再显示展开入口，仅保留描述框。有参数节点的连接滑块在鼠标位置打开并按实际大小避让画布边缘；连接参数面板与描述框互斥，关闭面板后才恢复悬浮描述。滑块明确区分占用额度、相对默认参数下调的返还，以及上调的额外消耗；例如默认4额度，0.5倍占2并返还2，1.5倍占6并额外消耗2。可复用约定保存在仓库技能 `.agents/skills/srps-ability-graph/SKILL.md`。

@@ -1,4 +1,6 @@
 #paths-shell, #skill-tree-shell, #ability-shell { width: 410; height: 232; padding-all: 10; gap-all: 5; background: rect(#f5080d13); }
+.path-ui-scroller .__scroller_scroll_container__ { background: rect(#101821); }
+.path-ui-scroller .__scroller_scroll_bar__ { base-background: rect(#718797); hover-background: rect(#b3c8d5); pressed-background: rect(#d8c28c); }
 label { text-color: #d7dee6; text-shadow: false; }
 button { height: 20; flex-shrink: 0; base-background: rect(#353e48); hover-background: rect(#455462); pressed-background: rect(#586977); }
 button .__button_text__ { text-shadow: false; font-size: 8; }

@@ -66,6 +66,9 @@ public final class AbilityNodeTooltip {
     private void update(UIElement root,Function<UIElement,Content> source) {
         var ui=root.getModularUI();if(ui==null)return;
         ui.setDrawTooltips(false);
+        boolean choosingParameter=root.select("#graph-parameter-popup").anyMatch(UIElement::isDisplayed)
+            || root.select("#ability-link-editor").anyMatch(editor -> editor.isDisplayed() && editor.select(".ability-tuner").anyMatch(UIElement::isDisplayed));
+        if(choosingParameter) {hoveredSource=null;display(panel,false);return;}
         Content content=null;
         UIElement nextSource=null;
         if(!ui.getDragHandler().isDragging())for(var element=ui.getLastHoveredElement();element!=null;element=element.getParent()) {

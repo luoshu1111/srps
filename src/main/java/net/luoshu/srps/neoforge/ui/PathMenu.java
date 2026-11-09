@@ -73,9 +73,36 @@ public final class PathMenu {
             java.util.List.of(".path-card", "#path-back", "#skill-tree-back", "#ability-back", ".primary-action", ".ability-navigation")
                 .stream().flatMap(root::select).distinct().forEach(net.luoshu.srps.neoforge.client.ui.PathCursor::navigation);
         }
-        return ModularUI.of(UI.of(root, java.util.List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
+        var viewport=new ScrollerView();viewport.setId("path-ui-viewport");
+        viewport.scrollerStyle(s -> s.mode(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode.BOTH)
+            .verticalScrollDisplay(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.AUTO)
+            .horizontalScrollDisplay(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.AUTO).scrollerViewStyle(4));
+        viewport.viewPort.layout(l -> l.paddingAll(0));
+        viewport.viewContainer.layout(l -> l.paddingAll(0));
+        viewport.horizontalScroller.addClass("path-ui-scroller");viewport.verticalScroller.addClass("path-ui-scroller");
+        viewport.horizontalScroller.layout(l -> l.height(4));viewport.verticalScroller.layout(l -> l.width(4));
+        if(player.level().isClientSide())viewport.viewPort.style(s -> s.backgroundTexture(com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture.EMPTY));
+        var scaledBounds=new UIElement();scaledBounds.setAllowHitTest(false);
+        scaledBounds.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
+        root.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
+        scaledBounds.addChild(root);viewport.addScrollViewChild(scaledBounds);
+        return ModularUI.of(UI.of(viewport, java.util.List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
             StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/paths.lss"))),
-            size -> com.lowdragmc.lowdraglib2.math.Size.of(Math.min(640,size.getWidth()-16),Math.min(360,size.getHeight()-16))), player);
+            size -> {
+                float preferred=player.level().isClientSide()?PathUiConfig.SCALE.get().floatValue():1f;
+                float availableWidth=Math.max(1,size.getWidth()-16),availableHeight=Math.max(1,size.getHeight()-16);
+                float baseWidth=Math.min(640,availableWidth),baseHeight=Math.min(360,availableHeight);
+                float scale=preferred;
+                root.layout(l -> l.width(baseWidth).height(baseHeight));
+                root.transform(t -> t.pivot(0,0).scale(scale));
+                float width=Math.round(baseWidth*scale),height=Math.round(baseHeight*scale);
+                var display=width>availableWidth || height>availableHeight
+                    ?com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.AUTO:com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.NEVER;
+                viewport.scrollerStyle(s -> s.horizontalScrollDisplay(display).verticalScrollDisplay(display));
+                scaledBounds.layout(l -> l.width(width).height(height));
+                viewport.viewContainer.layout(l -> l.width(width).height(height));
+                return com.lowdragmc.lowdraglib2.math.Size.of(Math.round(Math.min(availableWidth,width)),Math.round(Math.min(availableHeight,height)));
+            }), player);
     }
     private static UIElement overview(Player player, String[] message) {
         var overview = new UIElement().addClass("overview");

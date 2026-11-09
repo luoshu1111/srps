@@ -23,6 +23,24 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AbilityGraphGameTests {
+    @GameTest(template="empty") public static void selectionEditsAreAtomicAndKeepParameters(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF));
+        var before=PathAbilityCircuits.graph(p,PATH);
+        PathAbilityCircuits.editSelection(p,PATH,Set.of("n0","n1"),30,25,false);
+        var moved=PathAbilityCircuits.graph(p,PATH);
+        h.assertTrue(moved.edges().equals(before.edges()),"Group move changed wires");
+        for(int i=0;i<3;i++) {
+            var a=before.nodes().get(i);var b=moved.nodes().get(i);
+            h.assertTrue(b.x()==a.x()+(i<2?30:0) && b.y()==a.y()+(i<2?25:0) && b.preset()==a.preset(),"Group move changed spacing or parameters");
+        }
+        try {PathAbilityCircuits.editSelection(p,PATH,Set.of("n0","missing"),1,1,false);throw new AssertionError("Missing selection accepted");}catch(IllegalArgumentException expected) {}
+        try {PathAbilityCircuits.editSelection(p,PATH,Set.of("n0","n1"),2000,0,false);throw new AssertionError("Invalid group move accepted");}catch(IllegalArgumentException expected) {}
+        h.assertTrue(PathAbilityCircuits.graph(p,PATH).equals(moved),"Rejected move partially saved");
+        PathAbilityCircuits.editSelection(p,PATH,Set.of("n0","n1"),0,0,true);
+        h.assertTrue(PathAbilityCircuits.graph(p,PATH).nodes().size()==1 && PathAbilityCircuits.graph(p,PATH).edges().isEmpty(),"Batch delete left nodes or wires");
+        h.succeed();
+    }
     @GameTest(template="empty") public static void sliderParametersPriceAndPersistAtomically(GameTestHelper h) {
         for(var kind:PathAbilityDesign.Kind.values())if(!kind.presets().isEmpty()) {
             var node=PathAbilityDesign.Node.module("parameter",kind,240,260);

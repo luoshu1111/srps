@@ -26,6 +26,7 @@ public final class SliderGraphUISmokeTest {
     private static Object renderedMenu;
     private static volatile Throwable failure;
     private static float firstScale,firstX,firstY;
+    private static Vector2f popupAnchor;
     private static PathAbilityDesign.Graph before;
     private SliderGraphUISmokeTest() {}
     @SubscribeEvent public static void render(RenderFrameEvent.Post event) {
@@ -79,31 +80,41 @@ public final class SliderGraphUISmokeTest {
         if(!(mc.screen instanceof ModularUIContainerScreen screen))return;
         System.out.println("Slider graph UI stage "+stage);
         switch(stage) {
-            case 1 -> {if(frames<5)return;org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(),5,mc.getWindow().getScreenHeight()-5);click(screen,"graph-toggle-ratio");}
+            case 1 -> {if(frames<5)return;require(screen.getMenu().getModularUI().select("#graph-toggle-value").findAny().isEmpty() && element(screen,"graph-node-value").select(".graph-node-options").findAny().isEmpty(),"Parameterless node still has expansion controls");org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(),5,mc.getWindow().getScreenHeight()-5);click(screen,"graph-toggle-ratio");}
             case 2 -> {
                 var body=element(screen,"graph-node-ratio");require(body.getSizeWidth()==220,"Expanded node width differs from skill card");
                 var slider=(Slider)element(screen,"graph-slider-ratio");before=PathAbilityCircuits.graph(mc.player,PATH);
                 var handle=slider.handle;var from=center(screen,handle);var to=new Vector2f(from).add(-slider.getSizeWidth()*((PathAbilityCanvas)element(screen,"ability-canvas")).getScale()*.1f,0);
                 hover(screen,from);screen.mouseClicked(from.x,from.y,0);hover(screen,to);screen.mouseDragged(to.x,to.y,0,to.x-from.x,0);screen.mouseReleased(to.x,to.y,0);
                 require(slider.getValue()<0,"Native slider drag did not lower multiplier");
+                require(element(screen,"graph-setting-ratio").select("label",Label.class).anyMatch(label -> label.getText().getString().contains("返还")),"Reduced parameter did not show refund");
                 hover(screen,center(screen,element(screen,"ability-local-hint")));
             }
             case 3 -> {shot("slider-expanded");require(before.equals(PathAbilityCircuits.graph(mc.player,PATH)),"Preview changed server graph");click(screen,"graph-setting-confirm-ratio");}
             case 4 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).nodes().get(1).cost()<2,"Reduced multiplier did not return allowance: "+PathAbilityCircuits.graph(mc.player,PATH)+" status="+((Label)element(screen,"ability-status")).getText().getString());
                 click(screen,"graph-toggle-ratio");click(screen,"graph-out-value");click(screen,"graph-palette-close");click(screen,"graph-in-ratio");
+                var ui=screen.getMenu().getModularUI();popupAnchor=((PathAbilityCanvas)element(screen,"ability-canvas")).worldToLocalLayoutOffset(new Vector2f(ui.getLastMouseX(),ui.getLastMouseY()));
             }
             case 5 -> {
                 require(element(screen,"graph-parameter-popup").isDisplayed(),"Existing parameter connection skipped slider");before=PathAbilityCircuits.graph(mc.player,PATH);
-                ((Slider)element(screen,"graph-connection-slider")).setValue(100f);click(screen,"graph-parameter-cancel");
+                var popup=element(screen,"graph-parameter-popup");
+                require(popup.getLayoutX()<=popupAnchor.x && popup.getLayoutY()<=popupAnchor.y && popup.getLayoutX()+popup.getSizeWidth()>=popupAnchor.x && popup.getLayoutY()+popup.getSizeHeight()>=popupAnchor.y,"Connection slider did not open under pointer");
+                require(!element(screen,"ability-node-tooltip").isDisplayed(),"Description remained visible after slider opened");
+                hover(screen,center(screen,element(screen,"graph-node-value")));stage=51;ticks=0;return;
+            }
+            case 51 -> {
+                require(!element(screen,"ability-node-tooltip").isDisplayed(),"Hover restored description while choosing parameters");
+                ((Slider)element(screen,"graph-connection-slider")).setValue(100f);click(screen,"graph-parameter-cancel");stage=6;ticks=0;return;
             }
             case 6 -> {
                 require(before.equals(PathAbilityCircuits.graph(mc.player,PATH)),"Cancelled connection changed parameters");
                 click(screen,"graph-out-value");click(screen,"graph-palette-close");click(screen,"graph-in-ratio");
             }
-            case 7 -> {((Slider)element(screen,"graph-connection-slider")).setValue(100f);shot("slider-connection");click(screen,"graph-connection-confirm");}
+            case 7 -> {((Slider)element(screen,"graph-connection-slider")).setValue(100f);require(element(screen,"graph-connection-setting").select("label",Label.class).anyMatch(label -> label.getText().getString().contains("额外消耗")),"Increased parameter did not show additional allowance cost");shot("slider-connection");click(screen,"graph-connection-confirm");}
             case 8 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).nodes().get(1).preset()==1200,"Connection did not save slider parameter");
+                require(PathAbilityCircuits.remaining(mc.player,PATH,"ratio")==24,"Increased parameter did not consume extra interface allowance");
                 click(screen,"graph-out-ratio");stage=80;ticks=0;return;
             }
             case 80 -> {click(screen,"graph-add-store");stage=9;ticks=0;return;}
@@ -125,7 +136,7 @@ public final class SliderGraphUISmokeTest {
             case 13 -> {var slider=(Slider)element(screen,"graph-slider-ratio");slider.setValue(350f);hover(screen,center(screen,slider.handle));require(slider.isSelfOrChildHover(),"Neighboring node blocked expanded slider");shot("slider-scale3-expanded");mc.options.guiScale().set(2);mc.resizeDisplay();}
             case 14 -> {shot("slider-scale2-expanded");mc.options.guiScale().set(originalScale);mc.resizeDisplay();serverOpen(false);}
             case 15 -> {if(overviewFrames<5)return;shot("overview-first-layout");serverOpen(true);}
-            case 16 -> {if(treeFrames<5)return;shot("growth-allowance");System.out.println("Slider graph UI passed: first-frame graph/overview/tree, allowance growth, signed drag, refund, atomic preview/cancel/confirm, new and existing connections, scales 2/3.");mc.stop();return;}
+            case 16 -> {if(treeFrames<5)return;shot("growth-allowance");System.out.println("Slider graph UI passed: first-frame graph/overview/tree, parameterless expansion removal, pointer popup and tooltip exclusion, allowance growth, signed drag, refund and extra cost, atomic preview/cancel/confirm, new and existing connections, scales 2/3.");mc.stop();return;}
             default -> throw new IllegalStateException("Unknown slider stage "+stage);
         }
         next();
