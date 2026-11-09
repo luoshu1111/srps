@@ -10,6 +10,7 @@ import net.neoforged.api.distmarker.*;
 public final class AbilityGraphVisuals {
     private AbilityGraphVisuals() {}
     public static void skillIcon(Button button,AffixType affix) {
+        if(!button.hasClass("graph-choice-icon"))PathVisuals.exclusiveState(button,affix.owner());
         switch(affix) {
             case SPEED -> PathVisuals.abilityRuleIcon(button,PathAbilityRule.Trigger.SPRINT);
             case DEFENSE -> PathVisuals.abilityRuleIcon(button,PathAbilityRule.Trigger.HURT);
@@ -22,7 +23,7 @@ public final class AbilityGraphVisuals {
         }
     }
     public static void icon(Button button,PathAbilityDesign.Kind kind,PathAbilityRule.Modifier condition) {
-        if(kind.trailblaze()) {nodeIcon(button,kind.getSerializedName());return;}
+        if(kind.trailblaze()) {nodeIcon(button,kind.getSerializedName());if(!button.hasClass("graph-choice-icon"))PathVisuals.exclusiveState(button,net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE);return;}
         switch(kind) {
             case CONDITION -> PathVisuals.abilityRuleIcon(button,condition);
             case HARM -> PathVisuals.abilityRuleIcon(button,PathAbilityRule.Trigger.HIT);

@@ -28,7 +28,7 @@ import static net.luoshu.srps.neoforge.ExclusiveUISmokeTest.*;
 public final class AbilityGraphUISmokeTest {
     private static final PathType PATH=PathType.TRAILBLAZE;
     private static int stage,ticks,originalScale,hoverRetries,closeAttempts;
-    private static String countId;
+    private static String countId,lastTooltipTarget;
     private static PathAbilityDesign.Graph fullWireGraph;
     private static AutoCloseable costAffinity;
     private static float windowBefore,offsetBefore,pickerWidth,pickerHeight,pickerX,pickerY;
@@ -71,16 +71,20 @@ public final class AbilityGraphUISmokeTest {
             case 401 -> {click(screen,"ability-port-0");click(screen,"graph-category-all");}
             case 402 -> {
                 if(hoverRetries++==0) {click(screen,"graph-category-all");ticks=0;return;}
+                var palette=net.luoshu.srps.neoforge.client.ui.PathThemes.forPath(PATH);
+                require(palette.first()==0xFEC860 && palette.middle()==0xAA672D && palette.last()==0x40403E,"Trailblaze theme differs from configured RGB");
                 shot("exploration-catalog");
                 for(var type:net.luoshu.srps.neoforge.path.trailblaze.TrailblazeNode.values()) {
                     var choice=element(screen,"graph-add-"+type.kind().getSerializedName());
+                    require(choice.select(".path-exclusive-glow").count()==1,"Exclusive choice theme missing");
+                    require(choice.select(".path-exclusive-watermark").count()==1,"Exclusive choice watermark missing");
                     require(choice.isDisplayed() && choice.isActive(),"Exploration choice unavailable: "+type+" display="+choice.isDisplayed()+" active="+choice.isActive()+" level="+PathData.getLevel(mc.player,PATH)+" source="+"root.0"+" reason="+PathAbilityCircuits.unavailable(mc.player,PATH,"root.0",PathAbilityDesign.Node.module("preview",type.kind(),0,0)));
                     require(mc.getResourceManager().getResource(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_nodes/"+type.kind().getSerializedName()+".png")).isPresent(),"Missing exploration icon");
                 }
                 search(screen,"拂灭余火");
             }
             case 403 -> {tooltipHover(screen,"graph-add-tb_extinguish");}
-            case 404 -> {tooltip(screen,false,"触发");shot("exploration-tooltip-scale2");click(screen,"graph-add-tb_extinguish");}
+            case 404 -> {tooltip(screen,false,"触发");require(element(screen,"ability-node-tooltip").select(".path-exclusive-watermark").count()==1,"Exclusive tooltip watermark missing");shot("exploration-tooltip-scale2");click(screen,"graph-add-tb_extinguish");}
             case 405 -> {require(element(screen,"graph-placement-preview").isDisplayed(),"Exploration preview absent");place(screen,300,180);}
             case 406 -> {
                 var popup=element(screen,"graph-parameter-popup");require(popup.isDisplayed() && graph().nodes().isEmpty(),"Parameter preview prematurely saved");
@@ -98,12 +102,25 @@ public final class AbilityGraphUISmokeTest {
                     p.clearFire();p.setGameMode(mode);PathAbilityMenu.open(p,PATH);
                 });
             }
-            case 409 -> {mc.options.guiScale().set(3);mc.resizeDisplay();}
-            case 410 -> {var node=graph().nodes().getFirst();require(node.setting()==2,"Exploration parameter lost on reopen");tooltipHover(screen,"graph-node-"+node.id());}
-            case 411 -> {tooltip(screen,false,"触发");shot("exploration-node-scale3");click(screen,"ability-port-1");}
+            case 409 -> {hoverRetries=0;mc.options.guiScale().set(3);mc.resizeDisplay();}
+            case 410 -> {var node=graph().nodes().getFirst();require(element(screen,"graph-node-"+node.id()).select(".path-exclusive-watermark").count()==1,"Exclusive node watermark missing");require(element(screen,"graph-node-"+node.id()).select(".path-exclusive-glow").count()==1,"Exclusive node theme missing or nested");require(element(screen,"graph-node-"+node.id()).select(".path-exclusive-wash").count()==1,"Node theme wash nested");require(node.setting()==2,"Exploration parameter lost on reopen");tooltipHover(screen,"graph-node-"+node.id());}
+            case 411 -> {tooltipHover(screen,"graph-node-"+graph().nodes().getFirst().id());tooltip(screen,false,"触发");shot("exploration-node-scale3");click(screen,"ability-port-1");}
             case 412 -> {click(screen,"graph-category-number");search(screen,"剩余氧气");}
             case 413 -> {tooltipHover(screen,"graph-add-tb_air");}
-            case 414 -> {tooltip(screen,false,"数字");shot("exploration-number-scale3");mc.options.guiScale().set(originalScale);System.out.println("Exploration UI passed: twenty choices, textures, placement, parameters, actual action, reopen and GUI scales 2/3.");mc.stop();return;}
+            case 414 -> {tooltip(screen,false,"数字");shot("exploration-number-scale3");click(screen,"graph-category-skill");search(screen,"虚数跃迁");}
+            case 415 -> {tooltipHover(screen,"graph-add-effect-phase_step");}
+            case 416 -> {
+                require(element(screen,"graph-add-effect-phase_step").select(".path-exclusive-watermark").count()==1,"Exclusive skill choice watermark missing");
+                require(element(screen,"ability-node-tooltip").select(".path-exclusive-watermark").count()==1,"Exclusive skill tooltip watermark missing");
+                shot("exclusive-skill");search(screen,"移动速度");
+            }
+            case 417 -> {tooltipHover(screen,"graph-add-effect-speed");}
+            case 418 -> {
+                require(element(screen,"graph-add-effect-speed").select(".path-exclusive-watermark").count()==0,"Common skill acquired exclusive watermark");
+                require(element(screen,"graph-add-effect-speed").select(".path-exclusive-glow").count()==0,"Common skill acquired exclusive theme");
+                require(element(screen,"ability-node-tooltip").select(".path-exclusive-watermark").count()==0,"Exclusive watermark leaked between tooltips");
+                mc.options.guiScale().set(originalScale);System.out.println("Exploration UI passed: exclusive/common watermarks, twenty choices, textures, placement, parameters, actual action, reopen and GUI scales 2/3.");mc.stop();return;
+            }
 
             case 1 -> {
                 require(!element(screen,"affix-card-speed").isDisplayed(),"Unused skills not collected");socket(screen,PathAbilityRule.Trigger.HIT);
@@ -411,7 +428,9 @@ public final class AbilityGraphUISmokeTest {
         require(element(screen,"graph-palette-search").isDisplayed() && element(screen,"graph-categories").isDisplayed(),"Filtering hid search or categories");
     }
     private static void tooltip(ModularUIContainerScreen screen,boolean expanded,String parameter) {
-        var panel=element(screen,"ability-node-tooltip");require(panel.isDisplayed(),"Custom tooltip missing");
+        var panel=element(screen,"ability-node-tooltip");
+        if(Boolean.getBoolean("srps.explorationSmoke") && lastTooltipTarget!=null) {hover(screen,center(screen,element(screen,lastTooltipTarget)));element(screen,"ability-shell").screenTick();}
+        require(panel.isDisplayed(),"Custom tooltip missing, hovered="+screen.getMenu().getModularUI().getLastHoveredElement());
         require(!screen.getMenu().getModularUI().isDrawTooltips(),"Vanilla tooltip still enabled");
         var provided=element(screen,"ability-tooltip-provided");var required=element(screen,"ability-tooltip-required");
         require(((Label)provided.getChildren().getFirst()).getText().getString().equals("提供参数：")
@@ -432,6 +451,7 @@ public final class AbilityGraphUISmokeTest {
         require(topLeft.x>=0 && topLeft.y>=0 && bottomRight.x<=root.getSizeWidth()+1 && bottomRight.y<=root.getSizeHeight()+1,"Tooltip escaped menu bounds");
     }
     static void tooltipHover(ModularUIContainerScreen screen,String id) {
+        lastTooltipTarget=id;
         var point=center(screen,element(screen,id));var window=Minecraft.getInstance().getWindow();
         if(keyboard==null)keyboard=com.sun.jna.Native.load("user32",WindowsKeyboard.class);
         var handle=new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window.getWindow()));keyboard.SetForegroundWindow(handle);
@@ -439,7 +459,7 @@ public final class AbilityGraphUISmokeTest {
         long packed=(physical.x&0xffffL)|((physical.y&0xffffL)<<16);
         require(keyboard.ClientToScreen(handle,physical) && keyboard.SetCursorPos(physical.x,physical.y),"Could not move native pointer to tooltip node");
         require(keyboard.PostMessageW(handle,0x0200,new com.sun.jna.platform.win32.WinDef.WPARAM(0),new com.sun.jna.platform.win32.WinDef.LPARAM(packed)),"Could not post tooltip pointer move");
-        hover(screen,point);
+        hover(screen,point);element(screen,"ability-shell").screenTick();
     }
     private static void shift(boolean down) {
         var window=Minecraft.getInstance().getWindow();var handle=new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window.getWindow()));

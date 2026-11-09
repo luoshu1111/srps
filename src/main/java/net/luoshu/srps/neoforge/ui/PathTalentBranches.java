@@ -99,6 +99,7 @@ public final class PathTalentBranches extends UIElement {
             common.put(affix,glyph(node,() -> affix.displayName()+(PathTalentRules.isSpecialty(path,affix)?" · 专长":"")+"\n"+(PathDetectorTalents.unlockedTier(player,path,affix)<0?"未解锁":"已解锁至 "+affix.tierLabel(PathDetectorTalents.unlockedTier(player,path,affix))),
                 () -> PathData.getLevel(player,path)>=PathTalentRules.requiredLevel(path,affix),() -> PathDetectorTalents.unlockedTier(player,path,affix)>=0,
                 () -> expanded==affix && !specialtyAnchor,104));
+            if(player.level().isClientSide())PathVisuals.exclusiveState(node,affix.owner(),() -> PathDetectorTalents.unlockedTier(player,path,affix)>=0,() -> expanded==affix && !specialtyAnchor);
             var ranks=new ArrayList<Glyph>();tiers.put(affix,ranks);
             for(int tier=0;tier<=PathTalentRules.maxTier(path,affix);tier++) {
                 int rank=tier;var buy=PathMenu.purchaseAction(player,path,affix,rank,message);
@@ -108,6 +109,7 @@ public final class PathTalentBranches extends UIElement {
                 ranks.add(glyph(buy,() -> affix.tierLabel(rank)+" · "+(PathDetectorTalents.unlockedTier(player,path,affix)>=rank?"已解锁":PathDetectorTalents.bulkPrice(player,path,affix,rank)+"点累计"),
                     () -> PathData.getLevel(player,path)>=PathTalentRules.requiredLevel(path,affix),
                     () -> PathDetectorTalents.unlockedTier(player,path,affix)>=rank,() -> false,104));
+                if(player.level().isClientSide())PathVisuals.exclusiveState(buy,affix.owner(),() -> PathDetectorTalents.unlockedTier(player,path,affix)>=rank,() -> false);
                 PathMenu.enabled(this,buy,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)>=PathTalentRules.requiredLevel(path,affix)
                     && PathDetectorTalents.unlockedTier(player,path,affix)<rank);
             }

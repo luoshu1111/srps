@@ -121,3 +121,11 @@ button .__button_text__ { text-color: #d7dee6; }
 .primary-action .__button_text__, .preset-primary .__button_text__, .selected-info-tab .__button_text__, .graph-category.selected-category .__button_text__, .graph-show-compatible.selected-category .__button_text__ { text-color: #141d26; }
 button.__disabled__ .__button_text__ { text-color: #6d7680; }
 .page-heading, .tree-heading, .center-heading, .ability-node-heading, .ability-affix-name, .graph-node.expanded-node .graph-node-title, .milestone-label { text-color: #edf3f8; }
+
+.path-exclusive-watermark, .path-exclusive-glow, .path-exclusive-wash {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}

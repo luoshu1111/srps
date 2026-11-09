@@ -25,4 +25,4 @@ description: 新增或修改 srps 列表图标、悬浮描述及说明文案时�
 
 ## 验证
 
-按 [项目验证技能](../srps-project-verification/SKILL.md) 构建。复用 `tools/tooltip-ui-check.init.gradle` 的 `runTooltipCheck`，覆盖父卡片带描述的展开列表、横纵间隙双向移动、新条目立即切换、延迟到期隐藏、折叠清理、参数弹窗互斥，以及 GUI 缩放 2/3。涉及具体列表时还应验证真实页面；不能以单个图标或添加节点界面的通过代替所有列表兼容。
+按 [项目验证技能](../srps-project-verification/SKILL.md) 选择最小验证，文案、配色和图标排列调整默认静态核对及适用编译，不自动启动游戏。仅描述框交互存在必须实机确认的风险或用户要求时，按需使用 `tools/tooltip-ui-check.init.gradle` 的 `runTooltipCheck` 检查列表间隙、即时切换、折叠清理、参数面板互斥与 GUI 缩放；涉及系统鼠标、按键和焦点的脚本须事先明确授权。运行时只测相关页面，不因焦点或环境失败反复启动，不以单个列表的检查宣称覆盖所有列表。

@@ -64,7 +64,7 @@ public final class PathAbilityCircuits {
         catch(IllegalArgumentException exception) {return false;}
     }
     private static boolean compatible(Player player,PathType path,String from,PathAbilityDesign.Node target) {
-        if(from==null || from.equals(target.id()))return false;
+        if(from==null || from.equals(target.id()) || !target.belongsTo(path))return false;
         if(target.kind().trailblaze() && !TrailblazeNode.of(target.kind()).available(player,path,target))return false;
         try {
             var graph=graph(player,path);var byId=new HashMap<String,PathAbilityDesign.Node>();
@@ -117,7 +117,7 @@ public final class PathAbilityCircuits {
     public static List<PathAbilityDesign.Route> activeRoutes(Player player,PathType path) {
         var graph=graph(player,path);var enabled=new boolean[5];
         for(int root=0;root<5;root++)enabled[root]=descendantsCost(graph,path,PathAbilityDesign.rootId(root))<=PathInterfaceGrowth.capacity(player,path,root);
-        return routes(player,path).stream().filter(route -> enabled[route.root()] && route.steps().stream().allMatch(node -> !node.kind().trailblaze() || TrailblazeNode.of(node.kind()).available(player,path,node))).toList();
+        return routes(player,path).stream().filter(route -> enabled[route.root()] && route.steps().stream().allMatch(node -> node.belongsTo(path) && (!node.kind().trailblaze() || TrailblazeNode.of(node.kind()).available(player,path,node)))).toList();
     }
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {validate(player,path,graph,-1,null);}
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph,int overrideRoot,PathAbilityRule overrideRule) {
@@ -128,6 +128,7 @@ public final class PathAbilityCircuits {
         if(player.getServer()==null || !player.getServer().isSameThread() || !player.isAlive() || player.isSpectator()
             || !PathTalentRules.supported(path) || !PathData.get(player).selection().unlocked().contains(path) || PathData.getLevel(player,path)<20)
             throw new IllegalArgumentException("当前不能编辑技能图");
+        for(var node:graph.nodes())if(!node.belongsTo(path))throw new IllegalArgumentException("专属节点不属于当前命途");
         for(var node:graph.nodes())if(node.kind().trailblaze() && !TrailblazeNode.of(node.kind()).available(player,path,node))
             throw new IllegalArgumentException("开拓节点命途或等级不符");
         for(var node:graph.nodes())if(node.kind()==PathAbilityDesign.Kind.AFFIX) {

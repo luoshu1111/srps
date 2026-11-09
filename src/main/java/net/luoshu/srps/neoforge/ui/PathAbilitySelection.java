@@ -205,11 +205,16 @@ public final class PathAbilitySelection {
             else if(--pasteWait<=0)pastedIds=Set.of();
         }
         selected.removeIf(id -> element(id)==null);
+        for(var node:PathAbilityCircuits.graph(player,path).nodes()) {
+            var element=element(node.id());if(element==null)continue;
+            if(selected.contains(node.id()))element.addClass("graph-selected");else element.removeClass("graph-selected");
+        }
         for(String id:List.copyOf(borders.keySet()))if(!selected.contains(id) || borders.get(id).getParent()!=element(id))borders.remove(id).removeSelf();
         for(String id:selected)if(!borders.containsKey(id)) {
             var border=new UIElement();border.setAllowHitTest(false);
             border.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(-2).top(-2).right(-2).bottom(-2));
-            border.style(s -> s.zIndex(40).overlayTexture(new ColorBorderTexture(1,0xFFE8CC92)));element(id).addChild(border);borders.put(id,border);
+            var owner=PathAbilityCircuits.graph(player,path).nodes().stream().filter(node -> node.id().equals(id)).findFirst().orElseThrow().exclusivePath();
+            border.style(s -> s.zIndex(40).overlayTexture(new ColorBorderTexture(1,0xFFE8CC92)));border.setDisplay(owner==null);element(id).addChild(border);borders.put(id,border);
         }
         delete.setText("删除所选 ("+selected.size()+")");toolbar.setDisplay(!selected.isEmpty());
     }

@@ -23,6 +23,27 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AbilityGraphGameTests {
+    @GameTest(template="empty") public static void exclusiveOwnershipIsIndependentOfAffinity(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        for(var kind:PathAbilityDesign.Kind.values()) {
+            var node=PathAbilityDesign.Node.module("ownership",kind,0,0);
+            if(kind==PathAbilityDesign.Kind.AFFIX)continue;
+            for(var path:PathType.values())h.assertTrue(node.belongsTo(path)==(!kind.trailblaze() || path==PATH),"Node ownership followed affinity");
+        }
+        for(var affix:AffixType.values()) {
+            var node=PathAbilityDesign.Node.effect(affix,0);
+            for(var path:PathType.values())h.assertTrue(node.belongsTo(path)==(!affix.exclusive() || affix.owner()==path),"Skill ownership followed affinity");
+        }
+        var foreign=PathAbilityDesign.Node.effect(AffixType.ARMOR_BURST,0);
+        var graph=new PathAbilityDesign.Graph(List.of(foreign),List.of(new PathAbilityDesign.Edge("root.0",foreign.id())));
+        h.assertTrue(!PathAbilityCircuits.canConnect(p,PATH,"root.0",foreign),"Foreign skill could connect");
+        try {PathAbilityCircuits.save(p,PATH,graph);throw new AssertionError("Foreign skill saved");}catch(IllegalArgumentException expected) {}
+        p.setData(SrpsPathData.ABILITY_DESIGNS,new PathAbilityDesign(Map.of(PATH,graph)));
+        h.assertTrue(PathAbilityCircuits.routes(p,PATH).size()==1 && PathAbilityCircuits.activeRoutes(p,PATH).isEmpty(),"Foreign saved skill remained executable");
+        var ui=PathAbilityMenu.create(p,PATH);
+        h.assertTrue(ui.ui.rootElement.select("#affix-card-armor_burst").findAny().isEmpty(),"Foreign saved skill appeared in canvas");
+        h.succeed();
+    }
     @GameTest(template="empty") public static void explorationStepChecksCollisionAndBreathingRequiresWater(GameTestHelper h) {
         var p=player(h);var origin=h.absolutePos(new BlockPos(2,2,2));p.setPos(origin.getX()+.5,origin.getY(),origin.getZ()+.5);p.setYRot(0);p.setXRot(0);p.setOnGround(true);p.horizontalCollision=true;
         var stone=net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();

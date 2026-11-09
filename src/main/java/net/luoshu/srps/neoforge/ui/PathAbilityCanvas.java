@@ -428,7 +428,7 @@ public final class PathAbilityCanvas extends GraphView {
         for(int i=0;i<=max;i++) {
             final int tier=i;
             var icon=new Button().setText("");icon.setId("affix-tier-"+id+"-"+tier);icon.addClass("ability-square");
-            if(player.level().isClientSide())PathVisuals.abilityGlyph(icon,tier,() -> selected.getOrDefault(affix,-1)==tier);
+            if(player.level().isClientSide()) {PathVisuals.abilityGlyph(icon,tier,() -> selected.getOrDefault(affix,-1)==tier);PathVisuals.exclusiveWatermark(icon,affix.owner());PathVisuals.exclusiveState(icon,affix.owner(),() -> PathDetectorTalents.unlockedTier(player,path,affix)>=tier,() -> selected.getOrDefault(affix,-1)==tier);}
             icon.addEventListener(UIEvents.TICK,e -> {
                 boolean unlocked=PathDetectorTalents.unlockedTier(player,path,affix)>=tier;
                 icon.style(st -> st.color(unlocked?0xFFFFFFFF:0x88FFFFFF).tooltips(Component.literal(affix.tierLabel(tier)),Component.literal(PathDetectorTalents.preview(player,path,affix,tier)),Component.literal(unlocked?"已解锁":"连线后长按解锁")));
@@ -469,7 +469,7 @@ public final class PathAbilityCanvas extends GraphView {
             if(e.dragHandler.draggingObject instanceof Connection link) {connectEndpoint(link.node(),affix);e.stopPropagation();}
         });
         addContentChild(card.element);
-        if(player.level().isClientSide())PathVisuals.frame(card.element,false);
+        if(player.level().isClientSide()) {PathVisuals.frame(card.element,false);PathVisuals.exclusiveWatermark(card.element,affix.owner());PathVisuals.exclusiveState(card.element,affix.owner(),() -> PathDetectorTalents.unlockedTier(player,path,affix)>=0,() -> expanded==affix);}
     }
     private void connectEndpoint(String from,AffixType affix) {
         if(!PathAbilityCircuits.canConnect(player,path,from,PathAbilityDesign.Node.effect(affix,Math.max(0,selected.getOrDefault(affix,0))))) {
@@ -505,9 +505,12 @@ public final class PathAbilityCanvas extends GraphView {
     void chooseNodeOutput(String id) {if(!wireMoved)selectOutput(id);}
     private void selectOutput(String id) {closeEditor();selectedSource=id;pendingNode=id;graphEditor.showPalette();localHint.setText("选择节点后左键放置，自动接线");}
     boolean affixShown(AffixType affix) {return shownAffixes.contains(affix);}
-    private void showAffixCard(AffixType affix) {shownAffixes.add(affix);cards.get(affix).element.setDisplay(true);}
+    private void showAffixCard(AffixType affix) {
+        var card=cards.get(affix);if(card==null)return;
+        shownAffixes.add(affix);card.element.setDisplay(true);
+    }
     void hideAffixCard(AffixType affix) {
-        shownAffixes.remove(affix);var card=cards.get(affix);card.element.setDisplay(false);card.options.setDisplay(false);
+        shownAffixes.remove(affix);var card=cards.get(affix);if(card==null)return;card.element.setDisplay(false);card.options.setDisplay(false);
         card.element.layout(l -> l.height(66));
         if(expanded==affix)expanded=null;
         if(editingAffix==affix)closeEditor();

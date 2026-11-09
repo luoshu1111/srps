@@ -43,6 +43,6 @@ LDLib2 使用现有 `SpriteTexture.setSprite` 读取切片；绘制统一走 `Pa
 
 ## 检查
 
-查看整套 4×最近邻预览与 1×原生图，确认语义、轮廓、尺寸和透明度；核对 `Kind` 与 `AffixType` 的所有消费入口，包括选择器、已放置节点和鼠标跟随预览。运行时检查悬停、禁用明暗和选框。
+查看整套 4×最近邻预览与 1×原生图，确认语义、轮廓、尺寸和透明度；核对 `Kind` 与 `AffixType` 的所有消费入口，包括选择器、已放置节点和鼠标跟随预览。悬停、禁用明暗和选框优先静态核对公共渲染入口。
 
-按本仓库 [验证技能](../srps-project-verification/SKILL.md) 执行构建与客户端验证。已有图编辑器专项入口为 `tools/ability-graph-ui-check.init.gradle`；核对当前脚本和测试参数后运行，检查 GUI 缩放、拖动、状态切换与贴图丢失日志。技能本身用 skill-creator 的 `quick_validate.py` 检查 frontmatter 和相对链接。
+按本仓库 [验证技能](../srps-project-verification/SKILL.md) 选择检查，默认预览图、静态核对与适用编译；非必要不启动游戏。仅必须确认运行时贴图或交互风险，或用户明确要求时，才按需使用 `tools/ability-graph-ui-check.init.gradle`，并遵守桌面输入授权与失败停止规则。技能本身用 skill-creator 的 `quick_validate.py` 检查 frontmatter，另行核对相对链接。

@@ -126,6 +126,10 @@ public final class PathAbilityGraphEditor {
         for(var affix:PathTalentRules.configurableAffixes(path))canvas.select("#affix-card-"+affix.getSerializedName()).findFirst().ifPresent(card -> {
             String nodeId=PathAbilityDesign.effectId(affix);bindBudgetState(card,nodeId);
             var tooltipNode=PathAbilityDesign.Node.effect(affix,0);tooltipNodes.put(card,tooltipNode);
+            for(int tier=0;tier<=PathTalentRules.maxTier(path,affix);tier++) {
+                var tierNode=tooltipNode.withTier(tier);
+                canvas.select("#affix-tier-"+affix.getSerializedName()+"-"+tier).findFirst().ifPresent(element -> tooltipNodes.put(element,tierNode));
+            }
             for(String prefix:List.of("affix-header-","affix-toggle-"))canvas.select("#"+prefix+affix.getSerializedName()).findFirst().ifPresent(element -> tooltipNodes.put(element,tooltipNode));
             var output=new Button().setText("");output.addClass("ability-port");output.setId("graph-out-"+nodeId);
             output.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(214).top(6).width(12).height(12));
@@ -239,6 +243,7 @@ public final class PathAbilityGraphEditor {
         for(var affix:PathTalentRules.configurableAffixes(path)) {
             var button=choiceButton(skills,"graph-add-effect-"+affix.getSerializedName(),affix.displayName(),skillDescription(affix));
             var node=PathAbilityDesign.Node.effect(affix,0);choices.put(button,node);tooltipNodes.put(button,node);
+            if(player.level().isClientSide()){PathVisuals.exclusiveWatermark(button,node.exclusivePath());PathVisuals.exclusiveState(button,node.exclusivePath());}
             button.setOnClick(e -> {if(e.button==0)beginPlacement(node,e);});
             if(player.level().isClientSide())AbilityGraphVisuals.skillIcon((Button)button.getChildren().stream().filter(c -> c.hasClass("graph-choice-icon")).findFirst().orElseThrow(),affix);
         }
@@ -259,6 +264,7 @@ public final class PathAbilityGraphEditor {
         button.style(st -> st.tooltips(nodeTooltips(kind,condition)));
         choices.put(button,new PathAbilityDesign.Node("preview",kind,AffixType.SPEED,0,condition,0,0));
         tooltipNodes.put(button,choices.get(button));
+        if(player.level().isClientSide()){PathVisuals.exclusiveWatermark(button,choices.get(button).exclusivePath());PathVisuals.exclusiveState(button,choices.get(button).exclusivePath());}
         button.setOnClick(e -> {if(e.button==0)beginPlacement(choices.get(button),e);});
         if(player.level().isClientSide())AbilityGraphVisuals.icon((Button)button.getChildren().stream().filter(c -> c.hasClass("graph-choice-icon")).findFirst().orElseThrow(),kind,condition);
     }
@@ -279,6 +285,7 @@ public final class PathAbilityGraphEditor {
                 && (node.kind()!=PathAbilityDesign.Kind.AFFIX || !canvas.affixShown(node.affix()));
             boolean shown=compatibleOnly?node.affinity(path)==PathNodeAffinities.Status.GOOD:available || showUnavailable;
             var group=choiceCategories.get(entry.getKey());
+            shown&=node.belongsTo(path);
             shown&=(category==Category.ALL || category==group) && (query.isBlank() || (choiceNames.get(entry.getKey())+" "+description(node.kind(),node.condition())).toLowerCase(Locale.ROOT).contains(query));
             entry.getKey().setDisplay(shown);entry.getKey().setActive(available);
             entry.getKey().style(s -> s.color(available?0xFFFFFFFF:0xFF637586));
@@ -297,7 +304,7 @@ public final class PathAbilityGraphEditor {
             cancelPlacement();closePalette();canvas.clearNodeWire();
         }
         var present=new HashSet<String>();
-        for(var node:graph.nodes())if(node.kind()!=PathAbilityDesign.Kind.AFFIX) {
+        for(var node:graph.nodes())if(node.kind()!=PathAbilityDesign.Kind.AFFIX && node.belongsTo(path)) {
             present.add(node.id());var card=cards.get(node.id());
             if(card==null || card.preset!=node.preset()) {
                 if(card!=null)card.element.removeSelf();boolean expanded=card!=null && card.expanded;card=buildNode(node);card.expanded=expanded;
@@ -358,7 +365,7 @@ public final class PathAbilityGraphEditor {
             toggle.setOnClick(e -> {if(e.button==0)expand(card,!card.expanded);});body.addChild(toggle);
         }
         bindBudgetState(body,node.id());
-        if(player.level().isClientSide())PathVisuals.frame(body,false);return card;
+        if(player.level().isClientSide()) {PathVisuals.frame(body,false);PathVisuals.exclusiveWatermark(body,node.exclusivePath());PathVisuals.exclusiveState(body,node.exclusivePath());}return card;
     }
     public Vector2f position(String id,boolean output) {var card=cards.get(id);return card==null?null:new Vector2f(card.x+(output?78:0),card.y+32);}
     public void connect(String from,String to,int tier) {
@@ -445,6 +452,7 @@ public final class PathAbilityGraphEditor {
         title.addClass("graph-preview-title");title.setAllowHitTest(false);preview.addChild(title);
         var icon=new Button().setText("");icon.addClass("graph-preview-icon");icon.addClass("ability-square");icon.setAllowHitTest(false);preview.addChild(icon);
         if(player.level().isClientSide()) {
+            PathVisuals.exclusiveWatermark(preview,node.exclusivePath());PathVisuals.exclusiveState(preview,node.exclusivePath());
             if(node.kind()==PathAbilityDesign.Kind.AFFIX)AbilityGraphVisuals.skillIcon(icon,node.affix());else AbilityGraphVisuals.icon(icon,node.kind(),node.condition());
         }
         preview.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).width(node.kind()==PathAbilityDesign.Kind.AFFIX?220:78).height(66));
@@ -507,8 +515,9 @@ public final class PathAbilityGraphEditor {
             if(root.getModularUI()!=null)for(var hovered=root.getModularUI().getLastHoveredElement();hovered!=null;hovered=hovered.getParent())
                 if(hovered.hasClass("graph-node-setting") || hovered.hasClass("ability-expand"))return null;
             var node=tooltipNodes.get(element);if(node==null)return null;
-            if(node.kind()==PathAbilityDesign.Kind.AFFIX)node=node.withTier(canvas.affixTier(node.affix()));
+            if(node.kind()==PathAbilityDesign.Kind.AFFIX && !element.getId().startsWith("affix-tier-"))node=node.withTier(canvas.affixTier(node.affix()));
             var basic=tooltipContent(node);
+            if(element.getId().startsWith("affix-tier-"))basic=new AbilityNodeTooltip.Content(node.affix().tierLabel(node.tier()),PathDetectorTalents.preview(player,path,node.affix(),node.tier()),basic.provided(),basic.required(),basic.details());
             String budgetId=choiceIssues.containsKey(element) && canvas.selectedSource()!=null?canvas.selectedSource():node.id();
             var graph=PathAbilityCircuits.graph(player,path);int rootIndex=PathAbilityCircuits.rootOf(graph,budgetId);
             int capacity=rootIndex<0?0:PathInterfaceGrowth.capacity(player,path,rootIndex);
@@ -517,13 +526,13 @@ public final class PathAbilityGraphEditor {
             var fee=Component.literal(PathAbilityDesign.Node.number(node.cost(path)));
             var affinity=node.affinity(path);
             if(affinity.color()>=0)fee.withStyle(style -> style.withColor(affinity.color()));
-            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity);
+            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity,node.exclusivePath());
         });
     }
     private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node) {
         var kind=node.kind();var condition=node.condition();
         if(kind==PathAbilityDesign.Kind.AFFIX) {
-            var affix=node.affix();int tier=canvas.affixTier(affix),owned=PathDetectorTalents.unlockedTier(player,path,affix);
+            var affix=node.affix();int tier=node.tier(),owned=PathDetectorTalents.unlockedTier(player,path,affix);
             var details=new ArrayList<String>();
             details.add("档位："+affix.tierLabel(tier)+(owned>=tier?" · 已解锁":" · 需解锁"));
             details.add(PathDetectorTalents.preview(player,path,affix,tier));

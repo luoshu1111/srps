@@ -109,6 +109,8 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         }
         public double tierExtraCost() {return kind==Kind.AFFIX?Math.round(tier*PathAbilityConfig.skillTierExtraCost()*100)/100.0:0;}
         public double cost(PathType path) {return PathNodeAffinities.cost(this,path);}
+        public PathType exclusivePath() {return kind.trailblaze()?PathType.TRAILBLAZE:kind==Kind.AFFIX?affix.owner():null;}
+        public boolean belongsTo(PathType path) {return exclusivePath()==null || exclusivePath()==path;}
         public PathNodeAffinities.Status affinity(PathType path) {return PathNodeAffinities.status(this,path);}
         public Set<PathType> affinities() {return PathNodeAffinities.paths(this);}
         public int defaultCost() {

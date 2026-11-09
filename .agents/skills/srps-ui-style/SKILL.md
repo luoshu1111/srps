@@ -37,6 +37,8 @@ description: 新增或修改 srps 任意 UI 外观、组件或布局时使用，
 - 等级图标统一走 `PathVisuals.node`，技能分支走 `branch`，技能档位和展开符号走 `abilityGlyph`。它们表达不同含义，保留圆点、里程碑环、分支菱形与档位刻度的语义，不用普通文字按钮替代。所有命途共用绘制入口，不单独重画某一命途。
 - 图形状态统一为锁定 `#536B7D`、普通 `#9DB4C5`、已获得/悬停高光 `#E4EFF5`、选中 `#D5B77B`。像素图标选中采用公共金色选框，不能把状态画进 PNG。
 - 触发器、条件、运算、目标和技能基础图遵循 [像素图标技能](../srps-pixel-icons/SKILL.md)：16×16 透明冰银金色基础图，统一 `pixelIcon` 着色。图标居中于 22×22 控件；节点选择格 24×24，内嵌图标按钮不可二次绘制底色或抢占命中。
+- 专属节点与技能仅按 `Node.exclusivePath` 的明确归属判断，节点、选择格、档位与描述框通过 `PathVisuals.exclusiveWatermark` 显示半透明命途徽记；装饰不参与命中。相性不良或冲突不代表专属，不因此隐藏、禁用或显示专属徽记。
+- 命途三色主题集中通过 `PathThemes.register(path, new PathThemes.Palette(first, middle, last))` 注册，颜色为六位 RGB。开拓为 `FEC860 / AA672D / 40403E`。三色是同一底部区域中交叠的独立光源，固定各自 RGB，光源从左到右按 `hcssssch` 对称排列，`h` 为灰、`s` 为黄、`c` 为橙；柔和横向光斑交叠，使用共同的纵向透明度遮罩一起向上淡出；禁止分成水平色带、RGB 插值、自动提亮、色相派生或绕框循环。光效复用 `PathVisuals.exclusiveState` / `themeBorder`，背景位于文字和图标后。同一节点窗口只出现一次光效，子图标、档位不嵌套，选中增强原层，不另套光框。独立选择格照常显示。锁定减弱、悬停/选中增强；主题不决定归属或相性。
 - 参数节点遵循 [能力图技能](../srps-ability-graph/SKILL.md)：展开后与技能卡片同宽 220、同样的标题与展开符号；无参数节点不创建假展开区。统一 `PathAbilityNodeSettings`、`.ability-slider`，滑块高 14、轨道 1、手柄 7，普通参数与技能档位不得在 Java 中分别定义贴图。
 - 普通参数和技能的连接预览、费用、确认/取消沿用既有交互。外观统一不能修改参数范围、节点效果、解锁、服务端校验或费用规则。
 - 所有列表类图标强制遵循 [描述框防闪烁规范](../srps-list-tooltips/SKILL.md)，覆盖列表间隙、父卡片描述、折叠清理、参数面板互斥与立即切换。
@@ -54,4 +56,6 @@ description: 新增或修改 srps 任意 UI 外观、组件或布局时使用，
 
 ## 验收
 
-按 [验证技能](../srps-project-verification/SKILL.md) 构建。复用 `tools/ability-graph-ui-check.init.gradle` 的 `-PverifySliderGraph`，比较上级页面和编辑页普通按钮三态、普通参数和技能滑块，并检查 GUI 缩放 2/3 的展开、描述框和参数弹窗。涉及预设/下拉时运行 `tools/ability-preset-ui-check.init.gradle` 的 `-PverifyPresetAndTooltip`。查看上级页、编辑页、技能树、浮窗截图，核对三态、禁用、选择、长文本、裁剪与边缘；编译和静态属性检查不能替代客户端验收。
+遵循 [验证技能](../srps-project-verification/SKILL.md) 的最小验证与桌面输入授权规则。普通配色、光源排列、文案及局部样式调整默认静态核对和适用编译，不启动游戏；`verifyUiTheme` 保留，编译通过不宣称已经实机验收。
+
+仅在确有必要且符合上述规则时使用客户端专项：`tools/ability-graph-ui-check.init.gradle` 的 `-PverifySliderGraph` 检查按钮、滑块、展开、描述框、边缘与 GUI 缩放；预设/下拉按需使用 `tools/ability-preset-ui-check.init.gradle` 的 `-PverifyPresetAndTooltip`。这些是可选入口，不是每次 UI 修改的必跑清单，不因桌面输入失败自动重启游戏。
