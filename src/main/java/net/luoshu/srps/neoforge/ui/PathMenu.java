@@ -91,7 +91,14 @@ public final class PathMenu {
             size -> {
                 float preferred=player.level().isClientSide()?PathUiConfig.SCALE.get().floatValue():1f;
                 float availableWidth=Math.max(1,size.getWidth()-16),availableHeight=Math.max(1,size.getHeight()-16);
-                float baseWidth=Math.min(640,availableWidth),baseHeight=Math.min(360,availableHeight);
+                float referenceWidth=size.getWidth(),referenceHeight=size.getHeight();
+                if(player.level().isClientSide()) {
+                    var window=net.minecraft.client.Minecraft.getInstance().getWindow();
+                    int referenceScale=window.calculateScale(5,false);
+                    referenceWidth=(float)Math.ceil(window.getWidth()/(double)referenceScale);
+                    referenceHeight=(float)Math.ceil(window.getHeight()/(double)referenceScale);
+                }
+                float baseWidth=Math.min(640,Math.max(1,referenceWidth-16)),baseHeight=Math.min(360,Math.max(1,referenceHeight-16));
                 float scale=preferred;
                 root.layout(l -> l.width(baseWidth).height(baseHeight));
                 root.transform(t -> t.pivot(0,0).scale(scale));

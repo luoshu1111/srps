@@ -28,6 +28,8 @@ public final class SelectionUISmokeTest {
     private static float fittedWidth;
     private static float baselineWidth,baselineHeight;
     private static Vector2f beforeScroll;
+    private static float originalLayoutWidth,originalLayoutHeight,titlePixels;
+    private static double firstGuiScale;
     private static final PathType PATH=PathType.TRAILBLAZE;
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(!Boolean.getBoolean("srps.selectionSmoke"))return;
@@ -63,6 +65,8 @@ public final class SelectionUISmokeTest {
         System.out.println("Selection UI stage "+stage);
         switch(stage) {
             case 1 -> {
+                var shell=element(screen,"ability-shell");originalLayoutWidth=shell.getSizeWidth();originalLayoutHeight=shell.getSizeHeight();
+                titlePixels=titlePixels(screen);firstGuiScale=mc.getWindow().getGuiScale();
                 offset=canvas.getOffsetX();start=point(screen,canvas,280,230);hover(screen,start);screen.mouseClicked(start.x,start.y,0);
                 var end=new Vector2f(start).add(25,0);hover(screen,end);screen.mouseDragged(end.x,end.y,0,25,0);screen.mouseReleased(end.x,end.y,0);
                 require(canvas.getOffsetX()!=offset,"Fast drag did not pan immediately");canvas.resetView();
@@ -82,7 +86,9 @@ public final class SelectionUISmokeTest {
                 mc.options.guiScale().set(3);mc.resizeDisplay();
             }
             case 6 -> {
-                require(element(screen,"ability-shell").getSizeWidth()==Math.min(640,Math.max(410,mc.getWindow().getGuiScaledWidth()-16)),"Default responsive layout differs from original");shot("scale3");
+                var shell=element(screen,"ability-shell");
+                require(shell.getSizeWidth()==originalLayoutWidth && shell.getSizeHeight()==originalLayoutHeight,"Vanilla scale reflowed the layout");
+                require(Math.abs(titlePixels(screen)/titlePixels-mc.getWindow().getGuiScale()/firstGuiScale)<.01,"Vanilla scale did not resize title pixels");shot("scale3");
                 fittedWidth=screen.getMenu().getModularUI().ui.rootElement.getSizeWidth();
                 click(screen,"graph-selection-delete");
             }
@@ -96,10 +102,11 @@ public final class SelectionUISmokeTest {
                 shot("config-small");PathUiConfig.SCALE.set(1.5);mc.options.guiScale().set(1);mc.resizeDisplay();
             }
             case 9 -> {
-                require(Math.abs(screen.getMenu().getModularUI().ui.rootElement.getSizeWidth()-960)<=1,"Config enlargement did not apply with available space");
+                require(Math.abs(screen.getMenu().getModularUI().ui.rootElement.getSizeWidth()-originalLayoutWidth*1.5f)<=1,"Config enlargement did not apply with available space");
                 shot("config-large");PathUiConfig.SCALE.set(1.0);mc.resizeDisplay();
             }
             case 10 -> {
+                require(Math.abs(titlePixels(screen)/titlePixels-1/firstGuiScale)<.01,"Native GUI 1 did not shrink the complete interface");
                 shot("scale1");
                 if(Boolean.getBoolean("srps.scale5Smoke"))org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(),2560,1440);
                 mc.options.guiScale().set(Boolean.getBoolean("srps.scale5Smoke")?5:0);mc.resizeDisplay();
@@ -110,6 +117,7 @@ public final class SelectionUISmokeTest {
                 baselineWidth=Math.min(640,mc.getWindow().getGuiScaledWidth()-16);baselineHeight=Math.min(360,mc.getWindow().getGuiScaledHeight()-16);
                 var root=element(screen,"ability-shell");
                 require(root.getSizeWidth()==baselineWidth && root.getSizeHeight()==baselineHeight,"GUI 5 no longer uses original logical layout");
+                require(Math.abs(titlePixels(screen)/titlePixels-mc.getWindow().getGuiScale()/firstGuiScale)<.01,"Native GUI 5 was cancelled by layout adaptation");
                 require(Math.abs(root.localToWorld(new Vector2f(1,0)).distance(root.localToWorld(new Vector2f(0,0)))-1)<.001,"Default GUI 5 changed original component scale");
                 var viewport=(com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView)screen.getMenu().getModularUI().ui.rootElement;
                 require(!viewport.horizontalScroller.isDisplayed() && !viewport.verticalScroller.isDisplayed(),"Default layout added outer scrollbars");
@@ -133,8 +141,19 @@ public final class SelectionUISmokeTest {
             case 14 -> {
                 var root=element(screen,"ability-shell");var moved=root.localToWorld(new Vector2f(root.getPositionX(),root.getPositionY()));
                 require(moved.x<beforeScroll.x && moved.y<beforeScroll.y,"Outer scrolling failed to reveal oversized UI");shot("config-200-scrolled");
+                mc.options.guiScale().set(1);mc.resizeDisplay();
+            }
+            case 15 -> {
+                require(PathUiConfig.SCALE.get()==2 && Math.abs(titlePixels(screen)/titlePixels-2/firstGuiScale)<.01,"Native GUI 1 and 200% did not compose");shot("config-200-scale1");
+                mc.options.guiScale().set(3);mc.resizeDisplay();
+            }
+            case 16 -> {
+                require(PathUiConfig.SCALE.get()==2 && Math.abs(titlePixels(screen)/titlePixels-6/firstGuiScale)<.01,"Native GUI 3 and 200% did not compose");shot("config-200-scale3");
+                var viewport=(com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView)screen.getMenu().getModularUI().ui.rootElement;
+                var at=center(screen,viewport.viewPort);hover(screen,at);float zoom=canvas.getScale();screen.mouseScrolled(at.x,at.y,0,1);
+                require(canvas.getScale()>zoom,"Scaled interface lost mouse wheel hit testing");
                 PathUiConfig.SCALE.set(1.0);PathUiConfig.SPEC.save();mc.options.guiScale().set(original);mc.resizeDisplay();
-                System.out.println("Selection UI passed: original GUI 5 arrangement/component scale, default hidden scrollbars, Cloth Config 200% save/reopen, unclamped doubling, outer scrolling and canvas wheel isolation");mc.stop();return;
+                System.out.println("Selection UI passed: vanilla scales 1/2/3/5 preserve layout and resize pixels, 100%/200% compose with native scaling, GUI 5 matches old layout, native scrolling and canvas hit testing");mc.stop();return;
             }
         }
         next();
@@ -144,6 +163,10 @@ public final class SelectionUISmokeTest {
         var at=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new Vector3f(local.x,local.y,0));return new Vector2f(at.x,at.y);
     }
     private static void next() {stage++;ticks=0;}
+    private static float titlePixels(ModularUIContainerScreen screen) {
+        var title=element(screen,"ability-shell").select(".tree-heading").findFirst().orElseThrow();
+        return title.localToWorld(new Vector2f(0,title.getSizeHeight())).distance(title.localToWorld(new Vector2f(0,0)))*(float)Minecraft.getInstance().getWindow().getGuiScale();
+    }
     private static void require(boolean ok,String message) {if(!ok)throw new IllegalStateException(message);}
     private static void shot(String name) {var mc=Minecraft.getInstance();Screenshot.grab(mc.gameDirectory,"selection-"+name+".png",mc.getMainRenderTarget(),m -> {});}
 }

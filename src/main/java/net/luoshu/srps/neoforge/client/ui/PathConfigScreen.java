@@ -14,7 +14,7 @@ public final class PathConfigScreen {
             .addEntry(builder.entryBuilder().startIntSlider(Component.literal("命途界面尺寸"),
                 (int)Math.round(PathUiConfig.SCALE.get()*100),50,200)
                 .setDefaultValue(100).setTextGetter(value -> Component.literal(value+"%"))
-                .setTooltip(Component.literal("100% 保持默认大小；与原版界面尺寸共同生效"),
+                .setTooltip(Component.literal("100% 以原版界面尺寸5的旧布局为基准；与原版缩放叠加"),
                     Component.literal("200% 按两倍显示；超出窗口时使用外层滚动条"),
                     Component.literal("保存后重新打开命途界面生效"))
                 .setSaveConsumer(value -> PathUiConfig.SCALE.set(value/100.0)).build());
