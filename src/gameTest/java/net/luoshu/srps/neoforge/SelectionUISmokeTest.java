@@ -30,6 +30,9 @@ public final class SelectionUISmokeTest {
     private static Vector2f beforeScroll;
     private static float originalLayoutWidth,originalLayoutHeight,titlePixels;
     private static double firstGuiScale;
+    private static PathAbilityDesign.Graph groupBefore;
+    private static float detectorBefore;
+    private static String previousClipboard;
     private static final PathType PATH=PathType.TRAILBLAZE;
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(!Boolean.getBoolean("srps.selectionSmoke"))return;
@@ -70,6 +73,95 @@ public final class SelectionUISmokeTest {
                 offset=canvas.getOffsetX();start=point(screen,canvas,280,230);hover(screen,start);screen.mouseClicked(start.x,start.y,0);
                 var end=new Vector2f(start).add(25,0);hover(screen,end);screen.mouseDragged(end.x,end.y,0,25,0);screen.mouseReleased(end.x,end.y,0);
                 require(canvas.getOffsetX()!=offset,"Fast drag did not pan immediately");canvas.resetView();
+                if(Boolean.getBoolean("srps.selectionModifiersSmoke")) {stage=20;ticks=0;return;}
+            }
+            case 20 -> beginBox(screen,canvas,280,85,false);
+            case 21 -> dragBox(screen,canvas,400,175,false,true);
+            case 22 -> {requireCount(screen,1);beginBox(screen,canvas,400,85,true);}
+            case 23 -> dragBox(screen,canvas,515,175,true,true);
+            case 24 -> {requireCount(screen,2);beginBox(screen,canvas,280,85,true);}
+            case 25 -> dragBox(screen,canvas,400,175,true,true);
+            case 26 -> {requireCount(screen,2);beginBox(screen,canvas,520,85,true);}
+            case 27 -> dragBox(screen,canvas,790,175,true,false);
+            case 28 -> {requireCount(screen,3);dragBox(screen,canvas,530,90,true,false);}
+            case 29 -> {
+                requireCount(screen,2);withControl(true,() -> screen.mouseReleased(start.x,start.y,0));
+                var blank=point(screen,canvas,800,220);withControl(true,() -> {hover(screen,blank);screen.mouseClicked(blank.x,blank.y,0);screen.mouseReleased(blank.x,blank.y,0);});
+                beginBox(screen,canvas,800,220,true);
+            }
+            case 30 -> dragBox(screen,canvas,840,260,true,true);
+            case 31 -> {requireCount(screen,2);beginBox(screen,canvas,400,85,false);}
+            case 32 -> dragBox(screen,canvas,515,175,false,true);
+            case 33 -> {
+                requireCount(screen,1);var blank=point(screen,canvas,800,220);
+                hover(screen,blank);screen.mouseClicked(blank.x,blank.y,0);screen.mouseReleased(blank.x,blank.y,0);
+            }
+            case 34 -> {
+                requireCount(screen,0);
+                var icon=element(screen,"graph-node-one").select(".graph-node-icon").findFirst().orElseThrow();dragCard(screen,center(screen,icon));
+            }
+            case 35 -> {
+                require(node("one").x()>300 && node("two").x()==420,"Unselected icon did not move just its own card");
+                dragCard(screen,center(screen,element(screen,"affix-choice-speed")));
+            }
+            case 36 -> {
+                require(node("effect.speed").x()>540,"Unselected skill description was not draggable");
+                var detector=element(screen,"detector-card");detectorBefore=detector.getLayoutX();dragCard(screen,center(screen,element(screen,"ability-next-interface")));
+            }
+            case 37 -> {
+                require(element(screen,"detector-card").getLayoutX()>detectorBefore,"Detector body was not draggable");
+                beginBox(screen,canvas,280,85,false);
+            }
+            case 38 -> dragBox(screen,canvas,840,220,false,true);
+            case 39 -> {
+                requireCount(screen,3);groupBefore=PathAbilityCircuits.graph(mc.player,PATH);
+                var body=element(screen,"graph-node-one");
+                var local=body.localToWorld(new Vector2f(body.getPositionX()+68,body.getPositionY()+55));
+                var at=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new Vector3f(local.x,local.y,0));
+                dragCard(screen,new Vector2f(at.x,at.y));
+            }
+            case 40 -> {
+                requireGroupMoved();requireCount(screen,3);groupBefore=PathAbilityCircuits.graph(mc.player,PATH);
+                dragCard(screen,center(screen,element(screen,"affix-choice-speed")));
+            }
+            case 41 -> {requireGroupMoved();requireCount(screen,3);click(screen,"graph-toggle-two");}
+            case 42 -> {
+                require(element(screen,"graph-node-two").getSizeWidth()==220,"Dragging capture swallowed expand button");
+                var at=center(screen,element(screen,"graph-out-one"));hover(screen,at);screen.mouseClicked(at.x,at.y,0);
+                var dragging=screen.getMenu().getModularUI().getDragHandler().draggingObject;
+                require(dragging!=null && dragging.getClass().getSimpleName().equals("Connection"),"Card drag swallowed output port");
+                screen.mouseReleased(at.x,at.y,0);shot("ctrl-and-body-drag");
+                if(Boolean.getBoolean("srps.selectionShortcutsSmoke")) {canvas.collapseAll();canvas.focus();stage=50;ticks=0;return;}
+                System.out.println("Selection modifiers UI passed: Ctrl union/deduplication/empty box, shrinking preview, normal replace/clear, icon/description/detector drag, selected body group drag, expansion and port isolation");mc.stop();return;
+            }
+            case 50 -> {previousClipboard=mc.keyboardHandler.getClipboard();key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_A,true);}
+            case 51 -> {requireCount(screen,3);groupBefore=PathAbilityCircuits.graph(mc.player,PATH);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);require(mc.keyboardHandler.getClipboard().startsWith("srps-ability-selection:"),"Copy did not reach system clipboard");}
+            case 52 -> {hover(screen,point(screen,canvas,650,200));key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);}
+            case 53 -> {
+                require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"Paste did not add modules or duplicated singleton skill");requireCount(screen,2);
+                for(var copy:PathAbilityCircuits.graph(mc.player,PATH).nodes())if(copy.id().startsWith("copy-"))require(groupBefore.nodes().stream().anyMatch(n -> n.kind()==copy.kind() && n.preset()==copy.preset()),"Paste lost parameters");
+                groupBefore=PathAbilityCircuits.graph(mc.player,PATH);click(screen,"ability-add-node");
+            }
+            case 54 -> {
+                var search=(com.lowdragmc.lowdraglib2.gui.ui.elements.TextField)element(screen,"graph-palette-search");search.setText("shortcut-text");search.focus();
+                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_A,true);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);
+                require(mc.keyboardHandler.getClipboard().equals("shortcut-text"),"Graph copy stole text field shortcut");
+                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE,false);
+            }
+            case 55 -> {
+                require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"Text input shortcut modified graph");canvas.collapseAll();canvas.focus();
+                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_A,true);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE,false);
+            }
+            case 56 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"Del did not delete selection");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);}
+            case 57 -> {
+                require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"Copy/delete/paste did not restore whole selection");requireCount(screen,5);
+                require(PathDetectorTalents.unlockedTier(mc.player,PATH,AffixType.SPEED)==2,"Clipboard operations changed unlocked tier");
+                groupBefore=PathAbilityCircuits.graph(mc.player,PATH);mc.keyboardHandler.setClipboard("ordinary text");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);
+            }
+            case 58 -> {
+                require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"Plain text paste changed graph");
+                mc.keyboardHandler.setClipboard(previousClipboard);previousClipboard=null;
+                System.out.println("Selection shortcuts UI passed: native Ctrl+A/C/V, system clipboard, paste selection/parameters, singleton skills, Del, text input isolation and invalid clipboard");mc.stop();return;
             }
             case 2 -> {start=point(screen,canvas,280,85);hover(screen,start);screen.mouseClicked(start.x,start.y,0);}
             case 3 -> {
@@ -163,10 +255,34 @@ public final class SelectionUISmokeTest {
         var at=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new Vector3f(local.x,local.y,0));return new Vector2f(at.x,at.y);
     }
     private static void next() {stage++;ticks=0;}
+    private static void withControl(boolean down,Runnable action) {
+        try(var keys=com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.scoped(key -> down && (key==org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL || key==org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SUPER))) {action.run();}
+    }
+    private static void beginBox(ModularUIContainerScreen screen,PathAbilityCanvas canvas,float x,float y,boolean ctrl) {
+        start=point(screen,canvas,x,y);withControl(ctrl,() -> {hover(screen,start);screen.mouseClicked(start.x,start.y,0);});
+    }
+    private static void dragBox(ModularUIContainerScreen screen,PathAbilityCanvas canvas,float x,float y,boolean ctrl,boolean release) {
+        var end=point(screen,canvas,x,y);withControl(ctrl,() -> {hover(screen,end);screen.mouseDragged(end.x,end.y,0,end.x-start.x,end.y-start.y);if(release)screen.mouseReleased(end.x,end.y,0);});
+    }
+    private static void requireCount(ModularUIContainerScreen screen,int count) {
+        var button=(com.lowdragmc.lowdraglib2.gui.ui.elements.Button)element(screen,"graph-selection-delete");
+        require(button.text.getText().getString().equals("删除所选 ("+count+")"),"Expected "+count+" selected, got "+button.text.getText().getString());
+    }
+    private static void dragCard(ModularUIContainerScreen screen,Vector2f from) {
+        var end=new Vector2f(from).add(16,8);hover(screen,from);screen.mouseClicked(from.x,from.y,0);hover(screen,end);screen.mouseDragged(end.x,end.y,0,16,8);screen.mouseReleased(end.x,end.y,0);
+    }
+    private static PathAbilityDesign.Node node(String id) {return PathAbilityCircuits.graph(Minecraft.getInstance().player,PATH).nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow();}
+    private static void requireGroupMoved() {
+        int dx=node(groupBefore.nodes().getFirst().id()).x()-groupBefore.nodes().getFirst().x();
+        int dy=node(groupBefore.nodes().getFirst().id()).y()-groupBefore.nodes().getFirst().y();
+        require(dx>0 && dy>0,"Selected card body did not start group move");
+        for(var before:groupBefore.nodes()) {var after=node(before.id());require(after.x()-before.x()==dx && after.y()-before.y()==dy,"Group drag changed relative spacing");}
+    }
     private static float titlePixels(ModularUIContainerScreen screen) {
         var title=element(screen,"ability-shell").select(".tree-heading").findFirst().orElseThrow();
         return title.localToWorld(new Vector2f(0,title.getSizeHeight())).distance(title.localToWorld(new Vector2f(0,0)))*(float)Minecraft.getInstance().getWindow().getGuiScale();
     }
-    private static void require(boolean ok,String message) {if(!ok)throw new IllegalStateException(message);}
+    private static void require(boolean ok,String message) {if(!ok) {if(previousClipboard!=null)Minecraft.getInstance().keyboardHandler.setClipboard(previousClipboard);throw new IllegalStateException(message);}}
+    private static void key(ModularUIContainerScreen screen,int key,boolean ctrl) {withControl(ctrl,() -> {screen.keyPressed(key,0,ctrl?org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL:0);screen.keyReleased(key,0,0);});}
     private static void shot(String name) {var mc=Minecraft.getInstance();Screenshot.grab(mc.gameDirectory,"selection-"+name+".png",mc.getMainRenderTarget(),m -> {});}
 }

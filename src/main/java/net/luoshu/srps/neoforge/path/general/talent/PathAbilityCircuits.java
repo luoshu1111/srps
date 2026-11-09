@@ -181,6 +181,15 @@ public final class PathAbilityCircuits {
     public static void save(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {
         validate(player,path,graph);commit(player,path,graph);
     }
+    public static void paste(ServerPlayer player,PathType path,PathAbilityDesign.Graph addition) {
+        var before=graph(player,path);
+        var ids=addition.nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());
+        if(ids.isEmpty() || before.nodes().stream().anyMatch(n -> ids.contains(n.id())))throw new IllegalArgumentException("节点已存在或剪贴板为空");
+        if(addition.edges().stream().anyMatch(e -> !ids.contains(e.from()) || !ids.contains(e.to())))throw new IllegalArgumentException("粘贴只能包含所复制节点之间的连线");
+        var nodes=new ArrayList<>(before.nodes());nodes.addAll(addition.nodes());
+        var edges=new ArrayList<>(before.edges());edges.addAll(addition.edges());
+        save(player,path,new PathAbilityDesign.Graph(nodes,edges));
+    }
     public static void commit(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {
         player.setData(SrpsPathData.ABILITY_DESIGNS,player.getData(SrpsPathData.ABILITY_DESIGNS).with(path,graph));
         PathDetectorTalents.clearRuntime(player,path);PathDetectorTalents.refresh(player);

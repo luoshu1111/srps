@@ -7,6 +7,7 @@ import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import net.luoshu.srps.neoforge.ui.PathUiConfig;
 import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -132,7 +133,9 @@ public final class AbilityNodeTooltip {
     private void position(UIElement root,float mouseX,float mouseY) {
         if(!panel.isDisplayed())return;
         var mouse=root.worldToLocalLayoutOffset(new Vector2f(mouseX,mouseY));
-        float nextScale=Math.min(1,Math.max(1,root.getSizeHeight()-12)/Math.max(1,panel.getSizeHeight()));
+        float nextScale=Math.min(PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f,
+            Math.min(Math.max(1,root.getSizeWidth()-12)/panelWidth,
+                Math.max(1,root.getSizeHeight()-12)/Math.max(1,panel.getSizeHeight())));
         float width=panelWidth*nextScale,height=panel.getSizeHeight()*nextScale;
         float rightLimit=root.getSizeWidth()-width-18,bottomLimit=root.getSizeHeight()-height-18;
         if(mouse.x>rightLimit)placeLeft=true;

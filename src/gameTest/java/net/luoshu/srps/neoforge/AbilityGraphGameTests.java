@@ -23,6 +23,20 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AbilityGraphGameTests {
+    @GameTest(template="empty") public static void clipboardPasteValidatesWholeBatch(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF));
+        var value=PathAbilityDesign.Node.module("paste.value",PathAbilityDesign.Kind.EVENT_VALUE,600,200);
+        var ratio=PathAbilityDesign.Node.module("paste.ratio",PathAbilityDesign.Kind.RATIO,720,200).withPreset(1250);
+        var addition=new PathAbilityDesign.Graph(List.of(value,ratio),List.of(new PathAbilityDesign.Edge(value.id(),ratio.id())));
+        PathAbilityCircuits.paste(p,PATH,addition);var saved=PathAbilityCircuits.graph(p,PATH);
+        h.assertTrue(saved.nodes().contains(ratio) && saved.edges().containsAll(addition.edges()),"Paste lost parameters or internal wire");
+        try {PathAbilityCircuits.paste(p,PATH,addition);throw new AssertionError("Duplicate paste accepted");}catch(IllegalArgumentException expected) {}
+        var extra=PathAbilityDesign.Node.module("paste.extra",PathAbilityDesign.Kind.COUNT,800,200);
+        try {PathAbilityCircuits.paste(p,PATH,new PathAbilityDesign.Graph(List.of(extra),List.of(new PathAbilityDesign.Edge("root.0",extra.id()))));throw new AssertionError("External clipboard wire accepted");}catch(IllegalArgumentException expected) {}
+        try {PathAbilityCircuits.paste(p,PATH,new PathAbilityDesign.Graph(List.of(PathAbilityDesign.Node.effect(AffixType.SPEED,9)),List.of()));throw new AssertionError("Locked pasted skill accepted");}catch(IllegalArgumentException expected) {}
+        h.assertTrue(PathAbilityCircuits.graph(p,PATH).equals(saved),"Rejected clipboard batch partially saved");h.succeed();
+    }
     @GameTest(template="empty") public static void selectionEditsAreAtomicAndKeepParameters(GameTestHelper h) {
         var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
         PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF));

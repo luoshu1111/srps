@@ -57,6 +57,7 @@ public final class PathAbilityGraphEditor {
     private PathAbilityDesign.Graph choiceGraph;
     private PathTalentLoadout.Entry choiceLoadout;
     private float paletteCanvasHeight=-1;
+    private boolean paletteOpen;
     private final UIElement channel=new UIElement();
     private PathAbilityDesign.Graph rendered;
     private UIElement parameterPopup;
@@ -74,6 +75,10 @@ public final class PathAbilityGraphEditor {
                     case "remove" -> PathAbilityCircuits.remove(server,path,tag.getString("id"));
                     case "disconnect" -> PathAbilityCircuits.disconnect(server,path,tag.getString("id"));
                     case "move" -> PathAbilityCircuits.move(server,path,tag.getString("id"),tag.getInt("x"),tag.getInt("y"));
+                    case "paste" -> {
+                        var addition=PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("graph")).getOrThrow(IllegalArgumentException::new);
+                        PathAbilityCircuits.paste(server,path,addition);channel.sendMessage("ability.pasted",tag);
+                    }
                     case "selection" -> {
                         var ids=new HashSet<String>();
                         for(var id:tag.getList("ids",Tag.TAG_STRING))ids.add(id.getAsString());
@@ -91,6 +96,9 @@ public final class PathAbilityGraphEditor {
         buildPalette();
         refresh();
         selection=new PathAbilitySelection(canvas,player,path,this);
+        channel.onMessage("ability.pasted",tag -> {
+            if(player.level().isClientSide())selection.pasted(PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("graph")).getOrThrow());
+        });
         canvas.addEventListener(UIEvents.TICK,e -> refresh());
         preview.setId("graph-placement-preview");preview.addClass("graph-placement-preview");preview.setAllowHitTest(false);preview.setDisplay(false);canvas.addContentChild(preview);
         if(player.level().isClientSide())preview.style(st -> st.overlayTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFFE8CC92)));
@@ -121,13 +129,16 @@ public final class PathAbilityGraphEditor {
             else element.removeClass("ability-over-budget");
         });
     }
-    boolean beginSelection(UIEvent event) {return selection!=null && placing==null && !palette.isDisplayed() && parameterPopup==null && canvas.selectedSource()==null && selection.begin(event);}
+    boolean beginSelection(UIEvent event) {return selection!=null && placing==null && !paletteOpen && parameterPopup==null && canvas.selectedSource()==null && selection.begin(event);}
     boolean dragSelection(UIEvent event) {return selection!=null && selection.drag(event);}
     boolean clearSelection() {return selection!=null && selection.clear();}
     void sendSelection(Set<String> ids,int dx,int dy,boolean remove) {
         var tag=new CompoundTag();tag.putString("operation","selection");
         var list=new ListTag();ids.forEach(id -> list.add(StringTag.valueOf(id)));tag.put("ids",list);
         tag.putInt("dx",dx);tag.putInt("dy",dy);tag.putBoolean("remove",remove);channel.sendMessage("ability.graph",tag);
+    }
+    void paste(PathAbilityDesign.Graph graph) {
+        var tag=new CompoundTag();tag.putString("operation","paste");tag.put("graph",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,graph).getOrThrow());channel.sendMessage("ability.graph",tag);
     }
     void previewSelection(PathAbilityDesign.Node node,int dx,int dy) {
         if(node.kind()==PathAbilityDesign.Kind.AFFIX)canvas.placeAffix(node.affix(),node.x()+dx,node.y()+dy);
@@ -224,7 +235,7 @@ public final class PathAbilityGraphEditor {
         if(player.level().isClientSide())AbilityGraphVisuals.icon((Button)button.getChildren().stream().filter(c -> c.hasClass("graph-choice-icon")).findFirst().orElseThrow(),kind,condition);
     }
     private void refreshChoices() {
-        if(!palette.isDisplayed())return;
+        if(!paletteOpen)return;
         if(canvas.getContentHeight()>0 && paletteCanvasHeight!=canvas.getContentHeight()) {
             paletteCanvasHeight=canvas.getContentHeight();
             float height=Math.min(148,Math.max(80,paletteCanvasHeight-24));
@@ -275,14 +286,15 @@ public final class PathAbilityGraphEditor {
         body.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.x()).top(node.y()).width(78).height(66));
         var title=new Label().setText(node.label());title.setId("graph-title-"+node.id());title.addClass("graph-node-title");body.addChild(title);
         final float[] start=new float[2];
-        title.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==0) {e.stopPropagation();start[0]=card.x;start[1]=card.y;title.startDrag(node.id(),null);}});
-        title.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
+        body.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==0 && PathAbilitySelection.isDragArea(body,e.target)) {e.stopImmediatePropagation();start[0]=card.x;start[1]=card.y;body.startDrag(node.id(),null);}},true);
+        body.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
             if(!node.id().equals(e.dragHandler.draggingObject))return;
             var origin=canvas.contentRoot.getLocalMouse(e.dragStartX,e.dragStartY);var mouse=canvas.contentRoot.getLocalMouse(e.x,e.y);
             card.x=Math.clamp(start[0]+mouse.x-origin.x,-500,1500);card.y=Math.clamp(start[1]+mouse.y-origin.y,-500,1200);
             body.layout(l -> l.left(card.x).top(card.y));
         });
-        title.addEventListener(UIEvents.DRAG_END,e -> {
+        body.addEventListener(UIEvents.DRAG_END,e -> {
+            if(!node.id().equals(e.dragHandler.draggingObject))return;
             var tag=new CompoundTag();tag.putString("operation","move");tag.putString("id",node.id());tag.putInt("x",(int)card.x);tag.putInt("y",(int)card.y);channel.sendMessage("ability.graph",tag);
         });
         var icon=new Button().setText("");icon.addClass("graph-node-icon");icon.addClass("ability-square");
@@ -366,15 +378,17 @@ public final class PathAbilityGraphEditor {
             PathVisuals.curve(graphics,x+from.x,y+from.y,x+to.x,y+to.y,progressColor(edge.from()));
         }
     }
-    public void togglePalette() {if(palette.isDisplayed())closePalette();else showPalette();}
+    public void togglePalette() {if(paletteOpen)closePalette();else showPalette();}
     public void showPalette() {
         clearSelection();
         closeParameterPopup();
+        paletteOpen=true;
+        if(canvas.getModularUI()!=null)canvas.getModularUI().select("#ability-node-tooltip").forEach(tooltip -> tooltip.setDisplay(false));
         if(!Objects.equals(canvas.selectedSource(),paletteSource)) {category=Category.ALL;search.setText("");}
-        choiceGraph=null;palette.setDisplay(true);refreshChoices();
+        choiceGraph=null;refreshChoices();palette.setDisplay(true);
     }
-    public boolean paletteHovered() {return palette.isDisplayed() && palette.isSelfOrChildHover();}
-    public boolean closePalette() {boolean was=palette.isDisplayed();palette.setDisplay(false);resetFinish();return was;}
+    public boolean paletteHovered() {return paletteOpen && palette.isSelfOrChildHover();}
+    public boolean closePalette() {boolean was=paletteOpen;paletteOpen=false;palette.setDisplay(false);resetFinish();return was;}
     private void resetFinish() {finishExpected=null;finishSource=null;finishSignature="";finishPreview.setDisplay(false);finishButton.setText("补齐");}
     private void previewFinish() {
         var source=canvas.selectedSource();var additions=PathAbilityCircuits.completion(player,path,source).filter(nodes -> !nodes.isEmpty());if(additions.isEmpty())return;
@@ -459,6 +473,7 @@ public final class PathAbilityGraphEditor {
         if(placing==null)return false;placing=null;placingSource=null;preview.setDisplay(false);canvas.placementHint("已取消放置");return true;
     }
     public void attachTooltips(UIElement root) {
+        if(player.level().isClientSide())selection.attachShortcuts(root);
         if(player.level().isClientSide())AbilityNodeTooltip.install(root,element -> {
             if(root.getModularUI()!=null)for(var hovered=root.getModularUI().getLastHoveredElement();hovered!=null;hovered=hovered.getParent())
                 if(hovered.hasClass("graph-node-setting") || hovered.hasClass("ability-expand"))return null;

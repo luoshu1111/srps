@@ -35,6 +35,8 @@ public final class PathAbilityCanvas extends GraphView {
     private final EnumSet<PathAbilityRule.Modifier> draftModifiers=EnumSet.noneOf(PathAbilityRule.Modifier.class);
     private int editingSlot=-1,visibleSlots;
     private final UIElement triggerPanel=new UIElement(),conditionPanel=new UIElement(),tuning=new UIElement();
+    private final EnumMap<PathAbilityRule.Trigger,Button> triggerChoices=new EnumMap<>(PathAbilityRule.Trigger.class);
+    private final EnumMap<PathAbilityRule.Modifier,Button> modifierChoices=new EnumMap<>(PathAbilityRule.Modifier.class);
     private final EnumMap<AffixType,UIElement> tuners=new EnumMap<>(AffixType.class);
     private final EnumMap<AffixType,Slider> sliders=new EnumMap<>(AffixType.class);
     private boolean awaitingUnlock;
@@ -124,7 +126,7 @@ public final class PathAbilityCanvas extends GraphView {
         buildEditor();
         graphEditor=new PathAbilityGraphEditor(this,player,path,message);
         localHint.setId("ability-local-hint");localHint.addClass("ability-local-hint");
-        localHint.setText("空白处长按0.35秒框选 · 拖动选中标题移动整组 · 立即拖动平移");localHint.setAllowHitTest(false);
+        localHint.setText("长按0.35秒框选 · Ctrl叠加选择 · 拖动卡片移动 · 立即拖动空白平移");localHint.setAllowHitTest(false);
         localHint.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(6).bottom(3).height(12).widthPercent(95));addChild(localHint);
         if(player.level().isClientSide()) {
             PathVisuals.frame(this,false);
@@ -159,11 +161,8 @@ public final class PathAbilityCanvas extends GraphView {
         for(var trigger:PathAbilityRule.Trigger.values()) {
             var choice=new Button().setText("");choice.setId("ability-trigger-"+trigger.getSerializedName());choice.addClass("ability-rule-choice");
             choice.style(st -> st.tooltips(Component.literal(trigger.displayName())));
-            choice.setOnClick(e -> {if(e.button==0)draftTrigger=trigger;});
-            choice.addEventListener(UIEvents.TICK,e -> {
-                if(draftTrigger==trigger)choice.addClass("selected-rule");else choice.removeClass("selected-rule");
-                choice.setDisplay(validDraft(trigger,List.copyOf(draftModifiers)));
-            });
+            choice.setOnClick(e -> {if(e.button==0) {draftTrigger=trigger;refreshRuleChoices();}});
+            triggerChoices.put(trigger,choice);
             if(player.level().isClientSide())PathVisuals.abilityRuleIcon(choice,trigger);
             triggerPanel.addChild(choice);
         }
@@ -174,18 +173,19 @@ public final class PathAbilityCanvas extends GraphView {
             var row=new UIElement().addClass("ability-icon-row");
             for(int j=i;j<Math.min(i+6,values.length);j++) {
                 var modifier=values[j];var button=new Button();button.setId("ability-link-modifier-"+modifier.getSerializedName());button.addClass("ability-rule-choice");
-                button.setOnClick(e -> {if(e.button==0 && !draftModifiers.remove(modifier) && draftModifiers.size()<3)draftModifiers.add(modifier);});
-                button.addEventListener(UIEvents.TICK,e -> {
-                    boolean selected=draftModifiers.contains(modifier);button.setText("");
-                    if(selected)button.addClass("selected-rule");else button.removeClass("selected-rule");
-                    var next=new ArrayList<>(draftModifiers);if(!next.remove(modifier))next.add(modifier);
-                    button.setDisplay(selected || validDraft(draftTrigger,next));
+                button.setText("");
+                button.setOnClick(e -> {
+                    if(e.button!=0)return;
+                    if(!draftModifiers.remove(modifier) && draftModifiers.size()<3)draftModifiers.add(modifier);
+                    refreshRuleChoices();
                 });
+                modifierChoices.put(modifier,button);
                 button.style(st -> st.tooltips(Component.literal(modifier.displayName())));button.addClass("ability-rule-choice");if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);fixedText(button);row.addChild(button);
             }
             conditionPanel.addChild(row);
         }
         editor.addChildren(conditionPanel,tuning);
+        editor.addEventListener(UIEvents.TICK,e -> refreshRuleChoices());
         dragPopup(editorTitle,editor,"ability-editor");
         editor.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);
         editor.addEventListener(UIEvents.LAYOUT_CHANGED,e -> {
@@ -203,6 +203,22 @@ public final class PathAbilityCanvas extends GraphView {
         cancel.setOnClick(e -> {if(e.button==0)closeEditor();});fixedText(cancel);
         actions.addChildren(confirm,cancel);editor.addChild(actions);addChild(editor);
     }
+    private void refreshRuleChoices() {
+        if(editingSlot<0)return;
+        var modifiers=List.copyOf(draftModifiers);
+        for(var entry:triggerChoices.entrySet()) {
+            var choice=entry.getValue();
+            if(draftTrigger==entry.getKey())choice.addClass("selected-rule");else choice.removeClass("selected-rule");
+            choice.setDisplay(validDraft(entry.getKey(),modifiers));
+        }
+        for(var entry:modifierChoices.entrySet()) {
+            var modifier=entry.getKey();var choice=entry.getValue();
+            boolean selected=draftModifiers.contains(modifier);
+            if(selected)choice.addClass("selected-rule");else choice.removeClass("selected-rule");
+            var next=new ArrayList<>(modifiers);if(!next.remove(modifier))next.add(modifier);
+            choice.setDisplay(selected || validDraft(draftTrigger,next));
+        }
+    }
     private boolean validDraft(PathAbilityRule.Trigger trigger,List<PathAbilityRule.Modifier> modifiers) {
         try {return editingSlot>=0 && PathAbilityCircuits.canConfigureRule(player,path,editingSlot,new PathAbilityRule(trigger,modifiers));}
         catch(IllegalArgumentException exception) {return false;}
@@ -219,11 +235,13 @@ public final class PathAbilityCanvas extends GraphView {
         if(affix!=null)sliders.get(affix).setValue((float)editingTier);
         updateTuningButtons();
         draftTrigger=rule.trigger();draftModifiers.clear();draftModifiers.addAll(rule.modifiers());
+        refreshRuleChoices();
         editorTitle.setText("接口 "+(slot+1)+" · 连接");
         editorHint.setText("选好后点应用，再从圆点添加节点");editorHint.setDisplay(affix==null);
         float left=Math.clamp((detector.x+210-getOffsetX())*getScale(),4,Math.max(4,getContentWidth()-188));
         editor.layout(l -> l.left(left).top(6));editor.setDisplay(true);localHint.setDisplay(false);
-        if(affix!=null) {editorPlacementTicks=3;positionParameterPopup(editor);}
+        editorPlacementTicks=3;
+        if(affix!=null)positionParameterPopup(editor);
     }
     private void updateTuningButtons() {
         for(var entry:useButtons.entrySet())for(int tier=0;tier<entry.getValue().size();tier++)
@@ -295,7 +313,7 @@ public final class PathAbilityCanvas extends GraphView {
         var box=detector.element;box.setId("detector-card");box.addClass("ability-detector-card");
         box.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(detector.x).top(detector.y).width(198).height(72));
         var title=new Label();title.setId("detector-header");title.addClass("ability-node-heading");
-        title.setText(path.displayName()+" · 技能接口");movable(title,detector);box.addChild(title);
+        title.setText(path.displayName()+" · 技能接口");movable(box,detector);box.addChild(title);
         var note=new Label();note.addClass("ability-node-note");
         note.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathData.getLevel(player,path)<20?"20级开启 · 可预览连接组件":"持续"+PathTalentDurationUpgrades.seconds(player,path)+"秒 · 设为主命途生效")).build());box.addChild(note);
         var next=new Label();next.setId("ability-next-interface");next.addClass("ability-node-note");box.addChild(next);
@@ -319,14 +337,15 @@ public final class PathAbilityCanvas extends GraphView {
             port.addEventListener(UIEvents.TICK,e -> {if(PathAbilityDesign.rootId(slot).equals(selectedSource))port.addClass("selected-source");else port.removeClass("selected-source");});
             var budget=new Label();budget.setId("ability-budget-"+slot);budget.addClass("ability-interface-budget");budget.setAllowHitTest(false);
             budget.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(100).top(0).width(58).height(18));
-            budget.addEventListener(UIEvents.TICK,e -> {
+            Runnable updateBudget=() -> {
                 String id=PathAbilityDesign.rootId(slot);
                 int capacity=PathAbilityCircuits.capacity(PathData.getLevel(player,path),slot);double remaining=PathAbilityCircuits.remaining(player,path,id);
                 int color=remaining<=0?0xFF6464:PathAbilityCircuits.skillBudgetExhausted(player,path,id)?0xFFD36B:0xD5E7EF;
                 String progress=PathAbilityDesign.Node.number(capacity-remaining)+"/"+capacity;
                 budget.setText(Component.literal(progress).withStyle(style -> style.withColor(color)));
                 port.style(st -> st.tooltips(Component.literal("接口 "+(slot+1)),Component.literal(progress)));
-            });row.addChild(budget);
+            };
+            updateBudget.run();budget.addEventListener(UIEvents.TICK,e -> updateBudget.run());row.addChild(budget);
             port.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(192).top(1).width(12).height(12));
             port.addEventListener(UIEvents.MOUSE_DOWN,e -> {
                 if(e.button!=0 || slot>=visibleSlots)return;e.stopPropagation();graphEditor.closePalette();pendingSlot=slot;pendingNode=PathAbilityDesign.rootId(slot);selectedSource=pendingNode;wireMoved=false;
@@ -368,8 +387,9 @@ public final class PathAbilityCanvas extends GraphView {
         card.element.setId("affix-card-"+id);card.element.addClass("ability-affix-card");
         card.element.setDisplay(false);
         card.element.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).width(220).height(66));
+        movable(card.element,card);
         var header=new UIElement().addClass("ability-card-header");
-        var name=new Label().setText(affix.displayName()).addClass("ability-affix-name");name.setId("affix-header-"+id);movable(name,card);header.addChild(name);
+        var name=new Label().setText(affix.displayName()).addClass("ability-affix-name");name.setId("affix-header-"+id);header.addChild(name);
         var toggle=new Button().setText("");toggle.setId("affix-toggle-"+id);toggle.addClass("ability-expand");
         if(player.level().isClientSide())PathVisuals.abilityGlyph(toggle,3,() -> expanded==affix);toggle.style(st -> st.tooltips(Component.literal("展开 "+affix.displayName()+" · 悬浮查看效果")));toggle.setOnClick(e -> {if(e.button==0)toggle(affix);});fixedText(toggle);header.addChild(toggle);card.element.addChild(header);
         var owned=new Label();owned.setId("affix-state-"+id);owned.addClass("ability-node-note");
@@ -501,26 +521,36 @@ public final class PathAbilityCanvas extends GraphView {
     void positionParameterPopup(UIElement popup) {
         var ui=getModularUI();if(ui==null)return;
         var mouse=worldToLocalLayoutOffset(new Vector2f(ui.getLastMouseX(),ui.getLastMouseY()));
+        popup.transform(t -> t.pivot(0,0).scale(popupScale(popup)));
         popup.layout(l -> l.left(Math.max(0,mouse.x-8)).top(Math.max(0,mouse.y-8)));
         ui.select("#ability-node-tooltip").forEach(tooltip -> tooltip.setDisplay(false));
     }
     void clampPopup(UIElement popup) {
-        float x=Math.clamp(popup.getLayoutX(),0,Math.max(0,getContentWidth()-popup.getSizeWidth()));
-        float y=Math.clamp(popup.getLayoutY(),0,Math.max(0,getContentHeight()-popup.getSizeHeight()));
+        float scale=popupScale(popup);
+        popup.transform(t -> t.pivot(0,0).scale(scale));
+        float x=Math.clamp(popup.getLayoutX(),0,Math.max(0,getContentWidth()-popup.getSizeWidth()*scale));
+        float y=Math.clamp(popup.getLayoutY(),0,Math.max(0,getContentHeight()-popup.getSizeHeight()*scale));
         if(x!=popup.getLayoutX() || y!=popup.getLayoutY())popup.layout(l -> l.left(x).top(y));
+    }
+    private float popupScale(UIElement popup) {
+        if(!player.level().isClientSide() || (popup!=editor && !"graph-parameter-popup".equals(popup.getId())))return 1;
+        return Math.min(PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f,Math.min(
+            Math.max(1,getContentWidth())/Math.max(1,popup.getSizeWidth()),
+            Math.max(1,getContentHeight())/Math.max(1,popup.getSizeHeight())));
     }
     void dragPopup(UIElement handle,UIElement popup,String token) {
         handle.setAllowHitTest(true);if(popup==editor)handle.layout(l -> l.widthPercent(100));final float[] origin=new float[2];
-        handle.addEventListener(UIEvents.MOUSE_DOWN,e -> {
-            if(e.button!=0)return;e.stopPropagation();
+        popup.addEventListener(UIEvents.MOUSE_DOWN,e -> {
+            if(e.button!=0 || !PathAbilitySelection.isDragArea(popup,e.target))return;e.stopImmediatePropagation();
             if(popup==editor)editorPlacementTicks=0;
-            origin[0]=popup.getLayoutX();origin[1]=popup.getLayoutY();handle.startDrag(token,null);
-        });
-        handle.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
+            origin[0]=popup.getLayoutX();origin[1]=popup.getLayoutY();popup.startDrag(token,null);
+        },true);
+        popup.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
             if(!token.equals(e.dragHandler.draggingObject))return;e.stopPropagation();
             var start=getLocalMouse(e.dragStartX,e.dragStartY);var mouse=getLocalMouse(e.x,e.y);
-            popup.layout(l -> l.left(Math.clamp(origin[0]+mouse.x-start.x,0,Math.max(0,getContentWidth()-popup.getSizeWidth())))
-                .top(Math.clamp(origin[1]+mouse.y-start.y,0,Math.max(0,getContentHeight()-popup.getSizeHeight()))));
+            float scale=popupScale(popup);
+            popup.layout(l -> l.left(Math.clamp(origin[0]+mouse.x-start.x,0,Math.max(0,getContentWidth()-popup.getSizeWidth()*scale)))
+                .top(Math.clamp(origin[1]+mouse.y-start.y,0,Math.max(0,getContentHeight()-popup.getSizeHeight()*scale))));
         });
     }
     private void connect(int slot,AffixType affix) {
@@ -528,8 +558,8 @@ public final class PathAbilityCanvas extends GraphView {
     }
     private void movable(UIElement handle,Card card) {
         handle.addEventListener(UIEvents.MOUSE_DOWN,e -> {
-            if(e.button==0) {e.stopPropagation();handle.startDrag(new Move(card,card.x,card.y),null);}
-        });
+            if(e.button==0 && PathAbilitySelection.isDragArea(handle,e.target)) {e.stopImmediatePropagation();handle.startDrag(new Move(card,card.x,card.y),null);}
+        },true);
         handle.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
             if(!(e.dragHandler.draggingObject instanceof Move move))return;
             var start=contentRoot.getLocalMouse(e.dragStartX,e.dragStartY);var mouse=contentRoot.getLocalMouse(e.x,e.y);

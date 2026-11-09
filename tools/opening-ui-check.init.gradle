@@ -1,0 +1,12 @@
+gradle.beforeProject { project ->
+    project.layout.buildDirectory.set(project.layout.projectDirectory.dir('build/opening-verification'))
+    project.plugins.withId('net.neoforged.moddev') {
+        project.neoForge.runs.create('openingCheck') {
+            client()
+            sourceSet = project.sourceSets.maybeCreate('gameTest')
+            gameDirectory = project.layout.projectDirectory.dir('build/openingSmokeRun')
+            systemProperty 'srps.openingSmoke', 'true'
+            programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
+        }
+    }
+}

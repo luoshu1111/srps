@@ -10,6 +10,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.List;
 import net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip;
+import net.luoshu.srps.neoforge.ui.PathUiConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -69,6 +70,17 @@ public final class TooltipUISmokeTest {
                 case 1 -> {
                     hover(node);render();root.screenTick();render();
                     require(panel().isDisplayed(),"Tooltip did not open");bounds();
+                    double configuredScale=PathUiConfig.SUB_UI_SCALE.get();
+                    try {
+                        for(double value:List.of(.5,1.0,2.0)) {
+                            PathUiConfig.SUB_UI_SCALE.set(value);
+                            hover(node);root.screenTick();render();bounds();
+                            float expected=Math.min((float)value*.8f,Math.min((root.getSizeWidth()-12)/panel().getSizeWidth(),
+                                (root.getSizeHeight()-12)/panel().getSizeHeight()));
+                            require(Math.abs(panel().getStyle().transform2D().scale().x-expected)<.001f,"Tooltip scale configuration ignored");
+                        }
+                    } finally {PathUiConfig.SUB_UI_SCALE.set(configuredScale);}
+                    hover(node);root.screenTick();render();
                     gapMovement();
                     parameterRows=List.copyOf(element("ability-tooltip-provided").getChildren());
                     detailRows=List.copyOf(element("ability-tooltip-details").getChildren());

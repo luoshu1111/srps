@@ -105,7 +105,7 @@ public final class PathTalentBranches extends UIElement {
     private Glyph glyph(Button button,Supplier<String> text,BooleanSupplier available,BooleanSupplier owned,BooleanSupplier selected,int width) {
         var box=new UIElement();box.setAllowHitTest(false);box.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).width(width+24).height(26));box.setDisplay(false);
         button.removeChild(button.text);button.addClass("branch-node");button.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(18).height(18));
-        var label=new Label();label.addClass("inline-branch-label");label.setAllowHitTest(false);
+        var label=new Label();label.setText(text.get());label.addClass("inline-branch-label");label.setAllowHitTest(false);
         label.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(22).top(14).width(width).height(22));
         if(player.level().isClientSide())label.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.TICK,e -> label.setText(text.get()));
         box.addChildren(button,label);canvas.addContentChild(box);

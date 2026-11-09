@@ -47,7 +47,37 @@ public final class AbilityDeletionUISmokeTest {
         } else if(mc.screen instanceof ModularUIContainerScreen screen) {
             System.out.println("Deletion UI stage "+stage);
             switch(stage) {
-                case 1 -> click(screen,"ability-unlink-0");
+                case 1 -> {click(screen,"ability-conditions-0");stage=100;ticks=0;return;}
+                case 100 -> click(screen,"ability-link-modifier-sneaking");
+                case 101 -> {
+                    click(screen,"ability-interface-0");
+                    require(!element(screen,"ability-trigger-sprint").isDisplayed(),"Sneaking allowed sprint");
+                }
+                case 102 -> {click(screen,"ability-link-cancel");click(screen,"ability-interface-1");}
+                case 103 -> {
+                    require(element(screen,"ability-trigger-sprint").isDisplayed(),"Switching interface did not restore hidden trigger");
+                    click(screen,"ability-trigger-sprint");click(screen,"ability-conditions-1");
+                }
+                case 104 -> {
+                    require(!element(screen,"ability-link-modifier-sneaking").isDisplayed(),"Sprint allowed sneaking");
+                    click(screen,"ability-link-cancel");click(screen,"ability-conditions-0");
+                }
+                case 105 -> {
+                    require(element(screen,"ability-link-modifier-sneaking").isDisplayed(),"Switching interface did not restore hidden condition");
+                    click(screen,"ability-link-modifier-grounded");
+                }
+                case 106 -> {
+                    require(!element(screen,"ability-link-modifier-airborne").isDisplayed(),"Mutually exclusive condition remained visible");
+                    click(screen,"ability-link-modifier-grounded");
+                }
+                case 107 -> {
+                    require(element(screen,"ability-link-modifier-airborne").isDisplayed(),"Removing condition did not restore hidden alternative");
+                    if(Boolean.getBoolean("srps.ruleChoicesSmoke")) {
+                        System.out.println("Rule choices UI passed: hidden triggers and conditions recover across interfaces and draft changes");
+                        mc.stop();return;
+                    }
+                    click(screen,"ability-link-cancel");click(screen,"ability-unlink-0");stage=2;ticks=0;return;
+                }
                 case 2 -> {
                     require(element(screen,"ability-interface-row-0").isDisplayed(),"Deleting connection hid interface");
                     click(screen,"ability-interface-0");

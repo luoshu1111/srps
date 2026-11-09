@@ -189,3 +189,11 @@
 验证：`build`、`compileGameTestJava`、66项服务端GameTest与真实客户端滑块专项全部通过。客户端覆盖节点图/星图/技能树首帧定位、额度成长说明、拖动滑块、预览不提交、取消不修改、新建和重新连接的参数确认、相邻节点不遮挡展开滑块，以及GUI缩放2/3。入口为 `build-local.ps1 build compileGameTestJava runGameTestServer runAbilityGraphCheck -PverifySliderGraph --init-script tools/ability-graph-ui-check.init.gradle --no-configuration-cache --offline --console=plain`；该开关将构建产物隔离到 `build/slider-verification`，截图仍保存在 `build/abilityGraphSmokeRun/screenshots/ability-graph-slider-*.png`。
 
 节点交互补充：无参数普通节点不再显示展开入口，仅保留描述框。有参数节点的连接滑块在鼠标位置打开并按实际大小避让画布边缘；连接参数面板与描述框互斥，关闭面板后才恢复悬浮描述。滑块明确区分占用额度、相对默认参数下调的返还，以及上调的额外消耗；例如默认4额度，0.5倍占2并返还2，1.5倍占6并额外消耗2。可复用约定保存在仓库技能 `.agents/skills/srps-ability-graph/SKILL.md`。
+
+### 打开闪烁复查（2026-11-09）
+
+逐帧检查发现，只预置布局和动画可见性仍会留下首帧空档：星图卡片、档案和工具栏先隐藏再按 tick 显示；边框及徽记另有打开时的描线过程。现已移除这些打开时的显现流程，首帧直接显示完整内容，保留交互反馈、旋转和巡游。星图图标明暗在状态同步时更新；技能树分支标签和能力接口额度在构造时赋值，避免首帧出现默认 `Label`。
+
+`OpeningUISmokeTest` 在真实客户端分别以 GUI 缩放2/3打开星图、档案、技能树和能力编辑，共8次；逐帧检查前30帧的可见性、默认文字和主要控件位置，并保存第1/2/4/10/30帧截图。`build`、`compileGameTestJava` 和专项均通过，已查看首帧与稳定帧截图。专项命令：`build-local.ps1 build compileGameTestJava runOpeningCheck --init-script tools/opening-ui-check.init.gradle --offline --no-configuration-cache --console=plain`。构建隔离到 `build/opening-verification`，截图位于 `build/openingSmokeRun/screenshots/opening-*.png`；首次运行需在该运行目录准备 `saves/srps-ui-test` 测试存档和 `options.txt`（本次从现有 `build/abilityGraphSmokeRun` 复制）。
+
+节点选择弹窗补充：LDLib2 的 `isDisplayed()` 读取已计算的布局，`setDisplay(true)` 后立即读取仍可能为 false，导致首次展开时跳过筛选与尺寸初始化。弹窗改用立即生效的开关状态，在显示前完成候选项筛选和尺寸设置，并立即隐藏旧节点说明框。专项已补上 GUI 缩放2/3下通过鼠标点击“添加节点”首次展开及关闭后再次展开，检查每次展开前30帧；构建和专项通过，首帧及稳定帧截图已查看，弹窗截图名为 `opening-{3或7}-{1或2}-{帧号}.png`。

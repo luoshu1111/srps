@@ -27,6 +27,7 @@ public final class SliderGraphUISmokeTest {
     private static volatile Throwable failure;
     private static float firstScale,firstX,firstY;
     private static Vector2f popupAnchor;
+    private static Vector2f movedPopup;
     private static PathAbilityDesign.Graph before;
     private SliderGraphUISmokeTest() {}
     @SubscribeEvent public static void render(RenderFrameEvent.Post event) {
@@ -105,6 +106,12 @@ public final class SliderGraphUISmokeTest {
             }
             case 51 -> {
                 require(!element(screen,"ability-node-tooltip").isDisplayed(),"Hover restored description while choosing parameters");
+                var popup=element(screen,"graph-parameter-popup");movedPopup=new Vector2f(popup.getLayoutX(),popup.getLayoutY());dragBody(screen,popup);stage=52;ticks=0;return;
+            }
+            case 52 -> {
+                var popup=element(screen,"graph-parameter-popup");require(popup.getLayoutX()!=movedPopup.x || popup.getLayoutY()!=movedPopup.y,"Connection popup body was not draggable");
+                var position=new Vector2f(popup.getLayoutX(),popup.getLayoutY());var slider=(Slider)element(screen,"graph-connection-slider");
+                float previous=slider.getValue();drag(screen,center(screen,slider.handle),6,0);require(slider.getValue()!=previous,"Popup drag swallowed native slider movement");require(popup.getLayoutX()==position.x && popup.getLayoutY()==position.y,"Popup body drag stole slider input");
                 ((Slider)element(screen,"graph-connection-slider")).setValue(100f);click(screen,"graph-parameter-cancel");stage=6;ticks=0;return;
             }
             case 6 -> {
@@ -117,7 +124,13 @@ public final class SliderGraphUISmokeTest {
                 require(PathAbilityCircuits.remaining(mc.player,PATH,"ratio")==24,"Increased parameter did not consume extra interface allowance");
                 click(screen,"graph-out-ratio");stage=80;ticks=0;return;
             }
-            case 80 -> {click(screen,"graph-add-store");stage=9;ticks=0;return;}
+            case 80 -> {var popup=element(screen,"ability-node-palette");movedPopup=new Vector2f(popup.getLayoutX(),popup.getLayoutY());dragBody(screen,popup);stage=81;ticks=0;return;}
+            case 81 -> {
+                var popup=element(screen,"ability-node-palette");require(popup.getLayoutX()!=movedPopup.x || popup.getLayoutY()!=movedPopup.y,"Node palette body was not draggable");
+                var position=new Vector2f(popup.getLayoutX(),popup.getLayoutY());drag(screen,center(screen,element(screen,"graph-palette-search")),3,0);
+                require(element(screen,"graph-palette-search").isFocused() || element(screen,"graph-palette-search").isChildFocused(),"Palette drag stole text focus");
+                require(popup.getLayoutX()==position.x && popup.getLayoutY()==position.y,"Popup drag stole search input");click(screen,"graph-add-store");stage=9;ticks=0;return;
+            }
             case 9 -> {
                 var canvas=(PathAbilityCanvas)element(screen,"ability-canvas");var at=canvas.contentRoot.localToWorld(new Vector2f(canvas.contentRoot.getPositionX()+450,canvas.contentRoot.getPositionY()+140));
                 var rendered=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new org.joml.Vector3f(at.x,at.y,0));
@@ -134,9 +147,27 @@ public final class SliderGraphUISmokeTest {
             }
             case 12 -> {click(screen,"graph-toggle-ratio");}
             case 13 -> {var slider=(Slider)element(screen,"graph-slider-ratio");slider.setValue(350f);hover(screen,center(screen,slider.handle));require(slider.isSelfOrChildHover(),"Neighboring node blocked expanded slider");shot("slider-scale3-expanded");mc.options.guiScale().set(2);mc.resizeDisplay();}
-            case 14 -> {shot("slider-scale2-expanded");mc.options.guiScale().set(originalScale);mc.resizeDisplay();serverOpen(false);}
+            case 14 -> {shot("slider-scale2-expanded");click(screen,"ability-interface-0");stage=141;ticks=0;return;}
+            case 141 -> {
+                var popup=element(screen,"ability-link-editor");require(popup.isDisplayed(),"Interface popup did not open");movedPopup=new Vector2f(popup.getLayoutX(),popup.getLayoutY());dragBody(screen,popup);stage=142;ticks=0;return;
+            }
+            case 142 -> {
+                var popup=element(screen,"ability-link-editor");require(popup.getLayoutX()!=movedPopup.x || popup.getLayoutY()!=movedPopup.y,"Interface popup body was not draggable");
+                click(screen,"ability-link-cancel");click(screen,"ability-preset-more");stage=143;ticks=0;return;
+            }
+            case 143 -> {
+                var dialog=(Dialog)element(screen,"ability-preset-dialog");movedPopup=new Vector2f(dialog.overlay.getLayoutX(),dialog.overlay.getLayoutY());
+                var label=dialog.overlay.select(".preset-heading").findFirst().orElseThrow();drag(screen,center(screen,label),-8,-6);stage=144;ticks=0;return;
+            }
+            case 144 -> {
+                var dialog=(Dialog)element(screen,"ability-preset-dialog");require(dialog.overlay.getLayoutX()!=movedPopup.x || dialog.overlay.getLayoutY()!=movedPopup.y,"Preset popup description was not draggable");
+                var position=new Vector2f(dialog.overlay.getLayoutX(),dialog.overlay.getLayoutY());
+                drag(screen,center(screen,element(screen,"ability-preset-name")),3,0);require(dialog.overlay.getLayoutX()==position.x && dialog.overlay.getLayoutY()==position.y,"Preset drag stole text input");
+                require(element(screen,"ability-preset-name").isFocused() || element(screen,"ability-preset-name").isChildFocused(),"Preset drag stole input focus");
+                click(screen,"ability-preset-close");mc.options.guiScale().set(originalScale);mc.resizeDisplay();serverOpen(false);stage=15;ticks=0;return;
+            }
             case 15 -> {if(overviewFrames<5)return;shot("overview-first-layout");serverOpen(true);}
-            case 16 -> {if(treeFrames<5)return;shot("growth-allowance");System.out.println("Slider graph UI passed: first-frame graph/overview/tree, parameterless expansion removal, pointer popup and tooltip exclusion, allowance growth, signed drag, refund and extra cost, atomic preview/cancel/confirm, new and existing connections, scales 2/3.");mc.stop();return;}
+            case 16 -> {if(treeFrames<5)return;shot("growth-allowance");System.out.println("Slider graph UI passed: popup body dragging for palette/connection/interface/presets, slider and text focus isolation, first-frame graph/overview/tree, parameterless expansion removal, pointer popup and tooltip exclusion, allowance growth, signed drag, refund and extra cost, atomic preview/cancel/confirm, new and existing connections, scales 2/3.");mc.stop();return;}
             default -> throw new IllegalStateException("Unknown slider stage "+stage);
         }
         next();
@@ -146,6 +177,14 @@ public final class SliderGraphUISmokeTest {
         mc.getSingleplayerServer().execute(() -> {try {var p=mc.getSingleplayerServer().getPlayerList().getPlayer(id);if(tree)PathSkillTreeMenu.open(p,PATH);else PathMenu.open(p);}catch(Throwable error) {failure=error;}});
     }
     private static void next() {stage++;ticks=0;}
+    private static void dragBody(ModularUIContainerScreen screen,com.lowdragmc.lowdraglib2.gui.ui.UIElement popup) {
+        var local=popup.localToWorld(new Vector2f(popup.getPositionX()+2,popup.getPositionY()+popup.getSizeHeight()/2));
+        var at=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new org.joml.Vector3f(local.x,local.y,0));
+        drag(screen,new Vector2f(at.x,at.y),popup.getLayoutX()>8?-6:6,popup.getLayoutY()>8?-4:4);
+    }
+    private static void drag(ModularUIContainerScreen screen,Vector2f from,float dx,float dy) {
+        var end=new Vector2f(from).add(dx,dy);hover(screen,from);screen.mouseClicked(from.x,from.y,0);hover(screen,end);screen.mouseDragged(end.x,end.y,0,dx,dy);screen.mouseReleased(end.x,end.y,0);
+    }
     private static void require(boolean value,String message) {if(!value)throw new IllegalStateException(message);}
     private static void shot(String name) {var mc=Minecraft.getInstance();Screenshot.grab(mc.gameDirectory,"ability-graph-"+name+".png",mc.getMainRenderTarget(),message -> {});}
 }

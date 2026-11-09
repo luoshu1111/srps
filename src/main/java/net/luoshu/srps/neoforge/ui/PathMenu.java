@@ -15,7 +15,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
-import net.luoshu.srps.neoforge.client.ui.PathUiMotion;
 import net.luoshu.srps.neoforge.path.nihility.NihilityConversion;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -136,7 +135,8 @@ public final class PathMenu {
             if (player.level().isClientSide()) {
                 PathVisuals.emblem(marker, state::getValue);
                 logo.getStyle().backgroundTexture(PathVisuals.logo(path));
-                logo.addEventListener(UIEvents.TICK,e -> logo.getStyle().color(state.getValue()==0?0xFF626973:0xFFFFFFFF));
+                logo.getStyle().color(state.getValue()==0?0xFF626973:0xFFFFFFFF);
+                state.registerValueListener(value -> logo.getStyle().color(value==0?0xFF626973:0xFFFFFFFF));
                 orbit.addEventListener(UIEvents.LAYOUT_CHANGED,e -> {
                     float w=orbit.getContentWidth(),h=orbit.getContentHeight();
                     float radiusX=Math.min(w*.34f,h*.68f), radiusY=h*.38f;
@@ -147,7 +147,7 @@ public final class PathMenu {
             }
         }
         overview.addChild(orbit);
-        if(player.level().isClientSide()) { PathVisuals.orbit(orbit); PathUiMotion.stagger(orbit,".path-card"); }
+        if(player.level().isClientSide()) PathVisuals.orbit(orbit);
         return overview;
     }
     static BindableValue<Integer> state(Player player, PathType path) {
@@ -236,8 +236,7 @@ public final class PathMenu {
         body.addChildren(dossier,actions);page.addChild(body);
         if(player.level().isClientSide()) {
             logo.getStyle().backgroundTexture(PathVisuals.logo(path)); PathVisuals.emblem(portrait,state::getValue);
-            PathVisuals.frame(dossier,false); PathVisuals.frame(actions,false);PathUiMotion.stagger(actions,"button");
-            PathUiMotion.enter(dossier,0, -8);
+            PathVisuals.frame(dossier,false); PathVisuals.frame(actions,false);
         }
         return page;
     }

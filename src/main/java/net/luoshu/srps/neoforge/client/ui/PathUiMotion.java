@@ -1,15 +1,13 @@
 package net.luoshu.srps.neoforge.client.ui;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.data.Transform2D;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.style.PropertyRegistry;
 import com.lowdragmc.lowdraglib2.gui.util.DrawerHelper;
 import com.lowdragmc.lowdraglib2.math.interpolate.Eases;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-// 客户端分组进场与沿参考连接线运行的亮点，不驱动任何游戏数值。
+// 客户端交互反馈与沿参考连接线运行的亮点，不驱动任何游戏数值。
 @OnlyIn(Dist.CLIENT)
 public final class PathUiMotion {
     private static final double[][] ROUTE = {{0.006, 0.077}, {0.292, 0.077}, {0.372, 0.65},
@@ -19,46 +17,6 @@ public final class PathUiMotion {
         if(Boolean.getBoolean("srps.ui.reducedMotion"))return;
         element.getStyle().color(0x33FFFFFF);
         element.animation().duration(.22f).ease(Eases.QUAD_OUT).style(PropertyRegistry.COLOR,0xFFFFFFFF).start();
-    }
-    public static void enter(UIElement element, float delay, float offset) {
-        if (Boolean.getBoolean("srps.ui.reducedMotion")) return;
-        var start = new long[1];
-        var played = new boolean[1];
-        element.setVisible(false);
-        element.addEventListener(UIEvents.TICK, event -> {
-            if (played[0] || element.getModularUI() == null) return;
-            if (start[0] == 0) start[0] = System.nanoTime();
-            if ((System.nanoTime() - start[0]) / 1000000000.0 < delay * 1.2) return;
-            played[0] = true;
-            element.setVisible(true);
-            animate(element, 0);
-        });
-    }
-    public static void stagger(UIElement container, String selector) {
-        if (Boolean.getBoolean("srps.ui.reducedMotion")) return;
-        for(var element:container.select(selector).toList())element.setVisible(false);
-        var start = new long[1];
-        var shown = new java.util.HashSet<UIElement>();
-        container.addEventListener(UIEvents.TICK, event -> {
-            if (container.getModularUI() == null) return;
-            var elements = container.select(selector).toList();
-            if (start[0] == 0) {
-                start[0] = System.nanoTime();
-                for (var element : elements) element.setVisible(false);
-            }
-            int index = 0;
-            for (var element : elements) {
-                if ((System.nanoTime() - start[0]) / 1000000000.0 >= index++ * 0.054 && shown.add(element)) {
-                    element.setVisible(true);
-                    animate(element, 0);
-                }
-            }
-        });
-    }
-    private static void animate(UIElement element, float offset) {
-        element.getStyle().color(0x44FFFFFF).transform2D(new Transform2D().translate(offset, 0));
-        element.animation().duration(0.36F).ease(Eases.QUAD_OUT)
-            .style(PropertyRegistry.COLOR, 0xFFFFFFFF).style(PropertyRegistry.TRANSFORM_2D, new Transform2D()).start();
     }
     public static void trace(UIElement element) {
         if (Boolean.getBoolean("srps.ui.reducedMotion")) return;

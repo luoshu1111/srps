@@ -6,6 +6,7 @@ gradle.beforeProject { project ->
             sourceSet = project.sourceSets.maybeCreate('gameTest')
             gameDirectory = project.layout.projectDirectory.dir('build/abilityDeletionSmokeRun')
             systemProperty 'srps.abilityDeletionSmoke', 'true'
+            systemProperty 'srps.ruleChoicesSmoke', project.providers.gradleProperty('verifyRuleChoices').isPresent() ? 'true' : 'false'
             programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
         }
     }

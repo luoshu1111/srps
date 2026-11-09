@@ -5,6 +5,8 @@ gradle.beforeProject { project ->
             sourceSet = project.sourceSets.maybeCreate('gameTest')
             gameDirectory = project.layout.projectDirectory.dir('build/abilityGraphSmokeRun')
             systemProperty 'srps.selectionSmoke', 'true'
+            systemProperty 'srps.selectionModifiersSmoke', project.providers.gradleProperty('verifySelectionModifiers').isPresent() || project.providers.gradleProperty('verifySelectionShortcuts').isPresent() ? 'true' : 'false'
+            systemProperty 'srps.selectionShortcutsSmoke', project.providers.gradleProperty('verifySelectionShortcuts').isPresent() ? 'true' : 'false'
             def scale5 = project.providers.gradleProperty('verifyScale5').isPresent()
             systemProperty 'srps.scale5Smoke', scale5 ? 'true' : 'false'
             programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', scale5 ? '2560' : '1280', '--height', scale5 ? '1440' : '720'

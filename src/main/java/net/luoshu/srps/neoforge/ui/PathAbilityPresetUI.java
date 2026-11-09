@@ -31,6 +31,8 @@ public final class PathAbilityPresetUI {
             }
         };
         dialog.setId("ability-preset-dialog");dialog.setTitle("预设 · "+path.displayName());
+        com.lowdragmc.lowdraglib2.gui.util.WindowDragHelper.setDragMove(dialog.overlay,dialog.overlay,
+            e -> e.button==0 && PathAbilitySelection.isDragArea(dialog.overlay,e.target),e -> dialog.overlay.adaptPositionToElement(root));
         dialog.allowInteraction().setAutoClose(true).setClickOutsideClose(true);
         dialog.layout(l -> l.left(0).top(0));dialog.style(s -> s.zIndex(200));
         dialog.overlay.layout(l -> l.width(216));dialog.buttonContainer.setDisplay(false);dialog.setDisplay(false);

@@ -52,7 +52,6 @@ public final class PathSkillTreeMenu {
         PathMenu.enabled(tools,upgrade,() -> PathData.get(player).selection().unlocked().contains(path)
             && PathData.getLevel(player,path)<PathProgress.MAX_LEVEL);
         PathMenu.enabled(tools,abilities,() -> PathData.get(player).selection().unlocked().contains(path));
-        if (player.level().isClientSide()) net.luoshu.srps.neoforge.client.ui.PathUiMotion.stagger(tools, "button");
         var status = new Label();
         status.addClass("menu-status");
         status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0])).build());

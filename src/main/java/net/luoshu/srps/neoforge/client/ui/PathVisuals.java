@@ -38,18 +38,17 @@ public final class PathVisuals {
         return SpriteTexture.of(id);
     }
     public static void emblem(UIElement element, IntSupplier state) {
-        double start = time();
         element.getStyle().backgroundTexture((g, mx, my, x, y, w, h, pt) -> {
             int mode = state.getAsInt();
             float r = Math.min(w, h) * .44f, cx = x + w / 2, cy = y + h / 2;
-            double phase = time(), reveal = Boolean.getBoolean("srps.ui.reducedMotion") ? 1 : Math.min(1, (phase - start) / .78);
+            double phase = time();
             int color = mode == 0 ? 0xFF535A63 : 0xFFDCE1E7;
-            arc(g, cx, cy, r, -90, (float)(360 * reveal), .55f, color);
+            arc(g, cx, cy, r, -90, 360, .55f, color);
             if (mode == 0) {
                 arc(g, cx, cy, r * .84f, 30, 70, .6f, color);
                 arc(g, cx, cy, r * .84f, 210, 70, .6f, color);
             } else if (mode == 1) {
-                arc(g, cx, cy, r * .74f, 0, (float)(360 * reveal), .65f, color);
+                arc(g, cx, cy, r * .74f, 0, 360, .65f, color);
                 for (int i = 0; i < 4; i++) {
                     float angle = i * 90;
                     radial(g, cx, cy, r * .75f, r * 1.11f, angle, .55f, 0xFF747E88);
@@ -71,11 +70,7 @@ public final class PathVisuals {
         });
     }
     public static void frame(UIElement element, boolean scan) {
-        double start = time();
         element.getStyle().overlayTexture((g, mx, my, x, y, w, h, pt) -> {
-            boolean reduced = Boolean.getBoolean("srps.ui.reducedMotion");
-            float u = reduced ? 1 : (float)Math.clamp((time()-start)/.6,0,1);
-            float reveal = 1-(1-u)*(1-u)*(1-u);
             boolean dossier = element.hasClass("dossier"), actions = element.hasClass("path-actions");
             boolean canvas = element.hasClass("skill-tree");
             float topBreak = dossier ? .57f : actions ? .44f : canvas ? .39f : .68f;
@@ -83,11 +78,11 @@ public final class PathVisuals {
             for (int side=0;side<2;side++) {
                 float py=y+side*h;
                 float gap=Math.min(side==0?8:6,w*.06f), split=w*(side==0?topBreak:bottomBreak);
-                rail(g,x+10,py,Math.max(0,split-10),reveal,scan,time()/2.4+side*.5);
-                rail(g,x+split+gap,py,Math.max(0,w-split-gap-10),reveal,false,0);
+                rail(g,x+10,py,Math.max(0,split-10),scan,time()/2.4+side*.5);
+                rail(g,x+split+gap,py,Math.max(0,w-split-gap-10),false,0);
                 float insetStart=side==0?x+14:x+w-22, direction=side==0?1:-1;
                 float insetLength=Math.min(Math.max(0,w-36),side==0?32:21);
-                line(g,insetStart,py+(side==0?3:-3),insetStart+direction*insetLength*reveal,py+(side==0?3:-3),.4f,0xFF394550);
+                line(g,insetStart,py+(side==0?3:-3),insetStart+direction*insetLength,py+(side==0?3:-3),.4f,0xFF394550);
                 for (int corner=0;corner<2;corner++) {
                     float px=x+corner*w, dx=corner==0?1:-1, dy=side==0?1:-1;
                     line(g,px,py,px+dx*9,py,.9f,0xFFBECBD4);
@@ -98,14 +93,14 @@ public final class PathVisuals {
             for (int side=0;side<2;side++) {
                 float px=x+side*w;
                 float mark=dossier?(side==0?.29f:.66f):actions?(side==0?.53f:.21f):canvas?(side==0?.24f:.62f):(side==0?.36f:.73f);
-                line(g,px,y+12,px,y+12+Math.max(0,h-24)*reveal,.45f,0xFF394550);
+                line(g,px,y+12,px,y+12+Math.max(0,h-24),.45f,0xFF394550);
                 line(g,px,y+h*mark,px,y+h*mark+(side==0?8:5),.9f,0xFF8797A4);
             }
         });
     }
-    private static void rail(GuiGraphics g,float x,float y,float width,float reveal,boolean scan,double phase) {
-        line(g,x,y,x+width*reveal,y,.5f,0xFF52616F);
-        if (!scan || reveal<.99f || Boolean.getBoolean("srps.ui.reducedMotion")) return;
+    private static void rail(GuiGraphics g,float x,float y,float width,boolean scan,double phase) {
+        line(g,x,y,x+width,y,.5f,0xFF52616F);
+        if (!scan || Boolean.getBoolean("srps.ui.reducedMotion")) return;
         float head=(float)(phase%1)*(width+24),from=Math.max(0,head-24),to=Math.min(width,head);
         if(to>from) line(g,x+from,y,x+to,y,.9f,0xFFBDCEDA);
     }
