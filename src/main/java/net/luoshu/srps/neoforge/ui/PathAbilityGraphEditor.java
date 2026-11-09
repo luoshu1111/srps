@@ -19,7 +19,7 @@ import org.joml.Vector2f;
 // 在原画布直接增删可拖动中间节点，所有端口连线写入同一技能图。
 public final class PathAbilityGraphEditor {
     private enum Category {
-        ALL("全部"),SKILL("技能"),CONDITION("条件"),PROCESS("处理"),NUMBER("数字"),TARGET("目标"),ACTION("动作");
+        SKILL("技能"),CONDITION("条件"),PROCESS("处理"),NUMBER("数字"),TARGET("目标"),ACTION("动作"),ALL("全部");
         final String name;
         Category(String name) {this.name=name;}
     }
@@ -39,7 +39,7 @@ public final class PathAbilityGraphEditor {
     private String finishSource;
     private String finishSignature="";
     private final Map<UIElement,String> choiceIssues=new WeakHashMap<>();
-    private boolean showUnavailable;
+    private boolean showUnavailable,compatibleOnly;
     private final Map<Button,PathAbilityDesign.Node> choices=new LinkedHashMap<>();
     private final Map<UIElement,PathAbilityDesign.Node> tooltipNodes=new WeakHashMap<>();
     private final Map<Button,Category> choiceCategories=new HashMap<>();
@@ -48,7 +48,7 @@ public final class PathAbilityGraphEditor {
     private final TextField search=new TextField();
     private final UIElement categoryBar=new UIElement();
     private final UIElement preview=new UIElement();
-    private Category category=Category.ALL;
+    private Category category=Category.SKILL;
     private String query="";
     private PathAbilityDesign.Node placing;
     private String placingSource;
@@ -191,7 +191,15 @@ public final class PathAbilityGraphEditor {
         }
         palette.addChild(tabs);
         var blocked=new Button().setText("查看不可接");blocked.setId("graph-show-unavailable");blocked.addClass("graph-show-unavailable");
-        blocked.setOnClick(e -> {if(e.button==0) {showUnavailable=!showUnavailable;blocked.setText(showUnavailable?"只看可接":"查看不可接");choiceGraph=null;refreshChoices();}});palette.addChild(blocked);
+        blocked.setOnClick(e -> {if(e.button==0) {showUnavailable=!showUnavailable;blocked.setText(showUnavailable?"只看可接":"查看不可接");choiceGraph=null;refreshChoices();}});
+        var compatible=new Button().setText("相容");compatible.setId("graph-show-compatible");compatible.addClass("graph-show-compatible");
+        compatible.setOnClick(e -> {if(e.button==0) {
+            compatibleOnly=!compatibleOnly;
+            if(compatibleOnly) {category=Category.ALL;compatible.addClass("selected-category");}
+            else compatible.removeClass("selected-category");
+            choiceGraph=null;refreshChoices();
+        }});
+        var filters=new UIElement().addClass("graph-palette-filters");filters.addChildren(blocked,compatible);palette.addChild(filters);
         finishPreview.setId("graph-finish-preview");finishPreview.addClass("graph-finish-preview");finishPreview.setDisplay(false);palette.addChild(finishPreview);
         paletteScroll.setId("graph-palette-scroll");paletteScroll.addClass("graph-palette-scroll");
         paletteScroll.scrollerStyle(st -> st.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.ALWAYS).horizontalScrollDisplay(ScrollDisplay.NEVER).scrollerViewStyle(3).minScrollPixel(24).maxScrollPixel(48));
@@ -249,7 +257,7 @@ public final class PathAbilityGraphEditor {
         for(var entry:choices.entrySet()) {
             var node=entry.getValue();boolean available=PathAbilityCircuits.canConnect(player,path,source,node)
                 && (node.kind()!=PathAbilityDesign.Kind.AFFIX || !canvas.affixShown(node.affix()));
-            boolean shown=available || showUnavailable;
+            boolean shown=compatibleOnly?node.affinity(path)==PathNodeAffinities.Status.GOOD:available || showUnavailable;
             var group=choiceCategories.get(entry.getKey());
             shown&=(category==Category.ALL || category==group) && (query.isBlank() || (choiceNames.get(entry.getKey())+" "+description(node.kind(),node.condition())).toLowerCase(Locale.ROOT).contains(query));
             entry.getKey().setDisplay(shown);entry.getKey().setActive(available);
@@ -259,7 +267,7 @@ public final class PathAbilityGraphEditor {
         }
         paletteTitleText(count);
         for(var entry:categoryButtons.entrySet()) {if(entry.getKey()==category)entry.getValue().addClass("selected-category");else entry.getValue().removeClass("selected-category");}
-        emptyHint.setText(source==null?"从接口右边的圆点开始":"没有可接项：试试补齐、清空搜索或换个输出点");emptyHint.setDisplay(count==0);
+        emptyHint.setText(compatibleOnly?"没有匹配的相容节点":source==null?"从接口右边的圆点开始":"没有可接项：试试补齐、清空搜索或换个输出点");emptyHint.setDisplay(count==0);
         paletteScroll.verticalScroller.setValue(0f);
     }
     private void refresh() {
@@ -321,7 +329,7 @@ public final class PathAbilityGraphEditor {
         }
         if(!node.kind().presets().isEmpty()) {
             var options=new UIElement().addClass("ability-affix-options").addClass("graph-node-options");options.setDisplay(false);
-            options.addChild(PathAbilityNodeSettings.create(node,value -> {
+            options.addChild(PathAbilityNodeSettings.create(node,path,value -> {
                 var tag=new CompoundTag();tag.putString("operation","setting");tag.putString("id",node.id());tag.putInt("preset",value);channel.sendMessage("ability.graph",tag);
             }));body.addChild(options);
             var toggle=new Button().setText("");toggle.setId("graph-toggle-"+node.id());toggle.addClass("ability-expand");
@@ -384,7 +392,8 @@ public final class PathAbilityGraphEditor {
         closeParameterPopup();
         paletteOpen=true;
         if(canvas.getModularUI()!=null)canvas.getModularUI().select("#ability-node-tooltip").forEach(tooltip -> tooltip.setDisplay(false));
-        if(!Objects.equals(canvas.selectedSource(),paletteSource)) {category=Category.ALL;search.setText("");}
+        category=Category.SKILL;compatibleOnly=false;
+        palette.select("#graph-show-compatible").forEach(button -> button.removeClass("selected-category"));
         choiceGraph=null;refreshChoices();palette.setDisplay(true);
     }
     public boolean paletteHovered() {return paletteOpen && palette.isSelfOrChildHover();}
@@ -447,13 +456,13 @@ public final class PathAbilityGraphEditor {
         if(node.kind().presets().isEmpty())submit.accept(node.preset());else chooseParameters(node,submit);
     }
     private void chooseParameters(PathAbilityDesign.Node node,java.util.function.IntConsumer submit) {
-        closeParameterPopup();closePalette();canvas.clearNodeWire();canvas.placementHint("滑动选择参数和额度，确认后完成连接");
+        closeParameterPopup();closePalette();canvas.clearNodeWire();canvas.placementHint("滑动选择参数和费用，确认后完成连接");
         parameterPopup=new UIElement().addClass("ability-link-editor");parameterPopup.setId("graph-parameter-popup");
         parameterPopup.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(220));
         parameterPopup.style(st -> st.zIndex(460));
         var title=new Label().setText(node.label()+" · 连接参数").addClass("ability-editor-title");parameterPopup.addChild(title);
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
-        var settings=PathAbilityNodeSettings.create(node,value -> {submit.accept(value);closeParameterPopup();});
+        var settings=PathAbilityNodeSettings.create(node,path,value -> {submit.accept(value);closeParameterPopup();});
         settings.setId("graph-connection-setting");
         settings.select(".ability-slider").forEach(slider -> slider.setId("graph-connection-slider"));
         settings.select(".ability-editor-choice").forEach(button -> button.setId("graph-connection-confirm"));
@@ -478,13 +487,17 @@ public final class PathAbilityGraphEditor {
             if(root.getModularUI()!=null)for(var hovered=root.getModularUI().getLastHoveredElement();hovered!=null;hovered=hovered.getParent())
                 if(hovered.hasClass("graph-node-setting") || hovered.hasClass("ability-expand"))return null;
             var node=tooltipNodes.get(element);if(node==null)return null;
+            if(node.kind()==PathAbilityDesign.Kind.AFFIX)node=node.withTier(canvas.affixTier(node.affix()));
             var basic=tooltipContent(node);
             String budgetId=choiceIssues.containsKey(element) && canvas.selectedSource()!=null?canvas.selectedSource():node.id();
             var graph=PathAbilityCircuits.graph(player,path);int rootIndex=PathAbilityCircuits.rootOf(graph,budgetId);
             int capacity=rootIndex<0?0:PathAbilityCircuits.capacity(net.luoshu.srps.neoforge.path.general.data.PathData.getLevel(player,path),rootIndex);
             String progress=PathAbilityDesign.Node.number(capacity-PathAbilityCircuits.remaining(player,path,budgetId))+"/"+capacity;
             var issue=choiceIssues.getOrDefault(element,"");
-            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),"额度 "+PathAbilityDesign.Node.number(node.cost()),progress,progressColor(budgetId));
+            var fee=Component.literal(PathAbilityDesign.Node.number(node.cost(path)));
+            var affinity=node.affinity(path);
+            if(affinity.color()>=0)fee.withStyle(style -> style.withColor(affinity.color()));
+            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity);
         });
     }
     private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node) {
@@ -497,7 +510,7 @@ public final class PathAbilityGraphEditor {
             details.add("持续"+PathTalentDurationUpgrades.seconds(player,path)+"秒；重复触发只刷新时间");
             details.add(affix.exclusive()?"仍需满足技能原本的状态、落点与耗能要求":"数字先转为强度；最高100%，不会超过已购档位");
             boolean empty=!affix.exclusive() && !affix.isRepair() && affix!=AffixType.FOOD && affix.value(tier)<=1;
-            details.add("执行后提供新的触发与自身目标，后续节点共用来源接口额度");
+            details.add("执行后提供新的触发与自身目标，后续节点共用来源接口费用");
             return new AbilityNodeTooltip.Content(affix.displayName(),empty?"此档无额外增益，解锁更高档后才有提升":skillDescription(affix),List.of("触发","自身"),affix.exclusive()?List.of("触发"):List.of("触发","强度（可选）"),List.copyOf(details));
         }
         String provided=switch(kind) {
@@ -564,7 +577,7 @@ public final class PathAbilityGraphEditor {
             case ALLY -> "选择"+node.presetLabel()+"内最缺血的队友";case ENEMIES -> "选择"+node.presetLabel()+"内最多3个敌人";
             default -> description(kind,condition);
         };
-        if(kind.terminal())details.add("成功后输出实际效果数字；可转为强度，不能复制恢复额度");
+        if(kind.terminal())details.add("成功后输出实际效果数字；可转为强度，不能复制恢复费用");
         return new AbilityNodeTooltip.Content(node.label(),summary,kind.terminal()?List.of("触发","实际效果数字"):List.of(provided),required,List.copyOf(details));
     }
     public void moveAffix(AffixType affix,int x,int y) {

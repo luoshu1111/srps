@@ -83,7 +83,7 @@
 .ability-tooltip label { width: 100%; min-height: 8; flex-shrink: 0; font-size: 8; text-wrap: wrap; text-shadow: false; text-color: #b9cbd7; line-spacing: 3; }
 .ability-tooltip .ability-tooltip-title { font-size: 10; text-color: #edf3f8; padding-bottom: 3; }
 .ability-tooltip-divider { width: 100%; height: 1; flex-shrink: 0; background: rect(#304451); }
-.ability-tooltip-parameters { width: 100%; padding-all: 6; gap-all: 6; background: rect(#172534); flex-shrink: 0; }
+.ability-tooltip-parameters { width: 100%; gap-all: 5; flex-shrink: 0; }
 .ability-tooltip-parameter-group { width: 100%; gap-all: 2; flex-shrink: 0; }
 .ability-tooltip .ability-tooltip-provided { font-size: 7; text-color: #d4e4ee; }
 .ability-tooltip .ability-tooltip-required { font-size: 7; text-color: #e8cc92; }
@@ -94,7 +94,7 @@
 .ability-tooltip-header { width: 100%; min-height: 16; flex-direction: row; flex-shrink: 0; gap-all: 6; }
 .ability-tooltip-header .ability-tooltip-title { width: auto; flex-grow: 1; min-width: 0; }
 .ability-tooltip-header .ability-tooltip-cost { width: 62; font-size: 8; horizontal-align: right; text-color: #edf3f8; }
-.ability-tooltip .ability-tooltip-budget { horizontal-align: right; font-size: 8; text-color: #ffffff; }
+.ability-tooltip .ability-tooltip-budget { padding-all: 3; background: rect(#101923); horizontal-align: right; font-size: 8; text-color: #ffffff; }
 
 .graph-node.ability-over-budget, .ability-affix-card.ability-over-budget { background: rect(#402127); }
 .ability-over-budget .graph-node-title, .ability-over-budget .ability-affix-name { text-color: #ff6464; }
@@ -113,3 +113,20 @@
 
 .graph-node.expanded-node { padding-all: 7; gap-all: 4; }
 .graph-node.expanded-node .graph-node-title { width: 170; height: 18; font-size: 9; text-color: #e3edf5; }
+
+.ability-tooltip-parameter-row { width: 100%; flex-direction: row; align-items: stretch; gap-all: 6; flex-shrink: 0; }
+.ability-tooltip-parameter-copy { flex-grow: 1; flex-shrink: 1; min-width: 0; padding-all: 6; gap-all: 6; background: rect(#172534); }
+.ability-tooltip-affinities { width: 68; flex-direction: column; align-items: center; padding-all: 6; gap-all: 4; flex-shrink: 0; background: rect(#101c28); }
+.ability-tooltip-affinity { width: 26; height: 26; flex-shrink: 0; }
+.ability-tooltip .ability-tooltip-affinity-status { width: 100%; font-size: 7; horizontal-align: center; }
+
+.ability-tooltip .ability-tooltip-affinity-fee { width: 100%; font-size: 7; horizontal-align: center; }
+
+.graph-palette-filters { width: 100%; flex-direction: row; gap-all: 4; flex-shrink: 0; }
+.graph-show-compatible { width: 30; height: 14; padding-all: 0; flex-shrink: 0; }
+.graph-show-compatible .__button_text__ { font-size: 7; }
+.graph-show-compatible.selected-category { base-background: rect(#3a4c52); }
+
+.ability-skill-slider-row { width: 100%; flex-direction: row; gap-all: 6; align-items: center; flex-shrink: 0; }
+.ability-skill-slider-row .ability-slider { width: auto; flex-grow: 1; min-width: 0; }
+#ability-link-editor .ability-skill-fee { width: 30; height: 14; horizontal-align: right; vertical-align: center; flex-shrink: 0; text-color: #edf3f8; }

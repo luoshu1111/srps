@@ -22,13 +22,14 @@ import static net.luoshu.srps.neoforge.ExclusiveUISmokeTest.*;
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class SliderGraphUISmokeTest {
     private static final PathType PATH=PathType.TRAILBLAZE;
-    private static int ticks,stage,frames,originalScale,overviewFrames,treeFrames;
+    private static int ticks,stage,frames,originalScale,overviewFrames,treeFrames,affinityHoverRetries;
     private static Object renderedMenu;
     private static volatile Throwable failure;
     private static float firstScale,firstX,firstY;
     private static Vector2f popupAnchor;
     private static Vector2f movedPopup;
     private static PathAbilityDesign.Graph before;
+    private static AutoCloseable conflictRule;
     private SliderGraphUISmokeTest() {}
     @SubscribeEvent public static void render(RenderFrameEvent.Post event) {
         if(!Boolean.getBoolean("srps.sliderGraphSmoke") || !(Minecraft.getInstance().screen instanceof ModularUIContainerScreen screen))return;
@@ -71,10 +72,11 @@ public final class SliderGraphUISmokeTest {
             mc.getSingleplayerServer().execute(() -> {try {
                 var p=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
                 PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,40);p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
+                PathData.setPathExp(p,PATH,10000);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
                 PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
                 var value=PathAbilityDesign.Node.module("value",PathAbilityDesign.Kind.EVENT_VALUE,240,70);
                 var ratio=PathAbilityDesign.Node.module("ratio",PathAbilityDesign.Kind.RATIO,330,70);
-                PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(value,ratio),List.of(new PathAbilityDesign.Edge("root.0","value"),new PathAbilityDesign.Edge("value","ratio"))));
+                PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(value,ratio,PathAbilityDesign.Node.module("distance",PathAbilityDesign.Kind.DISTANCE,440,70)),List.of(new PathAbilityDesign.Edge("root.0","value"),new PathAbilityDesign.Edge("value","ratio"))));
                 PathAbilityMenu.open(p,PATH);
             }catch(Throwable error) {failure=error;}});next();return;
         }
@@ -121,16 +123,47 @@ public final class SliderGraphUISmokeTest {
             case 7 -> {((Slider)element(screen,"graph-connection-slider")).setValue(100f);require(element(screen,"graph-connection-setting").select("label",Label.class).anyMatch(label -> label.getText().getString().contains("额外消耗")),"Increased parameter did not show additional allowance cost");shot("slider-connection");click(screen,"graph-connection-confirm");}
             case 8 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).nodes().get(1).preset()==1200,"Connection did not save slider parameter");
-                require(PathAbilityCircuits.remaining(mc.player,PATH,"ratio")==24,"Increased parameter did not consume extra interface allowance");
+                require(Math.abs(PathAbilityCircuits.remaining(mc.player,PATH,"ratio")-22.8)<.001,"Increased parameter did not consume extra interface allowance");
                 click(screen,"graph-out-ratio");stage=80;ticks=0;return;
             }
-            case 80 -> {var popup=element(screen,"ability-node-palette");movedPopup=new Vector2f(popup.getLayoutX(),popup.getLayoutY());dragBody(screen,popup);stage=81;ticks=0;return;}
+            case 80 -> {
+                require(element(screen,"graph-category-skill").hasClass("selected-category") && !element(screen,"graph-category-all").hasClass("selected-category"),"Palette did not default to skills");
+                require(!element(screen,"graph-add-store").isDisplayed(),"Default skill category includes processing nodes");
+                shot("default-skill-palette");var popup=element(screen,"ability-node-palette");movedPopup=new Vector2f(popup.getLayoutX(),popup.getLayoutY());dragBody(screen,popup);stage=81;ticks=0;return;}
             case 81 -> {
                 var popup=element(screen,"ability-node-palette");require(popup.getLayoutX()!=movedPopup.x || popup.getLayoutY()!=movedPopup.y,"Node palette body was not draggable");
                 var position=new Vector2f(popup.getLayoutX(),popup.getLayoutY());drag(screen,center(screen,element(screen,"graph-palette-search")),3,0);
                 require(element(screen,"graph-palette-search").isFocused() || element(screen,"graph-palette-search").isChildFocused(),"Palette drag stole text focus");
-                require(popup.getLayoutX()==position.x && popup.getLayoutY()==position.y,"Popup drag stole search input");click(screen,"graph-add-store");stage=9;ticks=0;return;
+                require(popup.getLayoutX()==position.x && popup.getLayoutY()==position.y,"Popup drag stole search input");
+                ((TextField)element(screen,"graph-palette-search")).setText("移动");click(screen,"graph-palette-close");stage=811;ticks=0;return;
             }
+            case 811 -> {
+                require(!element(screen,"ability-node-palette").isDisplayed(),"Palette did not close");
+                click(screen,"ability-add-node");stage=813;ticks=0;return;
+            }
+            case 813 -> {
+                require(element(screen,"ability-node-palette").isDisplayed() && element(screen,"graph-palette-search").getSizeWidth()>0,"Palette did not reopen");
+                require(((TextField)element(screen,"graph-palette-search")).getText().equals("移动"),"Reopening cleared search");
+                click(screen,"graph-show-compatible");stage=812;ticks=0;return;
+            }
+            case 812 -> {
+                require(((TextField)element(screen,"graph-palette-search")).getText().equals("移动"),"Compatibility filter cleared search");
+                var point=center(screen,element(screen,"graph-palette-search"));hover(screen,point);
+                var searchField=(TextField)element(screen,"graph-palette-search");
+                var right=new net.neoforged.neoforge.client.event.ScreenEvent.MouseButtonPressed.Pre(screen,point.x,point.y,1);
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(right);
+                require(right.isCanceled() && ((TextField)element(screen,"graph-palette-search")).getText().isEmpty(),"Right click failed to clear search: canceled="+right.isCanceled()+" text="+searchField.getText()+" displayed="+element(screen,"ability-node-palette").isDisplayed());
+                require(element(screen,"ability-node-palette").isDisplayed(),"Right click closed palette");stage=82;ticks=0;return;
+            }
+            case 82 -> {
+                var tabs=element(screen,"graph-categories").getChildren();
+                require(tabs.getFirst().getId().equals("graph-category-skill") && tabs.getLast().getId().equals("graph-category-all"),"Category order differs");
+                require(element(screen,"graph-show-compatible").getLayoutX()>element(screen,"graph-show-unavailable").getLayoutX(),"Compatible button not on right");
+                require(element(screen,"graph-add-distance").isDisplayed() && element(screen,"graph-add-effect-speed").isDisplayed(),"Compatible nodes missing");
+                require(!element(screen,"graph-add-count").isDisplayed() && !element(screen,"graph-add-harm").isDisplayed(),"Incompatible nodes included");
+                shot("compatible-palette");click(screen,"graph-show-compatible");stage=83;ticks=0;return;
+            }
+            case 83 -> {require(element(screen,"graph-add-store").isDisplayed(),"Disabling compatibility did not restore nodes");click(screen,"graph-add-store");stage=9;ticks=0;return;}
             case 9 -> {
                 var canvas=(PathAbilityCanvas)element(screen,"ability-canvas");var at=canvas.contentRoot.localToWorld(new Vector2f(canvas.contentRoot.getPositionX()+450,canvas.contentRoot.getPositionY()+140));
                 var rendered=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new org.joml.Vector3f(at.x,at.y,0));
@@ -147,7 +180,51 @@ public final class SliderGraphUISmokeTest {
             }
             case 12 -> {click(screen,"graph-toggle-ratio");}
             case 13 -> {var slider=(Slider)element(screen,"graph-slider-ratio");slider.setValue(350f);hover(screen,center(screen,slider.handle));require(slider.isSelfOrChildHover(),"Neighboring node blocked expanded slider");shot("slider-scale3-expanded");mc.options.guiScale().set(2);mc.resizeDisplay();}
-            case 14 -> {shot("slider-scale2-expanded");click(screen,"ability-interface-0");stage=141;ticks=0;return;}
+            case 14 -> {shot("slider-scale2-expanded");click(screen,"graph-toggle-ratio");stage=147;ticks=0;return;}
+            case 147 -> {AbilityGraphUISmokeTest.tooltipHover(screen,"graph-node-distance");stage=145;ticks=0;return;}
+            case 145 -> {
+                if(!affinityReady(screen,"良好","distance"))return;
+                require(element(screen,"ability-tooltip-affinity-icon").isDisplayed(),"Movement affinity icon missing");
+                require(((Label)element(screen,"ability-tooltip-cost")).getText().getString().equals("1"),"Affinity skill fee changed");
+                require(((Label)element(screen,"ability-tooltip-affinity-status")).getText().getString().equals("相性：良好"),"Good affinity status missing");
+                require(element(screen,"ability-node-tooltip").select(".ability-tooltip-affinity").count()==1,"More than one path icon");
+                require(element(screen,"ability-tooltip-affinities").getLayoutX()>element(screen,"ability-tooltip-provided").getParent().getLayoutX(),"Affinity not on parameter right");
+                require(!element(screen,"ability-tooltip-affinity-fee").isDisplayed(),"Compatible node still shows zero percent");
+                require(((Label)element(screen,"ability-tooltip-affinity-status")).getText().getStyle().getColor()==null,"Compatible status has custom color");
+                require(((Label)element(screen,"ability-tooltip-cost")).getText().getStyle().getColor()==null,"Compatible fee has custom color");
+                var icon=element(screen,"ability-tooltip-affinity-icon");var group=element(screen,"ability-tooltip-affinities");
+                require(Math.abs(icon.getLayoutX()+icon.getSizeWidth()/2-group.getSizeWidth()/2)<1,"Affinity icon is not centered with text");
+                shot("affinity-tooltip");AbilityGraphUISmokeTest.tooltipHover(screen,"graph-node-value");stage=146;ticks=0;return;
+            }
+            case 146 -> {
+                if(!affinityReady(screen,"不良","value"))return;
+                require(element(screen,"ability-tooltip-affinity-icon").isDisplayed(),"Non-affinity path icon missing");
+                require(((Label)element(screen,"ability-tooltip-affinity-status")).getText().getString().equals("相性：不良"),"Non-affinity status missing");
+                require(!((Label)element(screen,"ability-tooltip-summary")).getText().getString().contains("非相性"),"Penalty description remained");
+                require(((Label)element(screen,"ability-tooltip-cost")).getText().getString().equals("2.4"),"Non-affinity fee missing");
+                require(((Label)element(screen,"ability-tooltip-affinity-fee")).getText().getString().equals("费用+20%"),"Affinity fee percentage missing");
+                var fee=((Label)element(screen,"ability-tooltip-cost")).getText();
+                require(fee.getSiblings().isEmpty() && fee.getStyle().getColor().getValue()==0xFFD36B,"Poor affinity fee is not a single yellow number");
+                require(((Label)element(screen,"ability-tooltip-affinity-status")).getText().getStyle().getColor().getValue()==0xFFD36B,"Poor affinity label is not yellow");
+                shot("non-affinity-tooltip");
+                conflictRule=PathNodeAffinities.register(PATH,"测试冲突",PathNodeAffinities.Status.CONFLICT,node -> node.kind()==PathAbilityDesign.Kind.EVENT_VALUE);
+                stage=148;ticks=0;return;
+            }
+            case 148 -> {
+                if(!affinityReady(screen,"冲突","value"))return;
+                require(((Label)element(screen,"ability-tooltip-affinity-status")).getText().getString().equals("相性：冲突"),"Conflict status missing");
+                require(((Label)element(screen,"ability-tooltip-cost")).getText().getString().equals("2.8"),"Conflict total fee incorrect");
+                require(((Label)element(screen,"ability-tooltip-affinity-fee")).getText().getString().equals("费用+40%"),"Conflict surcharge incorrect");
+                require(((Label)element(screen,"ability-tooltip-cost")).getText().getStyle().getColor().getValue()==0xFF6464,"Conflict fee is not red");
+                shot("conflict-tooltip");try {conflictRule.close();}catch(Exception error) {throw new IllegalStateException(error);}
+                stage=149;ticks=0;return;
+            }
+            case 149 -> {AbilityGraphUISmokeTest.tooltipHover(screen,"graph-node-value");stage=150;ticks=0;return;}
+            case 150 -> {
+                if(!affinityReady(screen,"不良","value"))return;
+                require(((Label)element(screen,"ability-tooltip-affinity-status")).getText().getString().equals("相性：不良"),"Conflict removal did not restore poor affinity");
+                org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(),5,mc.getWindow().getScreenHeight()-5);click(screen,"ability-interface-0");stage=141;ticks=0;return;
+            }
             case 141 -> {
                 var popup=element(screen,"ability-link-editor");require(popup.isDisplayed(),"Interface popup did not open");movedPopup=new Vector2f(popup.getLayoutX(),popup.getLayoutY());dragBody(screen,popup);stage=142;ticks=0;return;
             }
@@ -164,13 +241,50 @@ public final class SliderGraphUISmokeTest {
                 var position=new Vector2f(dialog.overlay.getLayoutX(),dialog.overlay.getLayoutY());
                 drag(screen,center(screen,element(screen,"ability-preset-name")),3,0);require(dialog.overlay.getLayoutX()==position.x && dialog.overlay.getLayoutY()==position.y,"Preset drag stole text input");
                 require(element(screen,"ability-preset-name").isFocused() || element(screen,"ability-preset-name").isChildFocused(),"Preset drag stole input focus");
-                click(screen,"ability-preset-close");mc.options.guiScale().set(originalScale);mc.resizeDisplay();serverOpen(false);stage=15;ticks=0;return;
+                click(screen,"ability-preset-close");mc.options.guiScale().set(originalScale);mc.resizeDisplay();click(screen,"ability-port-1");stage=160;ticks=0;return;
+            }
+            case 160 -> {click(screen,"graph-add-effect-speed");stage=161;ticks=0;return;}
+            case 161 -> {
+                var canvas=(PathAbilityCanvas)element(screen,"ability-canvas");var at=canvas.contentRoot.localToWorld(new Vector2f(canvas.contentRoot.getPositionX()+600,canvas.contentRoot.getPositionY()+250));
+                var rendered=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new org.joml.Vector3f(at.x,at.y,0));
+                var point=new Vector2f(rendered.x,rendered.y);hover(screen,point);screen.mouseClicked(point.x,point.y,0);screen.mouseReleased(point.x,point.y,0);stage=162;ticks=0;return;
+            }
+            case 162 -> {
+                require(element(screen,"ability-link-editor").isDisplayed(),"Skill tier picker missing");
+                require(((Label)element(screen,"ability-skill-fee-speed")).getText().getString().equals("5"),"Initial skill tier fee missing");
+                ((Slider)element(screen,"ability-slider-speed")).setValue(8f);stage=163;ticks=0;return;
+            }
+            case 163 -> {
+                require(((Label)element(screen,"ability-skill-fee-speed")).getText().getString().equals("8"),"Higher tier did not update fee");
+                require(PathAbilityCircuits.installedTier(mc.player,PATH,AffixType.SPEED)<0,"Preview installed skill");
+                shot("skill-tier-fee");((Slider)element(screen,"ability-slider-speed")).setValue(1f);stage=164;ticks=0;return;
+            }
+            case 164 -> {
+                require(((Label)element(screen,"ability-skill-fee-speed")).getText().getString().equals("4.5"),"Lower tier did not update fee");
+                click(screen,"affix-buy-speed-1");stage=165;ticks=0;return;
+            }
+            case 165 -> {
+                require(PathAbilityCircuits.installedTier(mc.player,PATH,AffixType.SPEED)==1,"Skill tier did not save");
+                require(Math.abs(PathAbilityCircuits.remaining(mc.player,PATH,"root.1")-7.5)<.001,"Skill fee did not consume interface budget");
+                click(screen,"ability-link-cancel");stage=167;ticks=0;return;
+            }
+            case 167 -> {AbilityGraphUISmokeTest.tooltipHover(screen,"affix-header-speed");stage=166;ticks=0;return;}
+            case 166 -> {
+                require(((Label)element(screen,"ability-tooltip-cost")).getText().getString().equals("4.5"),"Skill tooltip ignored selected tier");
+                shot("skill-tier-tooltip");serverOpen(false);stage=15;ticks=0;return;
             }
             case 15 -> {if(overviewFrames<5)return;shot("overview-first-layout");serverOpen(true);}
             case 16 -> {if(treeFrames<5)return;shot("growth-allowance");System.out.println("Slider graph UI passed: popup body dragging for palette/connection/interface/presets, slider and text focus isolation, first-frame graph/overview/tree, parameterless expansion removal, pointer popup and tooltip exclusion, allowance growth, signed drag, refund and extra cost, atomic preview/cancel/confirm, new and existing connections, scales 2/3.");mc.stop();return;}
             default -> throw new IllegalStateException("Unknown slider stage "+stage);
         }
         next();
+    }
+    private static boolean affinityReady(ModularUIContainerScreen screen,String status,String node) {
+        if(element(screen,"ability-node-tooltip").isDisplayed() && ((Label)element(screen,"ability-tooltip-affinity-status")).getText().getString().equals("相性："+status)) {
+            affinityHoverRetries=0;return true;
+        }
+        require(affinityHoverRetries++<5,"Affinity tooltip did not settle: "+status);
+        AbilityGraphUISmokeTest.tooltipHover(screen,"graph-node-"+node);ticks=0;return false;
     }
     private static void serverOpen(boolean tree) {
         var mc=Minecraft.getInstance();var id=mc.player.getUUID();

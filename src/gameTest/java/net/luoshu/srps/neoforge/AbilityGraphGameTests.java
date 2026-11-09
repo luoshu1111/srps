@@ -19,10 +19,92 @@ import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.*;
 
-// 验证真实事件转换、共享额度、组合占槽、持久化及失效边界。
+// 验证真实事件转换、共享费用、组合占槽、持久化及失效边界。
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AbilityGraphGameTests {
+    @GameTest(template="empty") public static void affinityCostsUseServerConfigAndMultipleMatches(GameTestHelper h) throws Exception {
+        var distance=PathAbilityDesign.Node.module("distance",PathAbilityDesign.Kind.DISTANCE,0,0);
+        var count=PathAbilityDesign.Node.module("count",PathAbilityDesign.Kind.COUNT,0,0);
+        double previous=PathAbilityConfig.MISMATCH_PERCENT.get();
+        try {
+            PathAbilityConfig.MISMATCH_PERCENT.set(20.0);
+            near(h,1,distance.cost(PATH),"Movement affinity was penalized");
+            near(h,1.2,count.cost(PATH),"Non-movement node missed penalty");
+            near(h,.7,count.withPreset(1000).cost(PATH),"Fractional refund was affected by affinity");
+            near(h,4,PathAbilityDesign.Node.effect(AffixType.SPEED,0).cost(PATH),"Movement skill was penalized");
+            near(h,1,count.cost(PathType.HUNT),"Undefined path concept was penalized");
+            try(var extension=PathNodeAffinities.register(PathType.HUNT,"移动",node -> node.kind()==PathAbilityDesign.Kind.DISTANCE)) {
+                h.assertTrue(distance.affinities().containsAll(Set.of(PATH,PathType.HUNT)),"Multiple affinities conflicted");
+                near(h,1,distance.cost(PathType.HUNT),"Second affinity was penalized");
+            }
+            PathAbilityConfig.MISMATCH_PERCENT.set(50.0);near(h,1.5,count.cost(PATH),"Config change was ignored");
+            PathAbilityConfig.MISMATCH_PERCENT.set(0.0);near(h,1,count.cost(PATH),"Zero penalty did not disable adjustment");
+        } finally {PathAbilityConfig.MISMATCH_PERCENT.set(previous);}
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void conflictRulesDoubleSurchargeAndRevalidateInterfaces(GameTestHelper h) throws Exception {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathData.setLevel(p,PATH,20);
+        var graph=chain(PathAbilityDesign.Kind.COUNT,PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL);
+        PathAbilityCircuits.save(p,PATH,graph);
+        near(h,0,PathAbilityCircuits.remaining(p,PATH,"root.0"),"Poor affinity budget baseline incorrect");
+        h.assertTrue(PathAbilityCircuits.activeRoutes(p,PATH).size()==1,"Exact budget route was disabled");
+        var heal=graph.nodes().getLast();var distance=PathAbilityDesign.Node.module("distance",PathAbilityDesign.Kind.DISTANCE,0,0);
+        h.assertTrue(heal.affinity(PATH)==PathNodeAffinities.Status.POOR && distance.affinity(PATH)==PathNodeAffinities.Status.GOOD,"Default affinities changed");
+        try(var conflict=PathNodeAffinities.register(PATH,"测试冲突",PathNodeAffinities.Status.CONFLICT,node -> node.kind()==PathAbilityDesign.Kind.HEAL);
+            var good=PathNodeAffinities.register(PathType.HUNT,"测试兼容",node -> node.kind()==PathAbilityDesign.Kind.HEAL)) {
+            h.assertTrue(heal.affinity(PATH)==PathNodeAffinities.Status.CONFLICT && heal.affinity(PathType.HUNT)==PathNodeAffinities.Status.GOOD,"Path-specific statuses conflicted");
+            near(h,5.6,heal.cost(PATH),"Conflict did not double extra fee");
+            near(h,4,heal.cost(PathType.HUNT),"Conflict leaked into another path");
+            h.assertTrue(!heal.affinities().contains(PATH) && heal.affinities().contains(PathType.HUNT),"Conflict included in compatible paths");
+            h.assertTrue(PathAbilityCircuits.activeRoutes(p,PATH).isEmpty(),"Conflict did not disable over-budget interface");
+            try(var override=PathNodeAffinities.register(PATH,"测试良好",node -> node.kind()==PathAbilityDesign.Kind.HEAL)) {
+                h.assertTrue(heal.affinity(PATH)==PathNodeAffinities.Status.CONFLICT,"Good rule bypassed explicit conflict");
+            }
+        }
+        h.assertTrue(heal.affinity(PATH)==PathNodeAffinities.Status.POOR && PathAbilityCircuits.activeRoutes(p,PATH).size()==1,"Removing conflict failed to restore interface");h.succeed();
+    }
+    @GameTest(template="empty") public static void parameterRefundIsIndependentOfAffinity(GameTestHelper h) throws Exception {
+        for(var kind:PathAbilityDesign.Kind.values())if(!kind.presets().isEmpty()) {
+            var node=PathAbilityDesign.Node.module("refund",kind,0,0);var low=node.withPreset(1000);var high=node.withPreset(1200);
+            double refund=node.cost()-low.cost();
+            for(var status:PathNodeAffinities.Status.values())try(var rule=PathNodeAffinities.register(PATH,"返还验证",status,n -> n.id().equals("refund"))) {
+                near(h,refund,node.cost(PATH)-low.cost(PATH),"Affinity changed refund for "+kind+" / "+status);
+                near(h,Math.round(high.cost()*(1+status.extraPercent()/100)*100)/100.0,high.cost(PATH),"Increased parameter fee changed");
+                var encoded=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,low).getOrThrow();
+                near(h,low.cost(PATH),PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().cost(PATH),"Persistence changed refund");
+            }
+        }
+        var four=PathAbilityDesign.Node.module("refund",PathAbilityDesign.Kind.BASE_VALUE,0,0);
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathData.setLevel(p,PATH,40);
+        PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(four),List.of(new PathAbilityDesign.Edge("root.0",four.id()))));
+        for(var status:PathNodeAffinities.Status.values())try(var registered=PathNodeAffinities.register(PATH,"接口返还验证",status,n -> n.id().equals("refund"))) {
+            PathAbilityCircuits.configurePreset(p,PATH,"refund",0);double before=PathAbilityCircuits.remaining(p,PATH,"root.0");
+            PathAbilityCircuits.configurePreset(p,PATH,"refund",1000);near(h,2,PathAbilityCircuits.remaining(p,PATH,"root.0")-before,"Interface refund changed with affinity");
+            PathAbilityCircuits.configurePreset(p,PATH,"refund",0);near(h,before,PathAbilityCircuits.remaining(p,PATH,"root.0"),"Repeated adjustment created fees");
+        }
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void skillTierFeesAreFixedAndIndependentOfAffinity(GameTestHelper h) throws Exception {
+        double previous=PathAbilityConfig.SKILL_TIER_EXTRA_COST.get();
+        try {
+            PathAbilityConfig.SKILL_TIER_EXTRA_COST.set(.5);
+            for(var status:PathNodeAffinities.Status.values())try(var registered=PathNodeAffinities.register(PATH,"技能档费验证",status,node -> node.kind()==PathAbilityDesign.Kind.AFFIX)) {
+                var base=PathAbilityDesign.Node.effect(AffixType.SPEED,0);
+                for(int tier=0;tier<=8;tier++) {
+                    var node=base.withTier(tier);near(h,tier*.5,node.cost(PATH)-base.cost(PATH),"Affinity changed fixed tier fee");
+                    var encoded=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,node).getOrThrow();
+                    near(h,node.cost(PATH),PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().cost(PATH),"Tier fee changed after persistence");
+                }
+            }
+            var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
+            PathAbilityCircuits.save(p,PATH,PathAbilityCircuits.direct(p,PATH,0,AffixType.SPEED,0));double before=PathAbilityCircuits.remaining(p,PATH,"root.0");
+            PathAbilityCircuits.save(p,PATH,PathAbilityCircuits.direct(p,PATH,0,AffixType.SPEED,2));near(h,1,before-PathAbilityCircuits.remaining(p,PATH,"root.0"),"Server ignored tier fee");
+            PathAbilityConfig.SKILL_TIER_EXTRA_COST.set(.25);near(h,.5,PathAbilityDesign.Node.effect(AffixType.SPEED,2).tierExtraCost(),"Tier fee config ignored");
+            PathAbilityConfig.SKILL_TIER_EXTRA_COST.set(0.0);near(h,4,PathAbilityDesign.Node.effect(AffixType.SPEED,2).cost(PATH),"Zero tier fee did not disable cost");
+        } finally {PathAbilityConfig.SKILL_TIER_EXTRA_COST.set(previous);}
+        h.succeed();
+    }
     @GameTest(template="empty") public static void clipboardPasteValidatesWholeBatch(GameTestHelper h) {
         var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
         PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF));
@@ -87,7 +169,7 @@ public final class AbilityGraphGameTests {
         var graph=chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL);
         PathAbilityCircuits.save(p,PATH,graph);
         var extra=PathAbilityDesign.Node.module("extra",PathAbilityDesign.Kind.HEAL,600,300);PathAbilityCircuits.add(p,PATH,extra);
-        h.assertTrue(PathAbilityCircuits.remaining(p,PATH,"n2")==3 && PathAbilityCircuits.skillBudgetExhausted(p,PATH,"n2"),"Branches copied remaining budget");
+        h.assertTrue(PathAbilityCircuits.remaining(p,PATH,"n2")==1.2 && PathAbilityCircuits.skillBudgetExhausted(p,PATH,"n2"),"Branches copied remaining budget");
         h.assertTrue(PathAbilityCircuits.canConnect(p,PATH,"n2",extra),"Over-budget connection hidden");
         PathAbilityCircuits.connect(p,PATH,"n2","extra",0);
         h.assertTrue(PathAbilityCircuits.routes(p,PATH).size()==2 && PathAbilityCircuits.activeRoutes(p,PATH).isEmpty(),"Over-budget graph not preserved and disabled");
@@ -99,17 +181,17 @@ public final class AbilityGraphGameTests {
         h.assertTrue(saved.equals(PathAbilityCircuits.graph(p,PATH)),"Preset application rejected over-budget design");
         var encoded=PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,saved).getOrThrow();
         h.assertTrue(PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().equals(saved),"Over-budget graph lost persistence");
-        PathData.setLevel(p,PATH,21);
-        h.assertTrue(PathAbilityCircuits.activeRoutes(p,PATH).size()==2,"Exact budget did not reactivate graph");
+        PathData.setLevel(p,PATH,24);
+        h.assertTrue(PathAbilityCircuits.activeRoutes(p,PATH).size()==2,"Sufficient budget did not reactivate graph");
         signal(p,10);near(h,health+2,p.getHealth(),"Within-budget branches did not resume");
         PathData.setLevel(p,PATH,40);PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
         PathAbilityCircuits.connect(p,PATH,"root.1","n0",0);
         h.assertTrue(PathAbilityCircuits.overBudget(p,PATH,"extra") && PathAbilityCircuits.remaining(p,PATH,"root.0")==30,"Reparent did not transfer entire subtree cost");
         PathAbilityCircuits.disconnect(p,PATH,"extra");
-        h.assertTrue(!PathAbilityCircuits.overBudget(p,PATH,"n0") && PathAbilityCircuits.remaining(p,PATH,"root.1")==3,"Removing excess did not restore subtree");h.succeed();
+        h.assertTrue(!PathAbilityCircuits.overBudget(p,PATH,"n0") && PathAbilityCircuits.remaining(p,PATH,"root.1")==1.2,"Removing excess did not restore subtree");h.succeed();
     }
     @GameTest(template="empty") public static void overBudgetDisablesEveryBranchWithoutDisablingOtherInterfaces(GameTestHelper h) {
-        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathData.setLevel(p,PATH,40);
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathData.setLevel(p,PATH,43);
         PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.DAMAGE,2);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.DEFENSE,1);
         PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
         var speed=PathAbilityDesign.Node.effect(AffixType.SPEED,2);var damage=PathAbilityDesign.Node.effect(AffixType.DAMAGE,2);
@@ -498,7 +580,7 @@ public final class AbilityGraphGameTests {
     }
     @GameTest(template="empty") public static void nodeParameterControlPreviewsWithoutSubmitting(GameTestHelper h) {
         var node=PathAbilityDesign.Node.module("control",PathAbilityDesign.Kind.COUNT,0,0);var selected=new java.util.concurrent.atomic.AtomicInteger(-1);
-        var element=net.luoshu.srps.neoforge.ui.PathAbilityNodeSettings.create(node,selected::set);
+        var element=net.luoshu.srps.neoforge.ui.PathAbilityNodeSettings.create(node,PATH,selected::set);
         var slider=element.select("#graph-slider-control",com.lowdragmc.lowdraglib2.gui.ui.elements.Slider.class).findFirst().orElseThrow();
         near(h,0,slider.getValue(),"Default slider adjustment incorrect");
         slider.setValue(-50f);h.assertTrue(selected.get()==-1,"Preview submitted before confirmation");

@@ -416,7 +416,10 @@ public final class PathAbilityCanvas extends GraphView {
         slider.setRange(0,max);slider.setClampNormalizedValue(v -> max==0?0f:Math.round(v*max)/(float)max);
         slider.sliderStyle(st -> st.sliderStep(1f/Math.max(1,max)).trackSize(1).handleSize(7));
         slider.setOnValueChanged(v -> {if(editingAffix==affix) {cancelPurchase();editingTier=Math.round(v);updateTuningButtons();}});
-        slider.addEventListener(UIEvents.MOUSE_WHEEL,e -> e.stopPropagation());panel.addChild(slider);
+        slider.addEventListener(UIEvents.MOUSE_WHEEL,e -> e.stopPropagation());
+        var fee=new Label();fee.setId("ability-skill-fee-"+id);fee.addClass("ability-skill-fee");fee.setAllowHitTest(false);
+        fee.addEventListener(UIEvents.TICK,e -> {if(editingAffix==affix)fee.setText(PathAbilityDesign.Node.number(PathAbilityDesign.Node.effect(affix,editingTier).cost(path)));});
+        var sliderRow=new UIElement().addClass("ability-skill-slider-row");sliderRow.addChildren(slider,fee);panel.addChild(sliderRow);
         var buttons=new ArrayList<Button>();useButtons.put(affix,buttons);
         for(int i=0;i<=max;i++) {
             final int tier=i;

@@ -8,7 +8,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import net.luoshu.srps.neoforge.ui.PathUiConfig;
+import net.luoshu.srps.neoforge.path.general.PathType;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.luoshu.srps.neoforge.path.general.talent.PathNodeAffinities;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityDesign;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Vector2f;
@@ -19,13 +23,16 @@ import org.joml.Vector3f;
 @OnlyIn(Dist.CLIENT)
 public final class AbilityNodeTooltip {
     private static final float HOVER_MARGIN=6;
-    public record Content(String title,String summary,List<String> provided,List<String> required,List<String> details,String cost,String progress,int budgetColor) {
+    public record Content(String title,String summary,List<String> provided,List<String> required,List<String> details,Component cost,String progress,int budgetColor,PathType path,PathNodeAffinities.Status affinity) {
+        public Content(String title,String summary,List<String> provided,List<String> required,List<String> details,String cost,String progress,int budgetColor) {
+            this(title,summary,provided,required,details,Component.literal(cost),progress,budgetColor,null,PathNodeAffinities.Status.GOOD);
+        }
         public Content(String title,String summary,List<String> provided,List<String> required,List<String> details) {
             this(title,summary,provided,required,details,"","",0xFFD5E7EF);
         }
     }
-    private final UIElement panel=new UIElement(),parameters=new UIElement(),provided=new UIElement(),required=new UIElement(),details=new UIElement();
-    private final Label title=new Label(),summary=new Label(),hint=new Label(),cost=new Label(),progress=new Label();
+    private final UIElement panel=new UIElement(),parameters=new UIElement(),provided=new UIElement(),required=new UIElement(),details=new UIElement(),affinities=new UIElement(),affinityIcon=new UIElement();
+    private final Label title=new Label(),summary=new Label(),hint=new Label(),cost=new Label(),progress=new Label(),affinityStatus=new Label(),affinityFee=new Label();
     private Content shown;
     private UIElement hoveredSource;
     private boolean expanded,placeLeft,placeAbove;
@@ -36,19 +43,29 @@ public final class AbilityNodeTooltip {
         var header=new UIElement().addClass("ability-tooltip-header");
         title.setId("ability-tooltip-title");title.addClass("ability-tooltip-title");
         cost.setId("ability-tooltip-cost");cost.addClass("ability-tooltip-cost");
+        affinities.setId("ability-tooltip-affinities");affinities.addClass("ability-tooltip-affinities");affinities.setAllowHitTest(false);
+        affinityIcon.setId("ability-tooltip-affinity-icon");affinityIcon.addClass("ability-tooltip-affinity");affinityIcon.setAllowHitTest(false);
+        affinityStatus.setId("ability-tooltip-affinity-status");affinityStatus.addClass("ability-tooltip-affinity-status");
+        affinityFee.setId("ability-tooltip-affinity-fee");affinityFee.addClass("ability-tooltip-affinity-fee");
+        affinities.addChildren(affinityIcon,affinityStatus,affinityFee);
+        PathVisuals.frame(affinities,false);
         header.addChildren(title,cost);
         summary.setId("ability-tooltip-summary");summary.addClass("ability-tooltip-copy");
         parameters.addClass("ability-tooltip-parameters");
         provided.setId("ability-tooltip-provided");provided.addClass("ability-tooltip-parameter-group");
         required.setId("ability-tooltip-required");required.addClass("ability-tooltip-parameter-group");
         progress.setId("ability-tooltip-budget");progress.addClass("ability-tooltip-budget");
-        parameters.addChildren(provided,required,progress);
+        var parameterCopy=new UIElement().addClass("ability-tooltip-parameter-copy");parameterCopy.setAllowHitTest(false);
+        parameterCopy.addChildren(provided,required);
+        var parameterRow=new UIElement().addClass("ability-tooltip-parameter-row");parameterRow.setAllowHitTest(false);
+        parameterRow.addChildren(parameterCopy,affinities);
+        parameters.addChildren(parameterRow,progress);
         details.setId("ability-tooltip-details");details.addClass("ability-tooltip-details");
         details.layout(l -> l.gapAll(2).paddingTop(2).paddingBottom(2));
         hint.setId("ability-tooltip-hint");hint.addClass("ability-tooltip-hint");
         var divider=new UIElement().addClass("ability-tooltip-divider");divider.setAllowHitTest(false);
         panel.addChildren(header,divider,summary,hint,details,parameters);
-        for(var label:List.of(title,summary,hint,cost,progress)) {
+        for(var label:List.of(title,summary,hint,cost,progress,affinityStatus,affinityFee)) {
             label.setAllowHitTest(false);label.textStyle(s -> s.adaptiveHeight(true));
         }
         parameters.setAllowHitTest(false);provided.setAllowHitTest(false);required.setAllowHitTest(false);details.setAllowHitTest(false);
@@ -87,14 +104,27 @@ public final class AbilityNodeTooltip {
         boolean changed=!Objects.equals(shown,content);
         boolean reposition=changed || expanded!=shift || !panel.isDisplayed();
         if(changed) {
-            text(cost,content.cost());display(cost,!content.cost().isEmpty());
+            display(affinities,content.path()!=null);
+            if(content.path()!=null) {
+                var affinity=content.affinity();
+                var logo=PathVisuals.logo(content.path());
+                affinityIcon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) ->
+                    logo.draw(g,mx,my,x+4,y+4,w-8,h-8,pt));
+                var status=Component.literal("相性："+affinity.label());
+                if(affinity.color()>=0)status.withStyle(style -> style.withColor(affinity.color()));
+                affinityStatus.setText(status);
+                display(affinityFee,affinity!=PathNodeAffinities.Status.GOOD);
+                if(affinity!=PathNodeAffinities.Status.GOOD)affinityFee.setText(Component.literal("费用+"+PathAbilityDesign.Node.number(affinity.extraPercent())+"%")
+                    .withStyle(style -> style.withColor(affinity.color())));
+            }
+            cost.setText(content.cost());display(cost,!content.cost().getString().isEmpty());
             int budgetColor=content.budgetColor()&0xFFFFFF;
             progress.setText(net.minecraft.network.chat.Component.literal(content.progress()).withStyle(style -> style.withColor(budgetColor)));
             display(progress,!content.progress().isEmpty());
             text(title,content.title());text(summary,content.summary());display(summary,!content.summary().isBlank());
             if(shown==null || !shown.provided().equals(content.provided()))parameterLines(provided,"提供参数：",content.provided(),"ability-tooltip-provided");
             if(shown==null || !shown.required().equals(content.required()))parameterLines(required,"需求参数：",content.required(),"ability-tooltip-required");
-            display(parameters,!content.provided().isEmpty() || !content.required().isEmpty() || !content.progress().isEmpty());
+            display(parameters,content.path()!=null || !content.provided().isEmpty() || !content.required().isEmpty() || !content.progress().isEmpty());
             if(shown==null || !shown.details().equals(content.details()))lines(details,content.details(),"ability-tooltip-copy");
             display(hint,!content.details().isEmpty());
         }

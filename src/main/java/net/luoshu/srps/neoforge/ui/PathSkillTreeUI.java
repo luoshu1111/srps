@@ -86,7 +86,7 @@ public final class PathSkillTreeUI {
             total+=current-previous;
             if(current>0)text.add("接口"+(root+1)+"："+current+"（本级+"+(current-previous)+"）");
         }
-        return "本级额度 +"+total+"\n"+(text.isEmpty()?"20级开放首个接口":String.join(" · ",text));
+        return "本级费用 +"+total+"\n"+(text.isEmpty()?"20级开放首个接口":String.join(" · ",text));
     }
 
 }

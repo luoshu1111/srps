@@ -9,5 +9,9 @@
   "attribute.srps.path_attack": "Path Attack",
   "attribute.srps.path_defense": "Path Defense",
   "attribute.srps.imaginary_energy_recovery": "Imaginary Energy Recovery",
-  "srps.paths": "Paths"
+  "srps.paths": "Paths",
+  "srps.config.title": "Path Simulation Settings",
+  "srps.config.abilityNodes": "Ability Nodes",
+  "srps.config.affinityMismatchPercent": "Poor-affinity node extra fee (%)",
+  "srps.config.skillTierExtraCost": "Extra fee per skill tier"
 }

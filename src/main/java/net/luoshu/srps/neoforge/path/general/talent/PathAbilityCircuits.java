@@ -15,14 +15,17 @@ public final class PathAbilityCircuits {
         return 12+(int)Math.clamp(level-(root+1)*20,0,18);
     }
     public static double descendantsCost(PathAbilityDesign.Graph graph,String from) {
-        return descendantsCost(graph,from,new HashSet<>());
+        return descendantsCost(graph,null,from,new HashSet<>());
     }
-    private static double descendantsCost(PathAbilityDesign.Graph graph,String from,Set<String> seen) {
+    public static double descendantsCost(PathAbilityDesign.Graph graph,PathType path,String from) {
+        return descendantsCost(graph,path,from,new HashSet<>());
+    }
+    private static double descendantsCost(PathAbilityDesign.Graph graph,PathType path,String from,Set<String> seen) {
         if(!seen.add(from))throw new IllegalArgumentException("技能图不能包含循环");
         double total=0;
         for(var edge:graph.edges())if(edge.from().equals(from)) {
             var node=graph.nodes().stream().filter(n -> n.id().equals(edge.to())).findFirst().orElseThrow(() -> new IllegalArgumentException("节点不存在"));
-            total+=node.cost()+descendantsCost(graph,node.id(),seen);
+            total+=node.cost(path)+descendantsCost(graph,path,node.id(),seen);
         }
         return Math.round(total*100)/100.0;
     }
@@ -36,18 +39,18 @@ public final class PathAbilityCircuits {
     }
     public static double remaining(Player player,PathType path,String from) {
         var graph=graph(player,path);int root=rootOf(graph,from);
-        return root<0?0:capacity(PathData.getLevel(player,path),root)-descendantsCost(graph,PathAbilityDesign.rootId(root));
+        return root<0?0:Math.round((capacity(PathData.getLevel(player,path),root)-descendantsCost(graph,path,PathAbilityDesign.rootId(root)))*100)/100.0;
     }
     public static boolean overBudget(Player player,PathType path,String id) {
         return rootOf(graph(player,path),id)>=0 && remaining(player,path,id)<0;
     }
     public static boolean wouldOverBudget(Player player,PathType path,String from,PathAbilityDesign.Node target) {
         var candidate=append(graph(player,path),from,List.of(target));int root=rootOf(candidate,target.id());
-        return root>=0 && descendantsCost(candidate,PathAbilityDesign.rootId(root))>capacity(PathData.getLevel(player,path),root);
+        return root>=0 && descendantsCost(candidate,path,PathAbilityDesign.rootId(root))>capacity(PathData.getLevel(player,path),root);
     }
     public static String budgetDescription(Player player,PathType path,String id) {
         var graph=graph(player,path);int root=rootOf(graph,id);
-        return "当前子节点总额度："+PathAbilityDesign.Node.number(descendantsCost(graph,id))+(root<0?" · 尚未接入接口":" · 接口"+(root+1)+"已用 "+PathAbilityDesign.Node.number(descendantsCost(graph,PathAbilityDesign.rootId(root)))+" / "+capacity(PathData.getLevel(player,path),root)+" · 剩余 "+PathAbilityDesign.Node.number(remaining(player,path,id)));
+        return "当前子节点总费用："+PathAbilityDesign.Node.number(descendantsCost(graph,path,id))+(root<0?" · 尚未接入接口":" · 接口"+(root+1)+"已用 "+PathAbilityDesign.Node.number(descendantsCost(graph,path,PathAbilityDesign.rootId(root)))+" / "+capacity(PathData.getLevel(player,path),root)+" · 剩余 "+PathAbilityDesign.Node.number(remaining(player,path,id)));
     }
     public static boolean skillBudgetExhausted(Player player,PathType path,String from) {
         return remaining(player,path,from)<4;
@@ -111,7 +114,7 @@ public final class PathAbilityCircuits {
     }
     public static List<PathAbilityDesign.Route> activeRoutes(Player player,PathType path) {
         var graph=graph(player,path);long level=PathData.getLevel(player,path);var enabled=new boolean[5];
-        for(int root=0;root<5;root++)enabled[root]=descendantsCost(graph,PathAbilityDesign.rootId(root))<=capacity(level,root);
+        for(int root=0;root<5;root++)enabled[root]=descendantsCost(graph,path,PathAbilityDesign.rootId(root))<=capacity(level,root);
         return routes(player,path).stream().filter(route -> enabled[route.root()]).toList();
     }
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {validate(player,path,graph,-1,null);}

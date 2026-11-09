@@ -2,6 +2,7 @@ package net.luoshu.srps.neoforge.client.ui;
 
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEventDispatcher;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
@@ -29,6 +30,14 @@ public final class PathBackNavigation {
         boolean abilities = ui.select("#ability-shell").findAny().isPresent();
         if (!tree && !abilities && ui.select("#paths-shell").findAny().isEmpty()) return;
         event.setCanceled(true);
+        if(abilities && ui.select("#ability-node-palette").anyMatch(element -> element.isDisplayed())) {
+            var mouse=new org.joml.Matrix4f(ui.getLastDrawPose()).invert().transformPosition(new org.joml.Vector3f((float)event.getMouseX(),(float)event.getMouseY(),0));
+            var search=ui.select("#graph-palette-search",TextField.class).filter(field -> {
+                var local=field.worldToLocalLayoutOffset(new org.joml.Vector2f(mouse.x,mouse.y));
+                return field.isDisplayed() && local.x>=0 && local.y>=0 && local.x<=field.getSizeWidth() && local.y<=field.getSizeHeight();
+            }).findFirst();
+            if(search.isPresent()) {search.get().setText("");return;}
+        }
         if(tree && ui.select("#tree-branches",PathTalentBranches.class).findFirst().map(PathTalentBranches::collapse).orElse(false))return;
         if(abilities && ui.select("#ability-canvas",PathAbilityCanvas.class).findFirst()
             .map(PathAbilityCanvas::cancelOrCollapse).orElse(false)) return;

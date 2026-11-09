@@ -76,8 +76,12 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         }
         public double cost() {
             double base=defaultCost();
-            return kind.presets().isEmpty()?base:Math.round(base*Math.max(.5,setting()/withPreset(0).setting())*100)/100.0;
+            return kind.presets().isEmpty()?base+tierExtraCost():Math.round(base*Math.max(.5,setting()/withPreset(0).setting())*100)/100.0;
         }
+        public double tierExtraCost() {return kind==Kind.AFFIX?Math.round(tier*PathAbilityConfig.skillTierExtraCost()*100)/100.0:0;}
+        public double cost(PathType path) {return PathNodeAffinities.cost(this,path);}
+        public PathNodeAffinities.Status affinity(PathType path) {return PathNodeAffinities.status(this,path);}
+        public Set<PathType> affinities() {return PathNodeAffinities.paths(this);}
         public int defaultCost() {
             return switch(kind) {
                 case CONDITION,COUNT,CHANCE,INTERVAL,DISTANCE,SELF,OTHER -> 1;

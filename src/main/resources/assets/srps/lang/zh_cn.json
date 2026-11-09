@@ -9,5 +9,9 @@
   "attribute.srps.path_attack": "命途攻击力",
   "attribute.srps.path_defense": "命途防御力",
   "attribute.srps.imaginary_energy_recovery": "虚数能每秒恢复",
-  "srps.paths": "命途"
+  "srps.paths": "命途",
+  "srps.config.title": "命途模拟 · 设置",
+  "srps.config.abilityNodes": "能力节点",
+  "srps.config.affinityMismatchPercent": "不良相性节点费用增加（%）",
+  "srps.config.skillTierExtraCost": "技能挡位额外费用"
 }

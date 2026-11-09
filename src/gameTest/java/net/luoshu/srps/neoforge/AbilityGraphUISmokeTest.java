@@ -85,7 +85,7 @@ public final class AbilityGraphUISmokeTest {
                 click(screen,"ability-interface-0");
             }
             case 5 -> {click(screen,"ability-trigger-hit");click(screen,"ability-link-confirm");}
-            case 6 -> {socket(screen,PathAbilityRule.Trigger.HIT);click(screen,"ability-port-0");}
+            case 6 -> {socket(screen,PathAbilityRule.Trigger.HIT);click(screen,"ability-port-0");click(screen,"graph-category-all");}
             case 7 -> {
                 require(element(screen,"ability-node-palette").isDisplayed(),"Output did not open picker");
                 require(!element(screen,"graph-add-ratio").isDisplayed() && !element(screen,"graph-add-heal").isDisplayed(),"Incompatible nodes visible");
@@ -153,7 +153,7 @@ public final class AbilityGraphUISmokeTest {
                 require(!element(screen,"graph-placement-preview").isDisplayed() && graph().nodes().isEmpty(),"Cancel left a node");
                 click(screen,"ability-port-0");stage=15;ticks=0;return;
             }
-            case 15 -> {stablePicker(screen);search(screen,"三次");}
+            case 15 -> {stablePicker(screen);click(screen,"graph-category-process");search(screen,"三次");}
             case 16 -> {click(screen,"graph-add-count");}
             case 17 -> {place(screen,289,203);}
             case 18 -> {
@@ -184,13 +184,13 @@ public final class AbilityGraphUISmokeTest {
             case 23 -> {socket(screen,PathAbilityRule.Trigger.HIT);mc.options.guiScale().set(2);mc.resizeDisplay();}
             case 24 -> {
                 require(element(screen,"affix-card-speed").isDisplayed(),"Reopen hid connected skill");shot("scale-2");
-                click(screen,"ability-port-1");search(screen,"伤害数值");stage=241;ticks=0;return;
+                click(screen,"ability-port-1");click(screen,"graph-category-number");search(screen,"伤害数值");stage=241;ticks=0;return;
             }
             case 241 -> {tooltipHover(screen,"graph-add-event_value");stage=242;ticks=0;return;}
             case 242 -> {
                 tooltip(screen,false,"数字");shot("tooltip-scale-2");mc.options.guiScale().set(3);mc.resizeDisplay();stage=243;ticks=0;return;
             }
-            case 243 -> {click(screen,"ability-port-1");search(screen,"伤害数值");stage=244;ticks=0;return;}
+            case 243 -> {click(screen,"ability-port-1");click(screen,"graph-category-number");search(screen,"伤害数值");stage=244;ticks=0;return;}
             case 244 -> {tooltipHover(screen,"graph-add-event_value");stage=245;ticks=0;return;}
             case 245 -> {
                 if(!element(screen,"ability-node-tooltip").isDisplayed() && hoverRetries++<3) {tooltipHover(screen,"graph-add-event_value");ticks=25;return;}
@@ -205,7 +205,7 @@ public final class AbilityGraphUISmokeTest {
                 });stage=246;ticks=0;return;
             }
             case 246 -> {click(screen,"graph-out-tooltip-self");stage=247;ticks=0;return;}
-            case 247 -> {search(screen,"治疗");stage=248;ticks=0;return;}
+            case 247 -> {click(screen,"graph-category-action");search(screen,"治疗");stage=248;ticks=0;return;}
             case 248 -> {tooltipHover(screen,"graph-add-heal");stage=249;ticks=0;return;}
             case 249 -> {tooltip(screen,false,"触发");shift(true);stage=250;ticks=0;return;}
             case 250 -> {
@@ -245,7 +245,7 @@ public final class AbilityGraphUISmokeTest {
                 server(p -> {PathAbilityRuntime.trigger(p,PATH,PathAbilityRule.Trigger.SPRINT);require(Math.abs(PathDetectorTalents.activeMultiplier(p,AffixType.SPEED)-1.1)<.01,"Completed state strength incorrect");});
                 shot("state-completed");click(screen,"ability-port-1");stage=278;ticks=0;return;
             }
-            case 278 -> {click(screen,"graph-show-unavailable");stage=279;ticks=0;return;}
+            case 278 -> {click(screen,"graph-category-process");click(screen,"graph-show-unavailable");stage=279;ticks=0;return;}
             case 279 -> {
                 require(element(screen,"graph-add-ratio").isDisplayed() && !element(screen,"graph-add-ratio").isActive(),"Unavailable nodes were hidden or executable");
                 tooltipHover(screen,"graph-add-ratio");stage=280;ticks=0;return;
@@ -290,7 +290,7 @@ public final class AbilityGraphUISmokeTest {
             }
             case 284 -> {
                 shot("cost-tooltip");
-                require(((Label)element(screen,"ability-tooltip-cost")).getText().getString().equals("额度 1"),"Node fee is not in tooltip header");
+                require(((Label)element(screen,"ability-tooltip-cost")).getText().getString().equals("1.2"),"Node fee is not in tooltip header");
                 require(((Label)element(screen,"ability-tooltip-budget")).getText().getString().equals("9/12"),"Compact budget missing");
                 require(((Label)element(screen,"ability-tooltip-budget")).getText().getStyle().getColor().getValue()==0xFFD36B,"Low budget is not yellow");
                 shot("cost-tooltip");click(screen,"graph-out-cost2");click(screen,"graph-palette-close");click(screen,"graph-in-cost4");
@@ -363,7 +363,7 @@ public final class AbilityGraphUISmokeTest {
         var bottomRight=root.worldToLocalLayoutOffset(panel.localToWorld(new Vector2f(panel.getPositionX()+panel.getSizeWidth(),panel.getPositionY()+panel.getSizeHeight())));
         require(topLeft.x>=0 && topLeft.y>=0 && bottomRight.x<=root.getSizeWidth()+1 && bottomRight.y<=root.getSizeHeight()+1,"Tooltip escaped menu bounds");
     }
-    private static void tooltipHover(ModularUIContainerScreen screen,String id) {
+    static void tooltipHover(ModularUIContainerScreen screen,String id) {
         var point=center(screen,element(screen,id));var window=Minecraft.getInstance().getWindow();
         if(keyboard==null)keyboard=com.sun.jna.Native.load("user32",WindowsKeyboard.class);
         var handle=new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window.getWindow()));keyboard.SetForegroundWindow(handle);

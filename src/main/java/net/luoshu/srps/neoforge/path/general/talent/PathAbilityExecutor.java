@@ -125,7 +125,7 @@ public final class PathAbilityExecutor {
             }
             amount=Double.isFinite(amount) && amount>=.01?amount:0;amounts.add(amount);planned+=amount;
         }
-        if(planned<.01) {state.status(budget.remaining<=0?"等待冷却或额度恢复":output.kind()==PathAbilityDesign.Kind.REPAIR && total>0 && total<1?"数字不足1，先接积攒":"暂时无需恢复");return 0;}
+        if(planned<.01) {state.status(budget.remaining<=0?"等待冷却或费用恢复":output.kind()==PathAbilityDesign.Kind.REPAIR && total>0 && total<1?"数字不足1，先接积攒":"暂时无需恢复");return 0;}
         if(!ExclusiveTalents.spend(player,planned*2)) {state.status("虚数能不足");return 0;}
         state.reserve(now,planned);budget.remaining-=planned;double delivered=0;
         if(output.kind()==PathAbilityDesign.Kind.REPAIR)state.repaired(now,planned);

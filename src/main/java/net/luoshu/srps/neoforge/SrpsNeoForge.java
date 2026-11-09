@@ -18,6 +18,7 @@ public final class SrpsNeoForge {
 
     public SrpsNeoForge(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, net.luoshu.srps.neoforge.ui.PathUiConfig.SPEC);
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, net.luoshu.srps.neoforge.path.general.talent.PathAbilityConfig.SPEC,"srps-abilities-server.toml");
         SrpsInitial.register(modBus);
         // modBus.addListener(SrpsDevourNetwork::register);
         PathMenu.register();
