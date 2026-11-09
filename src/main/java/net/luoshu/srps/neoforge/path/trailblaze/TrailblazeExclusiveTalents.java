@@ -58,6 +58,7 @@ public final class TrailblazeExclusiveTalents {
         Vec3 destination=target.get();double cost=5*destination.distanceTo(player.position());
         if(!ExclusiveTalents.spend(player,cost))return false;
         budget.phased(now);
+        budget.resetTravelSample();
         player.teleportTo(destination.x,destination.y,destination.z);return true;
     }
     public static void refresh(ServerPlayer player) {

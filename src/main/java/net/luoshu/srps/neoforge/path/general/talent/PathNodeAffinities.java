@@ -18,7 +18,7 @@ public final class PathNodeAffinities {
     private record Rule(String concept,Status status,Predicate<PathAbilityDesign.Node> matches) {}
     private static final Map<PathType,List<Rule>> RULES=new EnumMap<>(PathType.class);
     static {
-        register(PathType.TRAILBLAZE,"移动",node -> node.kind()==PathAbilityDesign.Kind.DISTANCE
+        register(PathType.TRAILBLAZE,"移动",node -> node.kind().trailblaze() || node.kind()==PathAbilityDesign.Kind.DISTANCE
             || node.kind()==PathAbilityDesign.Kind.AFFIX && switch(node.affix()) {
                 case SPEED,PHASE_STEP,WATER_WALK,UNDERWATER_SPEED -> true;
                 default -> false;

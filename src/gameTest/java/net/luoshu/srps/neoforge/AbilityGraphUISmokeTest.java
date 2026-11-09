@@ -55,18 +55,56 @@ public final class AbilityGraphUISmokeTest {
         if(stage==0) {
             originalScale=mc.options.guiScale().get();
             server(p -> {
-                PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,40);MainPathManager.select(p,PATH);
+                PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,Boolean.getBoolean("srps.explorationSmoke")?100:40);MainPathManager.select(p,PATH);
                 p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
                 PathData.setPathExp(p,PATH,1000);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
                 var trigger=Boolean.getBoolean("srps.variableGraphSmoke")?PathAbilityRule.Trigger.SPRINT:PathAbilityRule.Trigger.HIT;
                 PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(trigger,List.of()));
                 if(Boolean.getBoolean("srps.variableGraphSmoke")) {PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(trigger,List.of()));p.getFoodData().setFoodLevel(10);p.setHealth(p.getMaxHealth()*.5f);}
                 if(Boolean.getBoolean("srps.costGraphSmoke"))setupCost(p);else PathAbilityMenu.open(p,PATH);
-            });if(Boolean.getBoolean("srps.costGraphSmoke")) {stage=283;ticks=0;}else if(Boolean.getBoolean("srps.variableGraphSmoke")) {stage=270;ticks=0;}else next();return;
+            });if(Boolean.getBoolean("srps.explorationSmoke")) {stage=400;ticks=0;}else if(Boolean.getBoolean("srps.costGraphSmoke")) {stage=283;ticks=0;}else if(Boolean.getBoolean("srps.variableGraphSmoke")) {stage=270;ticks=0;}else next();return;
         }
         if(!(mc.screen instanceof ModularUIContainerScreen screen))return;
         System.out.println("Node picker UI stage "+stage);
         switch(stage) {
+            case 400 -> {mc.options.guiScale().set(2);mc.resizeDisplay();}
+            case 401 -> {click(screen,"ability-port-0");click(screen,"graph-category-all");}
+            case 402 -> {
+                if(hoverRetries++==0) {click(screen,"graph-category-all");ticks=0;return;}
+                shot("exploration-catalog");
+                for(var type:net.luoshu.srps.neoforge.path.trailblaze.TrailblazeNode.values()) {
+                    var choice=element(screen,"graph-add-"+type.kind().getSerializedName());
+                    require(choice.isDisplayed() && choice.isActive(),"Exploration choice unavailable: "+type+" display="+choice.isDisplayed()+" active="+choice.isActive()+" level="+PathData.getLevel(mc.player,PATH)+" source="+"root.0"+" reason="+PathAbilityCircuits.unavailable(mc.player,PATH,"root.0",PathAbilityDesign.Node.module("preview",type.kind(),0,0)));
+                    require(mc.getResourceManager().getResource(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_nodes/"+type.kind().getSerializedName()+".png")).isPresent(),"Missing exploration icon");
+                }
+                search(screen,"拂灭余火");
+            }
+            case 403 -> {tooltipHover(screen,"graph-add-tb_extinguish");}
+            case 404 -> {tooltip(screen,false,"触发");shot("exploration-tooltip-scale2");click(screen,"graph-add-tb_extinguish");}
+            case 405 -> {require(element(screen,"graph-placement-preview").isDisplayed(),"Exploration preview absent");place(screen,300,180);}
+            case 406 -> {
+                var popup=element(screen,"graph-parameter-popup");require(popup.isDisplayed() && graph().nodes().isEmpty(),"Parameter preview prematurely saved");
+                var slider=popup.select(".ability-slider",Slider.class).findFirst().orElseThrow();slider.setValue(100f);
+            }
+            case 407 -> {
+                shot("exploration-parameter-scale2");click(screen,"graph-connection-confirm");
+            }
+            case 408 -> {
+                var node=graph().nodes().getFirst();require(node.kind()==PathAbilityDesign.Kind.TB_EXTINGUISH && node.setting()==2 && hasEdge("root.0",node.id()),"Exploration placement or parameter failed");
+                server(p -> {
+                    var mode=p.gameMode.getGameModeForPlayer();p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                    PathData.setImaginaryEnergy(p,100);p.setRemainingFireTicks(100);PathAbilityRuntime.trigger(p,null,PathAbilityRule.Trigger.HIT,null,1);
+                    require(p.getRemainingFireTicks()==60 && Math.abs(PathData.getImaginaryEnergy(p)-96)<.001,"Placed exploration action settlement incorrect");
+                    p.clearFire();p.setGameMode(mode);PathAbilityMenu.open(p,PATH);
+                });
+            }
+            case 409 -> {mc.options.guiScale().set(3);mc.resizeDisplay();}
+            case 410 -> {var node=graph().nodes().getFirst();require(node.setting()==2,"Exploration parameter lost on reopen");tooltipHover(screen,"graph-node-"+node.id());}
+            case 411 -> {tooltip(screen,false,"触发");shot("exploration-node-scale3");click(screen,"ability-port-1");}
+            case 412 -> {click(screen,"graph-category-number");search(screen,"剩余氧气");}
+            case 413 -> {tooltipHover(screen,"graph-add-tb_air");}
+            case 414 -> {tooltip(screen,false,"数字");shot("exploration-number-scale3");mc.options.guiScale().set(originalScale);System.out.println("Exploration UI passed: twenty choices, textures, placement, parameters, actual action, reopen and GUI scales 2/3.");mc.stop();return;}
+
             case 1 -> {
                 require(!element(screen,"affix-card-speed").isDisplayed(),"Unused skills not collected");socket(screen,PathAbilityRule.Trigger.HIT);
                 click(screen,"ability-interface-0");
@@ -380,9 +418,12 @@ public final class AbilityGraphUISmokeTest {
             && ((Label)provided.getChildren().get(1)).getText().getString().equals("1、"+parameter),"Wrong provided parameters, hovered="+screen.getMenu().getModularUI().getLastHoveredElement());
         require(((Label)required.getChildren().getFirst()).getText().getString().equals("需求参数："),"Required parameters missing");
         require(required.getLayoutY()>provided.getLayoutY(),"Parameters were not on separate lines");
-        for(var group:List.of(provided,required))for(int i=1;i<group.getChildren().size();i++) {
-            var line=(Label)group.getChildren().get(i);require(line.getText().getString().startsWith(i+"、"),"Parameter numbering missing");
-            require(line.getLayoutY()>group.getChildren().get(i-1).getLayoutY(),"Parameter items were not on separate lines");
+        for(var group:List.of(provided,required)) {
+            var visible=group.getChildren().stream().filter(UIElement::isDisplayed).toList();
+            for(int i=1;i<visible.size();i++) {
+                var line=(Label)visible.get(i);require(line.getText().getString().startsWith(i+"、"),"Parameter numbering missing");
+                require(line.getLayoutY()>visible.get(i-1).getLayoutY(),"Parameter items were not on separate lines");
+            }
         }
         require(element(screen,"ability-tooltip-details").isDisplayed()==expanded,"Shift details did not update");
         var root=element(screen,"ability-shell");

@@ -38,7 +38,8 @@ public final class PathAbilityCircuitState {
     private long nextPhase=Long.MIN_VALUE;
     private Vec3 lastPosition;
     private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> lastDimension;
-    private double distance;
+    private double distance,walkDistance,swimDistance;
+    private Vec3 travelMotion=Vec3.ZERO;
     private String status="等待触发";
     private PathAbilityDesign.Graph compiledGraph;
     private int compiledSlots=-1;
@@ -48,7 +49,7 @@ public final class PathAbilityCircuitState {
         return routes;
     }
     public void activate(PathType active) {if(path!=active) {path=active;clear();}}
-    public void clear() {charges.clear();counts.clear();windows.clear();strengths.clear();intervals.clear();distances.clear();lastPosition=null;distance=0;status="等待触发";}
+    public void clear() {charges.clear();counts.clear();windows.clear();strengths.clear();intervals.clear();distances.clear();lastPosition=null;distance=0;walkDistance=0;swimDistance=0;travelMotion=Vec3.ZERO;status="等待触发";}
     public void clearPath(PathType changed) {if(path==changed)clear();}
     public double accumulate(String id,double input,long now) {
         return accumulate(id,input,now,2);
@@ -104,12 +105,26 @@ public final class PathAbilityCircuitState {
         if(now<intervals.getOrDefault(key,Long.MIN_VALUE))return false;intervals.put(key,now+duration);return true;
     }
     public void trackMovement(ServerPlayer player) {
-        var position=player.position();
+        var position=player.position();travelMotion=Vec3.ZERO;
+        if(lastPosition!=null && player.level().dimension()==lastDimension && !player.isPassenger() && !player.getAbilities().flying && !player.isFallFlying()) {
+            var delta=position.subtract(lastPosition);
+            if(delta.length()<=2.5 && Math.abs(delta.y)<=1.5) {
+                travelMotion=delta;
+                if(player.isInWater())swimDistance+=delta.length();
+                else if(player.onGround())walkDistance+=delta.horizontalDistance();
+            }
+        }
         if(lastPosition!=null && player.level().dimension()==lastDimension && player.isSprinting() && !player.isPassenger()) {
             double moved=position.distanceTo(lastPosition);
             if(moved<=2.5 && Math.abs(position.y-lastPosition.y)<=1.5)distance+=Math.sqrt(Math.pow(position.x-lastPosition.x,2)+Math.pow(position.z-lastPosition.z,2));
         }
         lastPosition=position;lastDimension=player.level().dimension();
+    }
+    public Vec3 travelMotion() {return travelMotion;}
+    public void resetTravelSample() {lastPosition=null;travelMotion=Vec3.ZERO;}
+    public boolean travelled(String key,boolean swim,double needed) {
+        double total=swim?swimDistance:walkDistance,previous=distances.getOrDefault(key,0.0);
+        if(total-previous<needed)return false;distances.put(key,total);return true;
     }
     public boolean moved(String key) {
         return moved(key,10);

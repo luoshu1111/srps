@@ -23,6 +23,86 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AbilityGraphGameTests {
+    @GameTest(template="empty") public static void explorationStepChecksCollisionAndBreathingRequiresWater(GameTestHelper h) {
+        var p=player(h);var origin=h.absolutePos(new BlockPos(2,2,2));p.setPos(origin.getX()+.5,origin.getY(),origin.getZ()+.5);p.setYRot(0);p.setXRot(0);p.setOnGround(true);p.horizontalCollision=true;
+        var stone=net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        h.getLevel().setBlockAndUpdate(origin.south(),stone);h.getLevel().setBlockAndUpdate(origin.above(2),stone);
+        var step=net.luoshu.srps.neoforge.path.trailblaze.TrailblazeNode.TB_STEP;var node=PathAbilityDesign.Node.module("step",step.kind(),0,0);var before=p.position();
+        h.assertTrue(!step.execute(p,node) && p.position().equals(before),"Step crossed blocked ceiling");
+        near(h,100,PathData.getImaginaryEnergy(p),"Blocked step spent energy");
+        h.getLevel().setBlockAndUpdate(origin.above(2),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        PathData.setImaginaryEnergy(p,9);h.assertTrue(!step.execute(p,node),"Step ignored insufficient energy");
+        PathData.setImaginaryEnergy(p,100);h.assertTrue(step.execute(p,node),"Safe step failed");
+        near(h,before.y+1,p.getY(),"Step height incorrect");near(h,90,PathData.getImaginaryEnergy(p),"Step energy incorrect");
+        var q=player(h);q.setPos(origin.getX()+.5,origin.getY(),origin.getZ()+.5);q.setAirSupply(100);
+        var breathe=net.luoshu.srps.neoforge.path.trailblaze.TrailblazeNode.TB_BREATHE;var air=PathAbilityDesign.Node.module("air",breathe.kind(),0,0);
+        h.assertTrue(!breathe.execute(q,air),"Breathing ran out of water");
+        h.getLevel().setBlockAndUpdate(origin,net.minecraft.world.level.block.Blocks.WATER.defaultBlockState());
+        h.getLevel().setBlockAndUpdate(origin.above(),net.minecraft.world.level.block.Blocks.WATER.defaultBlockState());
+        q.baseTick();q.baseTick();q.setAirSupply(100);
+        h.assertTrue(q.isUnderWater() && breathe.execute(q,air),"Underwater breathing did not execute");
+        h.assertTrue(q.getAirSupply()==130,"Breathing restored wrong oxygen");near(h,94,PathData.getImaginaryEnergy(q),"Breathing energy incorrect");h.succeed();
+    }
+    @GameTest(template="empty") public static void explorationNodesPersistAndEnforceOwnership(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        var types=net.luoshu.srps.neoforge.path.trailblaze.TrailblazeNode.values();
+        h.assertTrue(types.length==20,"Exploration catalog incomplete");
+        for(var type:types) {
+            var node=PathAbilityDesign.Node.module("explore",type.kind(),0,0);
+            var encoded=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,node).getOrThrow();
+            h.assertTrue(node.equals(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow()),"Node persistence changed");
+            h.assertTrue(node.affinity(PATH)==PathNodeAffinities.Status.GOOD,"Exploration affinity missing");
+            h.assertTrue(!type.available(p,PathType.PRESERVATION,node),"Exclusive node escaped ownership");
+            var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0",node.id())));
+            PathAbilityCircuits.save(p,PATH,graph);
+            var buffer=io.netty.buffer.Unpooled.buffer();try {
+                var design=new PathAbilityDesign(Map.of(PATH,graph));PathAbilityDesign.STREAM_CODEC.encode(buffer,design);
+                h.assertTrue(PathAbilityDesign.STREAM_CODEC.decode(buffer).equals(design),"Exploration network roundtrip failed");
+            }finally {buffer.release();}
+            if(type.number()) {
+                try {PathAbilityDesign.Graph.validateRoute(List.of(node,PathAbilityDesign.Node.module("ratio",PathAbilityDesign.Kind.RATIO,0,0)));throw new AssertionError("Environment manufactured output");}catch(IllegalArgumentException expected) {}
+                PathAbilityDesign.Graph.validateRoute(List.of(node,PathAbilityDesign.Node.module("strength",PathAbilityDesign.Kind.STRENGTH,0,0),PathAbilityDesign.Node.effect(AffixType.SPEED,0)));
+                h.assertTrue(type.read(p)>=0 && type.read(p)<=1,"Environment read out of bounds");
+            }
+        }
+        PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);PathData.setLevel(p,PATH,39);
+        var action=chain(PathAbilityDesign.Kind.TB_EXTINGUISH);
+        try {PathAbilityCircuits.save(p,PATH,action);throw new AssertionError("Level lock bypassed");}catch(IllegalArgumentException expected) {}
+        PathData.setLevel(p,PATH,40);PathAbilityCircuits.save(p,PATH,action);
+        try {PathAbilityCircuits.configurePreset(p,PATH,"n0",2);throw new AssertionError("Upgrade level bypassed");}catch(IllegalArgumentException expected) {}
+        h.assertTrue(PathAbilityCircuits.graph(p,PATH).equals(action),"Rejected upgrade mutated graph");h.succeed();
+    }
+    @GameTest(template="empty") public static void explorationActionsSpendAndSharePersistentCooldown(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.TB_EXTINGUISH));
+        p.setRemainingFireTicks(100);PathData.setImaginaryEnergy(p,0);signal(p,1);
+        h.assertTrue(p.getRemainingFireTicks()==100,"Exploration action ran without energy");
+        PathData.setImaginaryEnergy(p,100);signal(p,1);
+        h.assertTrue(p.getRemainingFireTicks()==80,"Fire duration reduction incorrect");near(h,98,PathData.getImaginaryEnergy(p),"Fire action energy incorrect");
+        var state=p.getData(SrpsPathData.CIRCUIT_STATE);long now=PathRewards.time(p);
+        var encoded=PathAbilityCircuitState.CODEC.encodeStart(NbtOps.INSTANCE,state).getOrThrow();
+        var restored=PathAbilityCircuitState.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow();
+        h.assertTrue(!restored.canPhase(now) && restored.canPhase(now+20),"Exploration cooldown did not persist");
+        PathAbilityCircuits.configurePreset(p,PATH,"n0",2);signal(p,1);
+        h.assertTrue(p.getRemainingFireTicks()==80,"Editing refreshed exploration cooldown");
+        var q=player(h);rule(q,PathAbilityRule.Trigger.HIT);PathAbilityCircuits.save(q,PATH,chain(PathAbilityDesign.Kind.TB_CUSHION));
+        q.setOnGround(false);q.setDeltaMovement(0,-.5,0);q.fallDistance=8;signal(q,1);
+        near(h,6,q.fallDistance,"Cushion did not reduce fall distance");near(h,90,PathData.getImaginaryEnergy(q),"Cushion energy incorrect");
+        PathAbilityCircuits.save(q,PATH,chain(PathAbilityDesign.Kind.TB_EXTINGUISH));q.setRemainingFireTicks(100);signal(q,1);
+        h.assertTrue(q.getRemainingFireTicks()==100,"Different actions bypassed shared cooldown");h.succeed();
+    }
+    @GameTest(template="empty") public static void explorationMotionExcludesTeleportsAndFlight(GameTestHelper h) {
+        var p=player(h);var state=p.getData(SrpsPathData.CIRCUIT_STATE);p.setOnGround(true);state.trackMovement(p);
+        p.setPos(p.getX()+1,p.getY(),p.getZ());state.trackMovement(p);
+        near(h,1,state.travelMotion().horizontalDistance(),"Walking motion missing");
+        h.assertTrue(state.travelled("walk",false,1) && !state.travelled("walk",false,1),"Walking distance duplicated");
+        h.assertTrue(!state.travelled("swim",true,1),"Walking counted as swimming");
+        p.setPos(p.getX()+20,p.getY(),p.getZ());state.trackMovement(p);
+        near(h,0,state.travelMotion().length(),"Teleport counted as travel");
+        p.getAbilities().flying=true;p.setPos(p.getX()+1,p.getY(),p.getZ());state.trackMovement(p);
+        near(h,0,state.travelMotion().length(),"Creative flight counted as travel");
+        h.assertTrue(!state.travelled("walk",false,1),"Excluded travel advanced distance");h.succeed();
+    }
     @GameTest(template="empty") public static void editHistoryRestoresBatchesAndBranches(GameTestHelper h) {
         var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
         PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF));
@@ -340,6 +420,7 @@ public final class AbilityGraphGameTests {
     private static ServerPlayer player(GameTestHelper h) {
         var p=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"Comp"+UUID.randomUUID().toString().substring(0,8))) {
             @Override public boolean isInvulnerableTo(DamageSource source) {return false;}
+            @Override public void teleportTo(double x,double y,double z) {setPos(x,y,z);}
         };
         try {
             var field=ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");field.setAccessible(true);field.setInt(p,0);

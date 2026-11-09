@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.path.general.talent;
 
+import net.luoshu.srps.neoforge.path.trailblaze.TrailblazeNode;
+
 import java.util.*;
 import net.luoshu.srps.neoforge.initial.SrpsPathData;
 import net.luoshu.srps.neoforge.path.general.PathType;
@@ -32,7 +34,7 @@ public final class PathAbilityExecutor {
         try {routes=PathAbilityCircuits.activeRoutes(player,path);}catch(IllegalArgumentException exception) {state.clear();return;}
         long now=PathRewards.time(player);var memo=new HashMap<String,Optional<Context>>();var budget=new Budget(Math.min(2,state.allowance(now)));
         var descendants=new HashMap<String,Integer>();var roots=new HashMap<Integer,Integer>();int numeric=0;
-        for(var route:routes)if(route.output().kind()!=PathAbilityDesign.Kind.AFFIX && PathDetectorTalents.slot(player,path,route.root()).rule().trigger()==trigger) {
+        for(var route:routes)if(route.output().kind()!=PathAbilityDesign.Kind.AFFIX && !route.output().kind().trailblaze() && PathDetectorTalents.slot(player,path,route.root()).rule().trigger()==trigger) {
             numeric++;roots.merge(route.root(),1,Integer::sum);for(var node:route.steps())descendants.merge(node.id(),1,Integer::sum);
         }
         for(var route:routes) {
@@ -47,6 +49,10 @@ public final class PathAbilityExecutor {
                     if(node.kind()==PathAbilityDesign.Kind.AFFIX) {
                         state.activateEffect(node.id(),now+PathTalentDurationUpgrades.seconds(player,path)*20L,context.strength());state.status("技能已触发");
                         next=new Context(context.actual(),0,10,0,context.share(),false,1,List.of(player),List.of());
+                    } else if(node.kind().trailblaze() && node.kind().terminal()) {
+                        boolean success=TrailblazeNode.of(node.kind()).execute(player,node);
+                        state.status(success?"探索动作已生效":"等待探索条件、冷却或虚数能");
+                        next=success?new Context(context.actual(),0,10,0,context.share(),false,1,List.of(player),List.of()):null;
                     } else if(node.kind().terminal()) {
                         double delivered=emit(player,state,node,context,now,budget);
                         next=delivered<=0?null:new Context(context.actual(),delivered,2,0,context.share(),false,1,List.of(),List.of());
@@ -60,6 +66,14 @@ public final class PathAbilityExecutor {
     private static Context step(ServerPlayer player,LivingEntity other,PathAbilityCircuitState state,String key,PathAbilityDesign.Node node,Context context,long now,Budget budget) {
         double value=context.value(),maximum=context.maximum(),credit=context.credit(),strength=context.strength();boolean support=context.support();var targets=context.targets();var stores=context.stores();
         if(node.kind().stateNumber())maximum=1;
+        if(node.kind().trailblaze()) {
+            var type=TrailblazeNode.of(node.kind());
+            if(type.number())value=type.read(player);
+            else if(type.category()==2) {
+                if(!state.travelled(key,type==TrailblazeNode.TB_SWIM_DISTANCE,node.setting())) {state.status("继续行进，累计"+node.presetLabel());return null;}
+            } else if(!type.matches(player)) {state.status("等待"+type.label());return null;}
+            return new Context(context.actual(),value,maximum,credit,context.share(),support,strength,targets,stores);
+        }
         switch(node.kind()) {
             case CONDITION -> {if(!node.condition().matches(player)) {state.status("等待满足条件");return null;}}
             case COUNT -> {if(!state.count(key,(int)node.setting())) {state.status("次数还不够（每"+node.presetLabel()+"）");return null;}}

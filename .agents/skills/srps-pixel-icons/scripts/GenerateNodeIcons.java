@@ -26,6 +26,26 @@ public final class GenerateNodeIcons {
         ART.put(id,result);NAMES.put(id,name);
     }
     private static void sources() {
+        add("tb_moving","行进中","............../............../....hh......../....hh......../............../.....mm......./...mmh.mm..a../.mm.h....aaaa./....h......a../...h.hh......./...h...mmm..../..h.........../............../..............");
+        add("tb_ascending","向上攀行","............../............../....hh......../....hh.....a../..........aaa./.....mm..a.a.a/...mmh.mm..a../.mm.h......a../....h......a../...h.hh......./...h...mmm..../..h.........../............../..............");
+        add("tb_descending","向下行进","............../............../....hh......../....hh.....a../...........a../.....mm....a../...mmh.mma.a.a/.mm.h.....aaa./....h......a../...h.hh......./...h...mmm..../..h.........../............../..............");
+        add("tb_sky","露天","............../.....a......../............../....hhhm....../..a.hhmm.a..../....hmmm....../....mmmm....../............../.....a......../............../............../............../.mmmmmmmmmmmm./..............");
+        add("tb_shelter","遮蔽","............../............../......m......./.....h.mm...../...hh....m..../..h.......mm../.hhhhhhhhhhhm./...m......s.../...m......s.../...m......s.../...m......s.../...m......s.../...maaaaaas.../..............");
+        add("tb_dark","暗处","............../............../....h........./...hh......a../...hh........./...hh........./...hh........./...hhm......../...hhmmmm.a.../...hhmmmm...../....hmmmm...../............../............../..............");
+        add("tb_rain","雨中","............../............../......m......./.....h.mm...../...hh....m..../..h.......mm../.hhhhhhhhhhhm./............../...a...a...a../...a...a...a../..a...a...a.../..a...a...a.../............../..............");
+        add("tb_climbing","攀附","............../...h......m.../...h......m.../...hmmammmm.../...h.aaa..m.../...ha.a.a.m.../...hmmammmm.../...h..a...m.../...h..a...m.../...hmmmmmmm.../...h......m.../...h......m.../...hmmmmmmm.../..............");
+        add("tb_speed","行进速度","............../............../....hh...aaaa./....hh......../.........aaa../.....mm......./...mmh.mm...../.mm.h........./....h........./...h.hh......./...h...mmm..../..h.........../............../..............");
+        add("tb_air","剩余氧气","............../.........hhm../...hhh...hmm../..h...m..mmm../.h.....m....../.h.....m....../.h.....m....../..m...m...a.../...mmm......../..........a.../.......hmmm.../.mm...h....mm./...mhh......../..............");
+        add("tb_fall","坠落距离","............../............../......a....m../......a...hm../......a....m../....a.a.a..m../.....aaa..hm../......a....m../...........m../..........hm../............../............../..mmmmmmmmmm../..............");
+        add("tb_altitude","世界高度","............../............../.aa.........../.a............/.a.......hhhh./.a.......h..../.aa......h..../.a.......h..../.a...hhhhh..../.a...h......../.a...h......../.....h......../.hhhhh......../..............");
+        add("tb_food","饱食余量","............../............../............../....hhm......./...hhmmm....../..hhmmmmm...../..hmmmmmm...../..mmmmmmm...../...mmmmmh...../....mmm..h..../..........h.../...........hh./..aaaaa....h../..............");
+        add("tb_light","环境亮度","............../.....a......../............../....hhhm....a./..a.hhmm.a..a./....hmmm....a./....mmmm....a./..........a.a./.....a....a.a./..........a.a./..........a.a./...ssssss.a.a./............../..............");
+        add("tb_walk_distance","步行里程","............../............../....hh......../....hh......../............../.....mm......./...mmh.mm...../.mm.h........./....h........./...h.hh......./...h...mmm..../..h.........../.a.....a....a./.aaaaaaaaaaaa.");
+        add("tb_swim_distance","游泳里程","............../.........hhm../...hhh...hmm../..h...m..mmm../.h.....m....../.h.....m....../.h.....m....../..m...m......./...mmm......../............../.......hmmm.../.mm...h....mm./...mhh.a....../.aaaaaaaaaaaa.");
+        add("tb_step","越障","............../......a......./.....aaa....../....a.a.a...../......a..hhhh./......a..h..../......a..h..../.........h..../.....hhhhh..../.....h......../..m..h......../.....h......../.hhhhh......../..............");
+        add("tb_cushion","落地缓冲","............../............../......a......./......a......./......a......./....a.a.a...../.....aaa....../......a......./............../..h......mm.../...hh.hhh..mm./.....h......../..mmmmmmmmmm../..............");
+        add("tb_breathe","换气","............../.........hhm../...hhh...hmm../..h...m..mmm../.h.....m....../.h.....m..a.../.h.....m..a.../..m...m.aaaaa./...mmm....a.../..........a.../.......hmmm.../.mm...h....mm./...mhh......../..............");
+        add("tb_extinguish","拂灭余火","............../............../.......m...a../.......m..a.a./.......m.a.a../......hma.a.../......hama..../......ama...../.....ahamm..../....ahammm..../...a.ahmmm..../..a.a........./...a........../..............");
         add("count","触发计数","............./..h...h...h../..hm..hm..hm./..hm..hm..hm./..hm..hm..hm./..hm..hm..hm./..hm..hm..hm./..hm..hm..hm./..ss..ss..ss./............./.aaaaaaaaaaa./.hmmmmmmmmms./.sssssssssss.");
         add("chance","概率触发",".....hhh...../....hmmmh..../...hmhhmmh.../..hmmhhmmmh../.hmmmmmmmmmh./.hmhhmmmhhms./.hmhhmmmhhms./.hmmmmmmmmms./..hmmhhmmms../...hmhhmms.../....hmmms..../.....sss...../......a......");
         add("event_value","伤害数值",".hhhhh......./.hmmms.....a./.h.ah.h...ha./.h.ah.h..has./.h.ah.h.has../.h.ah.hhas.../.h....hss..../.hhhhhh....../.sssss....h../........hha../..hhhhh.hsa../..hmmms..sa../..sssss......");
@@ -91,7 +111,7 @@ public final class GenerateNodeIcons {
         if(!expected.equals(ART.keySet()))throw new IllegalArgumentException("Node enum/source coverage differs: expected "+expected+", actual "+ART.keySet());
         var target=root.resolve("src/main/resources/assets/srps/textures/ui/ability_nodes");
         var previews=root.resolve("assets-source/node-icons");
-        Files.createDirectories(target);Files.createDirectories(previews);
+        Files.createDirectories(target);Files.createDirectories(previews);Files.createDirectories(root.resolve("assets-source/ability-rules"));
         int columns=8,rows=(ART.size()+columns-1)/columns;
         var sheet=new BufferedImage(1040,76+rows*126,BufferedImage.TYPE_INT_RGB);
         var g=sheet.createGraphics();

@@ -22,6 +22,7 @@ public final class AbilityGraphVisuals {
         }
     }
     public static void icon(Button button,PathAbilityDesign.Kind kind,PathAbilityRule.Modifier condition) {
+        if(kind.trailblaze()) {nodeIcon(button,kind.getSerializedName());return;}
         switch(kind) {
             case CONDITION -> PathVisuals.abilityRuleIcon(button,condition);
             case HARM -> PathVisuals.abilityRuleIcon(button,PathAbilityRule.Trigger.HIT);

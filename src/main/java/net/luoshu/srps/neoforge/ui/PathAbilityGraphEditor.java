@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.ui;
 
+import net.luoshu.srps.neoforge.path.trailblaze.TrailblazeNode;
+
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
@@ -231,6 +233,8 @@ public final class PathAbilityGraphEditor {
         for(var kind:List.of(PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.OTHER,PathAbilityDesign.Kind.ALLY,PathAbilityDesign.Kind.ENEMIES))addChoice(targets,kind,PathAbilityRule.Modifier.LOW_HEALTH);
         var actions=Category.ACTION;
         for(var kind:List.of(PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.HARM,PathAbilityDesign.Kind.REPAIR))addChoice(actions,kind,PathAbilityRule.Modifier.LOW_HEALTH);
+        if(path==PathType.TRAILBLAZE)for(var type:TrailblazeNode.values())
+            addChoice(switch(type.category()) {case 0 -> Category.CONDITION;case 1 -> Category.NUMBER;case 2 -> Category.PROCESS;default -> Category.ACTION;},type.kind(),PathAbilityRule.Modifier.LOW_HEALTH);
         var skills=Category.SKILL;
         for(var affix:PathTalentRules.configurableAffixes(path)) {
             var button=choiceButton(skills,"graph-add-effect-"+affix.getSerializedName(),affix.displayName(),skillDescription(affix));
@@ -528,6 +532,10 @@ public final class PathAbilityGraphEditor {
             boolean empty=!affix.exclusive() && !affix.isRepair() && affix!=AffixType.FOOD && affix.value(tier)<=1;
             return new AbilityNodeTooltip.Content(affix.displayName(),empty?"此档无增益":skillDescription(affix),List.of("触发","自身"),affix.exclusive()?List.of("触发"):List.of("触发","可选强度"),List.copyOf(details));
         }
+        if(kind.trailblaze()) {
+            var type=TrailblazeNode.of(kind);
+            return new AbilityNodeTooltip.Content(node.label(),type.effect(node),type.number()?List.of("数字"):type.action()?List.of("触发","自身"):List.of("触发"),type.action()?List.of("触发","虚数能"):List.of("触发"),type.details(node));
+        }
         String provided=switch(kind) {
             case CONDITION,COUNT,CHANCE -> "触发";
             case EVENT_VALUE,RATIO,STORE,BASE_VALUE,HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> "数字";
@@ -601,6 +609,7 @@ public final class PathAbilityGraphEditor {
         return new Component[]{Component.literal(name),Component.literal(description(kind,condition))};
     }
     private static String description(PathAbilityDesign.Kind kind,PathAbilityRule.Modifier condition) {
+        if(kind.trailblaze())return TrailblazeNode.of(kind).summary();
         return switch(kind) {
             case HEALTH -> "读出自己剩余生命的比例";
             case MISSING_HEALTH -> "缺血越多，数字越大";
@@ -632,6 +641,7 @@ public final class PathAbilityGraphEditor {
             case HARM -> "伤害选中的生物，不伤队友";
             case REPAIR -> "修复目标装备，最多2点耐久";
             case AFFIX -> "沿用技能已解锁的档位和持续时间";
+            default -> throw new IllegalArgumentException("未知节点描述");
         };
     }
     private static String skillDescription(AffixType affix) {

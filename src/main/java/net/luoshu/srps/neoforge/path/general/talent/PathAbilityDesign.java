@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.path.general.talent;
 
+import net.luoshu.srps.neoforge.path.trailblaze.TrailblazeNode;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
@@ -17,14 +18,36 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         HEALTH("health","自身生命"), MISSING_HEALTH("missing_health","自身缺血"), ENERGY("energy","虚数能余量"),
         TARGET_HEALTH("target_health","生物生命"), TARGET_MISSING("target_missing","生物缺血"), EQUIPMENT("equipment","装备损耗"),
         BASE_VALUE("base_value","基础数字"), STRENGTH("strength","转为强度"), BELOW("below","至多一半"), ABOVE("above","至少一半"),
-        INTERVAL("interval","每秒一次"), DISTANCE("distance","每跑十格");
+        INTERVAL("interval","每秒一次"), DISTANCE("distance","每跑十格"),
+        TB_MOVING("tb_moving","开拓"),
+        TB_ASCENDING("tb_ascending","开拓"),
+        TB_DESCENDING("tb_descending","开拓"),
+        TB_SKY("tb_sky","开拓"),
+        TB_SHELTER("tb_shelter","开拓"),
+        TB_DARK("tb_dark","开拓"),
+        TB_RAIN("tb_rain","开拓"),
+        TB_CLIMBING("tb_climbing","开拓"),
+        TB_SPEED("tb_speed","开拓"),
+        TB_AIR("tb_air","开拓"),
+        TB_FALL("tb_fall","开拓"),
+        TB_ALTITUDE("tb_altitude","开拓"),
+        TB_FOOD("tb_food","开拓"),
+        TB_LIGHT("tb_light","开拓"),
+        TB_WALK_DISTANCE("tb_walk_distance","开拓"),
+        TB_SWIM_DISTANCE("tb_swim_distance","开拓"),
+        TB_STEP("tb_step","开拓"),
+        TB_CUSHION("tb_cushion","开拓"),
+        TB_BREATHE("tb_breathe","开拓"),
+        TB_EXTINGUISH("tb_extinguish","开拓");
         private final String id,label;
         Kind(String id,String label) {this.id=id;this.label=label;}
         public String getSerializedName() {return id;}
-        public String label() {return label;}
-        public boolean terminal() {return this==HEAL || this==HARM || this==REPAIR || this==AFFIX;}
-        public boolean stateNumber() {return this==HEALTH || this==MISSING_HEALTH || this==ENERGY || this==TARGET_HEALTH || this==TARGET_MISSING || this==EQUIPMENT;}
+        public boolean trailblaze() {return name().startsWith("TB_");}
+        public String label() {return trailblaze()?TrailblazeNode.of(this).label():label;}
+        public boolean terminal() {return trailblaze() && TrailblazeNode.of(this).action() || this==HEAL || this==HARM || this==REPAIR || this==AFFIX;}
+        public boolean stateNumber() {return trailblaze() && TrailblazeNode.of(this).action() || this==HEALTH || this==MISSING_HEALTH || this==ENERGY || this==TARGET_HEALTH || this==TARGET_MISSING || this==EQUIPMENT;}
         public List<String> presets() {
+            if(trailblaze())return TrailblazeNode.of(this).action()?List.of("1倍","2倍","3倍"):TrailblazeNode.of(this).category()==2?List.of("10格","5格","20格"):List.of();
             return switch(this) {
                 case COUNT -> List.of("3次","2次","5次");case CHANCE -> List.of("20%","10%","50%");
                 case BELOW,ABOVE -> List.of("50%","25%","75%");case INTERVAL -> List.of("1秒","3秒","5秒");
@@ -56,6 +79,12 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public Node withTier(int value) {return new Node(id,kind,affix,value,condition,x,y,preset);}
         public Node withPreset(int value) {return new Node(id,kind,affix,tier,condition,x,y,value);}
         public double setting() {
+            if(kind.trailblaze()) {
+                var type=TrailblazeNode.of(kind);
+                if(type.action())return preset>=1000?Math.clamp((preset-1000)/100.0,.5,3):preset+1;
+                if(type.category()==2)return preset>=1000?Math.max(.1,10*(preset-1000)/100.0):new double[]{10,5,20}[preset];
+                return 0;
+            }
             if(preset>=1000) {
                 double value=withPreset(0).setting()*(preset-1000)/100.0;
                 return switch(kind) {
@@ -83,12 +112,14 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public PathNodeAffinities.Status affinity(PathType path) {return PathNodeAffinities.status(this,path);}
         public Set<PathType> affinities() {return PathNodeAffinities.paths(this);}
         public int defaultCost() {
+            if(kind.trailblaze())return TrailblazeNode.of(kind).cost();
             return switch(kind) {
                 case CONDITION,COUNT,CHANCE,INTERVAL,DISTANCE,SELF,OTHER -> 1;
                 case EVENT_VALUE,RATIO,HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT,BELOW,ABOVE -> 2;
                 case STORE,STRENGTH,ALLY -> 3;
                 case BASE_VALUE,ENEMIES,HEAL,REPAIR -> 4;
                 case HARM -> 6;
+                default -> throw new IllegalArgumentException("未知节点费用");
                 case AFFIX -> affix.exclusive()?8:switch(affix) {
                     case SPEED,UNDERWATER_SPEED -> 4;
                     case DEFENSE,HEALING -> 5;
@@ -100,6 +131,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public String presetLabel() {
             if(kind.presets().isEmpty())return "";
             if(preset<1000)return kind.presets().get(preset);
+            if(kind.trailblaze())return number(setting())+(TrailblazeNode.of(kind).action()?"倍":"格");
             return switch(kind) {
                 case COUNT -> number(setting())+"次";case INTERVAL -> number(setting()/20)+"秒";
                 case DISTANCE,ALLY,ENEMIES -> number(setting())+"格";
@@ -166,6 +198,17 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public static void validateRoute(List<Node> steps) {
             boolean value=false,ratio=false,strength=false,state=false,support=false,referenced=false;Kind target=null;int stores=0;var conditions=new HashSet<PathAbilityRule.Modifier>();
             for(var node:steps) {
+                if(node.kind().trailblaze()) {
+                    var type=TrailblazeNode.of(node.kind());
+                    if(type.number()) {
+                        if(value)throw new IllegalArgumentException("一路只读取一种数字");
+                        value=true;state=true;
+                    } else if(type.action()) {
+                        if(value || target!=null && target!=Kind.SELF)throw new IllegalArgumentException("探索动作只接受触发和自身目标");
+                        value=false;ratio=false;strength=false;state=false;support=false;target=Kind.SELF;stores=0;
+                    }
+                    continue;
+                }
                 switch(node.kind()) {
                     case EVENT_VALUE -> {if(value)throw new IllegalArgumentException("事件数值不能重复读取");value=true;}
                     case HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> {

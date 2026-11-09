@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.path.general.talent;
 
+import net.luoshu.srps.neoforge.path.trailblaze.TrailblazeNode;
+
 import java.util.*;
 import net.luoshu.srps.neoforge.initial.SrpsPathData;
 import net.luoshu.srps.neoforge.path.general.PathType;
@@ -63,6 +65,7 @@ public final class PathAbilityCircuits {
     }
     private static boolean compatible(Player player,PathType path,String from,PathAbilityDesign.Node target) {
         if(from==null || from.equals(target.id()))return false;
+        if(target.kind().trailblaze() && !TrailblazeNode.of(target.kind()).available(player,path,target))return false;
         try {
             var graph=graph(player,path);var byId=new HashMap<String,PathAbilityDesign.Node>();
             for(var node:graph.nodes())byId.put(node.id(),node);
@@ -114,7 +117,7 @@ public final class PathAbilityCircuits {
     public static List<PathAbilityDesign.Route> activeRoutes(Player player,PathType path) {
         var graph=graph(player,path);var enabled=new boolean[5];
         for(int root=0;root<5;root++)enabled[root]=descendantsCost(graph,path,PathAbilityDesign.rootId(root))<=PathInterfaceGrowth.capacity(player,path,root);
-        return routes(player,path).stream().filter(route -> enabled[route.root()]).toList();
+        return routes(player,path).stream().filter(route -> enabled[route.root()] && route.steps().stream().allMatch(node -> !node.kind().trailblaze() || TrailblazeNode.of(node.kind()).available(player,path,node))).toList();
     }
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {validate(player,path,graph,-1,null);}
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph,int overrideRoot,PathAbilityRule overrideRule) {
@@ -125,6 +128,8 @@ public final class PathAbilityCircuits {
         if(player.getServer()==null || !player.getServer().isSameThread() || !player.isAlive() || player.isSpectator()
             || !PathTalentRules.supported(path) || !PathData.get(player).selection().unlocked().contains(path) || PathData.getLevel(player,path)<20)
             throw new IllegalArgumentException("当前不能编辑技能图");
+        for(var node:graph.nodes())if(node.kind().trailblaze() && !TrailblazeNode.of(node.kind()).available(player,path,node))
+            throw new IllegalArgumentException("开拓节点命途或等级不符");
         for(var node:graph.nodes())if(node.kind()==PathAbilityDesign.Kind.AFFIX) {
             if(!node.id().equals(PathAbilityDesign.effectId(node.affix())) || node.affix().exclusive() && node.affix().owner()!=path
                 || PathData.getLevel(player,path)<PathTalentRules.requiredLevel(path,node.affix())
@@ -363,6 +368,7 @@ public final class PathAbilityCircuits {
         save(player,path,new PathAbilityDesign.Graph(before.nodes().stream().map(n -> n.id().equals(id)?changed:n).toList(),before.edges()));
     }
     public static String unavailable(Player player,PathType path,String from,PathAbilityDesign.Node node) {
+        if(node.kind().trailblaze() && !TrailblazeNode.of(node.kind()).available(player,path,node))return "需要开拓"+TrailblazeNode.of(node.kind()).level(node)+"级";
         if(from==null)return "先选一个输出圆点";
         try {
             var graph=graph(player,path);var steps=new ArrayList<PathAbilityDesign.Node>();steps.add(node);String current=from;var visited=new HashSet<String>();
