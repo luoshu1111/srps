@@ -113,13 +113,13 @@ public final class PathDetectorTalents {
         clearRuntime(player,path);refresh(player);
     }
     private static void validateSlot(Player player,PathType path,int index) {
-        if(index<0 || index>=PathTalentRules.slotCount(PathData.getLevel(player,path)))throw new IllegalArgumentException("此接口尚未开放");
+        if(index<0 || index>=PathInterfaceGrowth.slotCount(player,path))throw new IllegalArgumentException("此接口尚未开放");
     }
     public static int installedTier(Player player,PathType path) {return installedTier(player,path,PathTalentRules.baseAffix(path));}
     public static int installedTier(Player player,PathType path,AffixType affix) {
         if(!PathTalentRules.supported(path) || PathData.getLevel(player,path)<PathTalentRules.requiredLevel(path,affix))return -1;
         if(PathAbilityCircuits.managed(player,path))return PathAbilityCircuits.installedTier(player,path,affix);
-        for(int i=0;i<PathTalentRules.slotCount(PathData.getLevel(player,path));i++) {
+        for(int i=0;i<PathInterfaceGrowth.slotCount(player,path);i++) {
             var slot=slot(player,path,i);
             if(!slot.isEmpty() && slot.affix()==affix && slot.tier()<=PathTalentRules.maxTier(path,affix) && slot.tier()<=unlockedTier(player,path,affix))return slot.tier();
         }
@@ -168,7 +168,7 @@ public final class PathDetectorTalents {
         int tier=installedTier(player,path,affix);
         if(!eligible(player,path) || tier<0)return -1;
         long now=PathRewards.time(player);
-        for(int i=0;i<PathTalentRules.slotCount(PathData.getLevel(player,path));i++) {
+        for(int i=0;i<PathInterfaceGrowth.slotCount(player,path);i++) {
             var slot=slot(player,path,i);
             if(slot.isEmpty() || slot.affix()!=affix)continue;
             long until=slot.rule().equals(PathAbilityRule.DEFAULT)?player.getData(SrpsPathData.TALENT_RUNTIME).until(path)
@@ -228,6 +228,7 @@ public final class PathDetectorTalents {
     }
     @SubscribeEvent public static void tick(PlayerTickEvent.Post event) {
         if(!(event.getEntity() instanceof ServerPlayer player))return;
+        PathInterfaceGrowth.reconcile(player);
         player.getData(SrpsPathData.CIRCUIT_STATE).trackMovement(player);
         if(player.isSprinting())PathAbilityRuntime.trigger(player,PathAbilityRule.Trigger.SPRINT);
         if(eligible(player,PathType.TRAILBLAZE) && hasInstalled(player,PathType.TRAILBLAZE) && player.isSprinting())trigger(player,PathType.TRAILBLAZE,0);

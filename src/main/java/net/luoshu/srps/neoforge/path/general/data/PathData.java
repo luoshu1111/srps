@@ -67,7 +67,9 @@ public final class PathData {
         }
         progress = PathUnlocks.apply(progress);
         entity.setData(SrpsPathData.PROGRESS, progress);
-        if (entity instanceof ServerPlayer player)
+        if (entity instanceof ServerPlayer player) {
+            net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.reconcile(player);
             PathNodeAttributes.refresh(player);
+        }
     }
 }

@@ -91,7 +91,7 @@ public final class PathAbilityPresetUI {
         var save=new Button().setText("保存当前");save.addClass("preset-primary");
         var load=new Button().setText("粘贴导入");
         create.addChildren(name,new UIElement().addClass("preset-row").addChildren(save,load),new Label().setText("导入仅保存，点击应用后生效").addClass("preset-hint"));
-        var local=new Label();local.setId("ability-preset-feedback");local.addClass("preset-hint");local.setText("选择预设后应用，或复制分享码发给朋友。");
+        var local=new Label();local.setId("ability-preset-feedback");local.addClass("preset-hint");local.setText("选择预设");
         var feedback=new Label();feedback.setDisplay(false);
         feedback.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0])).onRemoteSyncReceived(value -> local.setText(value)).build());
         panel.onMessage("preset.operation",tag -> {
@@ -109,7 +109,7 @@ public final class PathAbilityPresetUI {
                 PathAbilityPresets.name(key);
                 switch(op) {
                     case "save" -> PathAbilityPresets.store(server,path,key,PathAbilityPresets.capture(server,path));
-                    case "apply" -> PathAbilityPresets.apply(server,path,key);
+                    case "apply" -> {String nameKey=key;net.luoshu.srps.neoforge.path.general.talent.PathAbilityEditHistory.edit(server,path,() -> PathAbilityPresets.apply(server,path,nameKey));}
                     case "delete" -> PathAbilityPresets.delete(server,path,key);
                     case "import" -> PathAbilityPresets.store(server,path,key,PathAbilityPresets.unshare(path,tag.getString("code")));
                     case "export" -> response.putString("code",PathAbilityPresets.share(path,PathAbilityPresets.get(server,path,key)));

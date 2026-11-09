@@ -33,6 +33,12 @@ public final class PathConfigScreen {
             .setSaveConsumer(value -> {if(editable)PathAbilityConfig.SKILL_TIER_EXTRA_COST.set(value);}).build();
         tierFeeEntry.setEditable(editable);
         builder.getOrCreateCategory(Component.translatable("srps.config.abilityNodes")).addEntry(tierFeeEntry);
+        var interfaceEntry=builder.entryBuilder().startIntField(Component.translatable("srps.config.interfaceCapacityLimit"),PathAbilityConfig.interfaceCapacityLimit())
+            .setDefaultValue(30).setMin(1).setMax(1000)
+            .setTooltip(Component.literal("仅首个接口赠送初始费用，后续接口从0开始；升级与命途分支总量恰好补满五个接口，多购部分自动退还命途点数。"))
+            .setSaveConsumer(value -> {if(editable)PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.set(value);}).build();
+        interfaceEntry.setEditable(editable);
+        builder.getOrCreateCategory(Component.translatable("srps.config.abilityNodes")).addEntry(interfaceEntry);
         builder.setSavingRunnable(() -> {PathUiConfig.SPEC.save();if(editable)PathAbilityConfig.SPEC.save();});
         return builder.build();
     }

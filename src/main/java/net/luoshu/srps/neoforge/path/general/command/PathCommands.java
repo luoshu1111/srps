@@ -110,6 +110,9 @@ public final class PathCommands {
                     state=state.withProgress(path,state.progress(path).withLevel(PathProgress.MAX_LEVEL))
                         .withSelection(state.selection().unlock(path));
                     if(!PathTalentRules.supported(path))continue;
+                    var interfaces=player.getData(SrpsPathData.INTERFACE_PROGRESS);
+                    int growth=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.branchBudget(net.luoshu.srps.neoforge.path.general.talent.PathAbilityConfig.interfaceCapacityLimit());
+                    player.setData(SrpsPathData.INTERFACE_PROGRESS,interfaces.with(path,new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.Entry(Math.max(interfaces.entry(path).purchased(),growth),5)));
                     var entry=loadout.entry(path);
                     for(var affix:PathTalentRules.configurableAffixes(path))entry=entry.withUnlocked(affix,PathTalentRules.maxTier(path,affix));
                     loadout=loadout.with(path,entry);durations.put(path,9);
@@ -124,6 +127,7 @@ public final class PathCommands {
                 player.setData(SrpsPathData.ABILITY_DESIGNS,net.luoshu.srps.neoforge.path.general.talent.PathAbilityDesign.EMPTY);
                 player.getData(SrpsPathData.CIRCUIT_STATE).clear();
                 player.setData(SrpsPathData.TALENT_DURATIONS,PathTalentDurations.EMPTY);
+                player.setData(SrpsPathData.INTERFACE_PROGRESS,net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.EMPTY);
             }
             player.setData(SrpsPathData.TALENT_RUNTIME,PathTalentRuntime.EMPTY);
             player.setData(SrpsPathData.ABILITY_RUNTIME,PathAbilityRuntime.EMPTY);

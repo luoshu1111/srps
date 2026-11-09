@@ -71,7 +71,7 @@ public final class PathTalentRules {
         if(!Double.isFinite(maximum) || !Double.isFinite(percent) || !Double.isFinite(strength))return 0;
         return Math.min(1,Math.max(0,maximum)*Math.clamp(percent,0,.5)/100*Math.clamp(strength,0,1));
     }
-    public static int slotCount(long level) {return (int)Math.clamp(level/20,0,5);}
+    public static int slotCount(long level) {return PathInterfaceGrowth.project(level,0,0,PathAbilityConfig.interfaceCapacityLimit()).count();}
     public static String affixName(PathType path) {return baseAffix(path).displayName();}
     public static String detectorName(PathType path) {
         return switch(path) {

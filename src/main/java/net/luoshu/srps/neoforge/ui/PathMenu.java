@@ -209,8 +209,7 @@ public final class PathMenu {
             unlockScroll.viewContainer.addChild(informationLine((i+1)+"，"+conditions.get(i),"unlock-description"));
         if(PathUnlocks.hasFallback(path)) {
             var fallback=informationLine("","unlock-description");
-            fallback.bind(DataBindingBuilder.componentS2C(() -> Component.literal((conditions.size()+1)+"，"+PathUnlocks.fallbackCondition()
-                +"（当前 "+PathData.getPathExp(player,path)+"）")).build());
+            fallback.bind(DataBindingBuilder.componentS2C(() -> Component.literal((conditions.size()+1)+"，"+PathUnlocks.fallbackCondition())).build());
             unlockScroll.viewContainer.addChild(fallback);
         }
         unlockScroll.viewContainer.addChild(informationLine("达标自动开启，不消耗命途点数；开启后永久保留。","unlock-note"));

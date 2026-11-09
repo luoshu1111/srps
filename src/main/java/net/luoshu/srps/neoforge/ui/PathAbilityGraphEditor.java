@@ -68,6 +68,7 @@ public final class PathAbilityGraphEditor {
         channel.onMessage("ability.graph",tag -> {
             if(!(player instanceof ServerPlayer server))return;
             try {
+                PathAbilityEditHistory.edit(server,path,() -> {
                 switch(tag.getString("operation")) {
                     case "add" -> PathAbilityCircuits.add(server,path,PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("node")).getOrThrow(IllegalArgumentException::new));
                     case "place" -> PathAbilityCircuits.place(server,path,tag.getString("from"),PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("node")).getOrThrow(IllegalArgumentException::new));
@@ -90,6 +91,7 @@ public final class PathAbilityGraphEditor {
                     case "setting" -> PathAbilityCircuits.configurePreset(server,path,tag.getString("id"),tag.getInt("preset"));
                     default -> throw new IllegalArgumentException("未知图操作");
                 }
+                });
                 message[0]=tag.getString("operation").equals("connect")?"已连好":tag.getString("operation").equals("move")?"位置已保存":"节点已更新";
             } catch(IllegalArgumentException exception) {message[0]=exception.getMessage();}
         });
@@ -98,6 +100,18 @@ public final class PathAbilityGraphEditor {
         selection=new PathAbilitySelection(canvas,player,path,this);
         channel.onMessage("ability.pasted",tag -> {
             if(player.level().isClientSide())selection.pasted(PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("graph")).getOrThrow());
+        });
+        channel.onMessage("ability.history",tag -> {
+            if(!(player instanceof ServerPlayer server))return;
+            try {
+                var restored=PathAbilityEditHistory.restore(server,path,tag.getBoolean("redo"));
+                var response=new CompoundTag();response.put("graph",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,restored).getOrThrow());
+                channel.sendMessage("ability.restored",response);message[0]=tag.getBoolean("redo")?"已重做":"已撤销";
+            } catch(IllegalArgumentException error) {message[0]=error.getMessage();}
+        });
+        channel.onMessage("ability.restored",tag -> {
+            if(!player.level().isClientSide())return;
+            canvas.historyRestored();selection.pasted(PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("graph")).getOrThrow());
         });
         canvas.addEventListener(UIEvents.TICK,e -> refresh());
         preview.setId("graph-placement-preview");preview.addClass("graph-placement-preview");preview.setAllowHitTest(false);preview.setDisplay(false);canvas.addContentChild(preview);
@@ -140,6 +154,7 @@ public final class PathAbilityGraphEditor {
     void paste(PathAbilityDesign.Graph graph) {
         var tag=new CompoundTag();tag.putString("operation","paste");tag.put("graph",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,graph).getOrThrow());channel.sendMessage("ability.graph",tag);
     }
+    void history(boolean redo) {var tag=new CompoundTag();tag.putBoolean("redo",redo);channel.sendMessage("ability.history",tag);}
     void previewSelection(PathAbilityDesign.Node node,int dx,int dy) {
         if(node.kind()==PathAbilityDesign.Kind.AFFIX)canvas.placeAffix(node.affix(),node.x()+dx,node.y()+dy);
         else {
@@ -148,14 +163,12 @@ public final class PathAbilityGraphEditor {
         }
     }
     private int connectionColor(String from,PathAbilityDesign.Node target) {
-        return PathAbilityCircuits.canConnect(player,path,from,target) && !PathAbilityCircuits.wouldOverBudget(player,path,from,target)?wireProgressColor(from):0xFFFF6464;
+        return PathAbilityCircuits.canConnect(player,path,from,target) && !PathAbilityCircuits.wouldOverBudget(player,path,from,target)?progressColor(from):0xFFFF6464;
     }
     private int progressColor(String id) {
         double remaining=PathAbilityCircuits.remaining(player,path,id);
-        return remaining<=0?0xFFFF6464:PathAbilityCircuits.skillBudgetExhausted(player,path,id)?0xFFFFD36B:0xFFD5E7EF;
-    }
-    private int wireProgressColor(String id) {
-        return PathAbilityCircuits.rootOf(PathAbilityCircuits.graph(player,path),id)>=0 && PathAbilityCircuits.remaining(player,path,id)==0?0xFF72D69A:progressColor(id);
+        if(remaining<=0)return remaining==0 && PathAbilityCircuits.rootOf(PathAbilityCircuits.graph(player,path),id)>=0?0xFF72D69A:0xFFFF6464;
+        return PathAbilityCircuits.skillBudgetExhausted(player,path,id)?0xFFFFD36B:0xFFD5E7EF;
     }
     public int wireColor(String from,float px,float py) {
         for(var node:PathAbilityCircuits.graph(player,path).nodes()) {
@@ -169,7 +182,7 @@ public final class PathAbilityGraphEditor {
             if(position!=null && px>=position.x-10 && px<=position.x+220 && Math.abs(py-position.y)<34)
                 return connectionColor(from,PathAbilityDesign.Node.effect(affix,canvas.affixTier(affix)));
         }
-        return wireProgressColor(from);
+        return progressColor(from);
     }
     private void buildPalette() {
         palette.setId("ability-node-palette");palette.addClass("graph-palette");palette.setDisplay(false);
@@ -386,7 +399,7 @@ public final class PathAbilityGraphEditor {
         }
         for(var edge:graph.edges()) {
             var from=canvas.portPosition(edge.from(),true);var to=canvas.portPosition(edge.to(),false);if(from==null || to==null)continue;
-            PathVisuals.curve(graphics,x+from.x,y+from.y,x+to.x,y+to.y,wireProgressColor(edge.from()));
+            PathVisuals.curve(graphics,x+from.x,y+from.y,x+to.x,y+to.y,progressColor(edge.from()));
         }
     }
     public void togglePalette() {if(paletteOpen)closePalette();else showPalette();}
@@ -494,7 +507,7 @@ public final class PathAbilityGraphEditor {
             var basic=tooltipContent(node);
             String budgetId=choiceIssues.containsKey(element) && canvas.selectedSource()!=null?canvas.selectedSource():node.id();
             var graph=PathAbilityCircuits.graph(player,path);int rootIndex=PathAbilityCircuits.rootOf(graph,budgetId);
-            int capacity=rootIndex<0?0:PathAbilityCircuits.capacity(net.luoshu.srps.neoforge.path.general.data.PathData.getLevel(player,path),rootIndex);
+            int capacity=rootIndex<0?0:PathInterfaceGrowth.capacity(player,path,rootIndex);
             String progress=PathAbilityDesign.Node.number(capacity-PathAbilityCircuits.remaining(player,path,budgetId))+"/"+capacity;
             var issue=choiceIssues.getOrDefault(element,"");
             var fee=Component.literal(PathAbilityDesign.Node.number(node.cost(path)));
@@ -508,13 +521,12 @@ public final class PathAbilityGraphEditor {
         if(kind==PathAbilityDesign.Kind.AFFIX) {
             var affix=node.affix();int tier=canvas.affixTier(affix),owned=PathDetectorTalents.unlockedTier(player,path,affix);
             var details=new ArrayList<String>();
-            details.add("当前档位："+affix.tierLabel(tier)+(owned>=tier?" · 已解锁":" · 需解锁"));
+            details.add("档位："+affix.tierLabel(tier)+(owned>=tier?" · 已解锁":" · 需解锁"));
             details.add(PathDetectorTalents.preview(player,path,affix,tier));
             details.add("持续"+PathTalentDurationUpgrades.seconds(player,path)+"秒；重复触发只刷新时间");
-            details.add(affix.exclusive()?"仍需满足技能原本的状态、落点与耗能要求":"数字先转为强度；最高100%，不会超过已购档位");
+            if(!affix.exclusive())details.add("强度上限100%，不超过已购档位");
             boolean empty=!affix.exclusive() && !affix.isRepair() && affix!=AffixType.FOOD && affix.value(tier)<=1;
-            details.add("执行后提供新的触发与自身目标，后续节点共用来源接口费用");
-            return new AbilityNodeTooltip.Content(affix.displayName(),empty?"此档无额外增益，解锁更高档后才有提升":skillDescription(affix),List.of("触发","自身"),affix.exclusive()?List.of("触发"):List.of("触发","强度（可选）"),List.copyOf(details));
+            return new AbilityNodeTooltip.Content(affix.displayName(),empty?"此档无增益":skillDescription(affix),List.of("触发","自身"),affix.exclusive()?List.of("触发"):List.of("触发","可选强度"),List.copyOf(details));
         }
         String provided=switch(kind) {
             case CONDITION,COUNT,CHANCE -> "触发";
@@ -535,42 +547,37 @@ public final class PathAbilityGraphEditor {
             default -> List.of("数字","生物","虚数能");
         };
         var details=new ArrayList<String>();
-        if(!kind.presets().isEmpty())details.add("当前参数："+node.presetLabel()+"；连接时用滑块选择，展开后可再次调整");
         switch(kind) {
             case HEALTH,MISSING_HEALTH,ENERGY,TARGET_HEALTH,TARGET_MISSING,EQUIPMENT -> {
-                details.add("数字是比例：0表示没有，1表示全部");
-                details.add("可比较一半，或转为强度接属性技能");
+                details.add("比例范围0～1");
                 details.add("状态不能换成伤害或凭空回血");
             }
             case BASE_VALUE -> {details.add("每秒最多提供0.5；5秒内所有接口合计最多2");details.add("只用于治疗或修复，不能造成伤害");}
             case STRENGTH -> {details.add("数字映射到所选强度上限，最高100%");details.add("状态1、伤害10或效果数字2，达到所选上限");details.add("仅控制自己已购的属性技能，不增加档位");}
-            case BELOW,ABOVE -> {details.add("触发时比较生命、能量或装备的比例，满足才继续");details.add("用掉这次状态数字，之后可以再读数字");}
-            case INTERVAL -> details.add("这条连线每秒最多通过一次，不增加效果");
-            case DISTANCE -> {details.add("服务端累计真实疾跑距离，每10格通过一次");details.add("传送、乘骑和异常位移不计入距离");}
+            case BELOW,ABOVE -> {details.add("触发时比较生命、能量或装备的比例，满足才继续");details.add("消耗本次状态数字");}
+            case INTERVAL -> {}
+            case DISTANCE -> {details.add("累计实际疾跑距离");details.add("传送、乘骑和异常位移不计入距离");}
             case CONDITION -> {
-                details.add("触发时检查“"+condition.displayName()+"”，满足才继续");
                 details.add("放在计数前：只数符合条件的次数");
                 details.add("放在计数后：先数次数，再检查条件");
             }
-            case COUNT -> {details.add("每"+node.presetLabel()+"放行一次；不会增强效果");details.add("同一处连线分叉，不会重复计数");}
-            case CHANCE -> {details.add("每次独立抽取"+node.presetLabel()+"概率，没有保底次数");details.add("成功不增强效果，失败就停在这里");}
+            case COUNT -> details.add("分叉不重复计数");
+            case CHANCE -> {details.add("独立判定，无保底");details.add("失败时停止");}
             case EVENT_VALUE -> {details.add("数字来自这次真正打出或承受的伤害");details.add("疾跑没有伤害可读；同一条连线只能读取一次");}
-            case RATIO -> {details.add("取伤害数字的"+node.presetLabel()+"，最多2；不能重复取比例");details.add("先接“伤害数值”；一次事件的数字在接口间平分");}
-            case STORE -> {details.add("攒满"+node.presetLabel()+"再释放，10秒不用会清空");details.add("没生效就先留着；修改参数或连线会清空积攒");}
+            case RATIO -> {details.add("不能重复取比例");details.add("先接“伤害数值”；一次事件的数字在接口间平分");}
+            case STORE -> {details.add("10秒未使用则清空");details.add("未生效时保留积攒；修改参数或连线会清空");}
             case SELF -> details.add("选择自己；接“伤害”不会伤到自己");
             case OTHER -> {details.add("选择这次交手的活着的生物；没有对方就不生效");details.add("伤害不会打到队友，也不会绕过服务器PVP规则");}
             case ALLY -> {details.add(node.presetLabel()+"内选1名看得见的队友，不包括自己");details.add("优先选剩余生命比例最低的人；没有队友就不生效");}
             case ENEMIES -> {details.add(node.presetLabel()+"内按远近选最多3个看得见的敌人，平分数字");details.add("排除自己、队友和自己的宠物；不绕过PVP规则");}
             default -> {
-                details.add("先接“伤害数值→取两成”或“基础数字”，再选生物");
                 if(kind==PathAbilityDesign.Kind.HARM)details.add("伤害只接受真实伤害数字，不能选自己");
                 details.add(kind==PathAbilityDesign.Kind.REPAIR?"只修整数耐久，小数舍去；多人平分后可能不足1":"每1数字最多改变1点生命；多个生物平分数字");
                 details.add("每点消耗2虚数能；此类效果共用1秒冷却");
                 details.add("每次最多2点；5秒内合计最多4点");
-                details.add("没生效的部分退还能量；不会递归触发战斗事件");
+                details.add("未生效部分退还能量");
             }
         }
-        if(!kind.terminal() && kind!=PathAbilityDesign.Kind.BELOW && kind!=PathAbilityDesign.Kind.ABOVE)details.add("这里只列新提供的参数，前面已有的参数会保留");
         String summary=switch(kind) {
             case COUNT -> "每触发"+node.presetLabel()+"，继续一次";case CHANCE -> "每次有"+node.presetLabel()+"概率继续";
             case BELOW -> "数字不超过"+node.presetLabel()+"时继续";case ABOVE -> "数字达到"+node.presetLabel()+"时继续";

@@ -23,6 +23,116 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AbilityGraphGameTests {
+    @GameTest(template="empty") public static void editHistoryRestoresBatchesAndBranches(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
+        PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF));
+        var initial=PathAbilityPresets.capture(p,PATH);PathAbilityEditHistory.begin(p,PATH);
+        var runtime=new PathAbilityRuntime(Map.of(PATH.getSerializedName()+"/0",123L));p.setData(SrpsPathData.ABILITY_RUNTIME,runtime);
+        PathAbilityEditHistory.edit(p,PATH,() -> PathAbilityCircuits.move(p,PATH,"n1",500,200));var moved=PathAbilityPresets.capture(p,PATH);
+        PathAbilityEditHistory.restore(p,PATH,false);h.assertTrue(PathAbilityPresets.capture(p,PATH).equals(initial),"Move undo did not restore graph");
+        h.assertTrue(p.getData(SrpsPathData.ABILITY_RUNTIME).equals(runtime),"Move undo reset runtime");
+        PathAbilityEditHistory.restore(p,PATH,true);h.assertTrue(PathAbilityPresets.capture(p,PATH).equals(moved),"Move redo changed graph");
+        h.assertTrue(p.getData(SrpsPathData.ABILITY_RUNTIME).equals(runtime),"Move redo reset runtime");
+        PathAbilityEditHistory.edit(p,PATH,() -> PathAbilityCircuits.configurePreset(p,PATH,"n1",1250));
+        PathAbilityEditHistory.restore(p,PATH,false);h.assertTrue(PathAbilityPresets.capture(p,PATH).equals(moved),"Parameter undo lost previous value");
+        var extra=PathAbilityDesign.Node.module("history-extra",PathAbilityDesign.Kind.COUNT,800,200);
+        PathAbilityEditHistory.edit(p,PATH,() -> PathAbilityCircuits.add(p,PATH,extra));
+        try {PathAbilityEditHistory.restore(p,PATH,true);throw new AssertionError("New edit retained redo branch");}catch(IllegalArgumentException expected) {}
+        var beforeDelete=PathAbilityPresets.capture(p,PATH);
+        PathAbilityEditHistory.edit(p,PATH,() -> PathAbilityCircuits.editSelection(p,PATH,Set.of("n0","n1"),0,0,true));var deleted=PathAbilityPresets.capture(p,PATH);
+        PathAbilityEditHistory.restore(p,PATH,false);h.assertTrue(PathAbilityPresets.capture(p,PATH).equals(beforeDelete),"Batch delete undo lost nodes or wires");
+        PathAbilityEditHistory.restore(p,PATH,true);h.assertTrue(PathAbilityPresets.capture(p,PATH).equals(deleted),"Batch delete redo differs");
+        var addition=new PathAbilityDesign.Graph(List.of(PathAbilityDesign.Node.module("history-copy",PathAbilityDesign.Kind.COUNT,900,200)),List.of());
+        PathAbilityEditHistory.edit(p,PATH,() -> PathAbilityCircuits.paste(p,PATH,addition));
+        try {PathAbilityEditHistory.edit(p,PATH,() -> PathAbilityCircuits.paste(p,PATH,addition));throw new AssertionError("Duplicate paste accepted");}catch(IllegalArgumentException expected) {}
+        PathAbilityEditHistory.restore(p,PATH,false);h.assertTrue(PathAbilityPresets.capture(p,PATH).equals(deleted),"Failed edit polluted history");
+        PathAbilityEditHistory.edit(p,PATH,() -> PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.HURT,List.of())));
+        PathAbilityEditHistory.restore(p,PATH,false);h.assertTrue(PathDetectorTalents.slot(p,PATH,0).rule().trigger()==PathAbilityRule.Trigger.HIT,"Rule undo failed");
+        PathAbilityEditHistory.restore(p,PATH,true);h.assertTrue(PathDetectorTalents.slot(p,PATH,0).rule().trigger()==PathAbilityRule.Trigger.HURT,"Rule redo failed");
+        var other=player(h);PathAbilityEditHistory.begin(other,PATH);
+        try {PathAbilityEditHistory.restore(other,PATH,false);throw new AssertionError("Another player inherited history");}catch(IllegalArgumentException expected) {}
+        PathAbilityCircuits.move(p,PATH,"history-extra",950,230);var external=PathAbilityPresets.capture(p,PATH);
+        try {PathAbilityEditHistory.restore(p,PATH,false);throw new AssertionError("External graph change was overwritten");}catch(IllegalArgumentException expected) {}
+        h.assertTrue(PathAbilityPresets.capture(p,PATH).equals(external),"Stale undo changed graph");h.succeed();
+    }
+    @GameTest(template="empty") public static void editHistoryRevalidatesUnlocksAndBounds(GameTestHelper h) {
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
+        PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(PathAbilityDesign.Node.effect(AffixType.SPEED,2)),List.of()));
+        PathAbilityEditHistory.begin(p,PATH);PathAbilityEditHistory.edit(p,PATH,() -> PathAbilityCircuits.remove(p,PATH,"effect.speed"));
+        var loadout=p.getData(SrpsPathData.TALENTS);var entry=loadout.entry(PATH);
+        p.setData(SrpsPathData.TALENTS,loadout.with(PATH,new PathTalentLoadout.Entry(Map.of(),entry.connections().stream().map(s -> new PathTalentLoadout.Slot(s.affix(),-1,s.rule())).toList(),entry.primary(),false)));
+        try {PathAbilityEditHistory.restore(p,PATH,false);throw new AssertionError("Undo restored locked skill");}catch(IllegalArgumentException expected) {}
+        h.assertTrue(PathAbilityCircuits.graph(p,PATH).nodes().isEmpty(),"Rejected undo partially restored graph");
+        p.setData(SrpsPathData.TALENTS,loadout);double balance=PathData.getPathExp(p,PATH);
+        PathAbilityEditHistory.restore(p,PATH,false);h.assertTrue(PathAbilityCircuits.graph(p,PATH).nodes().size()==1,"Rejected restore lost history cursor");
+        h.assertTrue(PathData.getPathExp(p,PATH)==balance && PathDetectorTalents.unlockedTier(p,PATH,AffixType.SPEED)==2,"Undo changed purchases");
+        PathAbilityEditHistory.begin(p,PATH);
+        try {PathAbilityEditHistory.restore(p,PATH,false);throw new AssertionError("Reopened session retained history");}catch(IllegalArgumentException expected) {}
+        for(int i=1;i<=71;i++) {int x=i;PathAbilityEditHistory.edit(p,PATH,() -> PathAbilityCircuits.move(p,PATH,"effect.speed",x,100));}
+        for(int i=0;i<64;i++)PathAbilityEditHistory.restore(p,PATH,false);
+        try {PathAbilityEditHistory.restore(p,PATH,false);throw new AssertionError("History exceeded 64 edits");}catch(IllegalArgumentException expected) {}
+        h.assertTrue(PathAbilityCircuits.graph(p,PATH).nodes().getFirst().x()==7,"Bounded history restored wrong position");h.succeed();
+    }
+    @GameTest(template="empty") public static void interfaceGrowthPurchasesUnlockAndRetainServerValidatedSlots(GameTestHelper h) {
+        var p=player(h);PathData.setLevel(p,PATH,19);p.setData(SrpsPathData.INTERFACE_PROGRESS,PathInterfaceProgress.EMPTY);
+        double before=PathData.getPathExp(p,PATH);boolean rejected=false;
+        try {PathInterfaceGrowth.purchase(p,PATH,"growth_1");}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && PathData.getPathExp(p,PATH)==before && PathInterfaceGrowth.slotCount(p,PATH)==0,"Growth bypassed level twenty");
+        PathData.setLevel(p,PATH,20);
+        h.assertTrue(PathInterfaceGrowth.slotCount(p,PATH)==1,"First interface did not open at twenty");
+        rejected=false;try {PathDetectorTalents.configureRule(p,PATH,1,PathAbilityRule.DEFAULT);}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected,"Closed interface accepted configuration");
+        PathData.setPathExp(p,PATH,19);var unchanged=p.getData(SrpsPathData.INTERFACE_PROGRESS);
+        rejected=false;try {PathInterfaceGrowth.purchase(p,PATH,"growth_1");}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && PathData.getPathExp(p,PATH)==19 && unchanged.equals(p.getData(SrpsPathData.INTERFACE_PROGRESS)),"Insufficient funds changed growth");
+        PathData.setPathExp(p,PATH,1000);PathInterfaceGrowth.purchase(p,PATH,"growth_1");
+        h.assertTrue(PathData.getPathExp(p,PATH)==980 && PathInterfaceGrowth.capacity(p,PATH,0)==14,"First finite branch granted wrong amount");
+        rejected=false;try {PathInterfaceGrowth.purchase(p,PATH,"growth_1");}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && PathData.getPathExp(p,PATH)==980,"Completed branch charged again");
+        rejected=false;try {PathInterfaceGrowth.purchase(p,PATH,"growth_2");}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && PathData.getPathExp(p,PATH)==980,"Future branch bypassed its level");
+        PathData.setLevel(p,PATH,30);PathInterfaceGrowth.purchase(p,PATH,"growth_2");
+        h.assertTrue(PathData.getPathExp(p,PATH)==960 && PathInterfaceGrowth.capacity(p,PATH,0)==30
+            && PathInterfaceGrowth.slotCount(p,PATH)==2 && PathInterfaceGrowth.capacity(p,PATH,1)==1,"Branch crossing capacity lost or gifted growth");
+        PathDetectorTalents.configureRule(p,PATH,1,PathAbilityRule.DEFAULT);
+        PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(PathAbilityDesign.Node.effect(AffixType.SPEED,0)),
+            List.of(new PathAbilityDesign.Edge("root.1",PathAbilityDesign.effectId(AffixType.SPEED)))));
+        h.assertTrue(PathAbilityCircuits.routes(p,PATH).getFirst().root()==1,"Graph compiler ignored purchased slot");
+        PathData.setLevel(p,PATH,31);
+        h.assertTrue(PathInterfaceGrowth.capacity(p,PATH,1)==2,"Upgrading did not continue growth after purchase");
+        int oldLimit=PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.get();
+        try {
+            PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.set(60);PathInterfaceGrowth.reconcile(p);
+            h.assertTrue(PathInterfaceGrowth.slotCount(p,PATH)==2 && PathInterfaceGrowth.capacity(p,PATH,0)==49
+                && PathInterfaceGrowth.capacity(p,PATH,1)==0,"Raised limit lost investment or gifted later interface initial capacity");
+            PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.set(12);PathInterfaceGrowth.reconcile(p);
+            h.assertTrue(PathInterfaceGrowth.purchased(p,PATH)==0 && PathData.getPathExp(p,PATH)==1000,"Lower cap failed to refund excess purchases");
+            PathInterfaceGrowth.reconcile(p);
+            h.assertTrue(PathData.getPathExp(p,PATH)==1000,"Repeated reconcile refunded twice");
+            PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.set(30);PathInterfaceGrowth.reconcile(p);
+            h.assertTrue(PathInterfaceGrowth.slotCount(p,PATH)==2 && PathData.getPathExp(p,PATH)==1000,"Config cycle lost opened slot or duplicated refund");
+            h.assertTrue(PathAbilityCircuits.routes(p,PATH).size()==1,"Config change deleted graph");
+        } finally {PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.set(oldLimit);}
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void legacyAndMaximumLevelInterfacesCanFinishGrowth(GameTestHelper h) {
+        var p=player(h);p.setData(SrpsPathData.INTERFACE_PROGRESS,PathInterfaceProgress.EMPTY);PathInterfaceGrowth.reconcile(p);
+        h.assertTrue(PathInterfaceGrowth.slotCount(p,PATH)==5 && PathInterfaceGrowth.capacity(p,PATH,4)==12,"Upgrade growth did not reach every interface");
+        double points=PathData.getPathExp(p,PATH);
+        for(var branch:PathInterfaceGrowthPlan.forPath(PATH).branches())PathInterfaceGrowth.purchase(p,PATH,branch.id());
+        h.assertTrue(PathInterfaceGrowth.capacity(p,PATH,4)==30 && PathData.getPathExp(p,PATH)==points-180,"Nine finite branches did not finish exactly full");
+        var data=p.getData(SrpsPathData.INTERFACE_PROGRESS);
+        h.assertTrue(data.entry(PathType.HUNT).equals(PathInterfaceProgress.Entry.EMPTY),"Growth leaked into another path");
+        var tag=PathInterfaceProgress.CODEC.encodeStart(NbtOps.INSTANCE,data).getOrThrow();
+        p.setData(SrpsPathData.INTERFACE_PROGRESS,PathInterfaceProgress.CODEC.parse(NbtOps.INSTANCE,tag).getOrThrow());
+        h.assertTrue(PathInterfaceGrowth.capacity(p,PATH,4)==30,"Reload lost purchased capacity");
+        boolean rejected=false;try {PathInterfaceGrowth.purchase(p,PATH,"growth_9");}catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && PathData.getPathExp(p,PATH)==points-180,"Full growth charged again");
+        p.setData(SrpsPathData.INTERFACE_PROGRESS,data.with(PATH,new PathInterfaceProgress.Entry(90,5)));PathInterfaceGrowth.reconcile(p);
+        h.assertTrue(PathInterfaceGrowth.purchased(p,PATH)==18 && PathData.getPathExp(p,PATH)==points-180+720,"Legacy excess was silently discarded");
+        var exact=PathInterfaceGrowth.project(32,0,0,30);
+        h.assertTrue(exact.count()==2 && exact.capacity(1)==0,"New interface received a free initial budget");h.succeed();
+    }
     @GameTest(template="empty") public static void affinityCostsUseServerConfigAndMultipleMatches(GameTestHelper h) throws Exception {
         var distance=PathAbilityDesign.Node.module("distance",PathAbilityDesign.Kind.DISTANCE,0,0);
         var count=PathAbilityDesign.Node.module("count",PathAbilityDesign.Kind.COUNT,0,0);
@@ -165,7 +275,7 @@ public final class AbilityGraphGameTests {
         var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathData.setLevel(p,PATH,20);
         h.assertTrue(PathAbilityCircuits.capacity(19,0)==0 && PathAbilityCircuits.capacity(20,0)==12
             && PathAbilityCircuits.capacity(38,0)==30 && PathAbilityCircuits.capacity(39,0)==30
-            && PathAbilityCircuits.capacity(40,0)==30 && PathAbilityCircuits.capacity(40,1)==12,"Interface growth curve changed");
+            && PathAbilityCircuits.capacity(32,1)==0 && PathAbilityCircuits.capacity(40,0)==30 && PathAbilityCircuits.capacity(40,1)==12,"Interface growth curve changed");
         var graph=chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL);
         PathAbilityCircuits.save(p,PATH,graph);
         var extra=PathAbilityDesign.Node.module("extra",PathAbilityDesign.Kind.HEAL,600,300);PathAbilityCircuits.add(p,PATH,extra);
@@ -191,7 +301,7 @@ public final class AbilityGraphGameTests {
         h.assertTrue(!PathAbilityCircuits.overBudget(p,PATH,"n0") && PathAbilityCircuits.remaining(p,PATH,"root.1")==1.2,"Removing excess did not restore subtree");h.succeed();
     }
     @GameTest(template="empty") public static void overBudgetDisablesEveryBranchWithoutDisablingOtherInterfaces(GameTestHelper h) {
-        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathData.setLevel(p,PATH,43);
+        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);PathData.setLevel(p,PATH,42);
         PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.DAMAGE,2);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.DEFENSE,1);
         PathDetectorTalents.configureRule(p,PATH,1,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
         var speed=PathAbilityDesign.Node.effect(AffixType.SPEED,2);var damage=PathAbilityDesign.Node.effect(AffixType.DAMAGE,2);
@@ -349,7 +459,7 @@ public final class AbilityGraphGameTests {
     @GameTest(template="empty") public static void graphRejectsLockedRootAndUnboughtEffects(GameTestHelper h) {
         var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
         try {PathAbilityCircuits.save(p,PATH,chain(PathAbilityDesign.Kind.AFFIX));h.fail("Unbought speed tier accepted");}catch(IllegalArgumentException expected) {}
-        PathData.setLevel(p,PATH,20);
+        PathData.setLevel(p,PATH,20);p.setData(SrpsPathData.INTERFACE_PROGRESS,PathInterfaceProgress.EMPTY);PathInterfaceGrowth.reconcile(p);
         var node=PathAbilityDesign.Node.effect(AffixType.SPEED,0);
         try {PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.1",node.id()))));h.fail("Locked root accepted");}catch(IllegalArgumentException expected) {}
         PathAbilityMenu.create(p,PATH);h.succeed();

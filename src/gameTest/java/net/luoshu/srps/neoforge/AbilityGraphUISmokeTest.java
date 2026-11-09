@@ -317,7 +317,8 @@ public final class AbilityGraphUISmokeTest {
             case 287 -> {tooltipHover(screen,"graph-node-cost2");stage=288;ticks=0;return;}
             case 288 -> {
                 var budget=(Label)element(screen,"ability-tooltip-budget");
-                require(budget.getText().getString().equals("13/13") && budget.getText().getStyle().getColor().getValue()==0xFF6464,"Full budget is not red");
+                require(budget.getText().getString().equals("13/13") && budget.getText().getStyle().getColor().getValue()==0x72D69A,"Full budget is not green");
+                require(((Label)element(screen,"ability-budget-0")).getText().getStyle().getColor().getValue()==0x72D69A,"Full interface number is not green");
                 require(!element(screen,"graph-node-cost0").hasClass("ability-over-budget") && PathAbilityCircuits.activeRoutes(mc.player,PATH).size()==2,"Capacity upgrade did not recover subtree");
                 require(greenWirePixels()>30,"Exactly full interface wires were not green");
                 fullWireGraph=PathAbilityCircuits.graph(mc.player,PATH);
@@ -356,6 +357,7 @@ public final class AbilityGraphUISmokeTest {
         if(costAffinity==null)costAffinity=PathNodeAffinities.register(PATH,"连线渲染回归",node -> node.id().startsWith("cost"));
         PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);
         PathData.setLevel(p,PATH,20);PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
+        p.setData(SrpsPathData.INTERFACE_PROGRESS,PathInterfaceProgress.EMPTY);PathInterfaceGrowth.reconcile(p);
         var kinds=List.of(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.HEAL);
         var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<kinds.size();i++) {

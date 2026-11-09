@@ -35,7 +35,7 @@ public record PathAbilityRuntime(Map<String,Long> untils) {
             if(source!=null && source!=path)continue;
             if(!PathDetectorTalents.eligible(player,path))continue;
             if(PathAbilityCircuits.managed(player,path))continue;
-            for(int i=0;i<PathTalentRules.slotCount(net.luoshu.srps.neoforge.path.general.data.PathData.getLevel(player,path));i++) {
+            for(int i=0;i<PathInterfaceGrowth.slotCount(player,path);i++) {
                 var slot=PathDetectorTalents.slot(player,path,i);
                 if(!slot.isEmpty() && !slot.rule().equals(PathAbilityRule.DEFAULT) && slot.rule().trigger()==trigger && slot.rule().matches(player)
                     && PathDetectorTalents.installedTier(player,path,slot.affix())>=0)

@@ -24,6 +24,66 @@ import net.minecraft.nbt.NbtOps;
 
 // 验证独立等级、升级消费、九命途隔离与存档同步。
 public final class PathProgressChecks {
+    private static void interfaceGrowthChecks() {
+        var alternative=new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan(
+            java.util.List.of(new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan.Upgrade(21,1),
+                new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan.Upgrade(44,2),
+                new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan.Upgrade(77,3),
+                new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan.Upgrade(100,2)),
+            java.util.List.of(new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan.Branch("early",20,1,-54,190),
+                new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan.Branch("middle",51,2,0,220),
+                new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan.Branch("late",97,4,54,170)));
+        for(int limit:new int[]{1,13,30,1000}) {
+            int amount=alternative.branches().stream().mapToInt(branch -> alternative.amount(branch.id(),limit)).sum();
+            check(amount==net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.branchBudget(limit),"nonuniform three-branch plan preserves purchase total");
+            for(int level=20;level<=100;level++) {
+                var view=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.project(level,amount,0,limit,alternative);
+                int total=Math.min(12,limit)+alternative.upgradeGrowth(level,limit)+amount;
+                check(view.capacities().stream().mapToInt(Integer::intValue).sum()==total && total<=5*limit,"nonuniform upgrade and branch plan conserves all growth");
+                if(level==100)check(view.capacity(4)==limit,"alternative plan finishes every interface exactly full");
+            }
+        }
+        for(int limit:new int[]{1,12,13,30,60,1000})for(int level=0;level<=100;level++)for(int purchased:new int[]{0,1,18,80,5000}) {
+            var view=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.project(level,purchased,0,limit);
+            check(view.count()>=0 && view.count()<=5,"interface count bounds");
+            int sum=view.capacities().stream().mapToInt(Integer::intValue).sum();
+            int total=level<20?0:Math.min(12,limit)+net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.upgradeGrowth(level,limit)+Math.min(purchased,net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.branchBudget(limit));
+            check(sum==total && sum<=5*limit,"all earned growth is allocated without overflow");
+            if(level<20)check(view.count()==0,"purchased growth cannot bypass level twenty");
+            for(int root=0;root<5;root++) {
+                int capacity=view.capacity(root);
+                check(capacity>=0 && capacity<=limit,"configured capacity bounds");
+                if(root<view.count()-1)check(capacity==limit,"previous interface is full before auto-unlock");
+            }
+        }
+        for(int limit=1;limit<=1000;limit++) {
+            int branches=0;
+            for(var branch:net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan.DEFAULT.branches())branches+=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan.DEFAULT.amount(branch.id(),limit);
+            check(branches==net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.branchBudget(limit),"nine branches exactly exhaust purchase budget");
+            var all=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.project(100,branches,0,limit);
+            check(all.capacities().stream().allMatch(value -> value==all.capacity(0)) && all.capacity(4)==limit,"all configurations finish exactly full");
+            var natural=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.project(100,0,0,limit);
+            check(natural.count()==5 && natural.capacity(4)==Math.min(12,limit),"upgrades give every interface capacity");
+        }
+        var full=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.project(100,18,0,30);
+        check(full.capacities().equals(java.util.List.of(30,30,30,30,30)),"level one hundred can finish final interface with eighteen branch growth");
+        for(int level=20;level<=100;level++)for(int root=0;root<level/20;root++) {
+            int legacy=12+(int)Math.clamp(level-(root+1)*20,0,18);
+            check(net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.project(level,0,level/20,30).capacity(root)>=legacy,"default migration cannot reduce old capacity");
+        }
+        var retained=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.project(20,18,5,60);
+        check(retained.count()==5 && retained.capacity(0)==30 && retained.capacity(4)==0,"raised limit retains interfaces and purchased growth");
+        var data=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.EMPTY.with(PathType.TRAILBLAZE,
+            new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.Entry(18,2));
+        var codec=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.CODEC;
+        check(codec.parse(NbtOps.INSTANCE,codec.encodeStart(NbtOps.INSTANCE,data).getOrThrow()).getOrThrow().equals(data),"interface growth NBT round trip");
+        var buffer=Unpooled.buffer();
+        try {
+            var stream=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.STREAM_CODEC;
+            stream.encode(buffer,data);check(stream.decode(buffer).equals(data) && !buffer.isReadable(),"interface growth network isolation");
+        } finally {buffer.release();}
+        check(codec.parse(NbtOps.INSTANCE,new CompoundTag()).getOrThrow().equals(net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.EMPTY),"missing old progress is empty");
+    }
     private static void abilityRuleChecks() {
         var rule=new PathAbilityRule(PathAbilityRule.Trigger.HIT,java.util.List.of(PathAbilityRule.Modifier.LOW_HEALTH,PathAbilityRule.Modifier.DRY));
         var entry=PathTalentLoadout.EMPTY.entry(PathType.TRAILBLAZE).withUnlocked(AffixType.DAMAGE,2)
@@ -128,7 +188,8 @@ public final class PathProgressChecks {
         int talentTotal=0;
         for(int tier=1;tier<=8;tier++) {check(PathTalentRules.price(tier)==tier*10,"tier cost rises by ten");talentTotal+=PathTalentRules.price(tier);}
         check(talentTotal==360,"full sprint unlock cost");
-        for(int level=0;level<=100;level++)check(PathTalentRules.slotCount(level)==level/20,"one extra slot every twenty levels");
+        for(int level=0;level<=100;level++)check(PathTalentRules.slotCount(level)==(level<20?0:Math.min(5,1+(12+3*(level-20)/2)/30)),"full capacity unlocks the next interface");
+        interfaceGrowthChecks();
         var state = PathState.EMPTY;
         for (var path : PathType.values()) state = state.withProgress(path, new PathProgress(100 + path.ordinal(), path.ordinal()));
         state = state.withMaxImaginaryEnergy(750).withImaginaryEnergy(749.5)

@@ -20,7 +20,7 @@ public final class PathTalentBranches extends UIElement {
     private final Player player;
     private final PathType path;
     private final PathTreeCanvas canvas;
-    private final String[] message={"点击词条展开档位；按住目标档位1.5秒解锁，松开取消；时长节点仍点击购买。"};
+    private final String[] message={"词条档位按住1.5秒解锁；分支按顺序购买。"};
     private final Map<AffixType,Glyph> common=new EnumMap<>(AffixType.class);
     private final Map<AffixType,List<Glyph>> tiers=new EnumMap<>(AffixType.class);
     private final List<Link> links=new ArrayList<>();
@@ -44,7 +44,7 @@ public final class PathTalentBranches extends UIElement {
         this.player=player;this.path=path;this.canvas=canvas;setId("tree-branches");setDisplay(false);
         onMessage("purchase.cancel",tag -> {if(player instanceof net.minecraft.server.level.ServerPlayer server)PathTalentPurchases.cancel(server);});
         var wire=new UIElement();wire.setAllowHitTest(false);
-        wire.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(-1000).width(PathTreeCanvas.TREE_WIDTH).height(1170));
+        wire.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(-1000).width(PathTreeCanvas.TREE_WIDTH).height(1240));
         canvas.addContentChild(wire);
         if(player.level().isClientSide())wire.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             float progress=Boolean.getBoolean("srps.ui.reducedMotion")?1:Math.clamp((System.nanoTime()-openedAt)/220000000f,0,1);
@@ -59,6 +59,21 @@ public final class PathTalentBranches extends UIElement {
             PathMenu.enabled(this,buy,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)>=required
                 && PathTalentDurationUpgrades.owned(player,path)+1==PathTalentDurationUpgrades.index(required));
             node.place(x+54,88,true,false);
+
+        }
+        for(var branch:PathInterfaceGrowthPlan.forPath(path).branches()) {
+            var grow=PathMenu.action(player,"解锁费用成长",p -> PathInterfaceGrowth.purchase(p,path,branch.id()),message);
+            grow.setId("tree-buy-interface-"+branch.id());
+            var growth=glyph(grow,() -> {
+                int limit=PathAbilityConfig.interfaceCapacityLimit();
+                int amount=PathInterfaceGrowthPlan.forPath(path).amount(branch.id(),limit),grant=PathInterfaceGrowth.branchGrant(player,path,branch.id());
+                return "接口费用 ＋"+(grant>0?grant:amount)+"\n"+(amount==0?"本档无需购买":PathInterfaceGrowth.owned(player,path,branch.id())?"已解锁":
+                    (grant==0?amount:grant)*PathInterfaceGrowth.PRICE+"点 · "+branch.level()+"级");
+            },() -> PathData.getLevel(player,path)>=branch.level(),() -> PathInterfaceGrowth.owned(player,path,branch.id()),() -> false,108);
+            PathMenu.enabled(this,grow,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)>=branch.level()
+                && PathInterfaceGrowth.branchGrant(player,path,branch.id())>0
+                && PathData.getPathExp(player,path)>=PathInterfaceGrowth.branchGrant(player,path,branch.id())*PathInterfaceGrowth.PRICE);
+            growth.place(branch.x(),branch.y(),true,false);
         }
         var specialties=PathTalentRules.specialtyAffixes(path);
         for(int i=0;i<specialties.size();i++) {
@@ -117,7 +132,11 @@ public final class PathTalentBranches extends UIElement {
         openedAt=System.nanoTime();links.clear();
         for(int level=20;level<=100;level+=10) {
             float x=24+24*(level-1);links.add(new Link(x,113,x+54,88,false));
+
             if(level==20 || level==30 || level==40)links.add(new Link(x,113,x-54,88,false));
+        }
+        for(var branch:PathInterfaceGrowthPlan.forPath(path).branches()) {
+            float x=24+24*(branch.level()-1);links.add(new Link(x,135,branch.x(),branch.y(),false));
         }
         tiers.values().forEach(list -> list.forEach(node -> node.place(node.x,node.y,false,false)));
         for(int i=1;i<PathTalentRules.specialtyAffixes(path).size();i++)links.add(new Link(426,88,426-i*124,88,false));

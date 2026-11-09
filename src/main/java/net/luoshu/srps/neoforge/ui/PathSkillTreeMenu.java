@@ -31,7 +31,7 @@ public final class PathSkillTreeMenu {
     public static ModularUI create(Player player, PathType path) {
         path.requireEnabled();
         var root = new UIElement().setId("skill-tree-shell");
-        var message = new String[] {"点击上方分支解锁词条与持续时间；安装连线请进入命途能力编辑"};
+        var message = new String[] {"分支按顺序解锁；连线请进入能力编辑。"};
         var title = new Label().setText(path.displayName() + " · 升级和技能树解锁");
         title.addClass("tree-heading");
         var info = new Label();

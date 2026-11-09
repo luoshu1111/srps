@@ -13,7 +13,7 @@ public final class PathTreeCanvas extends GraphView {
         setId("path-tree-canvas");addClass("skill-tree");
         graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.4f).maxScale(1.6f).gridLineColor(0x082E3944).gridAccentColor(0x122E3944));
         contentRoot.setAllowHitTest(false);
-        contentRoot.layout(l -> l.width(TREE_WIDTH).height(170));
+        contentRoot.layout(l -> l.width(TREE_WIDTH).height(240));
         addEventListener(UIEvents.TICK,e -> constrain());
     }
     public void focusLevel(int level) {

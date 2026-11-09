@@ -76,10 +76,13 @@ public final class PathAbilitySelection {
             e.stopPropagation();
         });
         root.addEventListener(UIEvents.KEY_DOWN,e -> {
-            if(typing(e) || active!=null)return;
+            if(typing(e))return;
             String command=com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isSelectAll(e.keyCode)?CommandEvents.SELECT_ALL
                 :com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isCopy(e.keyCode)?CommandEvents.COPY
-                :com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isPaste(e.keyCode)?CommandEvents.PASTE:null;
+                :com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isPaste(e.keyCode)?CommandEvents.PASTE
+                :com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isCommandChord() && e.keyCode==org.lwjgl.glfw.GLFW.GLFW_KEY_Z?CommandEvents.UNDO
+                :com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isCommandChord() && e.keyCode==org.lwjgl.glfw.GLFW.GLFW_KEY_Y?CommandEvents.REDO:null;
+            if(active!=null && !clipboardCommand(command))return;
             if(command!=null) {execute(command);e.stopImmediatePropagation();}
             else if(e.keyCode==org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE && !selected.isEmpty()) {deleteSelected();e.stopImmediatePropagation();}
         },true);
@@ -89,6 +92,8 @@ public final class PathAbilitySelection {
             case CommandEvents.SELECT_ALL -> {selected.clear();PathAbilityCircuits.graph(player,path).nodes().forEach(n -> selected.add(n.id()));canvas.focus();update();}
             case CommandEvents.COPY -> copy();
             case CommandEvents.PASTE -> paste();
+            case CommandEvents.UNDO -> editor.history(false);
+            case CommandEvents.REDO -> editor.history(true);
         }
     }
     private boolean typing(UIEvent e) {
@@ -96,17 +101,22 @@ public final class PathAbilitySelection {
         return false;
     }
     private boolean accepts(UIEvent e) {
-        return active==null && !typing(e) && (CommandEvents.SELECT_ALL.equals(e.command) || CommandEvents.COPY.equals(e.command) || CommandEvents.PASTE.equals(e.command));
+        return (active==null || clipboardCommand(e.command)) && !typing(e) && (CommandEvents.SELECT_ALL.equals(e.command) || CommandEvents.COPY.equals(e.command) || CommandEvents.PASTE.equals(e.command) || CommandEvents.UNDO.equals(e.command) || CommandEvents.REDO.equals(e.command));
     }
+    private boolean clipboardCommand(String command) {return CommandEvents.COPY.equals(command) || CommandEvents.PASTE.equals(command);}
     private void deleteSelected() {
         if(selected.isEmpty())return;
         editor.sendSelection(Set.copyOf(selected),0,0,true);clear();
     }
     private void copy() {
-        if(selected.isEmpty())return;
         var graph=PathAbilityCircuits.graph(player,path);
-        var copied=new PathAbilityDesign.Graph(graph.nodes().stream().filter(n -> selected.contains(n.id())).toList(),
-            graph.edges().stream().filter(e -> selected.contains(e.from()) && selected.contains(e.to())).toList());
+        String dragged=canvas.draggedNode();
+        Set<String> ids=dragged==null?Set.copyOf(selected):Set.of(dragged);
+        if(ids.isEmpty())return;
+        var copied=new PathAbilityDesign.Graph(graph.nodes().stream().filter(n -> ids.contains(n.id())).map(n -> {
+            var card=element(n.id());
+            return card==null?n:new PathAbilityDesign.Node(n.id(),n.kind(),n.affix(),n.tier(),n.condition(),Math.round(card.getLayoutX()),Math.round(card.getLayoutY()),n.preset());
+        }).toList(),graph.edges().stream().filter(e -> ids.contains(e.from()) && ids.contains(e.to())).toList());
         net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(CLIPBOARD_PREFIX+PathAbilityDesign.Graph.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,copied).getOrThrow());
         pasteSequence=0;canvas.placementHint("已复制 "+copied.nodes().size()+" 个节点及内部连线");
     }
@@ -114,6 +124,7 @@ public final class PathAbilitySelection {
         try {
             var mc=net.minecraft.client.Minecraft.getInstance();var text=mc.keyboardHandler.getClipboard();
             if(!text.startsWith(CLIPBOARD_PREFIX))return;
+            if(active!=null || canvas.draggedNode()!=null)canvas.getModularUI().getDragHandler().stopDrag(null);
             if(text.length()>65536)throw new IllegalArgumentException("剪贴板内容过大");
             var source=PathAbilityDesign.Graph.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,com.google.gson.JsonParser.parseString(text.substring(CLIPBOARD_PREFIX.length()))).getOrThrow(IllegalArgumentException::new);
             var existing=PathAbilityCircuits.graph(player,path).nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());
@@ -149,6 +160,7 @@ public final class PathAbilitySelection {
         return canvas.selectId(selector).findFirst().orElse(null);
     }
     private void start(UIEvent e,int mode) {
+        canvas.focus();
         var nodes=PathAbilityCircuits.graph(player,path).nodes().stream().filter(n -> selected.contains(n.id())).toList();
         active=new Gesture(new Vector2f(e.x,e.y),canvas.contentRoot.worldToLocalLayoutOffset(new Vector2f(e.x,e.y)),canvas.getOffsetX(),canvas.getOffsetY(),nodes,Set.copyOf(selected),mode);
         canvas.startDrag(active,null);

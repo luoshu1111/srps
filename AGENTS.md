@@ -6,8 +6,8 @@
 - 验证代码、资源或构建改动，或排查构建环境时，阅读 `.agents/skills/srps-project-verification/SKILL.md`；仅技能和文档改动做静态检查即可。
 - 新增、重画或扩充触发器、条件、能力节点及词条像素图标时，阅读 `.agents/skills/srps-pixel-icons/SKILL.md`，沿用现有冰银金色像素风；每个图标只维护基础图，明暗和选框在界面统一处理。
 
-- 修改能力节点图的展开、连线参数滑块、动态费用或首帧布局时，阅读 `.agents/skills/srps-ability-graph/SKILL.md`。
-- 新增或修改任何列表类图标及悬浮描述框时，阅读 `.agents/skills/srps-list-tooltips/SKILL.md`；必须兼容图标间切换的延迟隐藏与连续显示，技能展开档位、横纵列表和网格均适用，不得只处理添加节点界面。
+- 修改能力节点图的展开、连线参数滑块、动态费用、接口成长/分支配平或首帧布局时，阅读 `.agents/skills/srps-ability-graph/SKILL.md`；分支数量、位置和奖励分布按命途方案调整，不将当前默认分布写成固定规范。
+- 新增或修改任何列表类图标、悬浮描述框或说明文案时，阅读 `.agents/skills/srps-list-tooltips/SKILL.md`；文案禁止括号堆解释、重复限定和无关提示，能用短句说清就直接写。描述框必须兼容图标间切换的延迟隐藏与连续显示，技能展开档位、横纵列表和网格均适用，不得只处理添加节点界面。
 
 - UI 优先使用 LDLib2，以 Java 构建组件与交互、LSS 管理布局和外观。优先评估现成组件、绑定、Menu 工厂，确有需要再自行实现。
 - 新增或修改任何 UI 时，必须阅读 `.agents/skills/srps-ui-style/SKILL.md`，强制统一大页面、悬浮窗、小框、按钮、等级/节点图标、参数节点、布局与其他组件外观；主题集中于 `path_theme.lss`，不得在子页面另造样式。`build/check` 的 `verifyUiTheme` 不得绕过。

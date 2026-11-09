@@ -61,12 +61,15 @@ public final class PathGameplayTests {
                 helper.assertTrue(PathDetectorTalents.unlockedTier(p,enabled,affix)==PathTalentRules.maxTier(enabled,affix),"Unlock all missed affix tier");
         }
         helper.assertTrue(p.getData(SrpsPathData.TALENT_DURATIONS).purchased().get(path)==9,"Unlock all missed duration");
+        helper.assertTrue(net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.capacity(p,path,4)
+            ==net.luoshu.srps.neoforge.path.general.talent.PathAbilityConfig.interfaceCapacityLimit(),"Unlock all missed final interface growth");
         helper.assertTrue(PathData.getPathExp(p,path)==100 && PathData.get(other).equals(net.luoshu.srps.neoforge.path.general.data.PathState.EMPTY),"Unlock all affected balance or another player");
         PathDetectorTalents.install(p,path,0,2);p.setSprinting(true);
         PathDetectorTalents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
         dispatcher.execute("srps lock_all",source.withPermission(2));
         helper.assertTrue(PathData.get(p).selection().unlocked().isEmpty() && PathData.get(p).selection().primary().isEmpty(),"Lock all retained path selection");
         helper.assertTrue(PathData.getLevel(p,path)==0 && PathData.getPathExp(p,path)==0,"Lock all retained unlock thresholds");
+        helper.assertTrue(p.getData(SrpsPathData.INTERFACE_PROGRESS).equals(net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.EMPTY),"Lock all retained purchased growth");
         helper.assertTrue(p.getData(SrpsPathData.TALENT_RUNTIME).equals(PathTalentRuntime.EMPTY)
             && p.getData(SrpsPathData.ABILITY_RUNTIME).equals(PathAbilityRuntime.EMPTY),"Lock all retained runtime effects");
         helper.assertTrue(p.getData(SrpsPathData.TALENTS).entry(path).connections().stream().allMatch(PathTalentLoadout.Slot::isEmpty),"Lock all retained installed skills");
@@ -203,7 +206,7 @@ public final class PathGameplayTests {
         PathDetectorTalents.install(p,path,0,-1);PathDetectorTalents.install(p,path,1,1);
         helper.assertTrue(p.getData(SrpsPathData.TALENTS).entry(path).slots().get(1)==1,"Second slot did not unlock at forty");
         PathData.setLevel(p,path,20);
-        helper.assertTrue(PathDetectorTalents.installedTier(p,path)==-1,"Over-level slot stayed active");
+        helper.assertTrue(PathDetectorTalents.installedTier(p,path)==1,"Previously unlocked interface was lost on downgrade");
         PathData.setLevel(p,path,100);PathData.setPathExp(p,path,0);
         rejectsTalent(helper,() -> PathDetectorTalents.purchase(p,path,3));
         helper.assertTrue(p.getData(SrpsPathData.TALENTS).entry(path).unlocked()==2 && PathData.getPathExp(p,path)==0,"Failed purchase changed state");

@@ -11,8 +11,7 @@ import net.minecraft.world.entity.player.Player;
 public final class PathAbilityCircuits {
     private PathAbilityCircuits() {}
     public static int capacity(long level,int root) {
-        if(root<0 || root>=PathTalentRules.slotCount(level))return 0;
-        return 12+(int)Math.clamp(level-(root+1)*20,0,18);
+        return PathInterfaceGrowth.project(level,0,0,PathAbilityConfig.interfaceCapacityLimit()).capacity(root);
     }
     public static double descendantsCost(PathAbilityDesign.Graph graph,String from) {
         return descendantsCost(graph,null,from,new HashSet<>());
@@ -39,18 +38,18 @@ public final class PathAbilityCircuits {
     }
     public static double remaining(Player player,PathType path,String from) {
         var graph=graph(player,path);int root=rootOf(graph,from);
-        return root<0?0:Math.round((capacity(PathData.getLevel(player,path),root)-descendantsCost(graph,path,PathAbilityDesign.rootId(root)))*100)/100.0;
+        return root<0?0:Math.round((PathInterfaceGrowth.capacity(player,path,root)-descendantsCost(graph,path,PathAbilityDesign.rootId(root)))*100)/100.0;
     }
     public static boolean overBudget(Player player,PathType path,String id) {
         return rootOf(graph(player,path),id)>=0 && remaining(player,path,id)<0;
     }
     public static boolean wouldOverBudget(Player player,PathType path,String from,PathAbilityDesign.Node target) {
         var candidate=append(graph(player,path),from,List.of(target));int root=rootOf(candidate,target.id());
-        return root>=0 && descendantsCost(candidate,path,PathAbilityDesign.rootId(root))>capacity(PathData.getLevel(player,path),root);
+        return root>=0 && descendantsCost(candidate,path,PathAbilityDesign.rootId(root))>PathInterfaceGrowth.capacity(player,path,root);
     }
     public static String budgetDescription(Player player,PathType path,String id) {
         var graph=graph(player,path);int root=rootOf(graph,id);
-        return "当前子节点总费用："+PathAbilityDesign.Node.number(descendantsCost(graph,path,id))+(root<0?" · 尚未接入接口":" · 接口"+(root+1)+"已用 "+PathAbilityDesign.Node.number(descendantsCost(graph,path,PathAbilityDesign.rootId(root)))+" / "+capacity(PathData.getLevel(player,path),root)+" · 剩余 "+PathAbilityDesign.Node.number(remaining(player,path,id)));
+        return "当前子节点总费用："+PathAbilityDesign.Node.number(descendantsCost(graph,path,id))+(root<0?" · 尚未接入接口":" · 接口"+(root+1)+"已用 "+PathAbilityDesign.Node.number(descendantsCost(graph,path,PathAbilityDesign.rootId(root)))+" / "+PathInterfaceGrowth.capacity(player,path,root)+" · 剩余 "+PathAbilityDesign.Node.number(remaining(player,path,id)));
     }
     public static boolean skillBudgetExhausted(Player player,PathType path,String from) {
         return remaining(player,path,from)<4;
@@ -77,7 +76,7 @@ public final class PathAbilityCircuits {
                 if(current==null)return false;
             }
             int root=Integer.parseInt(current.substring(5));
-            if(root>=PathTalentRules.slotCount(PathData.getLevel(player,path)) || steps.size()>8)return false;
+            if(root>=PathInterfaceGrowth.slotCount(player,path) || steps.size()>8)return false;
             PathAbilityDesign.Graph.validateRoute(steps);
             var rule=PathDetectorTalents.slot(player,path,root).rule();var conditions=new ArrayList<>(rule.modifiers());
             for(var node:steps)if(node.kind()==PathAbilityDesign.Kind.CONDITION && !conditions.contains(node.condition()))conditions.add(node.condition());
@@ -91,7 +90,7 @@ public final class PathAbilityCircuits {
             var nodes=new ArrayList<>(graph.nodes());nodes.removeIf(node -> node.id().equals(target.id()));nodes.add(target);
             var edges=new ArrayList<>(graph.edges());edges.removeIf(edge -> edge.to().equals(target.id()));edges.add(new PathAbilityDesign.Edge(from,target.id()));
             var candidate=new PathAbilityDesign.Graph(nodes,edges);
-            candidate.compile(PathTalentRules.slotCount(PathData.getLevel(player,path)));
+            candidate.compile(PathInterfaceGrowth.slotCount(player,path));
             validateRules(player,path,candidate,-1,null);
             validateRulePrefix(candidate,PathAbilityDesign.rootId(root),rule,new HashSet<>());
             return true;
@@ -110,11 +109,11 @@ public final class PathAbilityCircuits {
     }
     public static List<PathAbilityDesign.Route> routes(Player player,PathType path) {
         var graph=graph(player,path);
-        return player.getData(SrpsPathData.CIRCUIT_STATE).routes(graph,PathTalentRules.slotCount(PathData.getLevel(player,path)));
+        return player.getData(SrpsPathData.CIRCUIT_STATE).routes(graph,PathInterfaceGrowth.slotCount(player,path));
     }
     public static List<PathAbilityDesign.Route> activeRoutes(Player player,PathType path) {
-        var graph=graph(player,path);long level=PathData.getLevel(player,path);var enabled=new boolean[5];
-        for(int root=0;root<5;root++)enabled[root]=descendantsCost(graph,path,PathAbilityDesign.rootId(root))<=capacity(level,root);
+        var graph=graph(player,path);var enabled=new boolean[5];
+        for(int root=0;root<5;root++)enabled[root]=descendantsCost(graph,path,PathAbilityDesign.rootId(root))<=PathInterfaceGrowth.capacity(player,path,root);
         return routes(player,path).stream().filter(route -> enabled[route.root()]).toList();
     }
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {validate(player,path,graph,-1,null);}
@@ -165,7 +164,7 @@ public final class PathAbilityCircuits {
         validateRules(player,path,graph,root -> root==overrideRoot?overrideRule:PathDetectorTalents.slot(player,path,root).rule());
     }
     private static void validateRules(Player player,PathType path,PathAbilityDesign.Graph graph,java.util.function.IntFunction<PathAbilityRule> rules) {
-        for(var route:graph.compile(PathTalentRules.slotCount(PathData.getLevel(player,path)))) {
+        for(var route:graph.compile(PathInterfaceGrowth.slotCount(player,path))) {
             var rule=rules.apply(route.root());
             var conditions=new ArrayList<>(rule.modifiers());
             for(var node:route.steps())if(node.kind()==PathAbilityDesign.Kind.CONDITION && !conditions.contains(node.condition()))conditions.add(node.condition());
@@ -178,7 +177,7 @@ public final class PathAbilityCircuits {
             } else if(route.output().kind()==PathAbilityDesign.Kind.HARM && rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT)
                 throw new IllegalArgumentException("伤害需要真实命中或受伤事件");
         }
-        for(int root=0;root<PathTalentRules.slotCount(PathData.getLevel(player,path));root++)
+        for(int root=0;root<PathInterfaceGrowth.slotCount(player,path);root++)
             validateRulePrefix(graph,PathAbilityDesign.rootId(root),rules.apply(root),new HashSet<>());
     }
     public static void save(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {
@@ -197,9 +196,13 @@ public final class PathAbilityCircuits {
         player.setData(SrpsPathData.ABILITY_DESIGNS,player.getData(SrpsPathData.ABILITY_DESIGNS).with(path,graph));
         PathDetectorTalents.clearRuntime(player,path);PathDetectorTalents.refresh(player);
     }
+    static void restoreLayout(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {
+        validate(player,path,graph);
+        player.setData(SrpsPathData.ABILITY_DESIGNS,player.getData(SrpsPathData.ABILITY_DESIGNS).with(path,graph));
+    }
     public static PathAbilityDesign.Graph direct(Player player,PathType path,int root,AffixType affix,int tier) {
         var before=graph(player,path);var nodes=new ArrayList<>(before.nodes());var edges=new ArrayList<>(before.edges());
-        if(affix!=null && before.compile(PathTalentRules.slotCount(PathData.getLevel(player,path))).stream().anyMatch(route -> route.root()==root && route.output().id().equals(PathAbilityDesign.effectId(affix)))) {
+        if(affix!=null && before.compile(PathInterfaceGrowth.slotCount(player,path)).stream().anyMatch(route -> route.root()==root && route.output().id().equals(PathAbilityDesign.effectId(affix)))) {
             nodes.removeIf(node -> node.id().equals(PathAbilityDesign.effectId(affix)));nodes.add(before.nodes().stream().filter(node -> node.id().equals(PathAbilityDesign.effectId(affix))).findFirst().orElse(PathAbilityDesign.Node.effect(affix,tier)).withTier(tier));
             return new PathAbilityDesign.Graph(nodes,edges);
         }
@@ -290,7 +293,7 @@ public final class PathAbilityCircuits {
     }
     public static Optional<List<PathAbilityDesign.Node>> completion(Player player,PathType path,String from) {return completion(player,path,graph(player,path),from);}
     private static Optional<List<PathAbilityDesign.Node>> completion(Player player,PathType path,PathAbilityDesign.Graph graph,String from) {
-        if(from==null)return Optional.empty();int slots=PathTalentRules.slotCount(PathData.getLevel(player,path));
+        if(from==null)return Optional.empty();int slots=PathInterfaceGrowth.slotCount(player,path);
         try {
             var routes=graph.compile(slots);
             if(routes.stream().anyMatch(r -> from.equals(PathAbilityDesign.rootId(r.root())) || r.steps().stream().anyMatch(n -> n.id().equals(from))))return Optional.of(List.of());
@@ -372,7 +375,7 @@ public final class PathAbilityCircuits {
             if(steps.size()>8)return "每条连线最多8个节点";
             PathAbilityDesign.Graph.validateRoute(steps);
             if(node.kind()==PathAbilityDesign.Kind.AFFIX && PathData.getLevel(player,path)<PathTalentRules.requiredLevel(path,node.affix()))return "尚未达到技能开放等级";
-            var candidate=append(graph,from,List.of(node));candidate.compile(PathTalentRules.slotCount(PathData.getLevel(player,path)));validateRules(player,path,candidate,-1,null);
+            var candidate=append(graph,from,List.of(node));candidate.compile(PathInterfaceGrowth.slotCount(player,path));validateRules(player,path,candidate,-1,null);
         }catch(IllegalArgumentException exception) {return exception.getMessage();}
         catch(NoSuchElementException exception) {return "这条线尚未接到来源";}
         return "节点数量或参数不满足，无法完成有效路线";

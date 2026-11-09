@@ -131,10 +131,43 @@ public final class SelectionUISmokeTest {
                 var dragging=screen.getMenu().getModularUI().getDragHandler().draggingObject;
                 require(dragging!=null && dragging.getClass().getSimpleName().equals("Connection"),"Card drag swallowed output port");
                 screen.mouseReleased(at.x,at.y,0);shot("ctrl-and-body-drag");
-                if(Boolean.getBoolean("srps.selectionShortcutsSmoke")) {canvas.collapseAll();canvas.focus();stage=50;ticks=0;return;}
+                if(Boolean.getBoolean("srps.selectionShortcutsSmoke")) {canvas.collapseAll();stage=70;ticks=0;return;}
                 System.out.println("Selection modifiers UI passed: Ctrl union/deduplication/empty box, shrinking preview, normal replace/clear, icon/description/detector drag, selected body group drag, expansion and port isolation");mc.stop();return;
             }
-            case 50 -> {previousClipboard=mc.keyboardHandler.getClipboard();key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_A,true);}
+            case 70 -> {previousClipboard=mc.keyboardHandler.getClipboard();beginBox(screen,canvas,280,85,false);}
+            case 71 -> dragBox(screen,canvas,850,240,false,true);
+            case 72 -> {
+                requireCount(screen,3);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);requireClipboard(3);
+                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);
+            }
+            case 73 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"Marquee copy/paste failed without select-all");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);}
+            case 74 -> {
+                require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==3,"Marquee paste undo failed");
+                click(screen,"graph-selection-clear");
+                start=center(screen,element(screen,"graph-node-one").select(".graph-node-icon").findFirst().orElseThrow());
+                hover(screen,start);screen.mouseClicked(start.x,start.y,0);
+                var end=new Vector2f(start).add(12,6);hover(screen,end);screen.mouseDragged(end.x,end.y,0,12,6);
+                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);requireClipboard(1);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);
+                screen.mouseReleased(end.x,end.y,0);
+            }
+            case 75 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==4,"Single-node drag copy/paste failed");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);}
+            case 76 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==3,"Dragging paste undo failed");beginBox(screen,canvas,280,85,false);}
+            case 77 -> dragBox(screen,canvas,850,240,false,false);
+            case 78 -> {
+                requireCount(screen,3);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);requireClipboard(3);
+                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);screen.mouseReleased(start.x,start.y,0);
+            }
+            case 79 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"Live marquee copy/paste failed");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);}
+            case 80 -> beginBox(screen,canvas,280,85,false);
+            case 81 -> dragBox(screen,canvas,850,240,false,true);
+            case 82 -> {
+                requireCount(screen,3);start=center(screen,element(screen,"graph-node-one").select(".graph-node-icon").findFirst().orElseThrow());
+                hover(screen,start);screen.mouseClicked(start.x,start.y,0);var end=new Vector2f(start).add(12,6);hover(screen,end);screen.mouseDragged(end.x,end.y,0,12,6);
+                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);requireClipboard(3);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);screen.mouseReleased(end.x,end.y,0);
+            }
+            case 83 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"Group drag copy/paste failed");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);}
+            case 84 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==3,"Group paste undo failed");stage=50;ticks=0;return;}
+            case 50 -> key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_A,true);
             case 51 -> {requireCount(screen,3);groupBefore=PathAbilityCircuits.graph(mc.player,PATH);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);require(mc.keyboardHandler.getClipboard().startsWith("srps-ability-selection:"),"Copy did not reach system clipboard");}
             case 52 -> {hover(screen,point(screen,canvas,650,200));key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);}
             case 53 -> {
@@ -160,8 +193,40 @@ public final class SelectionUISmokeTest {
             }
             case 58 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"Plain text paste changed graph");
+                if(Boolean.getBoolean("srps.selectionHistorySmoke")) {stage=60;ticks=0;return;}
                 mc.keyboardHandler.setClipboard(previousClipboard);previousClipboard=null;
                 System.out.println("Selection shortcuts UI passed: native Ctrl+A/C/V, system clipboard, paste selection/parameters, singleton skills, Del, text input isolation and invalid clipboard");mc.stop();return;
+            }
+            case 60 -> key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);
+            case 61 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"Ctrl+Z did not undo paste");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Y,true);}
+            case 62 -> {require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"Ctrl+Y did not redo exact paste");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_A,true);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE,false);}
+            case 63 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"History delete failed");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);}
+            case 64 -> {
+                require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"Undo deletion lost copied data");requireCount(screen,5);
+                require(element(screen,"affix-card-speed").isDisplayed(),"Undo restored skill data but left its card hidden");
+                var node=groupBefore.nodes().stream().filter(n -> n.kind()==PathAbilityDesign.Kind.COUNT).findFirst().orElseThrow();
+                var body=element(screen,"graph-node-"+node.id());
+                var local=body.localToWorld(new Vector2f(body.getPositionX()+68,body.getPositionY()+55));
+                var at=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new Vector3f(local.x,local.y,0));dragCard(screen,new Vector2f(at.x,at.y));
+            }
+            case 65 -> {
+                require(!PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"History group move did not save");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Y,true);
+            }
+            case 66 -> {
+                require(((com.lowdragmc.lowdraglib2.gui.ui.elements.Label)element(screen,"ability-status")).getText().getString().contains("没有可重做"),"New group move retained redo branch");
+                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);
+            }
+            case 67 -> {require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"Undo group move changed relative positions");click(screen,"ability-add-node");}
+            case 68 -> {
+                var field=(com.lowdragmc.lowdraglib2.gui.ui.elements.TextField)element(screen,"graph-palette-search");field.setText("base");field.focus();screen.charTyped('x',0);
+                require(field.getText().equals("basex"),"Text input setup failed");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);
+                require(field.getText().equals("base"),"Ctrl+Z stole text undo");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Y,true);
+                require(field.getText().equals("basex"),"Ctrl+Y stole text redo");
+            }
+            case 69 -> {
+                require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"Text undo modified graph history");
+                mc.keyboardHandler.setClipboard(previousClipboard);previousClipboard=null;
+                System.out.println("Selection history UI passed: marquee and live marquee clipboard, single/group drag clipboard, Ctrl+Z/Ctrl+Y, paste/delete/group move restoration, redo branching, restored selection and text undo/redo isolation");mc.stop();return;
             }
             case 2 -> {start=point(screen,canvas,280,85);hover(screen,start);screen.mouseClicked(start.x,start.y,0);}
             case 3 -> {
@@ -267,6 +332,12 @@ public final class SelectionUISmokeTest {
     private static void requireCount(ModularUIContainerScreen screen,int count) {
         var button=(com.lowdragmc.lowdraglib2.gui.ui.elements.Button)element(screen,"graph-selection-delete");
         require(button.text.getText().getString().equals("删除所选 ("+count+")"),"Expected "+count+" selected, got "+button.text.getText().getString());
+    }
+    private static void requireClipboard(int count) {
+        var text=Minecraft.getInstance().keyboardHandler.getClipboard();
+        require(text.startsWith("srps-ability-selection:"),"Selection copy did not reach clipboard");
+        var graph=PathAbilityDesign.Graph.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,com.google.gson.JsonParser.parseString(text.substring("srps-ability-selection:".length()))).getOrThrow();
+        require(graph.nodes().size()==count,"Copied wrong nodes during selection/drag: "+graph.nodes().size());
     }
     private static void dragCard(ModularUIContainerScreen screen,Vector2f from) {
         var end=new Vector2f(from).add(16,8);hover(screen,from);screen.mouseClicked(from.x,from.y,0);hover(screen,end);screen.mouseDragged(end.x,end.y,0,16,8);screen.mouseReleased(end.x,end.y,0);

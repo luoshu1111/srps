@@ -48,11 +48,12 @@ public final class SliderGraphUISmokeTest {
         }
         if(mui.select("#path-tree-canvas").findFirst().isPresent()) {
             var tree=(PathTreeCanvas)element(screen,"path-tree-canvas");
-            require(Math.abs(tree.getOffsetX()-Math.max(-12,24+24*39-tree.getContentWidth()*.35f))<1,"Skill tree changed initial level focus");
-            require(mui.select(".node-inspector",Label.class).findFirst().orElseThrow().getText().getString().contains("本级+12"),"Growth inspector missing interface allowance increment");
+            if(stage<=16)require(Math.abs(tree.getOffsetX()-Math.max(-12,24+24*39-tree.getContentWidth()*.35f))<1,"Skill tree changed initial level focus");
+            require(mui.select(".node-inspector",Label.class).findFirst().orElseThrow().getText().getString().contains("本级费用"),"Growth inspector missing interface allowance increment");
             treeFrames++;return;
         }
         if(mui.select("#ability-canvas").findFirst().isEmpty())return;
+        if(stage>=17 && stage<=30)return;
         var canvas=(PathAbilityCanvas)element(screen,"ability-canvas");
         if(renderedMenu!=mui) {
             renderedMenu=mui;frames=0;firstScale=canvas.getScale();firstX=canvas.getOffsetX();firstY=canvas.getOffsetY();
@@ -72,7 +73,7 @@ public final class SliderGraphUISmokeTest {
             originalScale=mc.options.guiScale().get();
             mc.getSingleplayerServer().execute(() -> {try {
                 var p=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
-                PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,40);p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
+                PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,40);p.setData(SrpsPathData.INTERFACE_PROGRESS,PathInterfaceProgress.EMPTY);PathInterfaceGrowth.reconcile(p);p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
                 PathData.setPathExp(p,PATH,10000);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
                 PathDetectorTalents.configureRule(p,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
                 var value=PathAbilityDesign.Node.module("value",PathAbilityDesign.Kind.EVENT_VALUE,240,70);
@@ -293,7 +294,52 @@ public final class SliderGraphUISmokeTest {
                 shot("parent-shared-theme");serverOpen(false);stage=15;ticks=0;return;
             }
             case 15 -> {if(overviewFrames<5)return;shot("overview-first-layout");serverOpen(true);}
-            case 16 -> {if(treeFrames<5)return;shot("growth-allowance");System.out.println("Slider graph UI passed: popup body dragging for palette/connection/interface/presets, slider and text focus isolation, first-frame graph/overview/tree, parameterless expansion removal, pointer popup and tooltip exclusion, allowance growth, signed drag, refund and extra cost, atomic preview/cancel/confirm, new and existing connections, scales 2/3.");mc.stop();return;}
+            case 17 -> {
+                require(element(screen,"tree-buy-interface-growth_1").isActive() && !element(screen,"tree-buy-interface-growth_2").isActive(),"Growth branch availability incorrect");
+                shot("interface-growth-before");click(screen,"tree-buy-interface-growth_1");
+            }
+            case 18 -> {
+                require(PathInterfaceGrowth.capacity(mc.player,PATH,1)==14,"Growth branch click did not synchronize purchased capacity");
+                shot("interface-growth-scale2");mc.options.guiScale().set(3);mc.resizeDisplay();
+            }
+            case 19 -> {click(screen,"tree-interface-growth");}
+            case 20 -> {
+                require(element(screen,"tree-buy-interface-growth_2").isActive(),"Scale three lost growth interaction");shot("interface-growth-scale3");
+                mc.options.guiScale().set(2);mc.resizeDisplay();
+                mc.getSingleplayerServer().execute(() -> {try {
+                    var p=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+                    PathData.setLevel(p,PATH,30);p.setData(SrpsPathData.INTERFACE_PROGRESS,PathInterfaceProgress.EMPTY.with(PATH,new PathInterfaceProgress.Entry(2,1)));
+                    p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);
+                    PathData.setPathExp(p,PATH,1000);PathSkillTreeMenu.open(p,PATH);
+                }catch(Throwable error) {failure=error;}});
+            }
+            case 21 -> {click(screen,"tree-interface-growth");}
+            case 22 -> {require(PathInterfaceGrowth.capacity(mc.player,PATH,0)==29,"Unlock boundary setup failed");click(screen,"tree-buy-interface-growth_2");}
+            case 23 -> {
+                require(PathInterfaceGrowth.slotCount(mc.player,PATH)==2 && PathData.getPathExp(mc.player,PATH)==980,"Full growth failed to auto-unlock or charged incorrectly");
+                shot("interface-growth-unlocked");click(screen,"skill-tree-ability-editor");
+            }
+            case 24 -> {
+                require(element(screen,"ability-interface-row-1").isDisplayed() && !element(screen,"ability-interface-row-2").isDisplayed(),"Purchased interfaces not reflected in ability editor");
+                require(((Label)element(screen,"ability-budget-1")).getText().getString().equals("0/1"),"New interface initial budget incorrect");
+                shot("interface-growth-editor");
+                mc.getSingleplayerServer().execute(() -> {try {
+                    var p=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+                    PathData.setLevel(p,PATH,100);p.setData(SrpsPathData.INTERFACE_PROGRESS,PathInterfaceProgress.EMPTY.with(PATH,new PathInterfaceProgress.Entry(16,5)));
+                    PathData.setPathExp(p,PATH,1000);PathSkillTreeMenu.open(p,PATH);
+                }catch(Throwable error) {failure=error;}});
+                stage=26;ticks=0;return;
+            }
+            case 26 -> {click(screen,"tree-interface-growth");}
+            case 27 -> {require(PathInterfaceGrowth.capacity(mc.player,PATH,4)==28,"Final interface boundary setup failed");click(screen,"tree-buy-interface-growth_9");}
+            case 28 -> {
+                require(PathInterfaceGrowth.capacity(mc.player,PATH,4)==30 && !element(screen,"tree-buy-interface-growth_9").isActive(),"Final interface did not finish growth");
+                require(PathData.getPathExp(mc.player,PATH)==980,"Final interface growth charge incorrect");shot("interface-growth-final-full");
+                serverOpen(true);
+            }
+            case 29 -> {click(screen,"tree-interface-growth");require(PathInterfaceGrowth.capacity(mc.player,PATH,4)==30,"Reopening lost final capacity");mc.options.guiScale().set(originalScale);mc.resizeDisplay();}
+            case 16 -> {if(treeFrames<5)return;shot("growth-allowance");click(screen,"tree-interface-growth");stage=17;ticks=0;return;}
+            case 30 -> {shot("interface-growth-reopened");System.out.println("Slider graph UI passed: interface growth purchases, immediate auto-unlock, maximum-level final capacity, reopen persistence, scales 2/3; popup body dragging for palette/connection/interface/presets, slider and text focus isolation, first-frame graph/overview/tree, parameterless expansion removal, pointer popup and tooltip exclusion, allowance growth, signed drag, refund and extra cost, atomic preview/cancel/confirm, new and existing connections, scales 2/3.");mc.stop();return;}
             default -> throw new IllegalStateException("Unknown slider stage "+stage);
         }
         next();

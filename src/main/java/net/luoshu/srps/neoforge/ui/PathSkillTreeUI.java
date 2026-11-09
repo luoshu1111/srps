@@ -1,6 +1,9 @@
 package net.luoshu.srps.neoforge.ui;
 
 import net.luoshu.srps.neoforge.path.general.talent.PathTalentRules;
+import net.luoshu.srps.neoforge.path.general.talent.PathAbilityConfig;
+import net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth;
+import net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan;
 
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
@@ -65,6 +68,10 @@ public final class PathSkillTreeUI {
         var begin=new Button().setText("起点").setOnClick(e -> {if(e.button==0)canvas.focusLevel(1);});
         var end=new Button().setText("终点").setOnClick(e -> {if(e.button==0)canvas.focusLevel(100);});end.setId("tree-end");
         navigation.addChildren(home,begin,end,new Label().setText("拖动平移 · 滚轮缩放").addClass("micro"));
+        if(PathTalentRules.supported(path)) {
+            var growth=new Button().setText("费用成长").setOnClick(e -> {if(e.button==0) {var branch=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.nextBranch(player,path);canvas.setScale(1);canvas.panTo(branch.x()-134,Math.clamp(branch.y()-115,-1000,80));}});
+            growth.setId("tree-interface-growth");navigation.addChild(growth);
+        }
         root.addChildren(detail,canvas,navigation,level,active);
         if(PathTalentRules.supported(path)) {
             root.addChild(PathTalentBranches.attach(root,canvas,player,path));
@@ -72,21 +79,23 @@ public final class PathSkillTreeUI {
         return root;
     }
     public static String describe(PathType path,int n,int current,boolean active,List<Node> nodes) {
-        String reward=n%10==0?"本级不提供普通属性加成":PathGrowth.smallNode(path,n).description();
+        String reward=n%10==0?"":PathGrowth.smallNode(path,n).description();
         String status=n>current?"未达成":active?"已达成 · 生效中":"已达成 · 设为主命途生效";
         String abilities=nodes.stream().filter(v -> v.level()==n).map(v -> v.title()+"："+v.description())
             .collect(java.util.stream.Collectors.joining("；"));
-        return "Lv."+n+" · "+(n%10==0?"行迹节点":"属性节点")+" · "+status+"\n"+allowanceGrowth(n)+"\n"+reward+(abilities.isEmpty()?"":"\n"+abilities);
+        return "Lv."+n+" · "+(n%10==0?"行迹节点":"属性节点")+" · "+status+"\n"+allowanceGrowth(path,n)+(reward.isEmpty()?"":"\n"+reward)+(abilities.isEmpty()?"":"\n"+abilities);
     }
-    private static String allowanceGrowth(int level) {
+    private static String allowanceGrowth(PathType path,int level) {
         var text=new java.util.ArrayList<String>();int total=0;
+        var plan=PathInterfaceGrowthPlan.forPath(path);int limit=PathAbilityConfig.interfaceCapacityLimit();
+        var now=PathInterfaceGrowth.project(level,0,0,limit,plan);
+        var before=PathInterfaceGrowth.project(level-1,0,0,limit,plan);
         for(int root=0;root<5;root++) {
-            int current=net.luoshu.srps.neoforge.path.general.talent.PathAbilityCircuits.capacity(level,root);
-            int previous=net.luoshu.srps.neoforge.path.general.talent.PathAbilityCircuits.capacity(level-1,root);
+            int current=now.capacity(root),previous=before.capacity(root);
             total+=current-previous;
-            if(current>0)text.add("接口"+(root+1)+"："+current+"（本级+"+(current-previous)+"）");
+            if(root<now.count())text.add("接口"+(root+1)+"："+current+(current>previous?" +"+(current-previous):""));
         }
-        return "本级费用 +"+total+"\n"+(text.isEmpty()?"20级开放首个接口":String.join(" · ",text));
+        return (total>0?"本级费用 +"+total+"\n":"")+(text.isEmpty()?"20级开放首个接口":String.join(" · ",text));
     }
 
 }

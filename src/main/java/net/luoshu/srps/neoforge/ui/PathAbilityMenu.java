@@ -28,6 +28,7 @@ public final class PathAbilityMenu {
     public static ModularUI create(Player player,PathType path) {
         path.requireEnabled();
         var root=new UIElement().setId("ability-shell");
+        if(player instanceof ServerPlayer server)net.luoshu.srps.neoforge.path.general.talent.PathAbilityEditHistory.begin(server,path);
         String[] message={"点输出圆点选节点，左键放下自动接线，右键取消。"};
         var header=new UIElement().addClass("tree-header");
         header.addChild(new Label().setText(path.displayName()+" · 命途能力编辑").addClass("tree-heading"));

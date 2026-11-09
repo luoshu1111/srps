@@ -29,6 +29,7 @@ button { height: 20; flex-shrink: 0; }
 .tree-navigation { flex-direction: row; gap-all: 5; height: 17; flex-shrink: 0; align-items: center; }
 .tree-navigation button { width: 36; height: 17; }
 #tree-focus { width: 78; }
+#tree-interface-growth { width: 60; flex-shrink: 0; }
 .constellation-center label { width: 100%; horizontal-align: center; }
 .dossier label { width: 100%; horizontal-align: center; }
 .path-actions { gap-all: 4; }

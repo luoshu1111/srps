@@ -38,7 +38,7 @@ public final class PathPointSources {
                 "每种食物首次食用：5点",
                 "每吃一口蛋糕：2点",
                 "首次吃蛋糕：额外100点，并有首次类型奖励5点",
-                "亲自发射烟花（含鞘翅助推）：2点",
+                "发射烟花或用烟花助推：2点",
                 "手动点燃TNT：5点",
                 "手动点燃苦力怕：5点");
             case VORACITY -> List.of(
@@ -55,7 +55,7 @@ public final class PathPointSources {
     }
 
     public static String note(PathType path) {
-        return "以上为基础点数；未选主命途×1，主命途×1.5，其他命途×0.5。首次奖励按个人记录，不同命途奖励可同时获得。"
+        return "点数倍率：未选主命途×1，主命途×1.5，其他×0.5。首次奖励按个人记录，各命途可同时获得奖励。"
             + (path == PathType.NIHILITY ? "点数转化不受倍率影响。" : "");
     }
 }

@@ -21,6 +21,11 @@ public final class SrpsPathData {
     private static final DeferredRegister<AttachmentType<?>> TYPES =
         DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SrpsNeoForge.MOD_ID);
 
+    public static final Supplier<AttachmentType<net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress>> INTERFACE_PROGRESS = TYPES.register("path_interface_progress",
+        () -> AttachmentType.builder(() -> net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.EMPTY)
+            .serialize(net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.CODEC).copyOnDeath()
+            .sync(net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.STREAM_CODEC).build());
+
     public static final Supplier<AttachmentType<PathState>> PROGRESS = TYPES.register("path_progress",
         () -> AttachmentType.builder(() -> PathState.EMPTY)
             .serialize(PathState.CODEC)
