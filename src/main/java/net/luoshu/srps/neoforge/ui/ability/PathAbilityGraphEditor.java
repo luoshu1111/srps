@@ -1,13 +1,16 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
+import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
 
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityEditHistory;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityRule;
-import net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowth;
-import net.luoshu.srps.neoforge.path.general.ability.PathNodeAffinities;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEditHistory;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathNodeAffinities;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
@@ -16,7 +19,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.*;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.*;
 import net.luoshu.srps.neoforge.client.ui.*;
-import net.luoshu.srps.neoforge.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,7 +34,7 @@ public final class PathAbilityGraphEditor {
         Category(String name) {this.name=name;}
     }
     private static final class Card {
-        PathAbilityDesign.Node configuration;UIElement element;float x,y;int preset,width;boolean expanded;
+        PathAbilityDesign.Node configuration;UIElement element;float x,y;int width;boolean expanded;
     }
     private final PathAbilityCanvas canvas;
     private final Player player;
@@ -205,14 +208,8 @@ public final class PathAbilityGraphEditor {
         paletteScroll.setId("graph-palette-scroll");paletteScroll.addClass("graph-palette-scroll");
         paletteScroll.scrollerStyle(st -> st.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.ALWAYS).horizontalScrollDisplay(ScrollDisplay.NEVER).scrollerViewStyle(3).minScrollPixel(24).maxScrollPixel(48));
         paletteScroll.viewContainer.addClass("graph-icon-grid").addClass("tooltip-icon-list");paletteScroll.viewContainer.layout(l -> l.widthPercent(100));paletteScroll.viewPort.layout(l -> l.paddingAll(0));palette.addChild(paletteScroll);
-        for(var kind:PathAbilityDesign.Kind.AVAILABLE) {
-            var group=switch(kind) {
-                case EVENT_VALUE,READ,CONSTANT -> Category.NUMBER;
-                case SELF,OTHER,RANGE -> Category.TARGET;
-                case SNEAKING,SPRINTING,JUMPING -> Category.JUDGMENT;
-                case HEAL,HARM,MOTION,SUPPORT -> Category.ACTION;
-                default -> Category.PROCESS;
-            };
+        for(var kind:PathAbilityDesign.Kind.availableTypes()) {
+            var group=Category.valueOf(kind.definition().category().name().replace("OPERATOR","PROCESS"));
             addChoice(group,kind);
         }
         emptyHint.setId("graph-palette-empty");emptyHint.addClass("graph-palette-empty");paletteScroll.addScrollViewChild(emptyHint);
@@ -228,7 +225,7 @@ public final class PathAbilityGraphEditor {
         paletteScroll.addScrollViewChild(button);choiceCategories.put(button,group);choiceNames.put(button,name+" "+hint);return button;
     }
     private void addChoice(Category row,PathAbilityDesign.Kind kind) {
-        var button=choiceButton(row,"graph-add-"+(kind.getSerializedName()),kind.label(),description(kind));
+        var button=choiceButton(row,"graph-add-"+(kind.elementId()),kind.label(),description(kind));
         button.style(st -> st.tooltips(nodeTooltips(kind)));
         choices.put(button,PathAbilityDesign.Node.module("preview",kind,0,0));
         tooltipNodes.put(button,choices.get(button));
@@ -243,15 +240,14 @@ public final class PathAbilityGraphEditor {
             float height=Math.min(148,Math.max(80,paletteCanvasHeight-24));
             palette.layout(l -> l.height(height));
         }
-        var source=canvas.selectedSource();var graph=PathAbilityCircuits.graph(player,path);var rules=java.util.stream.IntStream.range(0,5).mapToObj(i -> net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources.rule(player,path,i)).toList();
+        var source=canvas.selectedSource();var graph=PathAbilityCircuits.graph(player,path);var rules=java.util.stream.IntStream.range(0,5).mapToObj(i -> net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources.rule(player,path,i)).toList();
         if(finishExpected!=null && (!finishExpected.equals(graph) || !Objects.equals(finishSource,source)))resetFinish();
         if(Objects.equals(source,paletteSource) && graph.equals(choiceGraph) && rules.equals(choiceRules))return;
         paletteSource=source;choiceGraph=graph;choiceRules=rules;int count=0;
         finishButton.setActive(PathAbilityCircuits.completion(player,path,source).filter(nodes -> !nodes.isEmpty()).isPresent());
         for(var entry:choices.entrySet()) {
             var node=entry.getValue();
-            if(node.kind().discrete())for(int preset=0;preset<node.kind().presets().size();preset++) {
-                var candidate=node.withPreset(preset);
+            for(var candidate:node.kind().definition().paletteVariants(node)) {
                 if(PathAbilityCircuits.canConnect(player,path,source,candidate)) {node=candidate;entry.setValue(node);tooltipNodes.put(entry.getKey(),node);break;}
             }
             if(player.level().isClientSide())AbilityGraphVisuals.exclusive(entry.getKey(),node);
@@ -276,9 +272,9 @@ public final class PathAbilityGraphEditor {
             cancelPlacement();closePalette();canvas.clearNodeWire();
         }
         var present=new HashSet<String>();
-        for(var node:graph.nodes())if(PathAbilityDesign.Kind.AVAILABLE.contains(node.kind())) {
+        for(var node:graph.nodes())if(PathAbilityDesign.Kind.availableTypes().contains(node.kind())) {
             present.add(node.id());var card=cards.get(node.id());
-            if(card==null || card.preset!=node.preset() || !card.configuration.range().equals(node.range())
+            if(card==null || !card.configuration.configuration().equals(node.configuration())
                 || previous!=null && PathAbilityCircuits.duplicateMultiplier(previous,node)!=PathAbilityCircuits.duplicateMultiplier(graph,node)) {
                 if(card!=null)card.element.removeSelf();boolean expanded=card!=null && card.expanded;card=buildNode(node);card.expanded=expanded;
                 if(expanded)expand(card,true);
@@ -289,7 +285,7 @@ public final class PathAbilityGraphEditor {
         for(String id:List.copyOf(cards.keySet()))if(!present.contains(id)) {cards.get(id).element.removeSelf();cards.remove(id);}
     }
     private Card buildNode(PathAbilityDesign.Node node) {
-        var card=new Card();card.x=node.x();card.y=node.y();card.preset=node.preset();card.configuration=node;var body=new UIElement();card.element=body;
+        var card=new Card();card.x=node.x();card.y=node.y();card.configuration=node;var body=new UIElement();card.element=body;
         card.width=nodeWidth(node.kind());
         body.setId("graph-node-"+node.id());body.addClass("graph-node");
         body.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.x()).top(node.y()).width(card.width).height(66));
@@ -513,7 +509,7 @@ public final class PathAbilityGraphEditor {
             var graph=PathAbilityCircuits.graph(player,path);int rootIndex=PathAbilityCircuits.rootOf(graph,budgetId);
             String source=choiceIssues.containsKey(element)?canvas.selectedSource():graph.edges().stream()
                 .filter(edge -> edge.to().equals(node.id())).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
-            var trigger=rootIndex<0?PathAbilityRule.Trigger.NONE:net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources.rule(player,path,rootIndex).trigger();
+            var trigger=rootIndex<0?SrpsTriggers.NONE:net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources.rule(player,path,rootIndex).trigger();
             var parameters=AbilityParameterFeedback.evaluate(graph,source,trigger,node,
                 true);
             var basic=tooltipContent(node,parameters);
@@ -524,45 +520,18 @@ public final class PathAbilityGraphEditor {
             var fee=Component.literal(PathAbilityDesign.Node.number(interfaceCondition?0:nodeCost(node)));
             var affinity=node.affinity(path);
             if(affinity.color()>=0)fee.withStyle(style -> style.withColor(affinity.color()));
-            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(interfaceCondition?" · 接入接口条件槽":"")+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity,net.luoshu.srps.neoforge.initial.SrpsAbilityNodes.exclusivePath(node));
+            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(interfaceCondition?" · 接入接口条件槽":"")+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity,node.configuration().exclusivePath());
         });
     }
     private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node,AbilityParameterFeedback.Parameters parameters) {
         var kind=node.kind();var details=new ArrayList<String>();
-        String summary=switch(kind) {
-            case COUNT -> "每触发"+node.presetLabel()+"，继续一次";
-            case RATIO -> "数字乘以"+node.presetLabel();
-            case STORE -> "攒满"+node.presetLabel()+"再释放";
-            default -> description(kind);
-        };
-        switch(kind) {
-            case SNEAKING,SPRINTING -> details.add("当前判定："+node.presetLabel());
-            case JUMPING -> {details.add("当前判定："+node.presetLabel());details.add("起跳后至落地有效，直接下落不算跳跃");}
-            case COUNT -> details.add("分叉不重复计数");
-            case EVENT_VALUE -> details.add("读取这次实际造成或受到的伤害");
-            case RATIO -> {details.add("数字乘以比例，分叉不分摊");details.add("超过100%追加递增费用");}
-            case STORE -> {details.add("10秒未使用则清空");details.add("未生效时保留积攒；修改参数或连线会清空");}
-            case SELF -> details.add("选择自己；接伤害不会伤到自己");
-            case OTHER -> {details.add("没有活着的对方就不生效");details.add("不伤队友，不绕过服务器PVP规则");}
-            case HEAL,HARM -> {
-                details.add("虚数能消耗暂时停用；节点独立冷却1秒");
-                details.add("每个目标获得完整效果数字");
-                details.add("成功后输出实际效果数字");
-            }
-            case READ -> {details.add("读取本刻移动距离、自身生命或损失生命");details.add("速度单位为格/刻");}
-            case CONSTANT -> details.add("默认1，最大20；每增加1，费用增加0.5");
-            case DIRECTION -> details.add("选择运动、视线、水平、上下或反向");
-            case RANGE -> details.add("按所选中心与半径选择已加载实体，可选排除自己");
-            case FILTER -> details.add("保留符合接触、水中、水面或下方碰撞条件的目标");
-            case MOTION -> {details.add("强度乘入效果数字");details.add("每个动作节点独立冷却1秒，目标不分摊效果");details.add("虚数能消耗暂时停用");}
-            case SUPPORT -> {details.add("默认持续2秒，移动可续期，下蹲解除");details.add("虚数能消耗暂时停用；水面筛选随目标复查");}
-            default -> throw new IllegalArgumentException("节点尚未开放");
-        }
+        String summary=kind.definition().summary(node);
+        details.addAll(kind.definition().details(node));
         if(kind.terminal()) {
             double multiplier=PathAbilityCircuits.duplicateMultiplier(PathAbilityCircuits.graph(player,path),node);
             details.add("同类第"+(int)((multiplier-1)*2+1)+"个 · 费用×"+PathAbilityDesign.Node.number(multiplier));
             details.add(node.presetLabel()+" · 每档20%，最高200%");
-            details.add("低于100%返还费用；超过后首档加"+PathAbilityDesign.Node.number(net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig.skillTierExtraCost())+"，后续每档加价增至1.6倍");
+            details.add("低于100%返还费用；超过后首档加"+PathAbilityDesign.Node.number(PathAbilityConfig.skillTierExtraCost())+"，后续每档加价增至1.6倍");
             details.add("初始："+node.initialTarget().label()+" · 数字"+PathAbilityDesign.Node.number(node.initialValue())+"，可由参数覆盖");
         }
         return new AbilityNodeTooltip.Content(node.label(),summary,parameters.provided(),parameters.required(),List.copyOf(details));
@@ -570,31 +539,9 @@ public final class PathAbilityGraphEditor {
 
     private static Component[] nodeTooltips(PathAbilityDesign.Kind kind) {
         String name=kind.label();
-        if(kind==PathAbilityDesign.Kind.HEAL || kind==PathAbilityDesign.Kind.HARM)
+        if(kind==SrpsAbilityNodes.HEAL || kind==SrpsAbilityNodes.HARM)
             return new Component[]{Component.literal(name),Component.literal(description(kind)),Component.literal("虚数能消耗暂时停用；节点独立冷却1秒"),Component.literal("不同节点冷却互不影响")};
         return new Component[]{Component.literal(name),Component.literal(description(kind))};
     }
-    private static String description(PathAbilityDesign.Kind kind) {
-        return switch(kind) {
-            case SNEAKING -> "按自身下蹲状态决定是否继续";
-            case SPRINTING -> "按自身疾跑状态决定是否继续";
-            case JUMPING -> "按自身跳跃状态决定是否继续";
-            case COUNT -> "每触发3次，继续1次";
-            case EVENT_VALUE -> "把这次伤害变成数字";
-            case RATIO -> "按比例缩放数字，可调至200%";
-            case STORE -> "攒满2点再释放，10秒不用会清空";
-            case SELF -> "选择自己";
-            case OTHER -> "选择这次交手的生物";
-            case HEAL -> "给选中的生物回血";
-            case HARM -> "伤害选中的生物，不伤队友";
-            case READ -> "读取自身速度、生命或损失生命";
-            case CONSTANT -> "提供固定数字";
-            case DIRECTION -> "提供运动、视线或指定方向";
-            case RANGE -> "选取周围的生物集合";
-            case FILTER -> "按接触、介质或下方碰撞筛选生物";
-            case MOTION -> "向目标叠加或设定运动";
-            case SUPPORT -> "在目标脚下形成临时承托面";
-            default -> throw new IllegalArgumentException("节点尚未开放");
-        };
-    }
+    private static String description(PathAbilityDesign.Kind kind) {return kind.definition().description();}
 }

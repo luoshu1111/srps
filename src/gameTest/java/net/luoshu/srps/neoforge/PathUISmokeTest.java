@@ -1,11 +1,12 @@
 package net.luoshu.srps.neoforge;
 
-import net.luoshu.srps.neoforge.path.general.progression.MainPathManager;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
-import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
-import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.progression.PathUnlocks;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.progression.PathGrowth;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
 
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -50,12 +51,12 @@ public final class PathUISmokeTest {
                 var player = mc.getSingleplayerServer().getPlayerList().getPlayer(id);
                 player.removeAllEffects();
                 player.setHealth(player.getMaxHealth());
-                for (var path : new PathType[] {PathType.HUNT, PathType.DESTRUCTION, PathType.PROPAGATION, PathType.VORACITY}) {
+                for (var path : new PathType[] {SrpsPaths.HUNT, SrpsPaths.DESTRUCTION, SrpsPaths.PROPAGATION, SrpsPaths.VORACITY}) {
                     PathRewards.unlock(player, path);
                     PathData.setPathExp(player, path, 500);
-                    PathData.setLevel(player, path, path == PathType.PROPAGATION ? 50 : 10);
+                    PathData.setLevel(player, path, path == SrpsPaths.PROPAGATION ? 50 : 10);
                 }
-                MainPathManager.select(player, PathType.HUNT);
+                MainPathManager.select(player, SrpsPaths.HUNT);
                 PathMenu.open(player);
             });
             stage = 1;
@@ -104,7 +105,7 @@ public final class PathUISmokeTest {
             stage = 6;
             ticks = 0;
         } else if (stage == 6 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 40) {
-            if (PathData.getLevel(mc.player, PathType.DESTRUCTION) != 11 || PathData.getPathExp(mc.player, PathType.DESTRUCTION) != 479)
+            if (PathData.getLevel(mc.player, SrpsPaths.DESTRUCTION) != 11 || PathData.getPathExp(mc.player, SrpsPaths.DESTRUCTION) != 479)
                 throw new IllegalStateException("Menu upgrade RPC or attachment sync failed");
             Screenshot.grab(mc.gameDirectory, "paths-upgraded.png", mc.getMainRenderTarget(), message -> {});
             var canvas = screen.getMenu().getModularUI().select("#path-tree-canvas", net.luoshu.srps.neoforge.ui.tree.PathTreeCanvas.class).findFirst().orElseThrow();
@@ -145,7 +146,7 @@ public final class PathUISmokeTest {
             long conditionCount=screen.getMenu().getModularUI().select(".unlock-description").count();
             if(conditionCount!=PathUnlocks.specialConditions(path).size()+(PathUnlocks.hasFallback(path)?1:0))
                 throw new IllegalStateException("Unlock condition count incorrect for "+path);
-            if(path==PathType.NIHILITY && screen.getMenu().getModularUI().select(".unlock-description",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class)
+            if(path==SrpsPaths.NIHILITY && screen.getMenu().getModularUI().select(".unlock-description",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class)
                 .anyMatch(label -> label.getText().getString().contains("625")))
                 throw new IllegalStateException("Nihility still displays point fallback");
             var actions=screen.getMenu().getModularUI().select(".path-actions").findFirst().orElseThrow();
@@ -198,7 +199,7 @@ public final class PathUISmokeTest {
             var inspector=screen.getMenu().getModularUI().select(".node-inspector",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class).findFirst().orElseThrow();
             var path=PathType.values()[pathIndex];
             String text=inspector.getText().getString();
-            if((path==PathType.TRAILBLAZE && !text.contains("开拓的萌芽")) || (path==PathType.PRESERVATION && !text.contains("存护意志"))
+            if((path==SrpsPaths.TRAILBLAZE && !text.contains("开拓的萌芽")) || (path==SrpsPaths.PRESERVATION && !text.contains("存护意志"))
                 || text.contains("单体繁殖") || text.contains("啃食") || text.contains("召唤虫子"))
                 throw new IllegalStateException("Level ten talent description incorrect: "+text);
             Screenshot.grab(mc.gameDirectory,"tree-front-talent-"+path.getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
@@ -222,9 +223,9 @@ public final class PathUISmokeTest {
         } else if(stage==14 && ticks>10) {
             var id=mc.player.getUUID();mc.getSingleplayerServer().execute(() -> {
                 var player=mc.getSingleplayerServer().getPlayerList().getPlayer(id);
-                PathData.setLevel(player,PathType.HUNT,8);
-                PathData.setPathExp(player,PathType.HUNT,5);
-                net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu.open(player,PathType.HUNT);
+                PathData.setLevel(player,SrpsPaths.HUNT,8);
+                PathData.setPathExp(player,SrpsPaths.HUNT,5);
+                net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu.open(player,SrpsPaths.HUNT);
             });
             stage=17;ticks=0;
         } else if(stage==17 && ticks>25 && mc.screen instanceof ModularUIContainerScreen screen) {
@@ -232,7 +233,7 @@ public final class PathUISmokeTest {
         } else if(stage==18 && ticks>25 && mc.screen instanceof ModularUIContainerScreen screen) {
             var status=screen.getMenu().getModularUI().select(".menu-status",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class).findFirst().orElseThrow();
             if(!status.getText().getString().equals("命途点数不足：升至9级需要17点，当前5.0点")
-                || PathData.getLevel(mc.player,PathType.HUNT)!=8 || PathData.getPathExp(mc.player,PathType.HUNT)!=5)
+                || PathData.getLevel(mc.player,SrpsPaths.HUNT)!=8 || PathData.getPathExp(mc.player,SrpsPaths.HUNT)!=5)
                 throw new IllegalStateException("Insufficient points error or atomic rejection incorrect: "+status.getText().getString());
             Screenshot.grab(mc.gameDirectory,"paths-upgrade-insufficient.png",mc.getMainRenderTarget(),message -> {});
             rightClickBack(screen);stage=23;ticks=0;

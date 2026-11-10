@@ -11,9 +11,9 @@ import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import java.util.*;
 import net.luoshu.srps.neoforge.client.ui.AbilityPresetClipboard;
-import net.luoshu.srps.neoforge.initial.SrpsPathData;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityPresets;
+import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -112,7 +112,7 @@ public final class PathAbilityPresetUI {
                 PathAbilityPresets.name(key);
                 switch(op) {
                     case "save" -> PathAbilityPresets.store(server,path,key,PathAbilityPresets.capture(server,path));
-                    case "apply" -> {String nameKey=key;net.luoshu.srps.neoforge.path.general.ability.PathAbilityEditHistory.edit(server,path,() -> PathAbilityPresets.apply(server,path,nameKey));}
+                    case "apply" -> {String nameKey=key;net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEditHistory.edit(server,path,() -> PathAbilityPresets.apply(server,path,nameKey));}
                     case "delete" -> PathAbilityPresets.delete(server,path,key);
                     case "import" -> PathAbilityPresets.store(server,path,key,PathAbilityPresets.unshare(path,tag.getString("code")));
                     case "export" -> response.putString("code",PathAbilityPresets.share(path,PathAbilityPresets.get(server,path,key)));

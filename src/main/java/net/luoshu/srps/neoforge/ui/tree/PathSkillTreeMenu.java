@@ -4,10 +4,10 @@ import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.luoshu.srps.neoforge.ui.overview.PathMenu;
 
-import net.luoshu.srps.neoforge.path.general.data.PathData;
-import net.luoshu.srps.neoforge.path.general.progression.PathLeveling;
-import net.luoshu.srps.neoforge.path.general.data.PathProgress;
-import net.luoshu.srps.neoforge.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling;
+import net.luoshu.srps.neoforge.system.path.general.data.PathProgress;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
 
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
@@ -22,9 +22,9 @@ import net.minecraft.world.entity.player.Player;
 // 每条命途的技能树独立打开菜单，并返回原命途档案。
 public final class PathSkillTreeMenu {
     private PathSkillTreeMenu() {}
-    private static ResourceLocation id(PathType path) { return ResourceLocation.fromNamespaceAndPath("srps", "skill_tree_" + path.getSerializedName()); }
+    private static ResourceLocation id(PathType path) { return path.resourceId().withPath("skill_tree_"+path.resourceId().getPath()); }
     public static void register() {
-        for (var path : PathType.ENABLED) PlayerUIMenuType.register(id(path), player -> uiPlayer -> create(uiPlayer, path));
+        for (var path : PathType.enabledValues()) PlayerUIMenuType.register(id(path), player -> uiPlayer -> create(uiPlayer, path));
     }
     public static void open(ServerPlayer player, PathType path) {
         path.requireEnabled();
@@ -81,17 +81,7 @@ public final class PathSkillTreeMenu {
         return PathUiSupport.finish(root, player);
     }
     private static UIElement tree(Player player, PathType path) {
-        return switch (path) {
-            case DESTRUCTION -> net.luoshu.srps.neoforge.path.destruction.DestructionSkillTreeUI.create(player);
-            case HUNT -> net.luoshu.srps.neoforge.path.hunt.HuntSkillTreeUI.create(player);
-            case ABUNDANCE -> net.luoshu.srps.neoforge.path.abundance.AbundanceSkillTreeUI.create(player);
-            case NIHILITY -> net.luoshu.srps.neoforge.path.nihility.NihilitySkillTreeUI.create(player);
-            case PRESERVATION -> net.luoshu.srps.neoforge.path.preservation.PreservationSkillTreeUI.create(player);
-            case ELATION -> net.luoshu.srps.neoforge.path.elation.ElationSkillTreeUI.create(player);
-            case VORACITY -> net.luoshu.srps.neoforge.path.voracity.VoracitySkillTreeUI.create(player);
-            case PROPAGATION -> net.luoshu.srps.neoforge.path.propagation.PropagationSkillTreeUI.create(player);
-            case TRAILBLAZE -> net.luoshu.srps.neoforge.path.trailblaze.TrailblazeSkillTreeUI.create(player);
-        };
+        return PathSkillTreeUI.create(player,path,path.definition().milestones().stream().map(node -> new PathSkillTreeUI.Node(node.level(),node.title(),node.description())).toList());
     }
 }
 

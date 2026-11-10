@@ -4,9 +4,9 @@ Minecraft 1.21.1 · NeoForge 21.1.259 · Java 21。
 
 九种命途分别保存可消费命途点数与独立等级；每升一级消耗`2*当前等级+1`点。获得命途点数不自动升级，花费命途点数不降低等级。
 
-K 打开 LDLib2 命途菜单。当前只开放开拓，20级可编辑能力，选为主命途后生效。编辑器支持连线、分叉、参数调整、框选移动、复制粘贴、撤销重做和预设。
+K 打开 LDLib2 命途菜单。当前开放开拓和丰饶，20级可编辑能力，选为主命途后生效。编辑器支持连线、分叉、参数调整、框选移动、复制粘贴、撤销重做和预设。
 
-当前提供14种节点：伤害数值、比例、计数、积攒、自身、事件对方、治疗、伤害、读取、方向、范围、筛选、施加运动和承托。支持命中、受伤、开拓专属移动触发，以及下蹲和低生命两项条件。执行 `/srps node_demo` 添加吸血、反击、蓄力分流三个预设并打开编辑页，再选择预设应用。命令不会自动提级或覆盖同名预设。
+当前开放开拓和丰饶，提供18种组合节点。支持命中、受伤、开拓专属移动和丰饶专属血量变动触发；血量变动当前锁定正向，提供实体与实际变动数值。下蹲、疾跑、跳跃共用画布判定与接口条件。执行 `/srps node_demo` 添加吸血、反击、蓄力分流三个预设并打开编辑页，再选择预设应用。命令不会自动提级或覆盖同名预设。
 
 节点、来源配置、注册和执行使用当前数据结构；已删除旧词条、购买时长、专有技能空链和兼容层，不支持旧存档或旧分享码。现行分享码使用 SRPS2。详细玩法见[当前能力节点](docs/dynamic-path-abilities.md)。
 
@@ -38,19 +38,21 @@ Ctrl+Z 撤销节点编辑，Ctrl+Y 重做。当前编辑会话保留最近64次�
 ## Java调用
 
 ```java
-PathEXPManager.increase(player, PathType.TRAILBLAZE, 0.05);
-PathEXPManager.decrease(player, PathType.TRAILBLAZE, 10);
-PathData.setLevel(player, PathType.TRAILBLAZE, 10);
-PathLeveling.upgrade(player, PathType.TRAILBLAZE);
-MainPathManager.select(player, PathType.TRAILBLAZE);
+PathEXPManager.increase(player, SrpsPaths.TRAILBLAZE, 0.05);
+PathEXPManager.decrease(player, SrpsPaths.TRAILBLAZE, 10);
+PathData.setLevel(player, SrpsPaths.TRAILBLAZE, 10);
+PathLeveling.upgrade(player, SrpsPaths.TRAILBLAZE);
+MainPathManager.select(player, SrpsPaths.TRAILBLAZE);
 PathData.setMaxImaginaryEnergy(player, 750);
 ```
 
 所有更改在服务端游戏线程执行。`setLevel`只改等级；增减命途点数只改余额；`upgrade`同时检查余额、扣费并提升一级。服务端持久化与同步使用NeoForge Attachment。
 
-批量注册集中到`initial`，其中`SrpsPathData`负责命途 Attachment，`PathData`负责数据访问与服务端修改；运动同步协议位于`path/general/ability/PathMovementSync`，由`SrpsInitial`注册。UI位于`ui`与各命途的独立技能树入口，外观样式在`assets/srps/lss`；HUD位于`client/hud`。正式资源只维护`src/main/resources`，build为生成输出。
+批量注册集中到`registry`，其中`SrpsPathData`负责命途 Attachment，`PathData`负责数据访问与服务端修改；运动同步协议位于`network/PathMovementSync`，由主类显式注册。UI位于`ui`，技能树读取命途定义，外观样式在`assets/srps/lss`；HUD位于`client/hud`。正式资源只维护`src/main/resources`，build为生成输出。
 
-`path/general` 根目录保留 PathType；其余按 data、progression、gameplay、command 和 ability 分责。PathAbilitySourceConfig 保存来源规则，PathAbilityDesign 保存图，PathAbilityCircuits 校验编辑，PathAbilityExecution 执行事件，SrpsAbilityNodes 装配类型目录。具体职责见[代码结构](docs/code-structure.md)。
+`system/path/general` 根目录保存命途定义与注册契约；其余按 data、progression、gameplay、command 和 ability 分责。PathAbilitySourceConfig 保存来源规则，PathAbilityDesign 保存图，PathAbilityCircuits 校验编辑，PathAbilityExecution 执行事件，SrpsAbilityNodes 装配类型目录。具体职责见[代码结构](docs/code-structure.md)，新增内容见[注册框架](docs/registration-framework.md)。
+
+配置文件定义集中在 `config` 包，由主类显式注册。`PathUiConfig` 保存客户端缩放偏好，`PathAbilityConfig` 保存服务端能力设置；配置界面位于 `client/ui/PathConfigScreen`。
 
 等级封顶100级，等级收益仅在对应主命途生效。`setMaxImaginaryEnergy` 设置基础容量，实际总容量另加主命途成长，详见[等级成长](docs/path-growth.md)。
 

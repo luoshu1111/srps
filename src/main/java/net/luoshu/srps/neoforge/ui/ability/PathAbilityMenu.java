@@ -4,14 +4,14 @@ import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.luoshu.srps.neoforge.ui.overview.PathMenu;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
 
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
 
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.*;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,9 +20,9 @@ import net.minecraft.world.entity.player.Player;
 // 命途能力编辑独立菜单，连接与购买统一由服务端验证。
 public final class PathAbilityMenu {
     private PathAbilityMenu() {}
-    private static ResourceLocation id(PathType path) {return ResourceLocation.fromNamespaceAndPath("srps","ability_"+path.getSerializedName());}
+    private static ResourceLocation id(PathType path) {return path.resourceId().withPath("ability_"+path.resourceId().getPath());}
     public static void register() {
-        for(var path:PathType.ENABLED)PlayerUIMenuType.register(id(path),holder -> player -> create(player,path));
+        for(var path:PathType.enabledValues())PlayerUIMenuType.register(id(path),holder -> player -> create(player,path));
     }
     public static void open(ServerPlayer player,PathType path) {
         path.requireEnabled();
@@ -32,7 +32,7 @@ public final class PathAbilityMenu {
     public static ModularUI create(Player player,PathType path) {
         path.requireEnabled();
         var root=new UIElement().setId("ability-shell");
-        if(player instanceof ServerPlayer server)net.luoshu.srps.neoforge.path.general.ability.PathAbilityEditHistory.begin(server,path);
+        if(player instanceof ServerPlayer server)net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEditHistory.begin(server,path);
         String[] message={"先点接口左侧选择触发器，再点右侧圆点添加节点。"};
         var header=new UIElement().addClass("tree-header");
         header.addChild(new Label().setText(path.displayName()+" · 命途能力编辑").addClass("tree-heading"));
@@ -58,7 +58,7 @@ public final class PathAbilityMenu {
             canvas.attachNodeTooltips(root);
         }
         var status=new Label();status.setId("ability-status");status.addClass("ability-status");
-        status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0]+" · "+player.getData(net.luoshu.srps.neoforge.initial.SrpsPathData.CIRCUIT_STATE).status())).build());root.addChild(status);
+        status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0]+" · "+player.getData(net.luoshu.srps.neoforge.registry.SrpsPathData.CIRCUIT_STATE).status())).build());root.addChild(status);
         return PathUiSupport.finish(root,player);
     }
 }

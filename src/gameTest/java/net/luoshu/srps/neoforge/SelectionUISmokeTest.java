@@ -1,18 +1,19 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityCanvas;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
-import net.luoshu.srps.neoforge.ui.common.PathUiConfig;
-
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySourceConfig;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.config.PathUiConfig;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySourceConfig;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import java.util.*;
-import net.luoshu.srps.neoforge.initial.SrpsPathData;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
-import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
+import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.neoforged.api.distmarker.Dist;
@@ -38,7 +39,7 @@ public final class SelectionUISmokeTest {
     private static PathAbilityDesign.Graph groupBefore;
     private static float detectorBefore;
     private static String previousClipboard;
-    private static final PathType PATH=PathType.TRAILBLAZE;
+    private static final PathType PATH=SrpsPaths.TRAILBLAZE;
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(!Boolean.getBoolean("srps.selectionSmoke"))return;
         var mc=Minecraft.getInstance();if(failure!=null)throw new IllegalStateException(failure);
@@ -51,8 +52,8 @@ public final class SelectionUISmokeTest {
                 var p=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,40);
                 p.setData(SrpsPathData.ABILITY_SOURCES,PathAbilitySourceConfig.EMPTY);p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
                 PathData.setPathExp(p,PATH,1000);
-                var effect=PathAbilityDesign.Node.module("three",PathAbilityDesign.Kind.HEAL,540,100);
-                PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(PathAbilityDesign.Node.module("one",PathAbilityDesign.Kind.COUNT,300,100),PathAbilityDesign.Node.module("two",PathAbilityDesign.Kind.RATIO,420,100),effect),List.of()));
+                var effect=PathAbilityDesign.Node.module("three",SrpsAbilityNodes.HEAL,540,100);
+                PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(PathAbilityDesign.Node.module("one",SrpsAbilityNodes.COUNT,300,100),PathAbilityDesign.Node.module("two",SrpsAbilityNodes.RATIO,420,100),effect),List.of()));
                 PathAbilityMenu.open(p,PATH);
             }catch(Throwable t) {failure=t;}});next();return;
         }
@@ -208,7 +209,7 @@ public final class SelectionUISmokeTest {
             case 64 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"Undo deletion lost copied data");requireCount(screen,5);
                 require(element(screen,"affix-card-speed").isDisplayed(),"Undo restored skill data but left its card hidden");
-                var node=groupBefore.nodes().stream().filter(n -> n.kind()==PathAbilityDesign.Kind.COUNT).findFirst().orElseThrow();
+                var node=groupBefore.nodes().stream().filter(n -> n.kind()==SrpsAbilityNodes.COUNT).findFirst().orElseThrow();
                 var body=element(screen,"graph-node-"+node.id());
                 var local=body.localToWorld(new Vector2f(body.getPositionX()+68,body.getPositionY()+55));
                 var at=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new Vector3f(local.x,local.y,0));dragCard(screen,new Vector2f(at.x,at.y));

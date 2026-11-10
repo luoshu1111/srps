@@ -24,31 +24,22 @@ description: 抽象或扩展 srps 命途编辑节点的类型注册、参数分�
 
 ## 当前注册入口
 
-- `PathNodeType<P>` 定义稳定命名空间 ID、职责、参数 Codec、默认参数和具名输入输出。参数使用不可变 record；不要用无类型对象字典替代参数契约。
-- `PathNodeType.Port` 声明名称、值类型及是否可缺省。输入与输出各自禁止重名，类型完全匹配才可连接；数值不隐式转换成布尔值或实体。`accepts` 只做端口匹配，不证明整张图合法。
-- `PathNodeType.Instance<P>` 只携带类型与参数，构造时按 Codec 校验。节点实例 ID、坐标、连线、玩家和运行状态不属于类型定义。
-- `PathNodeRegistry.register` 返回已注册类型，重复 ID 直接失败。装配完成后 `freeze`，之后不允许注册。冻结前不能取得目录 Codec；未知 ID 与冒用相同 ID 的外部定义不能编解码。
-- `SrpsAbilityNodes` 集中装配项目类型，由 `SrpsInitial` 触发初始化。新增正式类型应在冻结前进入同一个装配入口，不在节点查询、UI 打开或玩家 tick 时动态注册。
-- 专属归属通过 `PathNodeType` 构造参数 `Function<P,PathType>` 声明，返回 null 表示通用，可按实例参数区分模式；当前节点在 `SrpsAbilityNodes.EXCLUSIVE_PATHS` 集中配置。服务端使用 `Instance.validateAvailable`，UI 使用同一注册数据驱动水印与光效；不得在图模型、校验器和页面分别硬编码节点归属，也不从存档接受归属声明。
-- 目录实例编码为 `type` 加 `parameters`。省略参数整体时采用默认值；显式提供的错误参数必须报错，不能吞掉并回退默认值。图的布局和连线仍由图模型单独编码。
+实现与示例见[内容注册框架](../../../docs/registration-framework.md)。注册声明统一放在 `registry/SrpsPaths`、`registry/SrpsTriggers` 和 `registry/SrpsAbilityNodes`，契约和公共服务位于 `system/path/general`，内置行为位于 `system/path/content`。
 
-注册步骤：先确定输入输出与职责，再定义参数 record 和 Codec，提供合法默认实例，最后在装配入口注册。参数只改变幅度、比例或目标策略时复用行为类型；执行语义改变才增加类型。不能为每档强度创建一个类型，也不能把注册 ID 从显示名称或枚举序号生成。
+- `PathType`、`PathAbilityRule.Trigger<P>`、`PathAbilityDesign.Kind` 均为开放注册类型，不再向公共枚举或消费者添加 case。`SrpsRegistries` 统一装配后冻结；不在 UI、查询或玩家 tick 时注册。Codec 可在装配期间取得，启动后目录不可变；重复、未知和冒用标识均拒绝。
+- 命途定义提供独立图标和可选颜色、开放状态、成长、解锁说明、奖励入口及技能树元数据。当前只配置开拓颜色，其余保留空配置；空配置不继承开拓主题。
+- `PathNodeType<P>` 定义稳定 ID、职责、不可变参数 Codec、默认值、具名端口和 `Function<P,PathType>` 专属归属。返回 null 表示通用，可按参数区分模式。专属归属由注册声明提供，服务端与 UI 共用；不接受存档传入的归属。
+- `PathGraphNode<P>` 是进入现有画布的行为契约，提供校验、执行、费用、说明、图标和参数控件。通过 `Kind.register(definition)` 同时装配图身份与类型目录，公共模型、参数面板和执行器不再按具体节点分支。
+- `PathNodeType.Instance<P>` 持有类型与参数，构造时校验 Codec。节点图和接口判定均保存完整实例；不能在复制、移动、撤销或参数提交时降回只有 preset 的结构。
+- `Choice` 与 `NumberControl` 由通用参数面板渲染。控件回调返回新节点，服务端继续校验参数、命途、等级、费用及图合法性。显示层不替代服务端验证。
+- `BuiltinGraphNode`、`BuiltinNodeParameters`、`BuiltinNodeSettings` 保持现有18种节点的档位与玩法；`BuiltinNode` 是这组内置实现的索引。新增语义类型直接新增定义并注册，不继续向这些内置适配类追加分支。
+- `Trigger.Instance<P>` 保存来源独立参数，定义提供归属、事件输出、默认值、开放约束与事件匹配。当前来源参数由定义锁定，界面尚未实现可调触发器参数控件。血量变动当前仅开放正向，保留 change_direction 字段；负向参数契约不等于已开放负向触发。
+- `BuiltinAbilityEvents` 连接已有伤害、运动和血量事件，新增事件来源调用 `PathAbilityExecution.trigger`。次生效果不递归。`PathAbilitySources` 管理资格，`PathAbilityCircuits` 统一检查拓扑与内容约束，`PathAbilityExecution` 分发注册行为，`PathAbilityEffects` 保留结果保护。
+- 内置节点保留现行 kind/id/x/y/preset 与 range 存档字段，新类型由自己的 MapCodec 定义参数字段。命途身份和网络以稳定 ID 编码，不保存注册顺序。现行 SRPS2 可往返，不恢复退役附件、节点或旧版本分享。
+- 接口最多三项不同判定，条件槽免费，画布判定按节点计费。来源规则仍由 `PathAbilitySourceConfig` 独立保存五个接口，不借用旧词条装备。
+- 当前图仍是无环图、单流程边和隐式上下文。端口类型可声明多个具名端口，但不代表画布已支持独立多数据边。新增节点能接入当前执行模型，循环、子图和任意输出绑定仍需另行实现。
 
-以中间分配器为例，可以声明数值输入 `amount` 与数值输出 `first`、`second`，配置使用比例 record。普通玩家使用默认分配，高阶组合分别连接两个输出。比例范围、是否守恒及缺省规则由该类型明确规定；不要让通用目录强行规定所有分配器必须等分或总和为一。当前类型契约可以表达这种结构，实际分配要由后续执行器实现。
-
-Codec 必须在编码和解码两侧拒绝无效值；浮点参数明确拒绝 NaN 和无穷值，并声明有效范围、单位及参数间约束。构造合法不等于拥有使用权限，服务端仍须校验命途、等级、已购内容、费用及执行条件。
-
-## 适配现有系统
-
-- `SrpsAbilityNodes` 装配全部现行 Kind；枚举、类型目录、服务端校验和执行器保持一致。删除节点时同步移除模型、入口、事件、Codec、资源和测试，不保留不可用的注册项。
-- 类型参数 `Settings` 携带 preset 及可选范围参数；图节点包含 id、kind、x、y、preset，范围节点另存半径、中心和排除自己选项。`adapt` 与 `restore` 转换类型参数和布局，不承担历史格式迁移。
-- 图模型不依赖初始注册器，不在 Kind 或 Node 上放会触发全局装配的查询。图的结果识别与拓扑策略在模型内保持稳定；类型目录的 RESULT 职责由装配入口声明。
-- `PathAbilitySources` 管理来源资格与规则，`PathAbilityCircuits` 负责服务端编辑校验，`PathAbilityExecution` 执行真实事件，`PathAbilityEffects` 处理扣能与次生效果保护。不能用返回零或空方法保留退役服务假入口。
-- 当前有18种节点，命中、受伤和移动触发。共享前缀一次求值，接口、分叉及目标不分摊数字；计数和积攒保留达标功能、过期与编辑清理。治疗、伤害、运动按玩家与节点实例独立冷却20 tick，承托保留原有时限。编辑不重置节点冷却，不恢复已删除的共用输出预算。
-- 来源配置由 `PathAbilitySourceConfig` 独立保存五个接口规则，使用 `path_ability_sources` 附件。未配置接口使用 NONE，不借用词条装备或购买记录。下蹲、疾跑、跳跃通过 `Kind.judgment` 进入共用判定目录；`PathAbilityRule.Condition` 保存同一 Kind 和 preset，两处复用参数面板和执行逻辑。接口最多三项不同判定，条件槽免费，画布判定按节点计费；不能恢复独立条件枚举或生命≤50%条件。
-- 本项目不维护旧存档兼容。删除退役枚举、字段、附件和迁移回退；未知类型直接拒绝。预设分享只接受 SRPS2 当前版本，不为旧分享码保留分支。
-- 当前图仍使用隐式上下文及单条流程边；适配类型只声明 in、next 流程端口。目录可定义枚举之外的新类型，但接入画布必须显式扩展图模型、校验与执行，不能偷映射成无关 Kind。
-- `PathAbilityPresets.trialPresets` 提供吸血、反击和蓄力分流样例，`/srps node_demo` 只添加缺少的预设并打开页面，不覆盖同名数据、不自动应用或提级。
+注册前先确定输入输出和职责，定义合法默认值、范围、单位及参数间约束。浮点参数在编码和解码两侧拒绝 NaN、无穷和越界值；显式错误参数不能回退默认值。参数只改变幅度、比例或目标策略时复用行为类型，不为每档强度建立类型。
 
 ## 接近通用计算的演进边界
 
@@ -66,6 +57,6 @@ Codec 必须在编码和解码两侧拒绝无效值；浮点参数明确拒绝 N
 
 ## 验证
 
-复用 `PathNodeRegistrationChecks` 和既有轻量检查：新类型无需修改 Kind 即可注册与编解码，重复及未知 ID 被拒绝，默认值有效，错误参数不回退，多端口类型正确，活动节点参数和位置可还原，图节点及范围参数保持当前字段，来源配置独立隔离，退役类型和旧版本分享被拒绝，当前结果链与存档、网络、分享码可往返。涉及未来调度与状态时再补相应行为验证。
+复用 `PathNodeRegistrationChecks`、`ContentExtensionChecks` 和现有轻量检查。重点验证新增命途、带参数触发器、判定和图节点无需修改消费者；默认值和边界正确，注册失败不留下半个条目；节点、规则、图、网络与分享保留完整类型参数，现有内置行为与开放边界不变。
 
-注册层检查默认不启动游戏，不操作系统鼠标或焦点。报告清楚区分类型契约、当前图适配和真实执行能力。
+包迁移执行 build 和 compileGameTestJava。事件入口或执行分发存在无法靠轻量检查排除的运行风险时，按[验证技能](../srps-project-verification/SKILL.md)运行相关服务端专项。注册层检查不操作系统鼠标或窗口焦点，报告区分契约、真实执行与客户端视觉验证。

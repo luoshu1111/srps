@@ -4,19 +4,22 @@ Java 根包为 `net.luoshu.srps.neoforge`。当前节点、游戏进度、界面
 
 | 位置 | 职责 |
 | --- | --- |
-| `SrpsNeoForge`、`initial/SrpsInitial` | 装配注册、菜单、命令和公共事件 |
-| `initial/SrpsAbilityNodes` | 只注册已开放节点，冻结目录并提供显式图适配 |
-| `initial/SrpsPathData` | 进度、来源配置、节点图、预设、接口成长与节点冷却 |
-| `path/general/ability` | 节点契约、图模型、编辑校验、来源规则、执行、预设与接口成长 |
-| `path/general/data` | 共享进度与编码，PathData 保留服务端线程检查和属性刷新 |
-| `path/general/progression` | 升级、开启、主命途选择、属性与能量恢复 |
-| `path/general/gameplay` | 公共事件、任务、奖励与战斗结算 |
-| `path/general/command` | 命令和服务端操作入口 |
-| `path/<命途英文名>` | 各命途已有奖励和技能树入口；虚无另有点数转化 |
+| `SrpsNeoForge`、`registry/SrpsRegistries` | 装配注册、菜单、命令和公共事件 |
+| `registry/SrpsPaths`、`SrpsTriggers`、`SrpsAbilityNodes` | 命途、触发器与图节点定义；统一冻结于 SrpsRegistries |
+| `system/path/content` | 内置节点参数、行为、说明、试玩预设及事件桥接 |
+| `network` | 网络载荷、编码与收发，由主类显式注册 |
+| `config` | `PathUiConfig` 与 `PathAbilityConfig` 的 ModConfigSpec 定义，由主类显式注册 |
+| `registry/SrpsPathData` | 进度、来源配置、节点图、预设、接口成长与节点冷却 |
+| `system/path/general/ability` | 节点契约、图模型、编辑校验、来源规则、执行、预设与接口成长 |
+| `system/path/general/data` | 共享进度与编码，PathData 保留服务端线程检查和属性刷新 |
+| `system/path/general/progression` | 升级、开启、主命途选择、属性与能量恢复 |
+| `system/path/general/gameplay` | 公共事件、任务、奖励与战斗结算 |
+| `system/path/general/command` | 命令和服务端操作入口 |
+| `system/path/<命途英文名>` | 各命途已有奖励；虚无另有点数转化，技能树使用统一元数据入口 |
 | `ui/overview` | 命途总览、详情页与点数来源说明 |
 | `ui/tree` | 技能树菜单、等级节点、技能树画布与接口成长分支 |
 | `ui/ability` | 能力编辑菜单、画布、节点编辑、框选、参数与预设 |
-| `ui/common` | 页面公共装配、状态绑定、操作按钮、下拉框、层级与缩放配置 |
+| `ui/common` | 页面公共装配、状态绑定、操作按钮、下拉框与层级 |
 | `client` | 客户端显示与输入，client/ui 为公共视觉组件 |
 
 ## 节点依赖
@@ -28,27 +31,28 @@ UI 类按页面功能归属组织，菜单与其组件放在同一子包，具�
 | `overview` | `PathMenu`：总览与详情菜单、注册导航；`PathPointSources`：点数来源说明 |
 | `tree` | `PathSkillTreeMenu`：技能树菜单；`PathSkillTreeUI`：等级主干与节点；`PathTreeCanvas`：画布缩放、拖动和定位；`PathInterfaceBranches`：接口成长分支与购买 |
 | `ability` | `PathAbilityMenu`：编辑菜单装配；`PathAbilityCanvas`：来源接口、触发条件和连线；`PathAbilityGraphEditor`：节点列表、放置和编辑；`PathAbilitySelection`：框选、组拖动和剪贴板操作；`PathAbilityNodeSettings`：参数面板；`AbilityParameterFeedback`：参数可用状态；`PathAbilityPresetUI`：预设与分享码界面 |
-| `common` | `PathUiSupport`：公共页面装配、状态绑定及操作按钮；`PathSelector`：下拉控件；`PathUiLayers`：浮窗层级；`PathUiConfig`：界面缩放配置 |
+| `common` | `PathUiSupport`：公共页面装配、状态绑定及操作按钮；`PathSelector`：下拉控件；`PathUiLayers`：浮窗层级 |
 
 `PathUiSupport.finish` 统一加载样式、绑定页面缩放并装配声音与导航视觉；`state` 提供命途状态绑定；`enabled` 同步按钮可用状态；`action` 保留服务端点击、玩家状态检查和异常反馈。页面间跳转仍调用各自 Menu，公共支持类不负责菜单注册。上述四个方法从 `PathMenu` 原样提取，菜单 ID、资源位置、业务调用和页面表现保持不变。
 
-PathNodeType 与 PathNodeRegistry 不依赖玩家、画布或初始注册器。SrpsAbilityNodes 根据 Kind.AVAILABLE 装配当前15个可执行类型，参数只保存 preset。图模型不能反向初始化该目录；结果分类属于图本身的拓扑规则。
+PathNodeType 定义类型参数；PathNodeRegistry 在 ContentRegistry 的统一注册、冻结与身份检查之上提供节点实例编码，保留 ResourceLocation 标识语义。PathGraphNode 定义图上的校验、执行与编辑元数据。SrpsAbilityNodes 注册18种现有节点，新增定义不修改公共模型、参数面板或执行器。命途、触发器、节点均使用开放目录和稳定 ID；具体步骤见[内容注册框架](registration-framework.md)。
 
-PathAbilitySources 管理来源规则、使用资格和状态清理；PathAbilityCircuits 负责服务端编辑校验和图提交；PathAbilityExecution 订阅实际伤害事件并执行图；PathAbilityEffects 管理能量支付和次生效果保护。PathAbilityCircuitState 仅保留计数、积攒与独立节点冷却。接口成长方案由 PathInterfaceGrowthPlan 管理，服务端购买由 PathInterfaceGrowth 处理，UI 使用 PathInterfaceBranches。
+PathAbilitySources 管理来源规则、使用资格和状态清理；PathAbilityCircuits 负责服务端编辑校验和图提交；BuiltinAbilityEvents 将内置事件送入 PathAbilityExecution，由执行器分发注册节点；PathAbilityEffects 管理能量支付和次生效果保护。PathAbilityCircuitState 仅保留计数、积攒与独立节点冷却。接口成长方案由 PathInterfaceGrowthPlan 管理，服务端购买由 PathInterfaceGrowth 处理，UI 使用 PathInterfaceBranches。
 
 ## 数据边界
 
-来源规则独立保存于 PathAbilitySourceConfig，对应 path_ability_sources 附件。图节点保存 id、kind、x、y、preset，范围节点另存 radius、event_center、exclude_self 参数；触发器未配置状态为 NONE。分享格式为 SRPS2，旧分享码不再接受。
+来源规则独立保存于 PathAbilitySourceConfig，对应 path_ability_sources 附件。图节点保存类型实例和布局，内置节点仍编码为 id、kind、x、y、preset；范围节点保留 range 参数；触发器未配置状态为 NONE。分享格式为 SRPS2，旧分享码不再接受。
 
-旧词条、档位、购买时长、移动和吞噬空协议、长按购买、巡猎标记空链、攀援权限扩展、虫卵遗传附件与 Mixin、空风化效果已删除。项目自定义生物和物品已全部删除，不再保留实体/物品注册器、模型、动画、贴图和 GeckoLib 依赖。命途奖励事件由 PathType.ENABLED 控制装配，目前只开放开拓；正常动物繁殖、原版物品奖励规则与通用实体交互仍属于命途玩法。
+旧词条、档位、购买时长、移动和吞噬空协议、长按购买、巡猎标记空链、攀援权限扩展、虫卵遗传附件与 Mixin、空风化效果已删除。项目自定义生物和物品已全部删除，不再保留实体/物品注册器、模型、动画、贴图和 GeckoLib 依赖。命途奖励事件由 PathDefinition 的开放状态和事件函数控制装配，目前开放开拓与丰饶；正常动物繁殖、原版物品奖励规则与通用实体交互仍属于命途玩法。
 
 ## 当前装配与调用链
 
-- `SrpsNeoForge` 注册客户端/服务端配置，调用 `SrpsInitial`，注册 Menu、命令、战斗、奖励和能量恢复事件。
-- `SrpsInitial` 装配节点目录、玩家附件、声音、属性及 `PathMovementSync` 网络处理器。当前没有独立 network 包，也没有实体或物品注册入口。
+- `SrpsNeoForge` 通过 `ModContainer.registerConfig` 注册 `config` 包中的客户端/服务端配置，调用 `SrpsRegistries`，注册 Menu、命令、战斗、奖励和能量恢复事件。`PathUiConfig` 使用 CLIENT 作用域及默认文件名 `srps-client.toml`；`PathAbilityConfig` 使用 SERVER 作用域及 `srps-abilities-server.toml`，保留按存档加载和服务端同步。
+- `SrpsRegistries` 装配内容目录、玩家附件、声音和属性；主类单独注册 `network/PathMovementSync`，数据注册不隐式装配网络。
+- `BuiltinAbilityPresets` 定义试玩组合，通过 `PathAbilityPresets.storeMissing` 一次性补入缺失项；预设存档服务不依赖具体命途、触发器或样例内容。
 - `PathGameplay` 按开放命途装配奖励。开拓登录记录当前维度，换维度给予首次奖励，玩家 tick 检查新群系；不再读取背包或计算每日持票奖励。
 - Menu 和命令调用 progression/ability 服务，服务端检查资格、余额与图结构，再写入附件。客户端快捷键、HUD、配置页、剪贴板和视觉辅助位于 client。
-- `PathAbilityExecution` 监听实际伤害；`PathAbilityMovement` 汇总已确认运动并触发同一执行器。结果经节点冷却及目标合法性校验后执行。
+- `BuiltinAbilityEvents` 连接伤害、血量变动及 `PathAbilityMovement` 汇总的已确认运动，统一调用注册触发入口。结果经节点冷却及目标合法性校验后执行。
 - `PathMovementSync` 同步临时承托与运动增量。`EntityMovementMixin`、`ServerPlayerMovementMixin`、`ServerMovementConnectionMixin` 服务于原版碰撞和运动确认，不是自定义生物实现，继续保留。
 
 ## 存储与资源清单

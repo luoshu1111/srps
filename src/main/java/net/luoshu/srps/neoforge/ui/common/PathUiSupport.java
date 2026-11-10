@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.common;
 
+import net.luoshu.srps.neoforge.config.PathUiConfig;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
@@ -11,8 +12,8 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;

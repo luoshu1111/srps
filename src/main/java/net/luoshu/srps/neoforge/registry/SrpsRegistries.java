@@ -1,0 +1,25 @@
+package net.luoshu.srps.neoforge.registry;
+
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.neoforged.bus.api.IEventBus;
+
+// 统一装配各类对象注册与属性初始化。
+public final class SrpsRegistries {
+    private SrpsRegistries() {}
+    public static void bootstrapContent() {
+        SrpsPaths.bootstrap();SrpsTriggers.bootstrap();SrpsAbilityNodes.bootstrap();
+    }
+    public static void register(IEventBus bus) {
+        bootstrapContent();
+        PathType.REGISTRY.freeze();
+        PathAbilityRule.Trigger.REGISTRY.freeze();
+        PathAbilityDesign.Kind.REGISTRY.freeze();
+        SrpsAbilityNodes.REGISTRY.freeze();
+        SrpsPathData.register(bus);
+        SrpsSounds.SOUNDS.register(bus);
+        SrpsAttributes.ATTRIBUTES.register(bus);
+        bus.addListener(SrpsAttributes::modify);
+    }
+}

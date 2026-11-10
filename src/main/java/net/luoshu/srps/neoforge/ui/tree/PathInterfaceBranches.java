@@ -2,9 +2,9 @@ package net.luoshu.srps.neoforge.ui.tree;
 
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig;
-import net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowth;
-import net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowthPlan;
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
@@ -13,8 +13,8 @@ import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 

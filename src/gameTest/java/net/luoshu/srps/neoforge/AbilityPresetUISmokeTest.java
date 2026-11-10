@@ -1,17 +1,19 @@
 package net.luoshu.srps.neoforge;
 
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityPresets;
+import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Slider;
-import net.luoshu.srps.neoforge.initial.SrpsPathData;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
-import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
+import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -25,7 +27,7 @@ import static net.luoshu.srps.neoforge.UiTestInteractions.*;
 // 在独立客户端验证预设按钮、跨端消息和剪贴板分享码闭环。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class AbilityPresetUISmokeTest {
-    private static final PathType PATH=PathType.TRAILBLAZE;
+    private static final PathType PATH=SrpsPaths.TRAILBLAZE;
     private static final String NAME="smoke_"+Long.toUnsignedString(System.nanoTime());
     private static int stage,ticks;
     private static boolean finished;
@@ -108,7 +110,7 @@ public final class AbilityPresetUISmokeTest {
                 ((TextField)element(screen,"ability-preset-name")).setText(NAME);click(screen,"ability-preset-import");
             }
             case 5 -> {
-                server(p -> {PathAbilityPresets.get(p,PATH,NAME);PathAbilityCircuits.add(p,PATH,PathAbilityDesign.Node.module("temporary",PathAbilityDesign.Kind.COUNT,300,100));});
+                server(p -> {PathAbilityPresets.get(p,PATH,NAME);PathAbilityCircuits.add(p,PATH,PathAbilityDesign.Node.module("temporary",SrpsAbilityNodes.COUNT,300,100));});
             }
             case 6 -> {click(screen,"ability-preset-close");stage=61;ticks=0;return;}
             case 61 -> {

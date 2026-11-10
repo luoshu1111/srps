@@ -1,0 +1,141 @@
+package net.luoshu.srps.neoforge.system.path.general.ability;
+
+import net.luoshu.srps.neoforge.system.path.general.ContentRegistry;
+import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.List;
+import java.util.Objects;
+import net.minecraft.util.StringRepresentable;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.minecraft.world.entity.player.Player;
+
+// 保存接口触发器与共用判定节点的参数。
+public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifiers) {
+    public static final class Trigger<P> implements StringRepresentable {
+        public record Instance<P>(Trigger<P> type,P parameters) {
+            public Instance {type.parametersCodec.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,parameters).getOrThrow(IllegalArgumentException::new);}
+            public void validateAvailable(PathType path) {
+                if(!type.available(path) || !type.allowed.test(parameters))throw new IllegalArgumentException("触发器归属或参数未开放");
+            }
+            public boolean allowed() {return type.allowed.test(parameters);}
+            public boolean accepts(double value) {return type.accepts.test(parameters,value);}
+        }
+        public static final ContentRegistry<Trigger<?>> REGISTRY=new ContentRegistry<>(Trigger::getSerializedName);
+        public static final Codec<Trigger<?>> CODEC=REGISTRY.codec();
+        public static final com.mojang.serialization.MapCodec<Instance<?>> INSTANCE_CODEC=CODEC.dispatchMap("trigger",Instance::type,Trigger::instanceCodec);
+        public record Parameter(String id,String label,PathNodeType.ValueType type) {
+            public Parameter {new PathNodeType.Port(id,type,false);Objects.requireNonNull(label);}
+        }
+        private final String id,name,summary;
+        private final List<Parameter> outputs;
+        private final List<String> details;
+        private final PathType owner;
+        private final Codec<P> parametersCodec;
+        private final com.mojang.serialization.MapCodec<P> fields;
+        private final P defaults;
+        private final java.util.function.Predicate<P> allowed;
+        private final java.util.function.BiPredicate<P,Double> accepts;
+        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
+            Codec<P> codec,P defaults,java.util.function.Predicate<P> allowed,java.util.function.BiPredicate<P,Double> accepts) {
+            this(id,name,owner,outputs,summary,details,codec.optionalFieldOf("parameters",defaults),defaults,allowed,accepts);
+        }
+        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
+            com.mojang.serialization.MapCodec<P> fields,P defaults,java.util.function.Predicate<P> allowed,java.util.function.BiPredicate<P,Double> accepts) {
+            this.id=Objects.requireNonNull(id);this.name=Objects.requireNonNull(name);this.owner=owner;this.outputs=List.copyOf(outputs);this.summary=Objects.requireNonNull(summary);this.details=List.copyOf(details);
+            if(outputs.stream().map(Parameter::id).distinct().count()!=outputs.size())throw new IllegalArgumentException("触发器输出参数重名");
+            this.fields=Objects.requireNonNull(fields);this.parametersCodec=fields.codec();this.defaults=Objects.requireNonNull(defaults);
+            this.allowed=Objects.requireNonNull(allowed);this.accepts=Objects.requireNonNull(accepts);
+            instantiate();
+        }
+        public static <P> Trigger<P> register(Trigger<P> type) {REGISTRY.register(type);return type;}
+        public static List<Trigger<?>> availableTypes() {return REGISTRY.values().stream().filter(t -> !t.id.equals("none")).toList();}
+        public Instance<P> instantiate() {return new Instance<>(this,defaults);}
+        public Instance<P> instantiate(P parameters) {return new Instance<>(this,parameters);}
+        private com.mojang.serialization.MapCodec<Instance<P>> instanceCodec() {
+            return fields.xmap(this::instantiate,Instance::parameters);
+        }
+        @Override public String getSerializedName() {return id;}
+        public String elementId() {return ContentRegistry.elementId(id);}
+        public String displayName() {return name;}
+        public PathType exclusivePath() {return owner;}
+        public net.minecraft.resources.ResourceLocation icon() {
+            var location=net.minecraft.resources.ResourceLocation.parse(id.contains(":")?id:"srps:"+id);
+            return location.withPath("textures/ui/ability_rules/"+location.getPath()+".png");
+        }
+        public String summary() {return summary;}
+        public List<String> details() {return details;}
+        public List<Parameter> outputs() {return outputs;}
+        private String label(String id,String fallback) {return outputs.stream().filter(p -> p.id().equals(id)).map(Parameter::label).findFirst().orElse(fallback);}
+        public String valueLabel() {return label("event_value","事件数值");}
+        public String entityLabel() {return label("event_entity","事件实体");}
+        public boolean hasEventValue() {return outputs.stream().anyMatch(p -> p.id().equals("event_value"));}
+        public boolean hasEventEntity() {return outputs.stream().anyMatch(p -> p.id().equals("event_entity"));}
+        public static Trigger<?>[] values() {return REGISTRY.values().toArray(Trigger<?>[]::new);}
+        public boolean available(PathType path) {return !id.equals("none") && (owner==null || owner==path);}
+        public int ordinal() {return REGISTRY.values().indexOf(this);}
+    }
+    public enum ChangeDirection implements StringRepresentable {
+        POSITIVE("positive",1),NEGATIVE("negative",-1);
+        private final String id;
+        private final int sign;
+        ChangeDirection(String id,int sign) {this.id=id;this.sign=sign;}
+        @Override public String getSerializedName() {return id;}
+        public boolean matches(double delta) {return Double.isFinite(delta) && delta*sign>0;}
+        public static final Codec<ChangeDirection> CODEC=StringRepresentable.fromEnum(ChangeDirection::values);
+    }
+    public PathAbilityRule(Trigger<?> trigger,List<Condition> modifiers) {this(trigger.instantiate(),modifiers);}
+    public Trigger<?> trigger() {return source.type();}
+    public record Condition(PathAbilityDesign.Kind kind,PathNodeType.Instance<?> configuration) {
+        public static List<PathAbilityDesign.Kind> availableTypes() {return PathAbilityDesign.Kind.availableTypes().stream().filter(PathAbilityDesign.Kind::judgment).toList();}
+        public static final Codec<Condition> CODEC=PathAbilityDesign.Kind.CODEC.validate(kind -> kind.judgment()?com.mojang.serialization.DataResult.success(kind)
+            :com.mojang.serialization.DataResult.error(() -> "此节点不是判定节点")).dispatch("kind",Condition::kind,kind -> codec(kind,kind.definition()));
+        private static <P> com.mojang.serialization.MapCodec<Condition> codec(PathAbilityDesign.Kind kind,PathGraphNode<P> definition) {
+            return definition.parametersCodec().xmap(parameters -> new Condition(kind,parameters),condition -> definition.type().instantiate(definition.parameters(condition.node())));
+        }
+        public Condition {
+            Objects.requireNonNull(kind);
+            if(!kind.judgment())throw new IllegalArgumentException("此节点不是判定节点");
+            new PathAbilityDesign.Node("condition",kind,0,0,configuration);
+        }
+        public Condition(PathAbilityDesign.Kind kind,int preset) {this(kind,kind.definition().numericConfiguration(preset,null));}
+        public Condition(PathAbilityDesign.Kind kind) {this(kind,kind.definition().defaults());}
+        public Condition(PathAbilityDesign.Node node) {this(node.kind(),node.configuration());}
+        public int preset() {return node().preset();}
+        public PathAbilityDesign.Node node() {return new PathAbilityDesign.Node("condition",kind,0,0,configuration);}
+        public String displayName() {return node().label();}
+        public boolean matches(boolean state) {return preset()==0?state:!state;}
+        public boolean matches(Player player) {return kind.definition().matches(player,node());}
+    }
+    public static final PathAbilityRule DEFAULT=new PathAbilityRule(SrpsTriggers.NONE,List.of());
+    public static final Codec<PathAbilityRule> CODEC=RecordCodecBuilder.create(i -> i.group(
+        Trigger.INSTANCE_CODEC.forGetter(PathAbilityRule::source),
+        Condition.CODEC.sizeLimitedListOf(3).fieldOf("modifiers").forGetter(PathAbilityRule::modifiers)
+    ).apply(i,PathAbilityRule::new));
+    public PathAbilityRule {
+        Objects.requireNonNull(source);modifiers=List.copyOf(modifiers);
+        if(modifiers.size()>3 || modifiers.stream().map(Condition::kind).distinct().count()!=modifiers.size())
+            throw new IllegalArgumentException("每条分支至多三个不重复判定");
+        if(source.type()==SrpsTriggers.NONE && !modifiers.isEmpty())throw new IllegalArgumentException("请先选择触发器");
+    }
+    public boolean matches(Player player) {return modifiers.stream().allMatch(m -> m.matches(player));}
+    public PathAbilityRule withCondition(Condition condition) {
+        var next=new java.util.ArrayList<>(modifiers);
+        for(int i=0;i<next.size();i++)if(next.get(i).kind()==condition.kind()) {
+            next.set(i,condition);return new PathAbilityRule(source,next);
+        }
+        next.add(condition);return new PathAbilityRule(source,next);
+    }
+    public void validateAvailable(PathType path) {
+        validateAvailable();
+        if(trigger()!=SrpsTriggers.NONE)source.validateAvailable(path);
+        modifiers.forEach(condition -> condition.configuration().validateAvailable(path));
+    }
+    public void validateAvailable() {
+        if(!source.allowed() || trigger()!=SrpsTriggers.NONE && !Trigger.availableTypes().contains(trigger()) || modifiers.stream().anyMatch(c -> !Condition.availableTypes().contains(c.kind())))
+            throw new IllegalArgumentException("触发器或参数尚未开放");
+    }
+    public String summary() {
+        return trigger().displayName()+(modifiers.isEmpty()?" · 无条件":" → "+String.join(" + ",modifiers.stream().map(Condition::displayName).toList()));
+    }
+}

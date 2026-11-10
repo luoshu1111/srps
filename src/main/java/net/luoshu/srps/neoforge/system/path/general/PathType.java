@@ -1,0 +1,25 @@
+package net.luoshu.srps.neoforge.system.path.general;
+
+import com.mojang.serialization.Codec;
+import net.minecraft.util.StringRepresentable;
+
+// 注册命途身份与定义，存档和网络均使用稳定标识。
+public final class PathType implements StringRepresentable {
+    public static final ContentRegistry<PathType> REGISTRY=new ContentRegistry<>(PathType::getSerializedName);
+    public static final Codec<PathType> CODEC=REGISTRY.codec();
+    private final String id;
+    private final PathDefinition definition;
+    private PathType(String id,PathDefinition definition) {this.id=id;this.definition=definition;}
+    public static PathType register(String id,PathDefinition definition) {return REGISTRY.register(new PathType(id,java.util.Objects.requireNonNull(definition)));}
+    public PathDefinition definition() {return definition;}
+    public boolean enabled() {return definition.enabled();}
+    public void requireEnabled() {if(!enabled())throw new IllegalArgumentException("此命途暂时停用，正在重构");}
+    @Override public String getSerializedName() {return id;}
+    public String elementId() {return ContentRegistry.elementId(id);}
+    public net.minecraft.resources.ResourceLocation resourceId() {return ContentRegistry.resourceId(id);}
+    public String displayName() {return definition.label();}
+    public static PathType byId(String id) {return REGISTRY.require(id);}
+    public static PathType[] values() {return REGISTRY.values().toArray(PathType[]::new);}
+    public static java.util.List<PathType> enabledValues() {return REGISTRY.values().stream().filter(PathType::enabled).toList();}
+    public int ordinal() {return REGISTRY.values().indexOf(this);}
+}

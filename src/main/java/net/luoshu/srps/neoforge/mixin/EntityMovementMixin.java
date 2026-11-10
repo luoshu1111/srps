@@ -1,6 +1,6 @@
 package net.luoshu.srps.neoforge.mixin;
 
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityMovement;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityMovement;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;

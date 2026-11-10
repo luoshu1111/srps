@@ -1,13 +1,13 @@
 package net.luoshu.srps.neoforge.ui.tree;
 
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig;
-import net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowth;
-import net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowthPlan;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan;
 
-import net.luoshu.srps.neoforge.path.general.data.PathData;
-import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
-import net.luoshu.srps.neoforge.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.progression.PathGrowth;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
@@ -69,7 +69,7 @@ public final class PathSkillTreeUI {
         var end=new Button().setText("终点").setOnClick(e -> {if(e.button==0)canvas.focusLevel(100);});end.setId("tree-end");
         navigation.addChildren(home,begin,end,new Label().setText("拖动平移 · 滚轮缩放").addClass("micro"));
         if(PathAbilitySources.supported(path)) {
-            var growth=new Button().setText("费用成长").setOnClick(e -> {if(e.button==0) {var branch=net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowth.nextBranch(player,path);canvas.setScale(1);canvas.panTo(branch.x()-134,Math.clamp(branch.y()-115,-1000,80));}});
+            var growth=new Button().setText("费用成长").setOnClick(e -> {if(e.button==0) {var branch=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.nextBranch(player,path);canvas.setScale(1);canvas.panTo(branch.x()-134,Math.clamp(branch.y()-115,-1000,80));}});
             growth.setId("tree-interface-growth");navigation.addChild(growth);
         }
         root.addChildren(detail,canvas,navigation,level,active);

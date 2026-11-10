@@ -20,11 +20,11 @@ public final class GenerateNodeIcons {
         add("sprinting","疾跑",".........hhh./........hmms./.........ss../......hhh..../.aa..hmmshh../aaa.hmmss..h./....hmms...../...hhhmmh..../..hms..hms.../.hms....hm.../.ss......hms./..aaa.....ss./.aaa.........");
         add("jumping","跳跃","......a....../.....aha...../......a....../..hhh.a....../..hms.a....../...sh.a....../.h.hmh.h...../..hmmmh....../...hmsh....../..hms.hms..../..ss...ss..../............./.aaaaaaaaaaa.");
         add("count","触发计数","............./..h...h...h../..hm..hm..hm./..hm..hm..hm./..hm..hm..hm./..hm..hm..hm./..hm..hm..hm./..hm..hm..hm./..ss..ss..ss./............./.aaaaaaaaaaa./.hmmmmmmmmms./.sssssssssss.");
-        add("event_value","伤害数值",".hhhhh......./.hmmms.....a./.h.ah.h...ha./.h.ah.h..has./.h.ah.h.has../.h.ah.hhas.../.h....hss..../.hhhhhh....../.sssss....h../........hha../..hhhhh.hsa../..hmmms..sa../..sssss......");
+        add("event_value","事件数值",".hhhhh......./.hmmms.....a./.h.ah.h...ha./.h.ah.h..has./.h.ah.h.has../.h.ah.hhas.../.h....hss..../.hhhhhh....../.sssss....h../........hha../..hhhhh.hsa../..hmmms..sa../..sssss......");
         add("ratio","比例换算","..hhh.....aa./.hmmmh...aa../.hm.hms.aa.../.hmmms.aa..../..sss.aa...../.....aa....../....aa......./...aa..hhh.../..aa..hmmmh../.aa...hm.hms./aa....hmmms../.......sss...");
         add("store","积攒","......a....../.....aha...../......a....../....a...a..../............./.hhhhhhhhhhh./.hmmmmmmmmms./.hmsssssssms./.hmaaaaaaams./.hmaaaaaaams./.hmaaaaaaams./.hmmmmmmmmms./..sssssssss..");
         add("self","自身",".....hhh...../....hmmmh..../....hmmms..../.....sss...../............./...hhhhhhh.../..hmmmmmmmh../..hmmmmmmms../..hmmmmmmms../..sssssssss../.....a......./....aha....../.....a.......");
-        add("other","事件对方",".......hhh.../......hmmmh../......hmmms../.......sss.../............./a....hhhhhhh./aa..hmmmmmmmh/ahhhmmmmmmmms/aa..hmmmmmmms/a...sssssssss/............./.............");
+        add("other","事件实体",".......hhh.../......hmmmh../......hmmms../.......sss.../............./a....hhhhhhh./aa..hmmmmmmmh/ahhhmmmmmmmms/aa..hmmmmmmms/a...sssssssss/............./.............");
         add("heal","治疗","..hhh...hhh../.hmmmh.hmmmh./hmmmmmhmmmmmh/hmmmmmammmmms/hmmmmaaammmms/hmmmmmammmmms/.hmmmmmmmmms./..hmmmmmmms../...hmmmmms.../....hmmms..../.....hms...../......s......");
         add("read","读取",".hhhhhhhhhhh./.hmmmmmmmmms./.hm..h..hmms./.hm..h..hmms./.hmhhhhhhmms./.hm..h..hmms./.hmhhhhhhmms./.hm..h..hmms./.hm..h..hmms./.hmmmmmmmmms./.hmaaaaaaams./.sssssssssss.");
         add("constant","常数",".hhhhhhhhhhh./.hmmmmmmmmms./.hmhhhhhmmms./.hmhssshmmms./.hmm..hmmmms./.hmm.hmmmams./.hm.hmmmaaas./.hmhhhhmmams./.hmmmmmmmmms./.sssssssssss.");
@@ -33,18 +33,19 @@ public final class GenerateNodeIcons {
         add("filter","筛选",".a...hh...a../............./.hhhhhhhhhhh./..hmmmmmmms../...hmmmmms.../....hmmms..../.....hms...../.....hms...../.....hms...../......a....../.....aha...../......a......");
         add("motion","施加运动","............./a.......hhhhh/aa......hmmms/ahhhha..hmmms/aa......hmmms/a.......hmmms/........sssss/.hhh........./..hh........./...h.........");
         add("support","承托","....hhh....../....hms....../....hmshh..../....hmmmms.../....ssssss.../............./.aaaaaaaaaaa./.hmmmmmmmmms./.sssssssssss./......h....../.....hhh...../....hhhhh....");
+        add("health_change","血量变动","..hhh...hhh../.hmmmh.hmmmh./hmmmmmhmmmmmh/hmmmammmmmmms/hmmamahmmmmas/aaamamaaamaa./.hmaaammmms../..hmmmmmmms../...hmmmmms.../....hmmms..../.....hms...../......s......");
         add("move","移动","......hhh..../.....hmmms.../......sss..../..hh..hh...../..ss.hmma..../....hmmaaa.../....hms.a..../...hhmsh...../..hmss.hm..../..ss....hm.../.aaa....ss.../aaa..........");
     }
     public static void main(String[] args) throws Exception {
         sources();
         var root=Path.of(args.length==0?".":args[0]).toAbsolutePath().normalize();
         var expected=new java.util.HashSet<String>();
-        var definitions=root.resolve("src/main/java/net/luoshu/srps/neoforge/path/general");
+        var definitions=root.resolve("src/main/java/net/luoshu/srps/neoforge/system/path/general");
         var pattern=java.util.regex.Pattern.compile("[A-Z_]+\\(\"([a-z_]+)\",\"");
-        var matches=pattern.matcher(Files.readString(definitions.resolve("ability/PathAbilityDesign.java")));
+        var matches=pattern.matcher(Files.readString(definitions.resolve("../content/BuiltinNode.java")));
         while(matches.find())if(!matches.group(1).equals("harm"))expected.add(matches.group(1));
-        expected.add("move");
-        if(!expected.equals(ART.keySet()))throw new IllegalArgumentException("Node enum/source coverage differs: expected "+expected+", actual "+ART.keySet());
+        expected.add("move");expected.add("health_change");
+        if(!expected.equals(ART.keySet()))throw new IllegalArgumentException("Builtin node/source coverage differs: expected "+expected+", actual "+ART.keySet());
         var target=root.resolve("src/main/resources/assets/srps/textures/ui/ability_nodes");
         var previews=root.resolve("assets-source/node-icons");
         Files.createDirectories(target);Files.createDirectories(previews);Files.createDirectories(root.resolve("assets-source/ability-rules"));
@@ -72,21 +73,21 @@ public final class GenerateNodeIcons {
             g.setColor(new Color(0x18222c));g.fillRect(px+27,py,64,64);g.drawImage(icon,px+27,py,64,64,null);
             g.setColor(new Color(0xe4eff5));g.setFont(new Font("Microsoft YaHei",Font.PLAIN,12));g.drawString(NAMES.get(entry.getKey()),px+4,py+82);
             g.drawImage(icon,px+50,py+92,null);
-            ImageIO.write(icon,"PNG",(entry.getKey().equals("move")?root.resolve("src/main/resources/assets/srps/textures/ui/ability_rules/move.png"):target.resolve(entry.getKey()+".png")).toFile());
+            ImageIO.write(icon,"PNG",(java.util.Set.of("move","health_change").contains(entry.getKey())?root.resolve("src/main/resources/assets/srps/textures/ui/ability_rules/"+entry.getKey()+".png"):target.resolve(entry.getKey()+".png")).toFile());
             index++;
         }
         g.dispose();
         ImageIO.write(sheet,"PNG",previews.resolve("preview.png").toFile());
         var rules=root.resolve("src/main/resources/assets/srps/textures/ui/ability_rules");
-        var ids=new String[]{"none","hit","hurt","move","sneaking","sprinting","jumping"};
+        var ids=new String[]{"none","hit","hurt","move","health_change","sneaking","sprinting","jumping"};
         var rulePreview=new BufferedImage(1080,190,BufferedImage.TYPE_INT_RGB);
         var rg=rulePreview.createGraphics();
         rg.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         rg.setColor(new Color(0x0c121b));rg.fillRect(0,0,1080,190);
         rg.setColor(new Color(0xe4eff5));rg.setFont(new Font("Microsoft YaHei",Font.BOLD,20));rg.drawString("触发器与条件 · 每个图标一张基础图",22,30);
-        var names=new String[]{"选择触发器","造成伤害后","受到伤害后","移动","下蹲","疾跑","跳跃"};
+        var names=new String[]{"选择触发器","造成伤害后","受到伤害后","移动","血量变动","下蹲","疾跑","跳跃"};
         for(int i=0;i<ids.length;i++) {
-            var icon=ImageIO.read((i<4?rules:target).resolve(ids[i]+".png").toFile());
+            var icon=ImageIO.read((i<5?rules:target).resolve(ids[i]+".png").toFile());
             if(icon.getWidth()!=16 || icon.getHeight()!=16)throw new IllegalArgumentException("Invalid rule icon: "+ids[i]);
             int x=24+i*106;
             rg.setColor(new Color(0x18222c));rg.fillRect(x+10,50,64,64);rg.drawImage(icon,x+10,50,64,64,null);

@@ -1,0 +1,186 @@
+package net.luoshu.srps.neoforge.system.path.general.ability;
+
+import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
+import java.util.List;
+import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.ResourceLocation;
+
+// 验证类型注册、参数边界和当前图编解码，不启动游戏。
+public final class PathNodeRegistrationChecks {
+    private record Allocation(double first,double second) {
+        private static final Codec<Double> FRACTION=Codec.doubleRange(0,1).validate(value -> Double.isFinite(value)
+            ?com.mojang.serialization.DataResult.success(value):com.mojang.serialization.DataResult.error(() -> "Non-finite fraction"));
+        private static final Codec<Allocation> CODEC=RecordCodecBuilder.create(i -> i.group(
+            FRACTION.fieldOf("first").forGetter(Allocation::first),FRACTION.fieldOf("second").forGetter(Allocation::second)
+        ).apply(i,Allocation::new));
+    }
+
+    private PathNodeRegistrationChecks() {}
+
+    public static void run() {
+        var healthRule=new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE,List.of());
+        healthRule.validateAvailable(SrpsPaths.ABUNDANCE);
+        for(var path:PathType.values())if(path!=SrpsPaths.ABUNDANCE)rejects(() -> healthRule.validateAvailable(path));
+        check(PathAbilityRule.CODEC.parse(JsonOps.INSTANCE,PathAbilityRule.CODEC.encodeStart(JsonOps.INSTANCE,healthRule).getOrThrow()).getOrThrow().equals(healthRule),"health direction roundtrip");
+        var negative=new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE.instantiate(PathAbilityRule.ChangeDirection.NEGATIVE),List.of());
+        rejects(() -> negative.validateAvailable(SrpsPaths.ABUNDANCE));
+        check(PathAbilityRule.ChangeDirection.NEGATIVE.matches(-2) && !PathAbilityRule.ChangeDirection.NEGATIVE.matches(2),"direction contract supports negative changes separately from availability");
+        for(double delta:new double[]{0,-1,Double.NaN,Double.POSITIVE_INFINITY})
+            check(!healthRule.source().accepts(delta),"positive lock rejects nonpositive or nonfinite changes");
+        check(healthRule.source().accepts(.25),"positive lock accepts actual fractional health increase");
+
+        var owned=new PathNodeType<>(ResourceLocation.parse("test:owned"),PathNodeType.Role.RESULT,PathType.CODEC,
+            SrpsPaths.TRAILBLAZE,List.of(),List.of(),path -> path);
+        var ownershipRegistry=new PathNodeRegistry();ownershipRegistry.register(owned);ownershipRegistry.freeze();
+        for(var owner:PathType.values()) {
+            var instance=owned.instantiate(owner);
+            var encoded=ownershipRegistry.codec().encodeStart(JsonOps.INSTANCE,instance).getOrThrow();
+            var decoded=ownershipRegistry.codec().parse(JsonOps.INSTANCE,encoded).getOrThrow();
+            check(decoded.exclusivePath()==owner,"every path preserves its own registered ownership");
+            for(var candidate:PathType.values()) {
+                if(candidate==owner)decoded.validateAvailable(candidate);
+                else rejects(() -> decoded.validateAvailable(candidate));
+            }
+        }
+        var input=new PathNodeType.Port("amount",PathNodeType.ValueType.NUMBER,false);
+        var outputs=new ArrayList<>(List.of(new PathNodeType.Port("first",PathNodeType.ValueType.NUMBER,false),
+            new PathNodeType.Port("second",PathNodeType.ValueType.NUMBER,false)));
+        var allocator=new PathNodeType<>(ResourceLocation.parse("test:allocate"),PathNodeType.Role.REGISTRAR,
+            Allocation.CODEC,new Allocation(.5,.5),List.of(input),outputs);
+        outputs.clear();
+        check(allocator.outputs().size()==2,"type must own its port list");
+        check(allocator.accepts("amount",allocator,"first"),"numeric ports connect by name and type");
+        check(!allocator.accepts("missing",allocator,"first"),"missing port rejected");
+        var result=new PathNodeType<>(ResourceLocation.parse("test:result"),PathNodeType.Role.RESULT,Codec.BOOL,true,
+            List.of(new PathNodeType.Port("enabled",PathNodeType.ValueType.BOOLEAN,false)),List.of(),enabled -> enabled?SrpsPaths.TRAILBLAZE:null);
+        check(allocator.instantiate().exclusivePath()==null,"unconfigured types are common");
+        check(result.instantiate().exclusivePath()==SrpsPaths.TRAILBLAZE,"registration declares ownership without Kind");
+        result.instantiate().validateAvailable(SrpsPaths.TRAILBLAZE);
+        rejects(() -> result.instantiate().validateAvailable(SrpsPaths.HUNT));
+        result.instantiate(false).validateAvailable(SrpsPaths.HUNT);
+        check(!result.accepts("enabled",allocator,"second"),"number does not implicitly become boolean");
+        rejects(() -> new PathNodeType<>(ResourceLocation.parse("test:invalid"),PathNodeType.Role.REGISTRAR,
+            Allocation.CODEC,new Allocation(2,0),List.of(),List.of()));
+        rejects(() -> new PathNodeType<>(ResourceLocation.parse("test:invalid"),PathNodeType.Role.REGISTRAR,
+            Allocation.CODEC,new Allocation(.5,.5),List.of(input,input),List.of()));
+        rejects(() -> allocator.instantiate(new Allocation(Double.NaN,.5)));
+        rejects(() -> allocator.instantiate(new Allocation(Double.POSITIVE_INFINITY,.5)));
+        rejects(() -> allocator.instantiate(new Allocation(-.1,.5)));
+        var registry=new PathNodeRegistry();registry.register(allocator);registry.register(result);
+        rejects(() -> registry.register(allocator));
+        var earlyCodec=registry.codec();
+        var unqualified=registry.register(new PathNodeType<>(ResourceLocation.parse("minecraft:unqualified"),PathNodeType.Role.RESULT,Codec.BOOL,true,List.of(),List.of()));
+        check(earlyCodec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"unqualified\"}")).getOrThrow().equals(unqualified.instantiate()),"node codec retains ResourceLocation namespace semantics and observes later registration");
+        registry.freeze();registry.freeze();rejects(() -> registry.register(result));
+        var codec=registry.codec();
+        var exclusive=result.instantiate();
+        var restored=codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,exclusive).getOrThrow()).getOrThrow();
+        check(restored.exclusivePath()==SrpsPaths.TRAILBLAZE,"decoded instance uses registered ownership");
+        rejects(() -> restored.validateAvailable(SrpsPaths.HUNT));
+        var configured=allocator.instantiate(new Allocation(.25,.75));
+        check(codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,configured).getOrThrow()).getOrThrow().equals(configured),"custom type round trip without Kind enum");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"test:allocate\"}")).getOrThrow().equals(allocator.instantiate()),"default parameters lower entry cost");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"test:missing\"}")).error().isPresent(),"unknown type cannot fall back");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"test:allocate\",\"parameters\":{\"first\":2,\"second\":0}}")).error().isPresent(),"malformed explicit parameters cannot fall back");
+        var imposter=new PathNodeType<>(allocator.id(),PathNodeType.Role.REGISTRAR,Allocation.CODEC,allocator.defaults(),allocator.inputs(),allocator.outputs());
+        check(codec.encodeStart(JsonOps.INSTANCE,imposter.instantiate()).error().isPresent(),"same id does not authorize a foreign definition");
+        rejects(() -> new PathAbilityDesign.Node("node",SrpsAbilityNodes.RATIO,0,0,configured));
+        graphChecks();
+        judgmentChecks();
+        System.out.println("Node registration checks passed: typed ports, defaults, bounds, frozen registry, JSON/NBT/network and current graph validation.");
+    }
+
+    private static void judgmentChecks() {
+        for(var kind:PathAbilityRule.Condition.availableTypes())for(int preset=0;preset<kind.presets().size();preset++) {
+            var condition=new PathAbilityRule.Condition(kind,preset);var node=condition.node();
+            check(kind.definition().type().role()==PathNodeType.Role.MODIFIER,"judgments use the shared registered modifier type");
+            check(condition.matches(true)==(preset==0) && condition.matches(false)==(preset!=0),"positive and negative state judgments");
+            check(PathAbilityRule.Condition.CODEC.parse(JsonOps.INSTANCE,PathAbilityRule.Condition.CODEC.encodeStart(JsonOps.INSTANCE,condition).getOrThrow()).getOrThrow().equals(condition),"judgment parameters round trip");
+            check(node.cost(SrpsPaths.TRAILBLAZE)==1,"graph judgments have one fee at either parameter");
+            var graph=new PathAbilityDesign.Graph(List.of(node,new PathAbilityDesign.Node("heal",SrpsAbilityNodes.HEAL,0,0)),
+                List.of(new PathAbilityDesign.Edge("root.0",node.id()),new PathAbilityDesign.Edge(node.id(),"heal")));
+            check(graph.compile(1).size()==1 && PathAbilityCircuits.descendantsCost(graph,SrpsPaths.TRAILBLAZE,"root.0")==node.cost(SrpsPaths.TRAILBLAZE)+graph.nodes().getLast().cost(SrpsPaths.TRAILBLAZE),"judgments pass flow and enter graph budget");
+            var rule=new PathAbilityRule(SrpsTriggers.MOVE,List.of(condition));
+            var snapshot=new PathAbilityPresets.Snapshot(graph,java.util.Collections.nCopies(5,rule));
+            check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,snapshot)).equals(snapshot),"shared node and condition parameters survive sharing");
+        }
+        for(String json:List.of("{\"kind\":\"low_health\",\"preset\":0}","{\"kind\":\"heal\",\"preset\":0}","{\"kind\":\"sprinting\",\"preset\":2}","{\"kind\":\"jumping\",\"preset\":-1}"))
+            check(PathAbilityRule.Condition.CODEC.parse(JsonOps.INSTANCE,JsonParser.parseString(json)).error().isPresent(),"invalid or retired judgment rejected");
+        rejects(() -> new PathAbilityRule.Condition(SrpsAbilityNodes.HEAL));
+        rejects(() -> new PathAbilityRule.Condition(SrpsAbilityNodes.JUMPING,2));
+    }
+
+    private static void graphChecks() {
+        var codec=SrpsAbilityNodes.REGISTRY.codec();
+        check(SrpsAbilityNodes.REGISTRY.types().size()==PathAbilityDesign.Kind.availableTypes().size(),"only enabled kinds registered");
+        for(var kind:PathAbilityDesign.Kind.values()) {
+            var presets=new ArrayList<Integer>();presets.add(0);
+            for(int i=1;i<kind.presets().size();i++)presets.add(i);
+            if(kind==SrpsAbilityNodes.CONSTANT)for(int i=1;i<PathAbilityDesign.Node.MAX_CONSTANT;i++)presets.add(i);
+            if(kind.terminal())for(int i=1;i<(kind==SrpsAbilityNodes.MOTION?2:1)*PathAbilityDesign.Node.MAX_ACTION_TIER;i++)presets.add(i);
+            if(!kind.presets().isEmpty() && !kind.discrete())presets.addAll(List.of(1000,1100,kind.maximumPreset()));
+            for(int preset:presets) {
+                var node=new PathAbilityDesign.Node("roundtrip",kind,53,-19,preset);
+                var adapted=node.configuration();
+                var restored=new PathAbilityDesign.Node(node.id(),kind,node.x(),node.y(),codec.parse(NbtOps.INSTANCE,codec.encodeStart(NbtOps.INSTANCE,adapted).getOrThrow()).getOrThrow());
+                check(restored.kind()==node.kind() && restored.preset()==node.preset() && restored.id().equals(node.id()) && restored.x()==node.x() && restored.y()==node.y(),"active settings and placement: "+kind);
+                check(restored.setting()==node.setting() && restored.cost()==node.cost(),"settings and cost preserved");
+                var json=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow().getAsJsonObject();
+                check(json.get("kind").getAsString().equals(kind.getSerializedName()) && json.keySet().equals(kind==SrpsAbilityNodes.RANGE?java.util.Set.of("id","kind","x","y","preset","range"):java.util.Set.of("id","kind","x","y","preset")),"save retains kind id");
+                check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow().equals(node),"JSON round trip");
+            }
+            check(kind.terminal()==List.of(SrpsAbilityNodes.HEAL,SrpsAbilityNodes.HARM,SrpsAbilityNodes.MOTION,SrpsAbilityNodes.SUPPORT).contains(kind),"result classification preserves route emission");
+        }
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:heal\",\"parameters\":{\"preset\":10}}")).error().isPresent(),"kind-specific preset validation");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:constant\",\"parameters\":{\"preset\":20}}")).error().isPresent(),"constant above twenty is rejected");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:read\",\"parameters\":{\"preset\":3}}")).error().isPresent(),"constant is no longer a read option");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:affix\"}")).error().isPresent(),"removed type rejected");
+        check(PathAbilityDesign.Kind.CODEC.parse(JsonOps.INSTANCE,JsonParser.parseString("\"base_value\"")).error().isPresent(),"removed kind rejected");
+        var customRange=new PathAbilityDesign.Node("range_custom",SrpsAbilityNodes.RANGE,0,0,0).withRange(new PathAbilityDesign.RangeSettings(7.5,true,false));
+        var customJson=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,customRange).getOrThrow();
+        check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,customJson).getOrThrow().equals(customRange),"range settings roundtrip");
+        var oversizedRange=customJson.deepCopy().getAsJsonObject();oversizedRange.getAsJsonObject("range").addProperty("radius",32.5);
+        var limitedRange=PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,oversizedRange).getOrThrow();
+        check(limitedRange.range().equals(new PathAbilityDesign.RangeSettings(8,true,false)),"saved oversized radius is capped while preserving options");
+        var customType=customRange.configuration();
+        check(new PathAbilityDesign.Node("range_custom",SrpsAbilityNodes.RANGE,0,0,codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,customType).getOrThrow()).getOrThrow()).equals(customRange),"range registration roundtrip");
+        var customSnapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(customRange),List.of()),java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+        check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,customSnapshot)).equals(customSnapshot),"range share roundtrip");
+        var buffer=Unpooled.buffer();
+        try {
+            var stream=ByteBufCodecs.fromCodec(codec);var node=PathAbilityDesign.Node.module("n",SrpsAbilityNodes.RATIO,0,0).withPreset(1250).configuration();
+            stream.encode(buffer,node);check(stream.decode(buffer).equals(node) && !buffer.isReadable(),"registered network round trip");
+        } finally {buffer.release();}
+        var kinds=List.of(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL);
+        var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
+        for(int i=0;i<kinds.size();i++) {
+            nodes.add(PathAbilityDesign.Node.module("n"+i,kinds.get(i),0,0));
+            edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"n"+(i-1),"n"+i));
+        }
+        var graph=new PathAbilityDesign.Graph(nodes,edges);
+        check(graph.compile(1).size()==2,"result can continue to downstream result");
+        var snapshot=new PathAbilityPresets.Snapshot(graph,java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+        check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,snapshot)).equals(snapshot),"current share round trip");
+        try {
+            var example=PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,java.nio.file.Files.readString(java.nio.file.Path.of("docs/for-human/presets/trailblaze-comfort.txt")).trim());
+            check(!example.graph().compile(5).isEmpty() && example.graph().nodes().stream().anyMatch(n -> n.kind()==SrpsAbilityNodes.CONSTANT),"bundled movement example uses the standalone constant");
+        }catch(java.io.IOException error) {throw new AssertionError(error);}
+        rejects(() -> new PathAbilityDesign.Graph(List.of(nodes.getFirst()),List.of(new PathAbilityDesign.Edge("n0","n0"))).compile(1));
+    }
+
+    private static void check(boolean passed,String message) {if(!passed)throw new AssertionError(message);}
+    private static void rejects(Runnable action) {
+        try {action.run();}catch(IllegalArgumentException | IllegalStateException expected) {return;}
+        throw new AssertionError("Expected registration failure");
+    }
+}

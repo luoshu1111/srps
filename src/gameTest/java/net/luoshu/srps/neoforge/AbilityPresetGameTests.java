@@ -1,16 +1,19 @@
 package net.luoshu.srps.neoforge;
 
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityPresets;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityRule;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
 import com.mojang.authlib.GameProfile;
 import java.util.*;
-import net.luoshu.srps.neoforge.initial.SrpsPathData;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
-import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
+import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,12 +24,12 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AbilityPresetGameTests {
-    private static final PathType PATH=PathType.TRAILBLAZE;
+    private static final PathType PATH=SrpsPaths.TRAILBLAZE;
     private static ServerPlayer player(GameTestHelper h) {
         var p=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"PresetTest"));
         PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,100);return p;
     }
-    private static void rule(ServerPlayer p,PathAbilityRule.Trigger trigger) {PathAbilitySources.configureRule(p,PATH,0,new PathAbilityRule(trigger,List.of()));}
+    private static void rule(ServerPlayer p,PathAbilityRule.Trigger<?> trigger) {PathAbilitySources.configureRule(p,PATH,0,new PathAbilityRule(trigger,List.of()));}
     private static PathAbilityDesign.Graph chain(PathAbilityDesign.Kind... kinds) {
         var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();String previous="root.0";
         for(int i=0;i<kinds.length;i++) {
@@ -36,9 +39,9 @@ public final class AbilityPresetGameTests {
         return new PathAbilityDesign.Graph(nodes,edges);
     }
     @GameTest(template="empty") public static void namedPresetsRoundTripAndRejectInvalidRules(GameTestHelper h) {
-        var p=player(h);rule(p,PathAbilityRule.Trigger.HIT);
-        var original=chain(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL);
-        var graph=new PathAbilityDesign.Graph(original.nodes().stream().map(n -> n.kind()==PathAbilityDesign.Kind.RATIO?n.withPreset(2):n).toList(),original.edges());
+        var p=player(h);rule(p,SrpsTriggers.HIT);
+        var original=chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL);
+        var graph=new PathAbilityDesign.Graph(original.nodes().stream().map(n -> n.kind()==SrpsAbilityNodes.RATIO?n.withPreset(2):n).toList(),original.edges());
         PathAbilityCircuits.save(p,PATH,graph);
         var snapshot=PathAbilityPresets.capture(p,PATH);PathAbilityPresets.store(p,PATH,"测试1",snapshot);
         var code=PathAbilityPresets.share(PATH,snapshot);
@@ -56,10 +59,10 @@ public final class AbilityPresetGameTests {
         var data=new PathAbilityPresets.ShareData(2,PATH,snapshot);
         var json=PathAbilityPresets.ShareData.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,data).getOrThrow();
         h.assertTrue(PathAbilityPresets.ShareData.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,json).getOrThrow().equals(data),"JSON preset did not round trip");
-        PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);rule(p,PathAbilityRule.Trigger.NONE);
+        PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);rule(p,SrpsTriggers.NONE);
         PathAbilityPresets.apply(p,PATH,"测试1");
         h.assertTrue(PathAbilityCircuits.graph(p,PATH).equals(graph),"Preset graph was not restored");
-        h.assertTrue(PathAbilitySources.rule(p,PATH,0).trigger()==PathAbilityRule.Trigger.HIT,"Preset source rule was not restored");
+        h.assertTrue(PathAbilitySources.rule(p,PATH,0).trigger()==SrpsTriggers.HIT,"Preset source rule was not restored");
         var locked=new PathAbilityPresets.Snapshot(graph,Collections.nCopies(5,PathAbilityRule.DEFAULT));
         PathAbilityPresets.store(p,PATH,"未配置",locked);
         var before=p.getData(SrpsPathData.ABILITY_SOURCES);

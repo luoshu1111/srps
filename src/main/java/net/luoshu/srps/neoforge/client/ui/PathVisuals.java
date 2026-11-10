@@ -6,11 +6,10 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.util.DrawerHelper;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.function.IntSupplier;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityRule;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -23,18 +22,18 @@ import org.joml.Vector2f;
 @OnlyIn(Dist.CLIENT)
 public final class PathVisuals {
     private static final int[] THEME_LIGHT_ORDER={2,1,0,0,0,0,1,2};
-    private static final EnumMap<PathType, ResourceLocation> LOGOS = new EnumMap<>(PathType.class);
+    private static final java.util.Map<PathType, ResourceLocation> LOGOS = new java.util.LinkedHashMap<>();
     private static final int ICON_LOCKED=0xFF536B7D,ICON_NORMAL=0xFF9DB4C5,ICON_BRIGHT=0xFFE4EFF5,ICON_SELECTED=0xFFD5B77B;
     private PathVisuals() {}
     public static double time() { return Boolean.getBoolean("srps.ui.reducedMotion") ? 0 : System.nanoTime() / 1e9; }
     public static IGuiTexture logo(PathType path) {
         var id = LOGOS.computeIfAbsent(path, key -> {
-            var source = ResourceLocation.fromNamespaceAndPath("srps", "textures/path_logo/" + key.getSerializedName() + ".png");
+            var source = key.definition().icon();
             try (var stream = Minecraft.getInstance().getResourceManager().open(source)) {
                 var pixels = NativeImage.read(stream);
                 for (int y = 0; y < pixels.getHeight(); y++) for (int x = 0; x < pixels.getWidth(); x++)
                     pixels.setPixelRGBA(x, y, pixels.getPixelRGBA(x, y) | 0x00FFFFFF);
-                return Minecraft.getInstance().getTextureManager().register("srps_path_" + key.getSerializedName(), new DynamicTexture(pixels));
+                return Minecraft.getInstance().getTextureManager().register("srps_path_" + key.elementId(), new DynamicTexture(pixels));
             } catch (java.io.IOException e) { throw new IllegalStateException("Cannot load path icon " + source, e); }
         });
         return SpriteTexture.of(id);
@@ -97,7 +96,7 @@ public final class PathVisuals {
         }
         var glow=element.getChildren().stream().filter(child -> child.hasClass("path-exclusive-glow")).findFirst().orElse(null);
         var wash=element.getChildren().stream().filter(child -> child.hasClass("path-exclusive-wash")).findFirst().orElse(null);
-        if(path==null) {if(glow!=null)glow.removeSelf();if(wash!=null)wash.removeSelf();return;}
+        if(path==null || path.definition().palette().isEmpty()) {if(glow!=null)glow.removeSelf();if(wash!=null)wash.removeSelf();return;}
         if(wash==null) {
             wash=new UIElement().addClass("path-exclusive-wash");wash.setAllowHitTest(false);element.addChildAt(wash,0);
         }
@@ -275,11 +274,11 @@ public final class PathVisuals {
         DrawerHelper.drawLines(g,List.of(new Vector2f(x,y),new Vector2f(ex,ey)),color,color,width);
     }
     public static void rect(GuiGraphics g,float x,float y,float w,float h,int color) { DrawerHelper.drawSolidRect(g,x,y,w,h,color); }
-    public static void abilityRuleIcon(UIElement button,PathAbilityRule.Trigger trigger) {
-        abilityRuleIcon(button,trigger.getSerializedName());
+    public static void abilityRuleIcon(UIElement button,PathAbilityRule.Trigger<?> trigger) {
+        pixelIcon(button,trigger.icon(),0);
     }
-    public static void abilityRuleIcon(UIElement button,net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind kind) {
-        pixelIcon(button,ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_nodes/"+kind.getSerializedName()+".png"),0);
+    public static void abilityRuleIcon(UIElement button,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind kind) {
+        pixelIcon(button,kind.definition().icon(),0);
     }
     private static void abilityRuleIcon(UIElement button,String id) {
         pixelIcon(button,ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_rules/"+id+".png"),0);

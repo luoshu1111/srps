@@ -10,7 +10,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.List;
 import net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip;
-import net.luoshu.srps.neoforge.ui.common.PathUiConfig;
+import net.luoshu.srps.neoforge.config.PathUiConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;

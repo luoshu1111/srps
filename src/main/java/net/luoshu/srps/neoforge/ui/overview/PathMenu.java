@@ -1,14 +1,15 @@
 package net.luoshu.srps.neoforge.ui.overview;
 
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
 
-import net.luoshu.srps.neoforge.path.general.progression.MainPathManager;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
-import net.luoshu.srps.neoforge.path.general.progression.PathLeveling;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.progression.PathUnlocks;
+import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
 
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
@@ -17,7 +18,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
-import net.luoshu.srps.neoforge.path.nihility.NihilityConversion;
+import net.luoshu.srps.neoforge.system.path.nihility.NihilityConversion;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,11 +30,11 @@ public final class PathMenu {
     private PathMenu() {}
     public static void register() {
         PlayerUIMenuType.register(ID, player -> PathMenu::create);
-        for (var path : PathType.ENABLED) PlayerUIMenuType.register(detailId(path), player -> uiPlayer -> create(uiPlayer, path));
+        for (var path : PathType.enabledValues()) PlayerUIMenuType.register(detailId(path), player -> uiPlayer -> create(uiPlayer, path));
         PathSkillTreeMenu.register();
         PathAbilityMenu.register();
     }
-    private static ResourceLocation detailId(PathType path) { return ResourceLocation.fromNamespaceAndPath("srps", "path_" + path.getSerializedName()); }
+    private static ResourceLocation detailId(PathType path) { return path.resourceId().withPath("path_"+path.resourceId().getPath()); }
     public static void open(ServerPlayer player, PathType path) {
         path.requireEnabled(); PlayerUIMenuType.openUI(player, detailId(path)); }
     public static void open(ServerPlayer player) { PlayerUIMenuType.openUI(player, ID); }
@@ -53,7 +54,7 @@ public final class PathMenu {
         var selection = PathData.get(player).selection();
         var unlocked = new java.util.ArrayList<String>();
         var locked = new java.util.ArrayList<String>();
-        for (var path : PathType.ENABLED) {
+        for (var path : PathType.enabledValues()) {
             (selection.unlocked().contains(path) ? unlocked : locked).add(path.displayName());
         }
         return "已选主命途：" + selection.primary().filter(PathType::enabled).map(PathType::displayName).orElse("无")
@@ -72,9 +73,9 @@ public final class PathMenu {
         var energy = new Label().setText("选择图标查看档案").addClass("micro");
         center.addChild(energy);
         orbit.addChild(center);
-        for (var path : PathType.ENABLED) {
+        for (var path : PathType.enabledValues()) {
             var card = PathUiSupport.action(player, "", target -> open(target, path), message);
-            card.setId("path-card-"+path.getSerializedName()); card.addClass("path-card"); card.removeChild(card.text);
+            card.setId("path-card-"+path.elementId()); card.addClass("path-card"); card.removeChild(card.text);
             var marker = new UIElement().addClass("path-marker");
             var logo = new UIElement().addClass("path-logo");
             marker.addChild(logo);
@@ -90,7 +91,7 @@ public final class PathMenu {
                 orbit.addEventListener(UIEvents.LAYOUT_CHANGED,e -> {
                     float w=orbit.getContentWidth(),h=orbit.getContentHeight();
                     float radiusX=Math.min(w*.34f,h*.68f), radiusY=h*.38f;
-                    double angle=Math.toRadians(-90+path.ordinal()*40);
+                    double angle=Math.toRadians(-90+path.ordinal()*360.0/PathType.values().length);
                     card.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(w/2+(float)Math.cos(angle)*radiusX-27).top(h/2+(float)Math.sin(angle)*radiusY-23));
                     center.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(w/2-56).top(h/2-20).width(112));
                 });
@@ -101,7 +102,7 @@ public final class PathMenu {
         return overview;
     }
     private static UIElement page(Player player, PathType path, String[] message) {
-        var page=new UIElement().addClass("path-page").setId("path-page-"+path.getSerializedName());
+        var page=new UIElement().addClass("path-page").setId("path-page-"+path.elementId());
         page.addChild(new Label().setText(path.displayName()+"  /  "+path.getSerializedName().toUpperCase(java.util.Locale.ROOT)).addClass("page-heading"));
         var body=new UIElement().addClass("dossier-body");
         var dossier=new UIElement().addClass("dossier");
@@ -123,13 +124,13 @@ public final class PathMenu {
         var select=PathUiSupport.action(player,"02   设为主命途",target -> MainPathManager.select(target,path),message);
         var abandon=PathUiSupport.action(player,"03   背离此命途",target -> MainPathManager.abandon(target,path),message);
         var skills=PathUiSupport.action(player,"04   升级和技能树解锁",target -> PathSkillTreeMenu.open(target,path),message);
-        skills.setId("open-skill-tree-"+path.getSerializedName()); skills.addClass("primary-action");
+        skills.setId("open-skill-tree-"+path.elementId()); skills.addClass("primary-action");
         var upgrade=PathUiSupport.action(player,"05   提升命途等级",target -> {
             if(!PathData.get(target).selection().unlocked().contains(path)) throw new IllegalArgumentException("此命途尚未开启");
             PathLeveling.upgrade(target,path);
         },message);
         var abilities=PathUiSupport.action(player,"06   命途能力编辑",target -> PathAbilityMenu.open(target,path),message);
-        abilities.setId("open-ability-editor-"+path.getSerializedName());abilities.addClass("ability-navigation");
+        abilities.setId("open-ability-editor-"+path.elementId());abilities.addClass("ability-navigation");
         actions.addChildren(back,select,abandon,skills,upgrade,abilities);
         PathUiSupport.enabled(actions,select,() -> PathData.get(player).selection().unlocked().contains(path));
         PathUiSupport.enabled(actions,abandon,() -> PathData.get(player).selection().primary().filter(path::equals).isPresent());
@@ -143,7 +144,7 @@ public final class PathMenu {
         // var convert=PathUiSupport.action(player,"07   融入虚无",target -> NihilityConversion.convert(target,path,Double.parseDouble(input[0])),message);
         // convert.setId("path-convert-nihility");
         // conversion.addChildren(amount,convert,new Label().setText("100 的倍数").addClass("conversion-hint")); actions.addChild(conversion);
-        // PathUiSupport.enabled(actions,convert,() -> path!=PathType.NIHILITY && PathData.get(player).selection().unlocked().contains(PathType.NIHILITY));
+        // PathUiSupport.enabled(actions,convert,() -> path!=SrpsPaths.NIHILITY && PathData.get(player).selection().unlocked().contains(SrpsPaths.NIHILITY));
         var information=new UIElement().addClass("path-information");
         var unlockScroll=informationScroller("unlock-scroll");
         unlockScroll.viewContainer.addChild(informationLine("满足任意一项即可开启", "path-info-note"));

@@ -41,4 +41,3 @@ public final class PathTreeCanvas extends GraphView {
     @Override protected void onDragSourceUpdate(UIEvent event) {super.onDragSourceUpdate(event);constrain();}
 }
 
-

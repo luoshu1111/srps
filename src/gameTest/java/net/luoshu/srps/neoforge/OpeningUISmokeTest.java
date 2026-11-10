@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
 import net.luoshu.srps.neoforge.ui.overview.PathMenu;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
@@ -9,8 +10,8 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.neoforged.api.distmarker.Dist;
@@ -55,12 +56,12 @@ public final class OpeningUISmokeTest {
             int menu=stage%4;
             mc.getSingleplayerServer().execute(() -> {try {
                 var p=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
-                PathRewards.unlock(p,PathType.TRAILBLAZE);
+                PathRewards.unlock(p,SrpsPaths.TRAILBLAZE);
                 switch(menu) {
                     case 0 -> PathMenu.open(p);
-                    case 1 -> PathMenu.open(p,PathType.TRAILBLAZE);
-                    case 2 -> PathSkillTreeMenu.open(p,PathType.TRAILBLAZE);
-                    case 3 -> PathAbilityMenu.open(p,PathType.TRAILBLAZE);
+                    case 1 -> PathMenu.open(p,SrpsPaths.TRAILBLAZE);
+                    case 2 -> PathSkillTreeMenu.open(p,SrpsPaths.TRAILBLAZE);
+                    case 3 -> PathAbilityMenu.open(p,SrpsPaths.TRAILBLAZE);
                 }
             }catch(Throwable error) {failure=error;}});
         }

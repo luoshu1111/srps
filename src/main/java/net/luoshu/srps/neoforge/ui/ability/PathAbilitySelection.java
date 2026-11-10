@@ -1,14 +1,14 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.*;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.*;
-import net.luoshu.srps.neoforge.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Vector2f;
 
@@ -129,7 +129,7 @@ public final class PathAbilitySelection {
             if(text.length()>65536)throw new IllegalArgumentException("剪贴板内容过大");
             var source=PathAbilityDesign.Graph.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,com.google.gson.JsonParser.parseString(text.substring(CLIPBOARD_PREFIX.length()))).getOrThrow(IllegalArgumentException::new);
             var originals=source.nodes();
-            if(originals.stream().anyMatch(n -> !PathAbilityDesign.Kind.AVAILABLE.contains(n.kind())))throw new IllegalArgumentException("剪贴板包含已退役节点");
+            if(originals.stream().anyMatch(n -> !PathAbilityDesign.Kind.availableTypes().contains(n.kind())))throw new IllegalArgumentException("剪贴板包含已退役节点");
             if(originals.isEmpty())throw new IllegalArgumentException("剪贴板没有节点");
             var ui=canvas.getModularUI();
             var point=canvas.contentRoot.worldToLocalLayoutOffset(new Vector2f(ui.getLastMouseX(),ui.getLastMouseY()));
@@ -213,7 +213,7 @@ public final class PathAbilitySelection {
         for(String id:List.copyOf(borders.keySet()))if(!selected.contains(id) || borders.get(id).getParent()!=element(id))borders.remove(id).removeSelf();
         for(String id:selected)if(!borders.containsKey(id)) {
             var node=PathAbilityCircuits.graph(player,path).nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow();
-            if(net.luoshu.srps.neoforge.initial.SrpsAbilityNodes.exclusivePath(node)!=null)continue;
+            if(node.configuration().exclusivePath()!=null)continue;
             var border=new UIElement();border.setAllowHitTest(false);
             border.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(-2).top(-2).right(-2).bottom(-2));
             border.style(s -> s.zIndex(40).overlayTexture(new ColorBorderTexture(1,0xFFE8CC92)));element(id).addChild(border);borders.put(id,border);

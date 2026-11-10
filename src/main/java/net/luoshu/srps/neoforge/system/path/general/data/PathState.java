@@ -1,0 +1,83 @@
+package net.luoshu.srps.neoforge.system.path.general.data;
+
+import net.luoshu.srps.neoforge.system.path.general.progression.PathGrowth;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.ByteBuf;
+import java.util.Collections;
+import java.util.Map;
+import java.util.Objects;
+import net.minecraft.network.codec.StreamCodec;
+
+// 保存九命途独立进度、通用虚数能及技能树开启状态。
+public record PathState(Map<PathType, PathProgress> paths, double imaginaryEnergy,
+                        double baseMaxImaginaryEnergy, PathSelection selection) {
+    public static final double DEFAULT_MAX_IMAGINARY_ENERGY = 500;
+    public static final PathState EMPTY = new PathState(Map.of(), 0, DEFAULT_MAX_IMAGINARY_ENERGY, PathSelection.EMPTY);
+
+    private static final Codec<Double> ENERGY_CODEC = Codec.DOUBLE.validate(value ->
+        Double.isFinite(value) && value >= 0 ? DataResult.success(value)
+            : DataResult.error(() -> "Imaginary energy must be finite and non-negative"));
+
+    public static final Codec<PathState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        Codec.unboundedMap(PathType.CODEC, PathProgress.CODEC).fieldOf("paths").forGetter(PathState::paths),
+        ENERGY_CODEC.optionalFieldOf("imaginary_energy", 0.0).forGetter(PathState::imaginaryEnergy),
+        ENERGY_CODEC.optionalFieldOf("max_imaginary_energy", DEFAULT_MAX_IMAGINARY_ENERGY)
+            .forGetter(PathState::baseMaxImaginaryEnergy),
+        PathSelection.CODEC.optionalFieldOf("selection", PathSelection.EMPTY).forGetter(PathState::selection)
+    ).apply(instance, PathState::new));
+
+    public static final StreamCodec<ByteBuf, PathState> STREAM_CODEC = net.minecraft.network.codec.ByteBufCodecs.fromCodec(CODEC);
+
+    public PathState {
+        Objects.requireNonNull(paths);
+        Objects.requireNonNull(selection);
+        validateEnergy(imaginaryEnergy);
+        validateEnergy(baseMaxImaginaryEnergy);
+        var copy = new java.util.LinkedHashMap<PathType, PathProgress>();
+        for (PathType path : PathType.values()) {
+            copy.put(path, Objects.requireNonNull(paths.getOrDefault(path, PathProgress.EMPTY)));
+        }
+        paths = Collections.unmodifiableMap(copy);
+        imaginaryEnergy = Math.min(imaginaryEnergy, baseMaxImaginaryEnergy + PathGrowth.energyBonus(paths, selection));
+    }
+
+    public PathProgress progress(PathType path) {
+        return paths.get(Objects.requireNonNull(path));
+    }
+
+    public PathState withProgress(PathType path, PathProgress progress) {
+        var copy = new java.util.LinkedHashMap<>(paths);
+        copy.put(Objects.requireNonNull(path), Objects.requireNonNull(progress));
+        return new PathState(copy, imaginaryEnergy, baseMaxImaginaryEnergy, selection);
+    }
+
+    public PathState withImaginaryEnergy(double amount) {
+        validateEnergy(amount);
+        if (amount > maxImaginaryEnergy()) {
+            throw new IllegalArgumentException("Imaginary energy exceeds its maximum");
+        }
+        return new PathState(paths, amount, baseMaxImaginaryEnergy, selection);
+    }
+
+    public PathState withMaxImaginaryEnergy(double maximum) {
+        return new PathState(paths, imaginaryEnergy, maximum, selection);
+    }
+
+    public PathState withSelection(PathSelection value) {
+        return new PathState(paths, imaginaryEnergy, baseMaxImaginaryEnergy, value);
+    }
+
+    public double maxImaginaryEnergy() {
+        return baseMaxImaginaryEnergy + PathGrowth.energyBonus(paths, selection);
+    }
+
+    private static void validateEnergy(double value) {
+        if (!Double.isFinite(value) || value < 0) {
+            throw new IllegalArgumentException("Imaginary energy must be finite and non-negative");
+        }
+    }
+}

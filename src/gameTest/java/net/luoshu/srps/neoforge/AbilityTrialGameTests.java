@@ -1,21 +1,25 @@
 package net.luoshu.srps.neoforge;
 
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuitState;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityExecution;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityPresets;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityRule;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityPresets;
+import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuitState;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
 import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import net.luoshu.srps.neoforge.initial.SrpsPathData;
-import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
-import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.path.general.progression.MainPathManager;
+import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
+import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -30,7 +34,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AbilityTrialGameTests {
-    private static final PathType PATH=PathType.TRAILBLAZE;
+    private static final PathType PATH=SrpsPaths.TRAILBLAZE;
     private static ServerPlayer player(GameTestHelper h) {
         var player=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"NodeTrial")) {
             @Override public boolean isInvulnerableTo(net.minecraft.world.damagesource.DamageSource source) {return getAbilities().invulnerable;}
@@ -47,7 +51,7 @@ public final class AbilityTrialGameTests {
         var cow=h.spawn(EntityType.COW,new BlockPos(3,2,3));cow.setNoAi(true);return cow;
     }
     private static void example(ServerPlayer player,String name) {
-        var snapshot=PathAbilityPresets.trialPresets().get(name);
+        var snapshot=BuiltinAbilityPresets.trialPresets().get(name);
         PathAbilityCircuits.applyPreset(player,PATH,snapshot.graph(),snapshot.rules());
     }
     private static void near(GameTestHelper h,double actual,double expected,String message) {
@@ -62,7 +66,7 @@ public final class AbilityTrialGameTests {
         double healed=player.getHealth()-before;
         h.assertTrue(healed>0 && healed<=2,"Real damage event did not execute healing");
         near(h,PathData.getImaginaryEnergy(player),0,"Healing works without energy and does not refund it");
-        PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,cow,10);
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,cow,10);
         near(h,player.getHealth(),before+healed,"Output cooldown must survive energy refresh");
         h.succeed();
     }
@@ -71,10 +75,10 @@ public final class AbilityTrialGameTests {
         var player=player(h);var cow=cow(h);example(player,"试用_蓄力分流");
         float health=player.getHealth(),target=cow.getHealth();
         for(int i=0;i<2;i++) {
-            PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,cow,10);PathAbilitySources.refresh(player);
+            PathAbilityExecution.trigger(player,SrpsTriggers.HIT,cow,10);PathAbilitySources.refresh(player);
             near(h,player.getHealth(),health,"Shared prefix counted more than once");
         }
-        PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,cow,10);
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,cow,10);
         near(h,player.getHealth(),health+2,"Heal branch receives full value");
         near(h,cow.getHealth(),target-2,"Damage branch receives full value");
         near(h,PathData.getImaginaryEnergy(player),100,"Neither branch consumes energy");
@@ -83,17 +87,17 @@ public final class AbilityTrialGameTests {
     }
 
     @GameTest(template="empty") public static void chargeSurvivesRefreshAndFailedOutput(GameTestHelper h) {
-        var player=player(h);var kinds=List.of(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.STORE,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL);
+        var player=player(h);var kinds=List.of(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.STORE,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL);
         var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<kinds.size();i++) {nodes.add(PathAbilityDesign.Node.module("n"+i,kinds.get(i),0,0));edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"n"+(i-1),"n"+i));}
-        PathAbilitySources.configureRule(player,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
+        PathAbilitySources.configureRule(player,PATH,0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
         PathAbilityCircuits.save(player,PATH,new PathAbilityDesign.Graph(nodes,edges));player.setHealth(player.getMaxHealth());
-        PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,5);
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,5);
         PathAbilitySources.refresh(player);near(h,player.getData(SrpsPathData.CIRCUIT_STATE).charge("n2",PathRewards.time(player)),1,"Partial charge survives refresh");
-        PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,5);
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,5);
         near(h,PathData.getImaginaryEnergy(player),100,"Full health consumes no energy");
         near(h,player.getData(SrpsPathData.CIRCUIT_STATE).charge("n2",PathRewards.time(player)),2,"Failed output retains charge");
-        player.setHealth(player.getMaxHealth()-3);PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,1);
+        player.setHealth(player.getMaxHealth()-3);PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
         near(h,player.getHealth(),player.getMaxHealth()-.8,"Stored overflow is released");
         PathAbilityCircuits.configurePreset(player,PATH,"n2",nodes.get(2).withPreset(1));
         near(h,player.getData(SrpsPathData.CIRCUIT_STATE).charge("n2",PathRewards.time(player)),0,"Editing clears node state");
@@ -118,30 +122,30 @@ public final class AbilityTrialGameTests {
     }
 
     @GameTest(template="empty") public static void editingCatalogAndExamplesAreUsable(GameTestHelper h) {
-        var player=player(h);PathAbilityPresets.storeTrials(player);PathAbilityPresets.storeTrials(player);
+        var player=player(h);BuiltinAbilityPresets.storeTrials(player);BuiltinAbilityPresets.storeTrials(player);
         h.assertTrue(player.getData(SrpsPathData.ABILITY_PRESETS).entries(PATH).size()==3,"Example command duplicates entries");
         h.assertTrue(PathAbilityCircuits.graph(player,PATH).nodes().isEmpty(),"Adding examples overwrote active graph");
-        PathAbilitySources.configureRule(player,PATH,0,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of()));
-        h.assertTrue(PathAbilitySources.rule(player,PATH,0).trigger()==PathAbilityRule.Trigger.HIT,"Empty affix slot lost rule");
-        h.assertTrue(PathAbilityCircuits.canConnect(player,PATH,"root.0",PathAbilityDesign.Node.module("count",PathAbilityDesign.Kind.COUNT,0,0)),"First counting node cannot be placed");
-        h.assertTrue(PathAbilityCircuits.completion(player,PATH,"root.0").orElseThrow().stream().allMatch(n -> PathAbilityDesign.Kind.AVAILABLE.contains(n.kind())),"Completion offers retired nodes");
+        PathAbilitySources.configureRule(player,PATH,0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
+        h.assertTrue(PathAbilitySources.rule(player,PATH,0).trigger()==SrpsTriggers.HIT,"Empty affix slot lost rule");
+        h.assertTrue(PathAbilityCircuits.canConnect(player,PATH,"root.0",PathAbilityDesign.Node.module("count",SrpsAbilityNodes.COUNT,0,0)),"First counting node cannot be placed");
+        h.assertTrue(PathAbilityCircuits.completion(player,PATH,"root.0").orElseThrow().stream().allMatch(n -> PathAbilityDesign.Kind.availableTypes().contains(n.kind())),"Completion offers retired nodes");
         var root=net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu.create(player,PATH).ui.rootElement;
-        for(var kind:PathAbilityDesign.Kind.AVAILABLE)h.assertTrue(root.select("#graph-add-"+kind.getSerializedName()).count()==1,"Missing palette entry: "+kind);
-        for(var trigger:PathAbilityRule.Trigger.AVAILABLE)h.assertTrue(root.select("#ability-trigger-"+trigger.getSerializedName()).count()==1,"Missing trigger choice");
+        for(var kind:PathAbilityDesign.Kind.availableTypes())h.assertTrue(root.select("#graph-add-"+kind.getSerializedName()).count()==1,"Missing palette entry: "+kind);
+        for(var trigger:PathAbilityRule.Trigger.availableTypes())h.assertTrue(root.select("#ability-trigger-"+trigger.getSerializedName()).count()==(trigger.available(PATH)?1:0),"Trigger catalog must follow registered ownership: "+trigger.getSerializedName());
         example(player,"试用_蓄力分流");PathData.setLevel(player,PATH,20);
-        float before=player.getHealth();for(int i=0;i<3;i++)PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,cow(h),10);
+        float before=player.getHealth();for(int i=0;i<3;i++)PathAbilityExecution.trigger(player,SrpsTriggers.HIT,cow(h),10);
         near(h,player.getHealth(),before,"Over-budget graph executed");near(h,PathData.getImaginaryEnergy(player),100,"Over-budget graph spent energy");
         h.succeed();
     }
 
     @GameTest(template="empty") public static void rootsShareNumbersAndPlayersStayIsolated(GameTestHelper h) {
-        var player=player(h);var other=player(h);var original=PathAbilityPresets.trialPresets().get("试用_吸血");
+        var player=player(h);var other=player(h);var original=BuiltinAbilityPresets.trialPresets().get("试用_吸血");
         var nodes=new ArrayList<>(original.graph().nodes());var edges=new ArrayList<>(original.graph().edges());
         for(var node:original.graph().nodes())nodes.add(new PathAbilityDesign.Node("second."+node.id(),node.kind(),node.x(),node.y(),node.preset()));
         for(var edge:original.graph().edges())edges.add(new PathAbilityDesign.Edge(edge.from().equals("root.0")?"root.1":"second."+edge.from(),"second."+edge.to()));
         var rules=new ArrayList<>(original.rules());rules.set(1,rules.getFirst());
         PathAbilityCircuits.applyPreset(player,PATH,new PathAbilityDesign.Graph(nodes,edges),rules);
-        float before=player.getHealth();PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,10);
+        float before=player.getHealth();PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,10);
         near(h,player.getHealth(),before+4,"Multiple roots retain full event value");near(h,PathData.getImaginaryEnergy(player),100,"Root results consume no energy");
         h.assertTrue(other.getData(SrpsPathData.CIRCUIT_STATE).ready("trial.3",PathRewards.time(other)),"Cooldown leaked to another player");
         h.succeed();
@@ -149,15 +153,15 @@ public final class AbilityTrialGameTests {
 
     @GameTest(template="empty") public static void sourceConfigAndBudgetsSurviveReload(GameTestHelper h) {
         var player=player(h);
-        var rule=new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of());
+        var rule=new PathAbilityRule(SrpsTriggers.HIT,List.of());
         PathAbilitySources.configureRule(player,PATH,0,rule);
         var sources=player.getData(SrpsPathData.ABILITY_SOURCES);
-        var codec=net.luoshu.srps.neoforge.path.general.ability.PathAbilitySourceConfig.CODEC;
+        var codec=net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySourceConfig.CODEC;
         var restoredSources=codec.parse(net.minecraft.nbt.NbtOps.INSTANCE,codec.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,sources).getOrThrow()).getOrThrow();
         player.setData(SrpsPathData.ABILITY_SOURCES,restoredSources);
         h.assertTrue(PathAbilitySources.rule(player,PATH,0).equals(rule),"Source rule lost on reload");
         h.assertTrue(PathAbilitySources.rule(player,PATH,1).equals(PathAbilityRule.DEFAULT),"Source rule leaked into another interface");
-        PathAbilityCircuits.save(player,PATH,PathAbilityPresets.trialPresets().get("试用_吸血").graph());
+        PathAbilityCircuits.save(player,PATH,BuiltinAbilityPresets.trialPresets().get("试用_吸血").graph());
         PathAbilitySources.resetSource(player,PATH,0);
         h.assertTrue(PathAbilitySources.rule(player,PATH,0).equals(PathAbilityRule.DEFAULT) && PathAbilityCircuits.routes(player,PATH).isEmpty(),"Reset left source route active");
         var state=player.getData(SrpsPathData.CIRCUIT_STATE);long now=PathRewards.time(player);
@@ -173,12 +177,12 @@ public final class AbilityTrialGameTests {
     }
     @GameTest(template="empty") public static void healingRepeatsAfterOneSecondWithoutRollingCap(GameTestHelper h) {
         var player=player(h);example(player,"试用_吸血");player.setHealth(1);
-        PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,50);
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,50);
         near(h,player.getHealth(),11,"Healing must exceed old per-hit and five-second caps");
-        PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,50);
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,50);
         near(h,player.getHealth(),11,"Same node must cool down");
         h.runAtTickTime(20,() -> {
-            player.setHealth(1);PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,50);
+            player.setHealth(1);PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,50);
             near(h,player.getHealth(),11,"One-second cooldown must expire without shared output/receive cap");h.succeed();
         });
     }

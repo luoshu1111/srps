@@ -1,8 +1,8 @@
 package net.luoshu.srps.neoforge.client.ui;
 
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
-import net.luoshu.srps.neoforge.ui.common.PathUiConfig;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig;
+import net.luoshu.srps.neoforge.config.PathUiConfig;
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 

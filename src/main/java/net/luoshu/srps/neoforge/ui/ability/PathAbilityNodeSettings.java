@@ -1,6 +1,5 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
-
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
@@ -10,7 +9,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.ArrayList;
 import java.util.function.Consumer;
-import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 import java.util.function.ToDoubleFunction;
 
 // 用滑块预览节点参数与费用，确认后提交服务端校验。
@@ -21,63 +20,28 @@ public final class PathAbilityNodeSettings {
         var panel=new UIElement().addClass("graph-node-setting");panel.setId("graph-setting-"+node.id());
         var value=new Label();value.addClass("ability-node-note");
         var cost=new Label();cost.addClass("ability-node-note");
-        var strength=new Label();strength.addClass("ability-node-note");
+        var definition=node.kind().definition();
         PathAbilityDesign.Node[] draft={node};
-        boolean range=node.kind()==PathAbilityDesign.Kind.RANGE;
-        boolean constant=node.kind()==PathAbilityDesign.Kind.CONSTANT;
-        boolean motion=node.kind()==PathAbilityDesign.Kind.MOTION;
-        boolean action=node.kind().terminal();
         double[] displayedCost={Double.NaN};
         Runnable update=() -> {
             var current=draft[0];
-            value.setText(range?"范围半径 "+PathAbilityDesign.Node.number(current.range().radius())+"格"
-                :constant?"常数 "+current.presetLabel()
-                :current.kind().discrete()?"参数 "+current.presetLabel()
-                :"参数 "+current.presetLabel()+" · "+PathAbilityDesign.Node.number(current.setting()/node.withPreset(0).setting())+"倍");
-            strength.setText("强度 "+PathAbilityDesign.Node.number(current.setting()*100)+"% · "+current.actionTier()+"档");
-            double difference=nodeCost.applyAsDouble(current)-nodeCost.applyAsDouble(node.withPreset(0));
+            value.setText(definition.parameterText(current));
+            double difference=nodeCost.applyAsDouble(current)-nodeCost.applyAsDouble(definition.reset(node));
             cost.setText("占用费用 "+PathAbilityDesign.Node.number(nodeCost.applyAsDouble(current))+" · "+(difference<0?"返还 "+PathAbilityDesign.Node.number(-difference):difference>0?"额外消耗 "+PathAbilityDesign.Node.number(difference):"默认费用"));
             displayedCost[0]=nodeCost.applyAsDouble(current);
         };
         panel.addEventListener(UIEvents.TICK,e -> {if(displayedCost[0]!=nodeCost.applyAsDouble(draft[0]))update.run();});
-        var choices=new ArrayList<Choice>();
-        if(node.kind().discrete()) {
-            for(int i=0;i<node.kind().presets().size();i++) {
-                int preset=i;
-                choices.add(new Choice("graph-choice-"+node.id()+"-"+i,node.kind().presets().get(i),
-                    () -> (motion?draft[0].motionMode():draft[0].preset())==preset,
-                    () -> draft[0]=motion?draft[0].withMotion(preset,draft[0].actionTier()):draft[0].withPreset(preset)));
+        panel.addChild(value);
+        for(var control:definition.controls(node)) {
+            if(control instanceof net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.Choice choice) {
+                var choices=choice.options().stream().map(option -> new Choice(option.id(),option.label(),
+                    () -> option.selected().test(draft[0]),() -> draft[0]=option.update().apply(draft[0]))).toList();
+                if(!choices.isEmpty())panel.addChild(optionList(choices,update));
+            } else if(control instanceof net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.NumberControl number) {
+                panel.addChild(slider(number.id(),number.min(),number.max(),number.step(),(float)number.value().applyAsDouble(node),v -> {
+                    draft[0]=number.update().apply(draft[0],v);update.run();
+                },number.marks(),number.labels()));
             }
-        } else if(range) {
-            choices.add(new Choice("graph-range-center","目标中心",() -> draft[0].range().eventCenter(),() -> {
-                var settings=draft[0].range();draft[0]=draft[0].withRange(new PathAbilityDesign.RangeSettings(settings.radius(),!settings.eventCenter(),settings.excludeSelf()));
-            }));
-            choices.add(new Choice("graph-range-exclude","排除自身",() -> draft[0].range().excludeSelf(),() -> {
-                var settings=draft[0].range();draft[0]=draft[0].withRange(new PathAbilityDesign.RangeSettings(settings.radius(),settings.eventCenter(),!settings.excludeSelf()));
-            }));
-        }
-        if(!choices.isEmpty())panel.addChild(optionList(choices,update));
-        if(range) {
-            panel.addChildren(value,slider("graph-range-radius",.01f,(float)PathAbilityDesign.RangeSettings.MAX_RADIUS,.01f,(float)node.range().radius(),v -> {
-                var settings=draft[0].range();draft[0]=draft[0].withRange(new PathAbilityDesign.RangeSettings(Math.max(.01,Math.round(v*100)/100.0),settings.eventCenter(),settings.excludeSelf()));update.run();
-            },new float[]{.01f,2,4,6,8},new String[]{"0.01","2","4","6","8"}));
-        } else if(constant) {
-            panel.addChildren(value,slider("graph-slider-"+node.id(),1,PathAbilityDesign.Node.MAX_CONSTANT,1,(float)node.setting(),v -> {
-                draft[0]=draft[0].withPreset(Math.round(v)-1);update.run();
-            },new float[]{1,5,10,15,20},new String[]{"1","5","10","15","20"}));
-        } else if(action) {
-            panel.addChildren(strength,slider("graph-tier-slider-"+node.id(),1,PathAbilityDesign.Node.MAX_ACTION_TIER,1,node.actionTier(),v -> {
-                draft[0]=draft[0].withActionTier(Math.round(v));update.run();
-            },new float[]{1,3,5,7,10},new String[]{"1","3","5","7","10"}));
-        } else if(node.kind()==PathAbilityDesign.Kind.COUNT) {
-            panel.addChildren(value,slider("graph-slider-"+node.id(),1,15,1,(float)node.setting(),v -> {
-                draft[0]=draft[0].withPreset(1000+Math.round(v/3*100));update.run();
-            },new float[]{1,3,6,9,12,15},new String[]{"1","3","6","9","12","15"}));
-        } else if(!node.kind().discrete()) {
-            int maximum=node.kind().maximumPreset()-1100;
-            panel.addChildren(value,slider("graph-slider-"+node.id(),-100,maximum,1,(float)((node.setting()/node.withPreset(0).setting()-1)*100),v -> {
-                draft[0]=draft[0].withPreset(1100+Math.round(v));update.run();
-            },new float[]{-100,0,maximum/2f,maximum},new String[]{"0×","1×",PathAbilityDesign.Node.number(1+maximum/200.0)+"×",PathAbilityDesign.Node.number(1+maximum/100.0)+"×"}));
         }
         var apply=new Button().setText("应用参数");apply.setId("graph-setting-confirm-"+node.id());apply.addClass("ability-editor-choice");
         if(net.neoforged.fml.loading.FMLEnvironment.dist.isClient())net.luoshu.srps.neoforge.client.ui.PathVisuals.button(apply);

@@ -1,0 +1,37 @@
+package net.luoshu.srps.neoforge.registry;
+
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.content.BuiltinNodeSettings;
+import net.luoshu.srps.neoforge.system.path.content.BuiltinNode;
+import net.luoshu.srps.neoforge.system.path.content.BuiltinGraphNode;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
+
+// 装配图节点定义，新增内容通过同一注册入口接入编解码和执行。
+public final class SrpsAbilityNodes {
+    public static final PathNodeRegistry REGISTRY=PathAbilityDesign.Kind.TYPES;
+    private SrpsAbilityNodes() {}
+    public static void bootstrap() {}
+    public static final PathAbilityDesign.Kind EVENT_VALUE=builtin(BuiltinNode.EVENT_VALUE);
+    public static final PathAbilityDesign.Kind RATIO=builtin(BuiltinNode.RATIO);
+    public static final PathAbilityDesign.Kind COUNT=builtin(BuiltinNode.COUNT);
+    public static final PathAbilityDesign.Kind STORE=builtin(BuiltinNode.STORE);
+    public static final PathAbilityDesign.Kind SELF=builtin(BuiltinNode.SELF);
+    public static final PathAbilityDesign.Kind OTHER=builtin(BuiltinNode.OTHER);
+    public static final PathAbilityDesign.Kind HEAL=builtin(BuiltinNode.HEAL);
+    public static final PathAbilityDesign.Kind HARM=builtin(BuiltinNode.HARM);
+    public static final PathAbilityDesign.Kind READ=builtin(BuiltinNode.READ);
+    public static final PathAbilityDesign.Kind CONSTANT=builtin(BuiltinNode.CONSTANT);
+    public static final PathAbilityDesign.Kind DIRECTION=builtin(BuiltinNode.DIRECTION);
+    public static final PathAbilityDesign.Kind RANGE=builtin(BuiltinNode.RANGE);
+    public static final PathAbilityDesign.Kind FILTER=builtin(BuiltinNode.FILTER);
+    public static final PathAbilityDesign.Kind MOTION=builtin(BuiltinNode.MOTION,settings -> settings.preset()%2==0?SrpsPaths.TRAILBLAZE:null);
+    public static final PathAbilityDesign.Kind SUPPORT=builtin(BuiltinNode.SUPPORT,settings -> SrpsPaths.TRAILBLAZE);
+    public static final PathAbilityDesign.Kind SNEAKING=builtin(BuiltinNode.SNEAKING);
+    public static final PathAbilityDesign.Kind SPRINTING=builtin(BuiltinNode.SPRINTING);
+    public static final PathAbilityDesign.Kind JUMPING=builtin(BuiltinNode.JUMPING);
+
+    private static PathAbilityDesign.Kind builtin(BuiltinNode node) {return builtin(node,settings -> null);}
+    private static PathAbilityDesign.Kind builtin(BuiltinNode node,java.util.function.Function<BuiltinNodeSettings,PathType> owner) {
+        return PathAbilityDesign.Kind.register(new BuiltinGraphNode(node,owner));
+    }
+}

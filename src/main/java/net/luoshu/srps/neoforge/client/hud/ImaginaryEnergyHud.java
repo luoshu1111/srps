@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.resources.ResourceLocation;
-import net.luoshu.srps.neoforge.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 
 // 独立绘制玩家共享虚数能条。
 public final class ImaginaryEnergyHud {
