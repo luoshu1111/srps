@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import net.luoshu.srps.neoforge.ui.PathUiConfig;
+import net.luoshu.srps.neoforge.ui.AbilityParameterFeedback.Parameter;
 import net.luoshu.srps.neoforge.ui.PathUiLayers;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.minecraft.client.gui.screens.Screen;
@@ -24,11 +25,11 @@ import org.joml.Vector3f;
 @OnlyIn(Dist.CLIENT)
 public final class AbilityNodeTooltip {
     private static final float HOVER_MARGIN=6;
-    public record Content(String title,String summary,List<String> provided,List<String> required,List<String> details,Component cost,String progress,int budgetColor,PathType path,PathNodeAffinities.Status affinity) {
-        public Content(String title,String summary,List<String> provided,List<String> required,List<String> details,String cost,String progress,int budgetColor) {
+    public record Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details,Component cost,String progress,int budgetColor,PathType path,PathNodeAffinities.Status affinity) {
+        public Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details,String cost,String progress,int budgetColor) {
             this(title,summary,provided,required,details,Component.literal(cost),progress,budgetColor,null,PathNodeAffinities.Status.GOOD);
         }
-        public Content(String title,String summary,List<String> provided,List<String> required,List<String> details) {
+        public Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details) {
             this(title,summary,provided,required,details,"","",0xFFD5E7EF);
         }
     }
@@ -196,14 +197,29 @@ public final class AbilityNodeTooltip {
             left=nextLeft;top=nextTop;scale=nextScale;panel.transform(t -> t.pivot(0,0).translate(nextLeft,nextTop).scale(nextScale));
         }
     }
-    private void parameterLines(UIElement group,String heading,List<String> values,String style) {
+    private void parameterLines(UIElement group,String heading,List<Parameter> values,String style) {
         display(group,!values.isEmpty());
-        var texts=new java.util.ArrayList<String>();
-        if(!values.isEmpty()) {
-            texts.add(heading);
-            for(int i=0;i<values.size();i++)texts.add((i+1)+"、"+values.get(i));
+        if(values.isEmpty())return;
+        if(group.getChildren().isEmpty()) {
+            var title=new Label().setText(heading).addClass(style);title.setAllowHitTest(false);group.addChild(title);
         }
-        lines(group,texts,style);
+        for(int i=0;i<Math.max(values.size(),group.getChildren().size()-1);i++) {
+            UIElement row;
+            if(i+1<group.getChildren().size())row=group.getChildren().get(i+1);
+            else {
+                row=new UIElement().addClass("ability-tooltip-parameter-entry");row.setAllowHitTest(false);
+                var dot=new Label().setText("●").addClass("ability-parameter-dot");dot.setAllowHitTest(false);
+                var label=new Label();label.addClass(style);label.addClass("ability-parameter-text");label.setAllowHitTest(false);
+                label.textStyle(s -> s.adaptiveHeight(true));row.addChildren(dot,label);group.addChild(row);
+            }
+            boolean visible=i<values.size();display(row,visible);if(!visible)continue;
+            var value=values.get(i);
+            var dot=row.getChildren().getFirst();
+            for(String status:List.of("valid","missing","optional")) {
+                if(status.equals(value.status()))dot.addClass("parameter-"+status);else dot.removeClass("parameter-"+status);
+            }
+            text((Label)row.getChildren().get(1),(i+1)+"、"+value.label()+(value.optional()?" · 可选":""));
+        }
     }
     private void lines(UIElement group,List<String> values,String style) {
         for(int i=0;i<Math.max(values.size(),group.getChildren().size());i++) {

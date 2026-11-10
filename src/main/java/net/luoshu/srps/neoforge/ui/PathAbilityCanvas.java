@@ -135,7 +135,7 @@ public final class PathAbilityCanvas extends GraphView {
                     refreshRuleChoices();
                 });
                 modifierChoices.put(modifier,button);
-                ruleTooltips.put(button,() -> conditionTooltip(modifier));
+                ruleTooltips.put(button,() -> conditionTooltip(modifier,draftTrigger!=PathAbilityRule.Trigger.NONE));
                 button.style(st -> st.tooltips(Component.literal(modifier.displayName())));button.addClass("ability-rule-choice");if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);fixedText(button);row.addChild(button);
             }
             conditionPanel.addChild(row);
@@ -207,9 +207,10 @@ public final class PathAbilityCanvas extends GraphView {
                 var installed=PathAbilitySources.rule(player,path,slot);
                 boolean draft=editor.isDisplayed() && editingSlot==slot;
                 if(trigger)return triggerTooltip(draft?draftTrigger:installed.trigger());
+                boolean active=(draft?draftTrigger:installed.trigger())!=PathAbilityRule.Trigger.NONE;
                 var modifiers=draft?List.copyOf(draftModifiers):installed.modifiers();
-                return cell<modifiers.size()?conditionTooltip(modifiers.get(cell)):
-                    new AbilityNodeTooltip.Content("空条件","点击选择生效条件",List.of("触发"),List.of("触发"),List.of());
+                return cell<modifiers.size()?conditionTooltip(modifiers.get(cell),active):
+                    new AbilityNodeTooltip.Content("空条件","点击选择生效条件",AbilityParameterFeedback.parameters(active,"触发"),AbilityParameterFeedback.parameters(active,"触发"),List.of());
             });
             if(!player.level().isClientSide())continue;
             socket.style(st -> st.overlayTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF596B79)));
@@ -242,11 +243,11 @@ public final class PathAbilityCanvas extends GraphView {
             case HURT -> "受到实际伤害后触发";
         };
         boolean damage=trigger==PathAbilityRule.Trigger.HIT || trigger==PathAbilityRule.Trigger.HURT;
-        return new AbilityNodeTooltip.Content(trigger.displayName(),summary,damage?List.of("触发","伤害","对方"):trigger==PathAbilityRule.Trigger.MOVE?List.of("触发","运动速度","运动方向"):List.of("触发"),List.of(),
+        return new AbilityNodeTooltip.Content(trigger.displayName(),summary,damage?AbilityParameterFeedback.parameters(true,"触发","伤害","对方"):trigger==PathAbilityRule.Trigger.MOVE?AbilityParameterFeedback.parameters(true,"触发","运动速度","运动方向"):AbilityParameterFeedback.parameters(false,"触发"),List.of(),
             trigger==PathAbilityRule.Trigger.HURT?List.of("伤害来源是生物时提供对方"):trigger==PathAbilityRule.Trigger.MOVE?List.of(trigger.exclusivePath().displayName()+"专属","步行、击退、下落、滑翔和乘坐均可触发","传送、原地转向和受阻不触发"):List.of());
     }
-    private AbilityNodeTooltip.Content conditionTooltip(PathAbilityRule.Modifier modifier) {
-        return new AbilityNodeTooltip.Content(modifier.displayName(),"满足条件时继续触发",List.of("触发"),List.of("触发"),List.of());
+    private AbilityNodeTooltip.Content conditionTooltip(PathAbilityRule.Modifier modifier,boolean active) {
+        return new AbilityNodeTooltip.Content(modifier.displayName(),"满足条件时继续触发",AbilityParameterFeedback.parameters(active,"触发"),AbilityParameterFeedback.parameters(active,"触发"),List.of());
     }
     private void submitConnection() {
         if(editingSlot<0)return;

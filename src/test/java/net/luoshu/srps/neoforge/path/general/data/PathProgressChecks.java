@@ -108,6 +108,7 @@ public final class PathProgressChecks {
         check(net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind.AVAILABLE.size()==14,"six composable movement nodes added");
     }
     public static void main(String[] args) {
+        net.luoshu.srps.neoforge.ui.AbilityParameterFeedbackChecks.run();
         trialContentChecks();
         net.luoshu.srps.neoforge.path.general.ability.PathNodeRegistrationChecks.run();
         net.luoshu.srps.neoforge.path.general.ability.AbilityBalanceChecks.run();

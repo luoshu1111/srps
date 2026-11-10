@@ -66,6 +66,10 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .ability-tooltip .ability-tooltip-title { font-size: 10; text-color: #edf3f8; }
 .ability-tooltip .ability-tooltip-provided { font-size: 7; text-color: #d7dee6; }
 .ability-tooltip .ability-tooltip-required { font-size: 7; text-color: #d5b77b; }
+.ability-tooltip .ability-parameter-dot { font-size: 7; }
+.ability-tooltip .parameter-valid { text-color: #7dce96; }
+.ability-tooltip .parameter-missing { text-color: #ff6464; }
+.ability-tooltip .parameter-optional { text-color: #939faa; }
 .ability-tooltip-details .ability-tooltip-copy { font-size: 7; }
 .ability-tooltip .ability-tooltip-hint { font-size: 7; text-color: #939faa; }
 .ability-tooltip-header .ability-tooltip-cost { font-size: 8; text-color: #edf3f8; }

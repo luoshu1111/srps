@@ -484,9 +484,14 @@ public final class PathAbilityGraphEditor {
             if(root.getModularUI()!=null)for(var hovered=root.getModularUI().getLastHoveredElement();hovered!=null;hovered=hovered.getParent())
                 if(hovered.hasClass("graph-node-setting") || hovered.hasClass("ability-expand"))return null;
             var node=tooltipNodes.get(element);if(node==null)return null;
-            var basic=tooltipContent(node);
             String budgetId=choiceIssues.containsKey(element) && canvas.selectedSource()!=null?canvas.selectedSource():node.id();
             var graph=PathAbilityCircuits.graph(player,path);int rootIndex=PathAbilityCircuits.rootOf(graph,budgetId);
+            String source=choiceIssues.containsKey(element)?canvas.selectedSource():graph.edges().stream()
+                .filter(edge -> edge.to().equals(node.id())).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
+            var trigger=rootIndex<0?PathAbilityRule.Trigger.NONE:net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources.rule(player,path,rootIndex).trigger();
+            var parameters=AbilityParameterFeedback.evaluate(graph,source,trigger,node,
+                net.luoshu.srps.neoforge.path.general.data.PathData.getImaginaryEnergy(player)>0);
+            var basic=tooltipContent(node,parameters);
             int capacity=rootIndex<0?0:PathInterfaceGrowth.capacity(player,path,rootIndex);
             String progress=PathAbilityDesign.Node.number(capacity-PathAbilityCircuits.remaining(player,path,budgetId))+"/"+capacity;
             var issue=choiceIssues.getOrDefault(element,"");
@@ -496,7 +501,7 @@ public final class PathAbilityGraphEditor {
             return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity);
         });
     }
-    private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node) {
+    private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node,AbilityParameterFeedback.Parameters parameters) {
         var kind=node.kind();var details=new ArrayList<String>();
         String summary=switch(kind) {
             case COUNT -> "每触发"+node.presetLabel()+"，继续一次";
@@ -524,25 +529,9 @@ public final class PathAbilityGraphEditor {
             case SUPPORT -> {details.add("默认持续2秒，移动可续期，下蹲解除");details.add("每秒每目标耗0.1虚数能；水面筛选随目标复查");}
             default -> throw new IllegalArgumentException("节点尚未开放");
         }
-        var provided=switch(kind) {
-            case COUNT -> List.of("触发");
-            case SELF,OTHER,RANGE,FILTER -> List.of("生物集合");
-            case DIRECTION -> List.of("方向");
-            case HEAL,HARM,MOTION,SUPPORT -> List.of("触发","实际效果数字");
-            default -> List.of("数字");
-        };
-        var required=switch(kind) {
-            case COUNT,SELF,RANGE,READ,DIRECTION -> List.of("触发");
-            case FILTER -> List.of("生物集合");
-            case SUPPORT -> List.of("生物集合","虚数能");
-            case MOTION -> List.of("数字","方向","生物集合","虚数能");
-            case OTHER -> List.of("触发","对方");
-            case EVENT_VALUE -> List.of("伤害");
-            case RATIO,STORE -> List.of("数字");
-            default -> List.of("数字","生物","虚数能");
-        };
-        return new AbilityNodeTooltip.Content(node.label(),summary,provided,required,List.copyOf(details));
+        return new AbilityNodeTooltip.Content(node.label(),summary,parameters.provided(),parameters.required(),List.copyOf(details));
     }
+
     private static Component[] nodeTooltips(PathAbilityDesign.Kind kind) {
         String name=kind.label();
         if(kind==PathAbilityDesign.Kind.HEAL || kind==PathAbilityDesign.Kind.HARM)
