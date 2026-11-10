@@ -4,7 +4,7 @@
 
 ## 当前接入状态
 
-项目所有 UI 外观强制遵循 [统一 UI 技能](../.agents/skills/srps-ui-style/SKILL.md)。`PathMenu.finish` 为上级页、技能树和编辑页统一加载 `paths.lss`、`ability_graph.lss` 布局及最后的 `path_theme.lss` 主题；前两个文件不得重复定义配色、字体和控件三态，构建由 `verifyUiTheme` 检查。特殊图形复用 `PathVisuals`，不得在子页面替换公共按钮边框。
+项目所有 UI 外观强制遵循 [统一 UI 技能](../.agents/skills/srps-ui-style/SKILL.md)。`PathUiSupport.finish` 为上级页、技能树和编辑页统一加载 `paths.lss`、`ability_graph.lss` 布局及最后的 `path_theme.lss` 主题；前两个文件不得重复定义配色、字体和控件三态，构建由 `verifyUiTheme` 检查。特殊图形复用 `PathVisuals`，不得在子页面替换公共按钮边框。
 
 项目使用 LDLib2 2.2.41 all 构件及必需依赖元数据，界面采用带 Player 的 Menu。各命途的技能树有独立入口，共享组件位于 ui 和 client/ui。Minecraft 1.21.1、NeoForge 21.1.259、Java 21；具体 API 以实际依赖和编译结果为准。
 

@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.common;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 

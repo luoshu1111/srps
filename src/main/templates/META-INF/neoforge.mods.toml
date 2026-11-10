@@ -28,13 +28,6 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
-modId="geckolib"
-type="required"
-versionRange="[${geckolib_version},5)"
-ordering="AFTER"
-side="BOTH"
-
-[[dependencies.${mod_id}]]
 modId="ldlib2"
 type="required"
 versionRange="[${ldlib2_version},2.3)"

@@ -6,7 +6,7 @@ Minecraft 1.21.1 · NeoForge 21.1.259 · Java 21。
 
 K 打开 LDLib2 命途菜单。当前只开放开拓，20级可编辑能力，选为主命途后生效。编辑器支持连线、分叉、参数调整、框选移动、复制粘贴、撤销重做和预设。
 
-试玩包含伤害数值、比例、计数、积攒、自身、事件对方、治疗和伤害八个节点，以及命中/受伤触发和两项条件。执行 `/srps node_demo` 添加吸血、反击、蓄力分流三个预设并打开编辑页，再选择预设应用。命令不会自动提级或覆盖同名预设。
+当前提供14种节点：伤害数值、比例、计数、积攒、自身、事件对方、治疗、伤害、读取、方向、范围、筛选、施加运动和承托。支持命中、受伤、开拓专属移动触发，以及下蹲和低生命两项条件。执行 `/srps node_demo` 添加吸血、反击、蓄力分流三个预设并打开编辑页，再选择预设应用。命令不会自动提级或覆盖同名预设。
 
 节点、来源配置、注册和执行使用当前数据结构；已删除旧词条、购买时长、专有技能空链和兼容层，不支持旧存档或旧分享码。现行分享码使用 SRPS2。详细玩法见[当前能力节点](docs/dynamic-path-abilities.md)。
 
@@ -19,7 +19,7 @@ K 打开 LDLib2 命途菜单。当前只开放开拓，20级可编辑能力，�
 
 首次构建依赖未缓存时去掉`--offline`。脚本为本次Java进程设置Unix socket目录以启用TCP回退，结束后恢复环境变量。构建输出`build/libs/srps-neoforge-1.21.1-1.0.0.jar`。
 
-运行需要独立安装GeckoLib4.8.4和LDLib2 2.2.41。LDLib2依赖已通过官方Maven声明，兼容范围上界暂定2.3；升级依赖后应重新验证。
+运行需要独立安装 LDLib2 2.2.41。项目已移除全部自定义生物和物品，不再依赖 GeckoLib。LDLib2依赖已通过官方Maven声明，兼容范围上界暂定2.3；升级依赖后应重新验证。
 
 开发运行环境自动加载 Jade 15.10.5（目标信息与血量）和 Cloth Config 15.0.140。这些辅助模组不会打包进发布 JAR。Cloth Config 为客户端可选依赖，未安装时仍可运行；安装后可在“模组 → srps → 配置”通过尺寸滑块调整命途界面，保存后重新打开命途菜单生效。
 
@@ -48,7 +48,7 @@ PathData.setMaxImaginaryEnergy(player, 750);
 
 所有更改在服务端游戏线程执行。`setLevel`只改等级；增减命途点数只改余额；`upgrade`同时检查余额、扣费并提升一级。服务端持久化与同步使用NeoForge Attachment。
 
-批量注册集中到`initial`，其中`SrpsPathData`负责命途 Attachment，`PathData`只负责数据访问与服务端修改；网络协议位于`network`，由主类显式注册。UI位于`ui`与各命途的独立技能树入口，外观样式在`assets/srps/lss`；HUD位于`client/hud`。正式资源只维护`src/main/resources`，build为生成输出。
+批量注册集中到`initial`，其中`SrpsPathData`负责命途 Attachment，`PathData`负责数据访问与服务端修改；运动同步协议位于`path/general/ability/PathMovementSync`，由`SrpsInitial`注册。UI位于`ui`与各命途的独立技能树入口，外观样式在`assets/srps/lss`；HUD位于`client/hud`。正式资源只维护`src/main/resources`，build为生成输出。
 
 `path/general` 根目录保留 PathType；其余按 data、progression、gameplay、command 和 ability 分责。PathAbilitySourceConfig 保存来源规则，PathAbilityDesign 保存图，PathAbilityCircuits 校验编辑，PathAbilityExecution 执行事件，SrpsAbilityNodes 装配类型目录。具体职责见[代码结构](docs/code-structure.md)。
 

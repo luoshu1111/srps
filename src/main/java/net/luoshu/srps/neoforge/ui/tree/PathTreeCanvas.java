@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.tree;
 
 import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphView;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;

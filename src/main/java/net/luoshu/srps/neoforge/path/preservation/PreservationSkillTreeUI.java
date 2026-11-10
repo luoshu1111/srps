@@ -3,7 +3,7 @@ package net.luoshu.srps.neoforge.path.preservation;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import java.util.List;
 import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.ui.PathSkillTreeUI;
+import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeUI;
 import net.minecraft.world.entity.player.Player;
 
 // 存护命途独立技能树入口，仅装配已有能力与预留节点。

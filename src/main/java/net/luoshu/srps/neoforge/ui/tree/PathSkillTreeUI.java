@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.tree;
 
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources;
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig;

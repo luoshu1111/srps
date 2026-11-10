@@ -101,7 +101,7 @@ public final class AbilityMovementGameTests {
         near(h,player.getHealth(),before+.08,"Vehicle physical movement must reach rider trigger");
         player.stopRiding();PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);h.succeed();
     }
-    @GameTest(template="empty") public static void movementWithoutEnergyStillCapsSpeed(GameTestHelper h) {
+    @GameTest(template="empty") public static void movementWithoutEnergyHasNoSpeedCap(GameTestHelper h) {
         var player=player(h);graph(player,node(READ,3),node(RATIO,3),node(DIRECTION,3),node(SELF,0),node(MOTION,0));
         var sent=connection(h,player);
         PathData.setImaginaryEnergy(player,0);player.setDeltaMovement(Vec3.ZERO);
@@ -109,7 +109,7 @@ public final class AbilityMovementGameTests {
         var impulses=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).toList();
         h.assertTrue(impulses.size()==1,"Motion sends an impulse with zero energy");
-        near(h,impulses.getFirst().apply(new Vec3(0,1.99,0)).length(),2,"Repeated acceleration must stop at speed limit");
+        near(h,impulses.getFirst().apply(new Vec3(0,1.99,0)).length(),2.99,"Acceleration has no custom speed limit");
         near(h,PathData.getImaginaryEnergy(player),0,"Capped motion consumes no energy");
         PathAbilityMovement.clear(player);h.succeed();
     }
@@ -130,12 +130,12 @@ public final class AbilityMovementGameTests {
         h.assertTrue(impulses.size()==1,"Branches send exactly one movement impulse");
         h.assertTrue(sent.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket),
             "Do not send absolute velocity alongside relative movement");
-        var impulse=impulses.getFirst();near(h,impulse.y(),.2,"Both branches share one paid impulse");
+        var impulse=impulses.getFirst();near(h,impulse.y(),.4,"Both branches retain full effect");
         near(h,PathData.getImaginaryEnergy(player),100,"Combined impulse consumes no energy");
         h.assertTrue(player.getDeltaMovement().equals(original) && !player.hurtMarked,"Do not schedule a second vanilla velocity overwrite");
         var current=new Vec3(-.12,-.0784,.07);var after=impulse.apply(current);
         near(h,after.x,current.x,"Retain the client's newer strafe direction");
-        near(h,after.y,current.y+.2,"Retain gravity while adding the impulse");
+        near(h,after.y,current.y+.4,"Retain gravity while adding the impulse");
         near(h,after.z,current.z,"Retain the client's newer lateral movement");
         PathAbilityMovement.clear(player);h.succeed();
     }
@@ -151,7 +151,7 @@ public final class AbilityMovementGameTests {
         player.move(MoverType.SELF,new Vec3(0,-.5,0));near(h,player.getY(),height-.5,"Editing removes physical support");
         PathAbilityMovement.clear(player);h.succeed();
     }
-    @GameTest(template="empty") public static void motionTiersScaleBothModesWithinBudget(GameTestHelper h) {
+    @GameTest(template="empty") public static void motionTiersScaleBothModes(GameTestHelper h) {
         for(int mode=0;mode<2;mode++) {
             var player=player(h);var sent=connection(h,player);
             graph(player,node(READ,3),node(RATIO,2),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(mode,4));sent.clear();
@@ -168,7 +168,7 @@ public final class AbilityMovementGameTests {
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         var impulse=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
-        near(h,impulse.y(),.25,"Highest tier still respects shared per-tick allowance");PathAbilityMovement.clear(player);h.succeed();
+        near(h,impulse.y(),.65,"Highest tier has no shared cap");PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void waterSupportAndCrouchAreComposed(GameTestHelper h) {
         var player=player(h);var water=BlockPos.containing(player.getX(),player.getY()-1,player.getZ());
@@ -190,17 +190,37 @@ public final class AbilityMovementGameTests {
         near(h,miss.getHealth(),missBefore,"Range is not contact");
         PathAbilityMovement.clear(player);h.succeed();
     }
-    @GameTest(template="empty") public static void groupMotionSharesBudgetAndCannotResetItByEditing(GameTestHelper h) {
+    @GameTest(template="empty") public static void groupMotionRetainsFullValueAndNodeCooldown(GameTestHelper h) {
         var player=player(h);var first=h.spawn(EntityType.COW,new BlockPos(3,3,1));var second=h.spawn(EntityType.COW,new BlockPos(1,3,3));
         first.setNoAi(true);second.setNoAi(true);first.setDeltaMovement(Vec3.ZERO);second.setDeltaMovement(Vec3.ZERO);
         graph(player,node(READ,3),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         double total=first.getDeltaMovement().length()+second.getDeltaMovement().length();
-        near(h,total,.25,"All targets share motion budget");
+        near(h,total,2,"All targets receive full motion");
         h.assertTrue(first.getDeltaMovement().y>0 && second.getDeltaMovement().y>0,"Both group members must move");
         graph(player,node(READ,3),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
-        near(h,first.getDeltaMovement().length()+second.getDeltaMovement().length(),total,"Editing cannot reset movement budget");
+        near(h,first.getDeltaMovement().length()+second.getDeltaMovement().length(),total,"Editing cannot reset node cooldown");
         PathAbilityMovement.clear(player);h.succeed();
+    }
+    @GameTest(template="empty") public static void rangeSelectsAllEntityTypesWithoutTruncation(GameTestHelper h) {
+        var player=player(h);h.getLevel().addNewPlayer(player);
+        var items=new ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+        for(int i=0;i<80;i++) {
+            var item=new net.minecraft.world.entity.item.ItemEntity(h.getLevel(),player.getX()+1,player.getY(),player.getZ(),new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE));
+            item.setDeltaMovement(Vec3.ZERO);h.getLevel().addFreshEntity(item);items.add(item);
+        }
+        var selected=PathAbilityExecution.rangeTargets(player,player,12,false);
+        h.assertTrue(selected.containsAll(items) && selected.contains(player),"Range truncated or excluded nonliving entities/self");
+        h.assertTrue(!PathAbilityExecution.rangeTargets(player,player,12,true).contains(player),"Exclude-self option ignored");
+        var center=items.getFirst();center.setPos(player.getX()+10,player.getY(),player.getZ());
+        h.assertTrue(PathAbilityExecution.rangeTargets(player,center,1,true).contains(center),"Event-center query excluded center");
+        h.assertTrue(!PathAbilityExecution.rangeTargets(player,player,1,true).contains(center),"Self-center query used event center");
+        center.setPos(player.getX()+1,player.getY(),player.getZ());
+        graph(player,node(READ,3),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
+        player.setKnownMovement(new Vec3(.1,0,0));flush(player);
+        for(var item:items)near(h,item.getDeltaMovement().y,1,"Crowded nonliving targets must receive full motion");
+        for(var item:items)item.discard();
+        PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);h.succeed();
     }
 }

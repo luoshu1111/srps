@@ -13,13 +13,15 @@ import net.minecraft.resources.ResourceLocation;
 
 // 装配当前节点类型及其参数契约。
 public final class SrpsAbilityNodes {
-    public record Settings(int preset) {
+    public record Settings(int preset,java.util.Optional<PathAbilityDesign.RangeSettings> range) {
+        public Settings(int preset) {this(preset,java.util.Optional.empty());}
         private static final Settings DEFAULT=new Settings(0);
         private static final Codec<Settings> CODEC=RecordCodecBuilder.create(i -> i.group(
-            Codec.intRange(0,2000).fieldOf("preset").forGetter(Settings::preset)
+            Codec.intRange(0,2000).fieldOf("preset").forGetter(Settings::preset),
+            PathAbilityDesign.RangeSettings.CODEC.optionalFieldOf("range").forGetter(Settings::range)
         ).apply(i,Settings::new));
         public PathAbilityDesign.Node node(String id,PathAbilityDesign.Kind kind,int x,int y) {
-            return PathAbilityDesign.Node.module(id,kind,x,y).withPreset(preset);
+            return new PathAbilityDesign.Node(id,kind,x,y,preset,range.orElse(null));
         }
     }
 
@@ -58,7 +60,7 @@ public final class SrpsAbilityNodes {
         return type;
     }
     public static PathNodeType.Instance<Settings> adapt(PathAbilityDesign.Node node) {
-        return type(node.kind()).instantiate(new Settings(node.preset()));
+        return type(node.kind()).instantiate(new Settings(node.preset(),node.kind()==PathAbilityDesign.Kind.RANGE?java.util.Optional.of(node.range()):java.util.Optional.empty()));
     }
     public static PathAbilityDesign.Node restore(PathNodeType.Instance<?> instance,String id,int x,int y) {
         for(var entry:GRAPH_TYPES.entrySet())if(entry.getValue()==instance.type() && instance.parameters() instanceof Settings settings)

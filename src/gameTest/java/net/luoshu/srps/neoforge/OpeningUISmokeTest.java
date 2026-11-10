@@ -1,5 +1,9 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
+import net.luoshu.srps.neoforge.ui.overview.PathMenu;
+import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
+
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -7,7 +11,6 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.ui.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.neoforged.api.distmarker.Dist;

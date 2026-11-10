@@ -13,7 +13,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
     public enum Kind implements StringRepresentable {
         EVENT_VALUE("event_value","伤害数值"), RATIO("ratio","取两成"), COUNT("count","每三次触发"), STORE("store","积攒"),
         SELF("self","自身"), OTHER("other","事件对方"), HEAL("heal","治疗"), HARM("harm","伤害"),
-        READ("read","读取"), DIRECTION("direction","方向"), RANGE("range","范围"), FILTER("filter","筛选"),
+        READ("read","读取"), DIRECTION("direction","方向"), RANGE("range","范围实体选择"), FILTER("filter","筛选"),
         MOTION("motion","施加运动"), SUPPORT("support","承托");
         public static final List<Kind> AVAILABLE=List.of(values());
         private final String id,label;
@@ -36,22 +36,35 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         }
         public static final Codec<Kind> CODEC=StringRepresentable.fromEnum(Kind::values);
     }
-    public record Node(String id,Kind kind,int x,int y,int preset) {
+    public record RangeSettings(double radius,boolean eventCenter,boolean excludeSelf) {
+        public static final Codec<RangeSettings> CODEC=RecordCodecBuilder.create(i -> i.group(
+            Codec.DOUBLE.fieldOf("radius").forGetter(RangeSettings::radius),
+            Codec.BOOL.fieldOf("event_center").forGetter(RangeSettings::eventCenter),
+            Codec.BOOL.fieldOf("exclude_self").forGetter(RangeSettings::excludeSelf)
+        ).apply(i,RangeSettings::new));
+        public RangeSettings {if(!Double.isFinite(radius) || radius<=0)throw new IllegalArgumentException("范围半径须为有效正数");}
+    }
+    public record Node(String id,Kind kind,int x,int y,int preset,RangeSettings range) {
         public static final int MAX_MOTION_TIER=9;
         public static final Codec<Node> CODEC=RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.fieldOf("id").forGetter(Node::id),Kind.CODEC.fieldOf("kind").forGetter(Node::kind),
             Codec.intRange(-500,1500).fieldOf("x").forGetter(Node::x),Codec.intRange(-500,1200).fieldOf("y").forGetter(Node::y),
-            Codec.intRange(0,2000).fieldOf("preset").forGetter(Node::preset)
-        ).apply(i,Node::new));
+            Codec.intRange(0,2000).fieldOf("preset").forGetter(Node::preset),
+            RangeSettings.CODEC.optionalFieldOf("range").forGetter(n -> n.kind()==Kind.RANGE?Optional.of(n.range()):Optional.empty())
+        ).apply(i,(id,kind,x,y,preset,range) -> new Node(id,kind,x,y,preset,range.orElse(null))));
         public Node {
             Objects.requireNonNull(kind);
+            if(range==null)range=new RangeSettings(kind==Kind.RANGE?(preset>=1000?Math.max(.01,3*(preset-1000)/100.0):new double[]{3,1,6}[Math.clamp(preset,0,2)]):3,false,true);
             if(id==null || !id.matches("[a-z0-9_.-]{1,48}") || id.startsWith("root.") || x< -500 || x>1500 || y< -500 || y>1200
                 || !(preset>=0 && preset<(kind==Kind.MOTION?2*(MAX_MOTION_TIER+1):Math.max(1,kind.presets().size())) || !kind.presets().isEmpty() && !kind.discrete() && preset>=1000 && preset<=kind.maximumPreset()))
                 throw new IllegalArgumentException("节点数据无效");
         }
+        public Node(String id,Kind kind,int x,int y,int preset) {this(id,kind,x,y,preset,null);}
+        public Node withRange(RangeSettings value) {return new Node(id,kind,x,y,preset,value);}
+        public Node relocated(String nextId,int nextX,int nextY) {return new Node(nextId,kind,nextX,nextY,preset,range);}
         public Node(String id,Kind kind,int x,int y) {this(id,kind,x,y,0);}
         public static Node module(String id,Kind kind,int x,int y) {return new Node(id,kind,x,y);}
-        public Node withPreset(int value) {return new Node(id,kind,x,y,value);}
+        public Node withPreset(int value) {return new Node(id,kind,x,y,value,kind==Kind.RANGE?null:range);}
         public int motionMode() {return kind==Kind.MOTION?preset%2:0;}
         public int motionTier() {return kind==Kind.MOTION?preset/2:0;}
         public Node withMotion(int mode,int tier) {
@@ -60,6 +73,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         }
         public double tierExtraCost() {return Math.round(motionTier()*PathAbilityConfig.skillTierExtraCost()*100)/100.0;}
         public double setting() {
+            if(kind==Kind.RANGE)return range.radius();
             if(kind==Kind.MOTION)return 1+motionTier()*.25;
             if(kind.discrete())return preset+1;
             if(preset>=1000) {
@@ -76,7 +90,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public double cost() {
             double base=defaultCost();
             if(kind==Kind.MOTION)return base+tierExtraCost();
-            return (kind.presets().isEmpty() || kind.discrete())?base:Math.round(base*Math.max(.5,setting()/withPreset(0).setting())*100)/100.0;
+            return (kind.presets().isEmpty() || kind.discrete())?base:Math.round(base*Math.max(.5,setting()/(kind==Kind.RANGE?3:withPreset(0).setting()))*100)/100.0;
         }
         public double cost(PathType path) {return PathNodeAffinities.cost(this,path);}
         public PathNodeAffinities.Status affinity(PathType path) {return PathNodeAffinities.status(this,path);}
@@ -88,6 +102,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         }
         public static String number(double value) {return java.math.BigDecimal.valueOf(value).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();}
         public String presetLabel() {
+            if(kind==Kind.RANGE)return number(range.radius())+"格 · "+(range.eventCenter()?"事件对方中心":"自身中心")+" · "+(range.excludeSelf()?"排除自己":"包含自己");
             if(kind==Kind.MOTION)return kind.presets().get(motionMode())+" · "+number(setting()*100)+"% · "+motionTier()+"档";
             if(kind.presets().isEmpty())return "";
             if(preset<1000)return kind.presets().get(preset);

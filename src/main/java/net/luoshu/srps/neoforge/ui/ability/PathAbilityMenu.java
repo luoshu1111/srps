@@ -1,4 +1,8 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.ability;
+
+import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
+import net.luoshu.srps.neoforge.ui.overview.PathMenu;
+import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
 
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources;
 
@@ -36,10 +40,10 @@ public final class PathAbilityMenu {
         info.bind(DataBindingBuilder.componentS2C(() -> Component.literal("等级 "+PathData.getLevel(player,path)+"/100    命途点数 "+PathData.getPathExp(player,path))).build());
         header.addChild(info);
         var tools=new UIElement().addClass("ability-toolbar");
-        var back=PathMenu.action(player,"返回命途",p -> PathMenu.open(p,path),message);back.setId("ability-back");tools.addChild(back);
-        var skills=PathMenu.action(player,"升级和技能树解锁",p -> PathSkillTreeMenu.open(p,path),message);
+        var back=PathUiSupport.action(player,"返回命途",p -> PathMenu.open(p,path),message);back.setId("ability-back");tools.addChild(back);
+        var skills=PathUiSupport.action(player,"升级和技能树解锁",p -> PathSkillTreeMenu.open(p,path),message);
         skills.setId("ability-skill-tree");tools.addChild(skills);
-        PathMenu.enabled(tools,skills,() -> PathData.get(player).selection().unlocked().contains(path));
+        PathUiSupport.enabled(tools,skills,() -> PathData.get(player).selection().unlocked().contains(path));
         root.addChildren(header,tools);
         {
             var canvas=new PathAbilityCanvas(player,path,message);
@@ -55,6 +59,6 @@ public final class PathAbilityMenu {
         }
         var status=new Label();status.setId("ability-status");status.addClass("ability-status");
         status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0]+" · "+player.getData(net.luoshu.srps.neoforge.initial.SrpsPathData.CIRCUIT_STATE).status())).build());root.addChild(status);
-        return PathMenu.finish(root,player);
+        return PathUiSupport.finish(root,player);
     }
 }

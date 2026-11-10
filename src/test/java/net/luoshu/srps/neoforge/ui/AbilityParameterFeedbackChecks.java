@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.ui;
 
+import net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback;
+
 import java.util.ArrayList;
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind;

@@ -47,8 +47,8 @@ public final class PathAbilityMovement {
             && java.util.stream.IntStream.range(1,5).noneMatch(i -> PathAbilitySources.rule(player,PathType.TRAILBLAZE,i).trigger()==PathAbilityRule.Trigger.MOVE))return;
         var before=PENDING.getOrDefault(player,Sample.EMPTY);
         var segments=new ArrayList<>(before.segments());
-        if(segments.size()<8)segments.add(new Segment(origin,movement));
-        PENDING.put(player,new Sample(before.movement().add(movement),Math.min(8,before.distance()+movement.length()),segments));
+        segments.add(new Segment(origin,movement));
+        PENDING.put(player,new Sample(before.movement().add(movement),before.distance()+movement.length(),segments));
     }
     @SubscribeEvent public static void tick(PlayerTickEvent.Post event) {
         if(!(event.getEntity() instanceof ServerPlayer player))return;
@@ -76,6 +76,26 @@ public final class PathAbilityMovement {
             if(height>=box.minY-.15 && height<=box.minY+.15)highest=Double.isNaN(highest)?height:Math.max(highest,height);
         }
         return highest;
+    }
+    public static boolean matchesEntity(Entity target,int mode,Sample sample) {
+        if(mode==0)return sample.segments().stream().anyMatch(segment -> intersects(segment,target.getBoundingBox().inflate(.03)));
+        if(mode==1)return target.isInWater();
+        if(target instanceof LivingEntity living)return matches(living,mode,sample);
+        var box=target.getBoundingBox();
+        if(mode==3 || mode==4) {
+            boolean ground=target.level().getBlockCollisions(target,new AABB(box.minX+.001,box.minY-.08,box.minZ+.001,box.maxX-.001,box.minY,box.maxZ-.001)).iterator().hasNext();
+            return mode==3?ground:!ground;
+        }
+        if(mode==2) {
+            for(double x:new double[]{box.minX+.001,box.maxX-.001})for(double z:new double[]{box.minZ+.001,box.maxZ-.001}) {
+                var pos=BlockPos.containing(x,box.minY-.1,z);
+                if(!target.level().hasChunkAt(pos))continue;
+                var fluid=target.level().getFluidState(pos);
+                double height=pos.getY()+fluid.getHeight(target.level(),pos);
+                if(fluid.is(FluidTags.WATER) && height>=box.minY-.15 && height<=box.minY+.15)return true;
+            }
+        }
+        return false;
     }
     public static boolean matches(LivingEntity target,int mode,Sample sample) {
         return switch(mode) {

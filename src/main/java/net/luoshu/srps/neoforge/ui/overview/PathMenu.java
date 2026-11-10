@@ -1,4 +1,8 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.overview;
+
+import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
+import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
+import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
 
 import net.luoshu.srps.neoforge.path.general.progression.MainPathManager;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
@@ -11,9 +15,7 @@ import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.*;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
-import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.TaffyPosition;
-import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
 import net.luoshu.srps.neoforge.path.nihility.NihilityConversion;
 import net.minecraft.network.chat.Component;
@@ -45,7 +47,7 @@ public final class PathMenu {
         if (path == null) status.addClass("path-selection-summary");
         status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(path == null ? selectionSummary(player) : message[0])).build());
         root.addChild(status);
-        return finish(root, player);
+        return PathUiSupport.finish(root, player);
     }
     private static String selectionSummary(Player player) {
         var selection = PathData.get(player).selection();
@@ -57,60 +59,6 @@ public final class PathMenu {
         return "已选主命途：" + selection.primary().filter(PathType::enabled).map(PathType::displayName).orElse("无")
             + "\n已解锁命途：" + (unlocked.isEmpty() ? "无" : String.join(",", unlocked))
             + "\n未解锁命途：" + (locked.isEmpty() ? "无" : String.join(",", locked));
-    }
-    static ModularUI finish(UIElement root, Player player) {
-        if (player.level().isClientSide()) {
-            PathVisuals.frame(root, true);
-            net.luoshu.srps.neoforge.client.ui.UiSounds.attach(root);
-            root.select("button").forEach(button -> {
-                if (!button.getClasses().contains("path-card") && !button.getClasses().contains("level-node") && !button.getClasses().contains("branch-node")
-                    && !button.getClasses().contains("ability-port")
-                    && !button.getClasses().contains("ability-square")
-                    && !button.getClasses().contains("ability-expand") && !button.getClasses().contains("__slider_handle__"))
-                    PathVisuals.button(button);
-            });
-            java.util.List.of(".path-card", "#path-back", "#skill-tree-back", "#ability-back", ".primary-action", ".ability-navigation")
-                .stream().flatMap(root::select).distinct().forEach(net.luoshu.srps.neoforge.client.ui.PathCursor::navigation);
-        }
-        var viewport=new ScrollerView();viewport.setId("path-ui-viewport");
-        viewport.scrollerStyle(s -> s.mode(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode.BOTH)
-            .verticalScrollDisplay(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.AUTO)
-            .horizontalScrollDisplay(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.AUTO).scrollerViewStyle(4));
-        viewport.viewPort.layout(l -> l.paddingAll(0));
-        viewport.viewContainer.layout(l -> l.paddingAll(0));
-        viewport.horizontalScroller.addClass("path-ui-scroller");viewport.verticalScroller.addClass("path-ui-scroller");
-        viewport.horizontalScroller.layout(l -> l.height(4));viewport.verticalScroller.layout(l -> l.width(4));
-        if(player.level().isClientSide())viewport.viewPort.style(s -> s.backgroundTexture(com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture.EMPTY));
-        var scaledBounds=new UIElement();scaledBounds.setAllowHitTest(false);
-        scaledBounds.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
-        root.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
-        scaledBounds.addChild(root);viewport.addScrollViewChild(scaledBounds);
-        return ModularUI.of(UI.of(viewport, java.util.List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
-            StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/paths.lss")),
-            StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/ability_graph.lss")),
-            StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/path_theme.lss"))),
-            size -> {
-                float preferred=player.level().isClientSide()?PathUiConfig.SCALE.get().floatValue():1f;
-                float availableWidth=Math.max(1,size.getWidth()-16),availableHeight=Math.max(1,size.getHeight()-16);
-                float referenceWidth=size.getWidth(),referenceHeight=size.getHeight();
-                if(player.level().isClientSide()) {
-                    var window=net.minecraft.client.Minecraft.getInstance().getWindow();
-                    int referenceScale=window.calculateScale(5,false);
-                    referenceWidth=(float)Math.ceil(window.getWidth()/(double)referenceScale);
-                    referenceHeight=(float)Math.ceil(window.getHeight()/(double)referenceScale);
-                }
-                float baseWidth=Math.min(640,Math.max(1,referenceWidth-16)),baseHeight=Math.min(360,Math.max(1,referenceHeight-16));
-                float scale=preferred;
-                root.layout(l -> l.width(baseWidth).height(baseHeight));
-                root.transform(t -> t.pivot(0,0).scale(scale));
-                float width=Math.round(baseWidth*scale),height=Math.round(baseHeight*scale);
-                var display=width>availableWidth || height>availableHeight
-                    ?com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.AUTO:com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.NEVER;
-                viewport.scrollerStyle(s -> s.horizontalScrollDisplay(display).verticalScrollDisplay(display));
-                scaledBounds.layout(l -> l.width(width).height(height));
-                viewport.viewContainer.layout(l -> l.width(width).height(height));
-                return com.lowdragmc.lowdraglib2.math.Size.of(Math.round(Math.min(availableWidth,width)),Math.round(Math.min(availableHeight,height)));
-            }), player);
     }
     private static UIElement overview(Player player, String[] message) {
         var overview = new UIElement().addClass("overview");
@@ -125,12 +73,12 @@ public final class PathMenu {
         center.addChild(energy);
         orbit.addChild(center);
         for (var path : PathType.ENABLED) {
-            var card = action(player, "", target -> open(target, path), message);
+            var card = PathUiSupport.action(player, "", target -> open(target, path), message);
             card.setId("path-card-"+path.getSerializedName()); card.addClass("path-card"); card.removeChild(card.text);
             var marker = new UIElement().addClass("path-marker");
             var logo = new UIElement().addClass("path-logo");
             marker.addChild(logo);
-            var state = state(player,path);
+            var state = PathUiSupport.state(player,path);
             var label = new Label().setText(path.displayName()).addClass("path-name");
             card.addChildren(marker,label,state);
             orbit.addChild(card);
@@ -152,11 +100,6 @@ public final class PathMenu {
         if(player.level().isClientSide()) PathVisuals.orbit(orbit);
         return overview;
     }
-    static BindableValue<Integer> state(Player player, PathType path) {
-        var state=new BindableValue<Integer>(0);state.setDisplay(false);
-        state.bind(DataBindingBuilder.intValS2C(() -> PathData.get(player).selection().primary().filter(path::equals).isPresent()?2:PathData.get(player).selection().unlocked().contains(path)?1:0).build());
-        return state;
-    }
     private static UIElement page(Player player, PathType path, String[] message) {
         var page=new UIElement().addClass("path-page").setId("path-page-"+path.getSerializedName());
         page.addChild(new Label().setText(path.displayName()+"  /  "+path.getSerializedName().toUpperCase(java.util.Locale.ROOT)).addClass("page-heading"));
@@ -164,7 +107,7 @@ public final class PathMenu {
         var dossier=new UIElement().addClass("dossier");
         var portrait=new UIElement().addClass("path-portrait");
         var logo=new UIElement().addClass("portrait-logo");
-        var state=state(player,path);
+        var state=PathUiSupport.state(player,path);
         portrait.addChildren(logo,state);
         var stateLabel=new Label(); stateLabel.addClass("muted");
         stateLabel.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathData.get(player).selection().primary().filter(path::equals).isPresent()?"当前主命途":PathData.get(player).selection().unlocked().contains(path)?"命途已开启":"命途尚未开启")).build());
@@ -176,31 +119,31 @@ public final class PathMenu {
         cost.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathData.getLevel(player,path)<100?"下级消耗  "+PathLeveling.nextCost(PathData.getLevel(player,path)):"已达最高等级")).build());
         dossier.addChildren(portrait,stateLabel,level,points,cost);
         var actions=new UIElement().addClass("path-actions");
-        var back=action(player,"01   返回命途星图",PathMenu::open,message); back.setId("path-back");
-        var select=action(player,"02   设为主命途",target -> MainPathManager.select(target,path),message);
-        var abandon=action(player,"03   背离此命途",target -> MainPathManager.abandon(target,path),message);
-        var skills=action(player,"04   升级和技能树解锁",target -> PathSkillTreeMenu.open(target,path),message);
+        var back=PathUiSupport.action(player,"01   返回命途星图",PathMenu::open,message); back.setId("path-back");
+        var select=PathUiSupport.action(player,"02   设为主命途",target -> MainPathManager.select(target,path),message);
+        var abandon=PathUiSupport.action(player,"03   背离此命途",target -> MainPathManager.abandon(target,path),message);
+        var skills=PathUiSupport.action(player,"04   升级和技能树解锁",target -> PathSkillTreeMenu.open(target,path),message);
         skills.setId("open-skill-tree-"+path.getSerializedName()); skills.addClass("primary-action");
-        var upgrade=action(player,"05   提升命途等级",target -> {
+        var upgrade=PathUiSupport.action(player,"05   提升命途等级",target -> {
             if(!PathData.get(target).selection().unlocked().contains(path)) throw new IllegalArgumentException("此命途尚未开启");
             PathLeveling.upgrade(target,path);
         },message);
-        var abilities=action(player,"06   命途能力编辑",target -> PathAbilityMenu.open(target,path),message);
+        var abilities=PathUiSupport.action(player,"06   命途能力编辑",target -> PathAbilityMenu.open(target,path),message);
         abilities.setId("open-ability-editor-"+path.getSerializedName());abilities.addClass("ability-navigation");
         actions.addChildren(back,select,abandon,skills,upgrade,abilities);
-        enabled(actions,select,() -> PathData.get(player).selection().unlocked().contains(path));
-        enabled(actions,abandon,() -> PathData.get(player).selection().primary().filter(path::equals).isPresent());
-        enabled(actions,skills,() -> PathData.get(player).selection().unlocked().contains(path));
-        enabled(actions,upgrade,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)<100);
-        enabled(actions,abilities,() -> PathData.get(player).selection().unlocked().contains(path));
+        PathUiSupport.enabled(actions,select,() -> PathData.get(player).selection().unlocked().contains(path));
+        PathUiSupport.enabled(actions,abandon,() -> PathData.get(player).selection().primary().filter(path::equals).isPresent());
+        PathUiSupport.enabled(actions,skills,() -> PathData.get(player).selection().unlocked().contains(path));
+        PathUiSupport.enabled(actions,upgrade,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)<100);
+        PathUiSupport.enabled(actions,abilities,() -> PathData.get(player).selection().unlocked().contains(path));
         // String[] input={"100"};
         // var conversion=new UIElement().addClass("conversion-row");
         // var amount=new TextField().setText("100"); amount.addClass("conversion-input");
         // amount.bind(DataBindingBuilder.string(() -> input[0],value -> input[0]=value.length()<=16?value:"100").build());
-        // var convert=action(player,"07   融入虚无",target -> NihilityConversion.convert(target,path,Double.parseDouble(input[0])),message);
+        // var convert=PathUiSupport.action(player,"07   融入虚无",target -> NihilityConversion.convert(target,path,Double.parseDouble(input[0])),message);
         // convert.setId("path-convert-nihility");
         // conversion.addChildren(amount,convert,new Label().setText("100 的倍数").addClass("conversion-hint")); actions.addChild(conversion);
-        // enabled(actions,convert,() -> path!=PathType.NIHILITY && PathData.get(player).selection().unlocked().contains(PathType.NIHILITY));
+        // PathUiSupport.enabled(actions,convert,() -> path!=PathType.NIHILITY && PathData.get(player).selection().unlocked().contains(PathType.NIHILITY));
         var information=new UIElement().addClass("path-information");
         var unlockScroll=informationScroller("unlock-scroll");
         unlockScroll.viewContainer.addChild(informationLine("满足任意一项即可开启", "path-info-note"));
@@ -259,17 +202,6 @@ public final class PathMenu {
         scroller.verticalScroller.layout(layout -> layout.width(3));
         return scroller;
     }
-    static void enabled(UIElement parent,Button button,java.util.function.Supplier<Boolean> condition) {
-        button.setActive(false);var value=new BindableValue<Boolean>(false);value.setDisplay(false);
-        value.registerValueListener(v -> button.setActive(Boolean.TRUE.equals(v)));
-        value.bind(DataBindingBuilder.boolS2C(condition).build());parent.addChild(value);
-    }
-    static Button action(Player player,String label,Consumer<ServerPlayer> operation,String[] message) {
-        return new Button().setText(label).setOnServerClick(event -> {
-            if(event.button!=0 || !(player instanceof ServerPlayer target) || !target.isAlive() || target.isSpectator()) return;
-            try { operation.accept(target);message[0]=label+"完成"; }
-            catch(IllegalArgumentException | ArithmeticException exception) {message[0]=exception.getMessage();}
-        });
-    }
+
 }
 

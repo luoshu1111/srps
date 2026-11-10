@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.ability;
 
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
@@ -116,7 +116,7 @@ public final class PathAbilitySelection {
         if(ids.isEmpty())return;
         var copied=new PathAbilityDesign.Graph(graph.nodes().stream().filter(n -> ids.contains(n.id())).map(n -> {
             var card=element(n.id());
-            return card==null?n:new PathAbilityDesign.Node(n.id(),n.kind(),Math.round(card.getLayoutX()),Math.round(card.getLayoutY()),n.preset());
+            return card==null?n:n.relocated(n.id(),Math.round(card.getLayoutX()),Math.round(card.getLayoutY()));
         }).toList(),graph.edges().stream().filter(e -> ids.contains(e.from()) && ids.contains(e.to())).toList());
         net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(CLIPBOARD_PREFIX+PathAbilityDesign.Graph.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,copied).getOrThrow());
         pasteSequence=0;canvas.placementHint("已复制 "+copied.nodes().size()+" 个节点及内部连线");
@@ -139,7 +139,7 @@ public final class PathAbilitySelection {
             int dx=Math.clamp(Math.round(point.x)+24*pasteSequence-minX,-500-minX,1500-maxX),dy=Math.clamp(Math.round(point.y)+24*pasteSequence-minY,-500-minY,1200-maxY);
             var ids=new HashMap<String,String>();
             originals.forEach(n -> ids.put(n.id(),"copy-"+UUID.randomUUID().toString().replace("-","")));
-            var nodes=originals.stream().map(n -> new PathAbilityDesign.Node(ids.get(n.id()),n.kind(),n.x()+dx,n.y()+dy,n.preset())).toList();
+            var nodes=originals.stream().map(n -> n.relocated(ids.get(n.id()),n.x()+dx,n.y()+dy)).toList();
             var edges=source.edges().stream().filter(e -> ids.containsKey(e.from()) && ids.containsKey(e.to())).map(e -> new PathAbilityDesign.Edge(ids.get(e.from()),ids.get(e.to()))).toList();
             editor.paste(new PathAbilityDesign.Graph(nodes,edges));pasteSequence=(pasteSequence+1)%20;
             canvas.placementHint("已提交粘贴，保留参数与内部连线");

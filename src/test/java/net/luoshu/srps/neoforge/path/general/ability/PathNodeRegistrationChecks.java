@@ -76,7 +76,7 @@ public final class PathNodeRegistrationChecks {
                 check(restored.kind()==node.kind() && restored.preset()==node.preset() && restored.id().equals(node.id()) && restored.x()==node.x() && restored.y()==node.y(),"active settings and placement: "+kind);
                 check(restored.setting()==node.setting() && restored.cost()==node.cost(),"settings and cost preserved");
                 var json=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow().getAsJsonObject();
-                check(json.get("kind").getAsString().equals(kind.getSerializedName()) && json.keySet().equals(java.util.Set.of("id","kind","x","y","preset")),"save retains kind id");
+                check(json.get("kind").getAsString().equals(kind.getSerializedName()) && json.keySet().equals(kind==PathAbilityDesign.Kind.RANGE?java.util.Set.of("id","kind","x","y","preset","range"):java.util.Set.of("id","kind","x","y","preset")),"save retains kind id");
                 check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow().equals(node),"JSON round trip");
             }
             check(kind.terminal()==List.of(PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.HARM,PathAbilityDesign.Kind.MOTION,PathAbilityDesign.Kind.SUPPORT).contains(kind),"result classification preserves route emission");
@@ -84,6 +84,13 @@ public final class PathNodeRegistrationChecks {
         check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:heal\",\"parameters\":{\"preset\":1}}")).error().isPresent(),"kind-specific preset validation");
         check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:affix\"}")).error().isPresent(),"removed type rejected");
         check(PathAbilityDesign.Kind.CODEC.parse(JsonOps.INSTANCE,JsonParser.parseString("\"base_value\"")).error().isPresent(),"removed kind rejected");
+        var customRange=new PathAbilityDesign.Node("range_custom",PathAbilityDesign.Kind.RANGE,0,0,0).withRange(new PathAbilityDesign.RangeSettings(32.5,true,false));
+        var customJson=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,customRange).getOrThrow();
+        check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,customJson).getOrThrow().equals(customRange),"range settings roundtrip");
+        var customType=SrpsAbilityNodes.adapt(customRange);
+        check(SrpsAbilityNodes.restore(codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,customType).getOrThrow()).getOrThrow(),"range_custom",0,0).equals(customRange),"range registration roundtrip");
+        var customSnapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(customRange),List.of()),java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+        check(PathAbilityPresets.unshare(PathType.TRAILBLAZE,PathAbilityPresets.share(PathType.TRAILBLAZE,customSnapshot)).equals(customSnapshot),"range share roundtrip");
         var buffer=Unpooled.buffer();
         try {
             var stream=ByteBufCodecs.fromCodec(codec);var node=SrpsAbilityNodes.adapt(PathAbilityDesign.Node.module("n",PathAbilityDesign.Kind.RATIO,0,0).withPreset(1250));

@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.common;
 
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
 

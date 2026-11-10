@@ -10,7 +10,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.List;
 import net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip;
-import net.luoshu.srps.neoforge.ui.PathUiConfig;
+import net.luoshu.srps.neoforge.ui.common.PathUiConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -30,7 +30,7 @@ public final class TooltipUISmokeTest {
         void keybd_event(byte key,byte scan,int flags,com.sun.jna.Pointer extra);
     }
     private static final AbilityNodeTooltip.Content CONTENT=new AbilityNodeTooltip.Content("节点参数","悬浮窗性能回归检查",
-        net.luoshu.srps.neoforge.ui.AbilityParameterFeedback.parameters(true,"触发","数字"),net.luoshu.srps.neoforge.ui.AbilityParameterFeedback.parameters(true,"触发"),List.of("第一行详情","第二行详情"));
+        net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"触发","数字"),net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"触发"),List.of("第一行详情","第二行详情"));
     private static AbilityNodeTooltip.Content content=CONTENT;
     private static UIElement root,node;
     private static ModularUI ui;
@@ -127,7 +127,7 @@ public final class TooltipUISmokeTest {
                 case 3 -> {
                     require(!Screen.hasShiftDown(),"Shift release missing");hover(node);root.screenTick();render();
                     require(!element("ability-tooltip-details").isDisplayed(),"Details did not collapse");reused();
-                    content=new AbilityNodeTooltip.Content("内容更新","动态状态",net.luoshu.srps.neoforge.ui.AbilityParameterFeedback.parameters(true,"生物"),List.of(),List.of("更新后的详情"));
+                    content=new AbilityNodeTooltip.Content("内容更新","动态状态",net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"生物"),List.of(),List.of("更新后的详情"));
                     root.screenTick();render();
                     require(element("ability-tooltip-provided").getChildren().getFirst()==parameterRows.getFirst(),"Content update replaced labels");
                     require(((Label)parameterRows.get(1).getChildren().get(1)).getText().getString().equals("1、生物"),"Parameters did not update");
@@ -143,7 +143,7 @@ public final class TooltipUISmokeTest {
                     listMovement();
                     content=CONTENT;hover(node);root.screenTick();render();root.screenTick();render();bounds();
                     root.layout(l -> l.height(232));
-                    content=new AbilityNodeTooltip.Content("长详情节点","带可调参数的完整效果说明",net.luoshu.srps.neoforge.ui.AbilityParameterFeedback.parameters(true,"无"),net.luoshu.srps.neoforge.ui.AbilityParameterFeedback.parameters(true,"触发","数字","生物"),
+                    content=new AbilityNodeTooltip.Content("长详情节点","带可调参数的完整效果说明",net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"无"),net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"触发","数字","生物"),
                         java.util.stream.IntStream.range(0,12).mapToObj(i -> "详情 "+(i+1)+"：保留效果、当前参数、使用条件以及末尾需求参数，检查长文本边界。").toList());
                     shift(true);
                 }

@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.ability;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -45,7 +45,8 @@ public final class AbilityParameterFeedback {
         }
         var required=new ArrayList<Parameter>();
         switch(node.kind()) {
-            case COUNT,SELF,RANGE -> required.add(new Parameter("触发",flow,false));
+            case COUNT,SELF -> required.add(new Parameter("触发",flow,false));
+            case RANGE -> {required.add(new Parameter("触发",flow,false));if(node.range().eventCenter())required.add(new Parameter("对方",flow && (trigger==Trigger.HIT || trigger==Trigger.HURT),false));}
             case READ -> required.add(new Parameter(node.preset()==0?"运动速度":"触发",flow && (node.preset()!=0 || trigger==Trigger.MOVE),false));
             case DIRECTION -> {
                 boolean movement=node.preset()!=1 && node.preset()!=3 && node.preset()!=4;
@@ -56,13 +57,13 @@ public final class AbilityParameterFeedback {
             case RATIO -> required.add(new Parameter("数字",value && !ratio,false));
             case STORE -> required.add(new Parameter("数字",value && ratio,false));
             case FILTER -> {
-                required.add(new Parameter("生物集合",target!=null,false));
+                required.add(new Parameter("实体集合",target!=null,false));
                 if(node.preset()==0)required.add(new Parameter("运动轨迹",flow && trigger==Trigger.MOVE,false));
             }
             case HEAL,HARM,MOTION,SUPPORT -> {
                 if(node.kind()!=PathAbilityDesign.Kind.SUPPORT)required.add(new Parameter("数字",value && ratio,false));
                 if(node.kind()==PathAbilityDesign.Kind.MOTION)required.add(new Parameter("方向",direction,false));
-                required.add(new Parameter("生物集合",target!=null && (node.kind()!=PathAbilityDesign.Kind.HARM || target!=PathAbilityDesign.Kind.SELF),false));
+                required.add(new Parameter("实体集合",target!=null && (node.kind()!=PathAbilityDesign.Kind.HARM || target!=PathAbilityDesign.Kind.SELF),false));
                 required.add(new Parameter("虚数能",energy,false));
             }
         }
@@ -70,7 +71,7 @@ public final class AbilityParameterFeedback {
         boolean available=flow && required.stream().allMatch(p -> p.available() || p.optional()) && valid(prefix,trigger);
         var provided=switch(node.kind()) {
             case COUNT -> parameters(available,"触发");
-            case SELF,OTHER,RANGE,FILTER -> parameters(available,"生物集合");
+            case SELF,OTHER,RANGE,FILTER -> parameters(available,"实体集合");
             case DIRECTION -> parameters(available,"方向");
             case HEAL,HARM,MOTION,SUPPORT -> parameters(available,"触发","实际效果数字");
             default -> parameters(available,"数字");
@@ -81,7 +82,7 @@ public final class AbilityParameterFeedback {
         try {PathAbilityDesign.Graph.validateRoute(steps);}
         catch(IllegalArgumentException invalid) {return false;}
         for(var step:steps) {
-            if((step.kind()==PathAbilityDesign.Kind.EVENT_VALUE || step.kind()==PathAbilityDesign.Kind.OTHER)
+            if((step.kind()==PathAbilityDesign.Kind.EVENT_VALUE || step.kind()==PathAbilityDesign.Kind.OTHER || step.kind()==PathAbilityDesign.Kind.RANGE && step.range().eventCenter())
                 && trigger!=Trigger.HIT && trigger!=Trigger.HURT)return false;
             if((step.kind()==PathAbilityDesign.Kind.READ && step.preset()==0
                 || step.kind()==PathAbilityDesign.Kind.DIRECTION && step.preset()!=1 && step.preset()!=3 && step.preset()!=4

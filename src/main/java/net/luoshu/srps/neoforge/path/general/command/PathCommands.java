@@ -42,10 +42,10 @@ public final class PathCommands {
         event.getDispatcher().register(Commands.literal("srps")
             .then(allChange("unlock_all",true))
             .then(allChange("lock_all",false))
-            .then(Commands.literal("ui").executes(context -> perform(context, net.luoshu.srps.neoforge.ui.PathMenu::open)))
+            .then(Commands.literal("ui").executes(context -> perform(context, net.luoshu.srps.neoforge.ui.overview.PathMenu::open)))
             .then(Commands.literal("node_demo").executes(context -> perform(context, player -> {
                 net.luoshu.srps.neoforge.path.general.ability.PathAbilityPresets.storeTrials(player);
-                net.luoshu.srps.neoforge.ui.PathAbilityMenu.open(player,PathType.TRAILBLAZE);
+                net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu.open(player,PathType.TRAILBLAZE);
             })))
             .then(Commands.literal("get")
                 .executes(context -> show(context.getSource(), context.getSource().getEntityOrException()))

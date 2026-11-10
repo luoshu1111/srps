@@ -10,10 +10,7 @@ public final class SrpsInitial {
         SrpsPathData.register(bus);
         bus.addListener(net.luoshu.srps.neoforge.path.general.ability.PathMovementSync::register);
         SrpsSounds.SOUNDS.register(bus);
-        SrpsItems.ITEMS.register(bus);
-        SrpsEntities.ENTITIES.register(bus);
         SrpsAttributes.ATTRIBUTES.register(bus);
-        bus.addListener(SrpsEntities::attributes);
         bus.addListener(SrpsAttributes::modify);
     }
 }

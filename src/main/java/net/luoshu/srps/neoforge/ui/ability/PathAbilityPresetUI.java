@@ -1,4 +1,7 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.ability;
+
+import net.luoshu.srps.neoforge.ui.common.PathSelector;
+import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
 
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;

@@ -138,7 +138,7 @@ public final class PathAbilityCircuits {
                 || node.kind()==PathAbilityDesign.Kind.DIRECTION && node.preset()!=1 && node.preset()!=3 && node.preset()!=4
                 || node.kind()==PathAbilityDesign.Kind.FILTER && node.preset()==0) && rule.trigger()!=PathAbilityRule.Trigger.MOVE)
                 throw new IllegalArgumentException("此参数需要移动触发");
-            if(node.kind()==PathAbilityDesign.Kind.OTHER && rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT)
+            if((node.kind()==PathAbilityDesign.Kind.OTHER || node.kind()==PathAbilityDesign.Kind.RANGE && node.range().eventCenter()) && rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT)
                 throw new IllegalArgumentException("事件对方需要命中或受伤触发");
             validateRulePrefix(graph,node.id(),rule,new HashSet<>(visited));
         }
@@ -177,9 +177,9 @@ public final class PathAbilityCircuits {
         validate(player,path,graph);
         player.setData(SrpsPathData.ABILITY_DESIGNS,player.getData(SrpsPathData.ABILITY_DESIGNS).with(path,graph));
     }
-    public static void connectConfigured(ServerPlayer player,PathType path,String from,String to,int preset) {
+    public static void connectConfigured(ServerPlayer player,PathType path,String from,String to,PathAbilityDesign.Node configured) {
         var graph=connected(player,path,from,to);
-        var nodes=graph.nodes().stream().map(node -> node.id().equals(to)?node.withPreset(preset):node).toList();
+        var nodes=graph.nodes().stream().map(node -> node.id().equals(to)?new PathAbilityDesign.Node(node.id(),node.kind(),node.x(),node.y(),configured.preset(),configured.range()):node).toList();
         save(player,path,new PathAbilityDesign.Graph(nodes,graph.edges()));
     }
     public static void connect(ServerPlayer player,PathType path,String from,String to) {
@@ -209,7 +209,7 @@ public final class PathAbilityCircuits {
     }
     public static void move(ServerPlayer player,PathType path,String id,int x,int y) {
         var before=graph(player,path);var nodes=before.nodes().stream().map(node -> node.id().equals(id)
-            ?new PathAbilityDesign.Node(node.id(),node.kind(),x,y,node.preset()):node).toList();
+            ?node.relocated(node.id(),x,y):node).toList();
         var graph=new PathAbilityDesign.Graph(nodes,before.edges());validate(player,path,graph);
         player.setData(SrpsPathData.ABILITY_DESIGNS,player.getData(SrpsPathData.ABILITY_DESIGNS).with(path,graph));
     }
@@ -218,7 +218,7 @@ public final class PathAbilityCircuits {
         var known=before.nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());
         if(ids.isEmpty() || !known.containsAll(ids))throw new IllegalArgumentException("所选节点已变化，请重新框选");
         var nodes=before.nodes().stream().filter(n -> !remove || !ids.contains(n.id())).map(n -> !remove && ids.contains(n.id())
-            ?new PathAbilityDesign.Node(n.id(),n.kind(),Math.addExact(n.x(),dx),Math.addExact(n.y(),dy),n.preset()):n).toList();
+            ?n.relocated(n.id(),Math.addExact(n.x(),dx),Math.addExact(n.y(),dy)):n).toList();
         var edges=remove?before.edges().stream().filter(e -> !ids.contains(e.from()) && !ids.contains(e.to())).toList():before.edges();
         var graph=new PathAbilityDesign.Graph(nodes,edges);validate(player,path,graph);
         if(remove)commit(player,path,graph);
@@ -287,10 +287,10 @@ public final class PathAbilityCircuits {
         if(signature!=null && !signature.equals(completionSignature(additions)))throw new IllegalArgumentException("可用档位已改变，请重新预览");
         save(player,path,append(before,from,additions));
     }
-    public static void configurePreset(ServerPlayer player,PathType path,String id,int preset) {
+    public static void configurePreset(ServerPlayer player,PathType path,String id,PathAbilityDesign.Node configured) {
         var before=graph(player,path);var node=before.nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("节点已删除"));
         if(node.kind().presets().isEmpty())throw new IllegalArgumentException("这个节点没有可调参数");
-        var changed=node.withPreset(preset);if(changed.equals(node))return;
+        var changed=new PathAbilityDesign.Node(node.id(),node.kind(),node.x(),node.y(),configured.preset(),configured.range());if(changed.equals(node))return;
         save(player,path,new PathAbilityDesign.Graph(before.nodes().stream().map(n -> n.id().equals(id)?changed:n).toList(),before.edges()));
     }
     public static String unavailable(Player player,PathType path,String from,PathAbilityDesign.Node node) {

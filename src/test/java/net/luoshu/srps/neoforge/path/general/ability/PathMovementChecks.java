@@ -41,11 +41,12 @@ public final class PathMovementChecks {
             check(Math.abs(motion.withMotion(1,4).cost(path)-7.6)<1e-8,"tier fee is not multiplied by affinity penalty");
         } catch(Exception error) {throw new AssertionError(error);}
         check(node(RATIO).withPreset(2000).setting()==2,"amplification reaches 200 percent");
-        check(node(RANGE).withPreset(1200).setting()==6,"range caps at six blocks");
+        check(node(RANGE).withRange(new PathAbilityDesign.RangeSettings(60,true,false)).setting()==60,"explicit radius exceeds old cap");
         rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.MOVE,List.of()).validateAvailable(net.luoshu.srps.neoforge.path.general.PathType.HUNT));
-        var state=new PathAbilityCircuitState();state.spendMotion(10,.2);state.clear();
-        check(Math.abs(state.motionAllowance(10)-.05)<1e-8,"editing must not reset same-tick motion budget");
-        check(state.motionAllowance(11)==.25,"new tick renews motion budget");
+        var state=new PathAbilityCircuitState();state.cooldown("a",10);state.clear();
+        check(!state.ready("a",29) && state.ready("a",30) && state.ready("b",10),"independent cooldown survives editing");
+        check(state.accumulate("charge",12,10,2)==12,"charge retains overflow");
+        check(state.charge("charge",210)==0,"charge expires after 200 ticks");
         var segment=new PathAbilityMovement.Segment(new AABB(0,0,0,1,2,1),new Vec3(4,0,0));
         check(PathAbilityMovement.intersects(segment,new AABB(2,0,0,3,2,1)),"fast movement detects crossed entity");
         check(!PathAbilityMovement.intersects(segment,new AABB(2,0,2,3,2,3)),"nearby entity is not a collision");
@@ -55,18 +56,18 @@ public final class PathMovementChecks {
         var impulse=new PathMovementSync.Impulse(.01,0,-.02);
         var current=new Vec3(-.2,-.0784,.1);
         check(impulse.apply(current).distanceTo(new Vec3(-.19,-.0784,.08))<1e-10,"relative impulse preserves gravity and newer controls");
-        check(Math.abs(new PathMovementSync.Impulse(.1,0,0).apply(new Vec3(1.99,0,0)).length()-2)<1e-10,"client caps late impulses against its current velocity");
-        check(new PathMovementSync.Impulse(.1,0,0).apply(new Vec3(3,0,0)).equals(new Vec3(3,0,0)),"do not erase faster vanilla flight or knockback");
+        check(Math.abs(new PathMovementSync.Impulse(.1,0,0).apply(new Vec3(1.99,0,0)).length()-2.09)<1e-10,"client does not cap impulses");
+        check(new PathMovementSync.Impulse(.1,0,0).apply(new Vec3(3,0,0)).equals(new Vec3(3.1,0,0)),"do not erase faster vanilla flight or knockback");
         var buffer=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),net.minecraft.core.RegistryAccess.EMPTY);
         try {
             PathMovementSync.Impulse.CODEC.encode(buffer,impulse);
             check(PathMovementSync.Impulse.CODEC.decode(buffer).equals(impulse),"relative impulse network roundtrip");
         } finally {buffer.release();}
         rejects(() -> new PathMovementSync.Impulse(Double.NaN,0,0));
-        rejects(() -> new PathMovementSync.Impulse(.2,.2,0));
+        check(new PathMovementSync.Impulse(20,20,0).apply(Vec3.ZERO).equals(new Vec3(20,20,0)),"large impulse is not truncated");
         check(node(READ).affinity(net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE)==PathNodeAffinities.Status.GOOD,"speed has movement affinity");
         check(node(READ).withPreset(1).affinity(net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE)==PathNodeAffinities.Status.POOR,"health is not movement affinity");
-        System.out.println("Movement checks passed: compositions, parameter bounds, swept contacts and shared motion budget.");
+        System.out.println("Movement checks passed: compositions, parameter bounds, swept contacts and independent cooldowns.");
     }
     private static PathAbilityDesign.Node node(PathAbilityDesign.Kind kind) {return PathAbilityDesign.Node.module(kind.getSerializedName(),kind,0,0);}
     private static void check(boolean success,String message) {if(!success)throw new AssertionError(message);}

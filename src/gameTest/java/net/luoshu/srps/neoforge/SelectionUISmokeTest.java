@@ -1,5 +1,9 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.ui.ability.PathAbilityCanvas;
+import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
+import net.luoshu.srps.neoforge.ui.common.PathUiConfig;
+
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySourceConfig;
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
@@ -9,7 +13,6 @@ import net.luoshu.srps.neoforge.initial.SrpsPathData;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.ui.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.neoforged.api.distmarker.Dist;

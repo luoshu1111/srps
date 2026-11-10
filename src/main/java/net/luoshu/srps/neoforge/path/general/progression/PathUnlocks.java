@@ -45,7 +45,7 @@ public final class PathUnlocks {
             case DESTRUCTION -> java.util.List.of("毁灭点数余额达到25点后击杀生物", "毁灭点数余额达到25点后手动点燃TNT", "毁灭点数余额达到25点后手动点燃苦力怕");
             case HUNT -> java.util.List.of("击杀敌对生物", "击杀最近攻击过你的生物");
             case ABUNDANCE -> java.util.List.of("食用金胡萝卜", "食用金苹果", "食用附魔金苹果");
-            case NIHILITY -> java.util.List.of("获得“潜行100级”进度", "获得进入末地进度", "服用混沌灵药");
+            case NIHILITY -> java.util.List.of("获得“潜行100级”进度", "获得进入末地进度");
             case PRESERVATION -> java.util.List.of("合成护甲", "用盾牌成功格挡伤害");
             case ELATION -> java.util.List.of("个人首次吃蛋糕", "亲自发射烟花（含鞘翅助推）", "受到雷击并实际受伤", "欢愉点数余额达到225点");
             case VORACITY -> java.util.List.of("满饥饿值食用允许满饥饿进食的食物", "每次食用食物有5%概率开启", "每次吃蛋糕有5%概率开启");

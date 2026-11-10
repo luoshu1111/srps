@@ -75,8 +75,8 @@ public final class AbilityTrialGameTests {
             near(h,player.getHealth(),health,"Shared prefix counted more than once");
         }
         PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,cow,10);
-        near(h,player.getHealth(),health+1,"Heal branch receives half");
-        near(h,cow.getHealth(),target-1,"Damage branch receives half");
+        near(h,player.getHealth(),health+2,"Heal branch receives full value");
+        near(h,cow.getHealth(),target-2,"Damage branch receives full value");
         near(h,PathData.getImaginaryEnergy(player),100,"Neither branch consumes energy");
         near(h,player.getData(SrpsPathData.CIRCUIT_STATE).charge("trial.3",PathRewards.time(player)),0,"Actual effects consume shared charge once");
         h.succeed();
@@ -94,8 +94,8 @@ public final class AbilityTrialGameTests {
         near(h,PathData.getImaginaryEnergy(player),100,"Full health consumes no energy");
         near(h,player.getData(SrpsPathData.CIRCUIT_STATE).charge("n2",PathRewards.time(player)),2,"Failed output retains charge");
         player.setHealth(player.getMaxHealth()-3);PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,1);
-        near(h,player.getHealth(),player.getMaxHealth()-1,"Stored amount is released");
-        PathAbilityCircuits.configurePreset(player,PATH,"n2",1);
+        near(h,player.getHealth(),player.getMaxHealth()-.8,"Stored overflow is released");
+        PathAbilityCircuits.configurePreset(player,PATH,"n2",nodes.get(2).withPreset(1));
         near(h,player.getData(SrpsPathData.CIRCUIT_STATE).charge("n2",PathRewards.time(player)),0,"Editing clears node state");
         h.succeed();
     }
@@ -125,7 +125,7 @@ public final class AbilityTrialGameTests {
         h.assertTrue(PathAbilitySources.rule(player,PATH,0).trigger()==PathAbilityRule.Trigger.HIT,"Empty affix slot lost rule");
         h.assertTrue(PathAbilityCircuits.canConnect(player,PATH,"root.0",PathAbilityDesign.Node.module("count",PathAbilityDesign.Kind.COUNT,0,0)),"First counting node cannot be placed");
         h.assertTrue(PathAbilityCircuits.completion(player,PATH,"root.0").orElseThrow().stream().allMatch(n -> PathAbilityDesign.Kind.AVAILABLE.contains(n.kind())),"Completion offers retired nodes");
-        var root=net.luoshu.srps.neoforge.ui.PathAbilityMenu.create(player,PATH).ui.rootElement;
+        var root=net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu.create(player,PATH).ui.rootElement;
         for(var kind:PathAbilityDesign.Kind.AVAILABLE)h.assertTrue(root.select("#graph-add-"+kind.getSerializedName()).count()==1,"Missing palette entry: "+kind);
         for(var trigger:PathAbilityRule.Trigger.AVAILABLE)h.assertTrue(root.select("#ability-trigger-"+trigger.getSerializedName()).count()==1,"Missing trigger choice");
         example(player,"试用_蓄力分流");PathData.setLevel(player,PATH,20);
@@ -142,8 +142,8 @@ public final class AbilityTrialGameTests {
         var rules=new ArrayList<>(original.rules());rules.set(1,rules.getFirst());
         PathAbilityCircuits.applyPreset(player,PATH,new PathAbilityDesign.Graph(nodes,edges),rules);
         float before=player.getHealth();PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,10);
-        near(h,player.getHealth(),before+2,"Multiple roots copied event value");near(h,PathData.getImaginaryEnergy(player),100,"Root results consume no energy");
-        near(h,other.getData(SrpsPathData.CIRCUIT_STATE).allowance(PathRewards.time(other)),4,"Output budget leaked to another player");
+        near(h,player.getHealth(),before+4,"Multiple roots retain full event value");near(h,PathData.getImaginaryEnergy(player),100,"Root results consume no energy");
+        h.assertTrue(other.getData(SrpsPathData.CIRCUIT_STATE).ready("trial.3",PathRewards.time(other)),"Cooldown leaked to another player");
         h.succeed();
     }
 
@@ -161,14 +161,25 @@ public final class AbilityTrialGameTests {
         PathAbilitySources.resetSource(player,PATH,0);
         h.assertTrue(PathAbilitySources.rule(player,PATH,0).equals(PathAbilityRule.DEFAULT) && PathAbilityCircuits.routes(player,PATH).isEmpty(),"Reset left source route active");
         var state=player.getData(SrpsPathData.CIRCUIT_STATE);long now=PathRewards.time(player);
-        state.reserve(now,2);state.receive(now,1);state.accumulate("charge",1,now);
+        state.cooldown("heal",now);state.accumulate("charge",1,now);
         var tag=(net.minecraft.nbt.CompoundTag)PathAbilityCircuitState.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,state).getOrThrow();
         var restored=PathAbilityCircuitState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,tag).getOrThrow();
         restored.clear();
-        near(h,restored.allowance(now),0,"Reload or editing reset output cooldown");
-        near(h,restored.allowance(now+20),2,"Reload lost rolling output budget");
-        near(h,restored.receivable(now),3,"Reload lost recipient budget");
+        h.assertTrue(!restored.ready("heal",now),"Reload or editing reset cooldown");
+        h.assertTrue(restored.ready("heal",now+20),"Cooldown did not expire after one second");
+        h.assertTrue(restored.ready("other",now),"Cooldown leaked to another node");
         near(h,restored.charge("charge",now),0,"Transient charge persisted");
         h.succeed();
+    }
+    @GameTest(template="empty") public static void healingRepeatsAfterOneSecondWithoutRollingCap(GameTestHelper h) {
+        var player=player(h);example(player,"试用_吸血");player.setHealth(1);
+        PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,50);
+        near(h,player.getHealth(),11,"Healing must exceed old per-hit and five-second caps");
+        PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,50);
+        near(h,player.getHealth(),11,"Same node must cool down");
+        h.runAtTickTime(20,() -> {
+            player.setHealth(1);PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,50);
+            near(h,player.getHealth(),11,"One-second cooldown must expire without shared output/receive cap");h.succeed();
+        });
     }
 }

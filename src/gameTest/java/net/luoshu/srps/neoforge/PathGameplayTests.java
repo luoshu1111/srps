@@ -120,9 +120,9 @@ public final class PathGameplayTests {
     @GameTest(template = "empty")
     public static void playerMenuConstructsOnServer(GameTestHelper helper) {
         var player = player(helper);
-        var menu = net.luoshu.srps.neoforge.ui.PathMenu.create(player);
+        var menu = net.luoshu.srps.neoforge.ui.overview.PathMenu.create(player);
         helper.assertTrue(menu.ui.rootElement.select(".skill-tree").findAny().isEmpty(), "Skill tree is still embedded in path management");
-        var tree = net.luoshu.srps.neoforge.ui.PathSkillTreeMenu.create(player, PathType.TRAILBLAZE);
+        var tree = net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu.create(player, PathType.TRAILBLAZE);
         helper.assertTrue(tree.ui.rootElement.select(".skill-tree").count() == 1, "Standalone skill tree missing");
         var treeRoot=tree.ui.rootElement;
         helper.assertTrue(treeRoot.select(".level-node").count()==100,"Skill tree level trunk missing");
@@ -132,15 +132,15 @@ public final class PathGameplayTests {
         for(var branch:net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowthPlan.forPath(PathType.TRAILBLAZE).branches())
             helper.assertTrue(treeRoot.select("#tree-buy-interface-"+branch.id()).count()==1,"Interface growth branch missing");
         helper.assertTrue(treeRoot.select(".branch-affix-node").findAny().isEmpty() && treeRoot.select(".branch-rank-node").findAny().isEmpty(),"Removed internal skill nodes remain");
-        helper.assertTrue(net.luoshu.srps.neoforge.ui.PathMenu.create(player, PathType.TRAILBLAZE).ui.rootElement.select("#open-skill-tree-trailblaze").count() == 1, "Skill tree button missing");
+        helper.assertTrue(net.luoshu.srps.neoforge.ui.overview.PathMenu.create(player, PathType.TRAILBLAZE).ui.rootElement.select("#open-skill-tree-trailblaze").count() == 1, "Skill tree button missing");
         for(var path : PathType.ENABLED) {
-            var dossier=net.luoshu.srps.neoforge.ui.PathMenu.create(player,path).ui.rootElement;
-            var ability=net.luoshu.srps.neoforge.ui.PathAbilityMenu.create(player,path).ui.rootElement;
+            var dossier=net.luoshu.srps.neoforge.ui.overview.PathMenu.create(player,path).ui.rootElement;
+            var ability=net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu.create(player,path).ui.rootElement;
             helper.assertTrue(ability.select("#ability-back").count()==1,"Ability menu cannot construct on server for "+path);
             if(net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources.supported(path))
                 helper.assertTrue(ability.select(".ability-port").count()==5,"Interface or affix ports missing for "+path);
             helper.assertTrue(dossier.select(".path-info-tab").count()==2,"Two information buttons missing for "+path);
-            helper.assertTrue(dossier.select(".point-source").count()==net.luoshu.srps.neoforge.ui.PathPointSources.entries(path).size(),
+            helper.assertTrue(dossier.select(".point-source").count()==net.luoshu.srps.neoforge.ui.overview.PathPointSources.entries(path).size(),
                 "Point source entries missing for "+path);
         }
         helper.succeed();

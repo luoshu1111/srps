@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.player.AdvancementEvent;
 
-// 虚无命途按指定进度和灵药服用发奖并开启。
+// 虚无命途按指定进度发奖并开启。
 public final class NihilityRewards {
     private NihilityRewards() {}
     public static void register(IEventBus bus) { bus.addListener(NihilityRewards::advancement); }
@@ -19,9 +19,5 @@ public final class NihilityRewards {
             PathRewards.grant(player, PathType.NIHILITY, 50);
             PathRewards.unlock(player, PathType.NIHILITY);
         }
-    }
-    public static void panaceaConsumed(ServerPlayer player) {
-        PathRewards.grant(player, PathType.NIHILITY, 15);
-        PathRewards.unlock(player, PathType.NIHILITY);
     }
 }

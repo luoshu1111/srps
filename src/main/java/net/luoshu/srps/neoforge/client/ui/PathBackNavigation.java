@@ -7,7 +7,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEventDispatcher;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import net.luoshu.srps.neoforge.SrpsNeoForge;
-import net.luoshu.srps.neoforge.ui.PathAbilityCanvas;
+import net.luoshu.srps.neoforge.ui.ability.PathAbilityCanvas;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;

@@ -1,4 +1,6 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.tree;
+
+import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig;
 import net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowth;
@@ -32,7 +34,7 @@ public final class PathInterfaceBranches extends UIElement {
             for(var link:links)PathVisuals.branchElbow(g,x+link.x1(),y+1000+link.y1(),x+link.x2(),y+1000+link.y2(),1,0xFF718D9E);
         });
         for(var branch:PathInterfaceGrowthPlan.forPath(path).branches()) {
-            var grow=PathMenu.action(player,"解锁费用成长",p -> PathInterfaceGrowth.purchase(p,path,branch.id()),message);
+            var grow=PathUiSupport.action(player,"解锁费用成长",p -> PathInterfaceGrowth.purchase(p,path,branch.id()),message);
             grow.setId("tree-buy-interface-"+branch.id());
             var growth=glyph(grow,() -> {
                 int limit=PathAbilityConfig.interfaceCapacityLimit();
@@ -40,7 +42,7 @@ public final class PathInterfaceBranches extends UIElement {
                 return "接口费用 ＋"+(grant>0?grant:amount)+"\n"+(amount==0?"本档无需购买":PathInterfaceGrowth.owned(player,path,branch.id())?"已解锁":
                     (grant==0?amount:grant)*PathInterfaceGrowth.PRICE+"点 · "+branch.level()+"级");
             },() -> PathData.getLevel(player,path)>=branch.level(),() -> PathInterfaceGrowth.owned(player,path,branch.id()),() -> false,108);
-            PathMenu.enabled(this,grow,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)>=branch.level()
+            PathUiSupport.enabled(this,grow,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)>=branch.level()
                 && PathInterfaceGrowth.branchGrant(player,path,branch.id())>0
                 && PathData.getPathExp(player,path)>=PathInterfaceGrowth.branchGrant(player,path,branch.id())*PathInterfaceGrowth.PRICE);
             growth.layout(l -> l.left(branch.x()-9).top(branch.y()-9));growth.setDisplay(true);

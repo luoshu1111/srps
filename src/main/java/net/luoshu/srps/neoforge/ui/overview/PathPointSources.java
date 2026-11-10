@@ -1,4 +1,4 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.overview;
 
 import java.util.List;
 import net.luoshu.srps.neoforge.path.general.PathType;
@@ -27,7 +27,6 @@ public final class PathPointSources {
             case NIHILITY -> List.of(
                 "首次获得“潜行100级”进度：50点",
                 "首次获得进入末地进度：50点",
-                "服用混沌灵药：15点",
                 "开启虚无后转化其他命途点数：每100点转为50点，消耗10生命，可致死");
             case PRESERVATION -> List.of(
                 "成功放置方块：每个1点",
@@ -49,8 +48,7 @@ public final class PathPointSources {
                 "喂食促成繁殖并成功诞生幼体：5点");
             case TRAILBLAZE -> List.of(
                 "进入个人新群系：每种50点",
-                "进入个人新维度：每个600点",
-                "每天清晨背包持有车票：10点，每天一次");
+                "进入个人新维度：每个600点");
         };
     }
 

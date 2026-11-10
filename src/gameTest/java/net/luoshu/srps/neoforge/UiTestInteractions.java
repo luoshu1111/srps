@@ -1,8 +1,9 @@
 package net.luoshu.srps.neoforge;
+
+import net.luoshu.srps.neoforge.ui.tree.PathTreeCanvas;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphView;
-import net.luoshu.srps.neoforge.ui.*;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;

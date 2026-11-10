@@ -1,4 +1,8 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.tree;
+
+import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
+import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
+import net.luoshu.srps.neoforge.ui.overview.PathMenu;
 
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.progression.PathLeveling;
@@ -38,19 +42,19 @@ public final class PathSkillTreeMenu {
         info.bind(DataBindingBuilder.componentS2C(() -> Component.literal("等级 " + PathData.getLevel(player, path)
             + "/100\n命途点数 " + PathData.getPathExp(player, path))).build());
         var tools = new UIElement().addClass("tree-toolbar");
-        var back = PathMenu.action(player, "返回命途菜单", target -> PathMenu.open(target, path), message);
+        var back = PathUiSupport.action(player, "返回命途菜单", target -> PathMenu.open(target, path), message);
         back.setId("skill-tree-back");
-        var upgrade = PathMenu.action(player, "提升等级", target -> {
+        var upgrade = PathUiSupport.action(player, "提升等级", target -> {
             if (!PathData.get(target).selection().unlocked().contains(path)) throw new IllegalArgumentException("此命途尚未开启");
             PathLeveling.upgrade(target, path);
         }, message);
         upgrade.setId("skill-tree-upgrade");
-        var abilities=PathMenu.action(player,"命途能力编辑",target -> PathAbilityMenu.open(target,path),message);
+        var abilities=PathUiSupport.action(player,"命途能力编辑",target -> PathAbilityMenu.open(target,path),message);
         abilities.setId("skill-tree-ability-editor");abilities.addClass("ability-navigation");
         tools.addChildren(back, upgrade, abilities);
-        PathMenu.enabled(tools,upgrade,() -> PathData.get(player).selection().unlocked().contains(path)
+        PathUiSupport.enabled(tools,upgrade,() -> PathData.get(player).selection().unlocked().contains(path)
             && PathData.getLevel(player,path)<PathProgress.MAX_LEVEL);
-        PathMenu.enabled(tools,abilities,() -> PathData.get(player).selection().unlocked().contains(path));
+        PathUiSupport.enabled(tools,abilities,() -> PathData.get(player).selection().unlocked().contains(path));
         var status = new Label();
         status.addClass("menu-status");
         status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0])).build());
@@ -74,7 +78,7 @@ public final class PathSkillTreeMenu {
         sidebar.addChildren(tools,details,hints);
         var body=new UIElement().addClass("tree-body");body.addChildren(sidebar,workspace);
         root.addChildren(header,body);
-        return PathMenu.finish(root, player);
+        return PathUiSupport.finish(root, player);
     }
     private static UIElement tree(Player player, PathType path) {
         return switch (path) {

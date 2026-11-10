@@ -1,4 +1,8 @@
-package net.luoshu.srps.neoforge.ui;
+package net.luoshu.srps.neoforge.ui.ability;
+
+import net.luoshu.srps.neoforge.ui.common.PathUiConfig;
+import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
+import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
@@ -280,7 +284,7 @@ public final class PathAbilityCanvas extends GraphView {
             var conditions=new Button().setText("");conditions.setId("ability-conditions-"+slot);conditions.addClass("ability-interface");conditions.style(st -> st.tooltips(Component.literal("设置生效条件")));
             conditions.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(34).top(0).width(58).height(18));
             conditions.setOnClick(e -> {if(e.button==0) {toggleRuleEditor(slot,conditions,false);}});fixedText(conditions);row.addChild(conditions);buildRuleSlots(button,slot,true);buildRuleSlots(conditions,slot,false);
-            var unlink=PathMenu.action(player,"×",p -> PathAbilityEditHistory.edit(p,path,() -> PathAbilitySources.resetSource(p,path,slot)),message);unlink.setId("ability-unlink-"+slot);
+            var unlink=PathUiSupport.action(player,"×",p -> PathAbilityEditHistory.edit(p,path,() -> PathAbilitySources.resetSource(p,path,slot)),message);unlink.setId("ability-unlink-"+slot);
             unlink.addClass("ability-unlink");unlink.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(166).top(0).width(16).height(16));fixedText(unlink);row.addChild(unlink);
             var port=new Button().setText("");port.setId("ability-port-"+slot);port.addClass("ability-port");
             port.addEventListener(UIEvents.TICK,e -> {if(PathAbilityDesign.rootId(slot).equals(selectedSource))port.addClass("selected-source");else port.removeClass("selected-source");});

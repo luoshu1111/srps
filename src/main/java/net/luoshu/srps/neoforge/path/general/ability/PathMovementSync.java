@@ -38,13 +38,12 @@ public record PathMovementSync(double height,int ticks,int filters) implements C
         public static final StreamCodec<RegistryFriendlyByteBuf,Impulse> CODEC=StreamCodec.composite(
             ByteBufCodecs.DOUBLE,Impulse::x,ByteBufCodecs.DOUBLE,Impulse::y,ByteBufCodecs.DOUBLE,Impulse::z,Impulse::new);
         public Impulse {
-            if(!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z) || x*x+y*y+z*z>.250001*.250001)
-                throw new IllegalArgumentException("运动增量超出预算");
+            if(!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
+                throw new IllegalArgumentException("运动增量无效");
         }
         public Type<? extends CustomPacketPayload> type() {return TYPE;}
         public Vec3 apply(Vec3 current) {
-            var next=current.add(x,y,z);double limit=Math.max(2,current.length());
-            return next.lengthSqr()>limit*limit?next.normalize().scale(limit):next;
+            return current.add(x,y,z);
         }
     }
 }
