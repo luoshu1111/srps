@@ -8,6 +8,6 @@
   "srps.config.title": "命途模拟 · 设置",
   "srps.config.interfaceCapacityLimit": "接口费用上限",
   "srps.config.abilityNodes": "能力节点",
-  "srps.config.skillTierExtraCost": "技能档位额外费用",
+  "srps.config.skillTierExtraCost": "动作首档增幅费用",
   "srps.config.affinityMismatchPercent": "不良相性节点费用增加（%）"
 }

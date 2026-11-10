@@ -519,7 +519,7 @@ public final class PathAbilityGraphEditor {
         switch(kind) {
             case COUNT -> details.add("分叉不重复计数");
             case EVENT_VALUE -> details.add("读取这次实际造成或受到的伤害");
-            case RATIO -> {details.add("数字乘以比例，分叉不分摊");}
+            case RATIO -> {details.add("数字乘以比例，分叉不分摊");details.add("超过100%追加递增费用");}
             case STORE -> {details.add("10秒未使用则清空");details.add("未生效时保留积攒；修改参数或连线会清空");}
             case SELF -> details.add("选择自己；接伤害不会伤到自己");
             case OTHER -> {details.add("没有活着的对方就不生效");details.add("不伤队友，不绕过服务器PVP规则");}
@@ -539,7 +539,7 @@ public final class PathAbilityGraphEditor {
         }
         if(kind.terminal()) {
             details.add(node.presetLabel()+" · 每档20%，最高200%");
-            details.add("低于100%返还费用，超过后每档增加"+PathAbilityDesign.Node.number(net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig.skillTierExtraCost())+"费用");
+            details.add("低于100%返还费用；超过后首档加"+PathAbilityDesign.Node.number(net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig.skillTierExtraCost())+"，后续每档加价增至1.6倍");
             details.add("初始："+node.initialTarget().label()+" · 数字"+PathAbilityDesign.Node.number(node.initialValue())+"，可由参数覆盖");
         }
         return new AbilityNodeTooltip.Content(node.label(),summary,parameters.provided(),parameters.required(),List.copyOf(details));

@@ -87,7 +87,12 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             if(kind!=Kind.MOTION || mode<0 || mode>1)throw new IllegalArgumentException("运动模式无效");
             return withPreset(mode).withActionTier(tier);
         }
-        public double parameterExtraCost() {return kind==Kind.CONSTANT?preset*.5:Math.round(Math.max(0,actionTier()-DEFAULT_ACTION_TIER)*PathAbilityConfig.skillTierExtraCost()*100)/100.0;}
+        public double parameterExtraCost() {
+            if(kind==Kind.CONSTANT)return preset*.5;
+            double steps=kind==Kind.RATIO?Math.max(0,(setting()-1)*5):Math.max(0,actionTier()-DEFAULT_ACTION_TIER);
+            double first=kind==Kind.RATIO?.15:PathAbilityConfig.skillTierExtraCost();
+            return Math.round(first*(Math.pow(1.6,steps)-1)/.6*100)/100.0;
+        }
         public double initialValue() {return kind==Kind.SUPPORT?2:1;}
         public Kind initialTarget() {return kind==Kind.HARM?Kind.OTHER:Kind.SELF;}
         public double actionValue(Double input) {return (input==null?initialValue():input)*setting();}
@@ -111,7 +116,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             double base=defaultCost();
             if(kind==Kind.CONSTANT)return base+parameterExtraCost();
             if(kind.terminal())return Math.round((base*Math.clamp(setting(),.5,1)+parameterExtraCost())*100)/100.0;
-            return (kind.presets().isEmpty() || kind.discrete())?base:Math.round(base*Math.max(.5,setting()/(kind==Kind.RANGE?3:withPreset(0).setting()))*100)/100.0;
+            return (kind.presets().isEmpty() || kind.discrete())?base:Math.round((base*Math.max(.5,setting()/(kind==Kind.RANGE?3:withPreset(0).setting()))+parameterExtraCost())*100)/100.0;
         }
         public double cost(PathType path) {return PathNodeAffinities.cost(this,path);}
         public PathNodeAffinities.Status affinity(PathType path) {return PathNodeAffinities.status(this,path);}

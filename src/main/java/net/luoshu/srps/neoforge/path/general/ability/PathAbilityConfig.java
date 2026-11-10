@@ -15,7 +15,7 @@ public final class PathAbilityConfig {
             .translation("srps.config.affinityMismatchPercent").defineInRange("affinityMismatchPercent",20.0,0.0,1000.0);
         INTERFACE_CAPACITY_LIMIT=builder.comment("接口费用上限：仅20级首个接口赠送最多12点，后续接口从0开始；20～100级升级与命途成长分支恰好补满五个接口。配置降低时退还多购的命途点数。")
             .translation("srps.config.interfaceCapacityLimit").defineInRange("interfaceCapacityLimit",30,1,1000);
-        SKILL_TIER_EXTRA_COST=builder.comment("动作强度超过100%后，每提高一档增加的占用费用；第5档为100%，档位费用不乘相性倍率。")
+        SKILL_TIER_EXTRA_COST=builder.comment("动作强度从100%升至120%的首档附加费用，后续每档的增量为前档的1.6倍；第5档为100%，附加费用不乘相性倍率。")
             .translation("srps.config.skillTierExtraCost").defineInRange("skillTierExtraCost",.5,0.0,1000.0);
         builder.pop();SPEC=builder.build();
     }

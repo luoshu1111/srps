@@ -7,6 +7,6 @@
   "srps.paths": "Paths",
   "srps.config.title": "Path Simulation Settings",
   "srps.config.abilityNodes": "Ability Nodes",
-  "srps.config.skillTierExtraCost": "Extra Fee per Skill Tier",
+  "srps.config.skillTierExtraCost": "First Amplified Action Tier Fee",
   "srps.config.affinityMismatchPercent": "Poor-affinity node extra fee (%)"
 }

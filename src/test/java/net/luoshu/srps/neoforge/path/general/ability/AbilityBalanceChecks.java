@@ -43,6 +43,7 @@ public final class AbilityBalanceChecks {
                 check(PathAbilityDesign.STREAM_CODEC.decode(buffer).equals(design),"Constant survives network roundtrip");
             }finally {buffer.release();}
         }
+        double[] actionExtra={0,0,0,0,0,.5,1.3,2.58,4.63,7.9};
         for(var kind:PathAbilityDesign.Kind.AVAILABLE)if(kind.terminal()) {
             var initial=PathAbilityDesign.Node.module("action",kind,0,0);
             check(initial.actionTier()==5 && initial.setting()==1,"Action starts at 100 percent");
@@ -53,7 +54,7 @@ public final class AbilityBalanceChecks {
                 var node=initial.withActionTier(tier);
                 near(tier/5.0,node.setting(),"Ten tiers reach 200 percent");
                 near(3*tier/5.0,node.actionValue(3.0),"Input overrides initial number before scaling");
-                near(initial.defaultCost()*Math.clamp(tier/5.0,.5,1)+Math.max(0,tier-5)*.5,node.cost(),"Shared action cost curve");
+                near(initial.defaultCost()*Math.clamp(tier/5.0,.5,1)+actionExtra[tier-1],node.cost(),"Shared exponential action surcharge keeps low tiers unchanged");
                 for(var status:PathNodeAffinities.Status.values())try(var ignored=PathNodeAffinities.register(path,"action-check",status,n -> n.kind()==kind)) {
                     double difference=node.cost(path)-initial.cost(path);
                     near(node.cost()-initial.cost(),difference,"Affinity does not multiply action refunds or tier surcharge");
@@ -65,6 +66,24 @@ public final class AbilityBalanceChecks {
                 check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"Every action tier survives sharing");
             }
         }
+        var ratio=PathAbilityDesign.Node.module("ratio",PathAbilityDesign.Kind.RATIO,0,0);
+        double[] ratioCosts={10,12.15,14.39,16.77,19.39,22.37};
+        for(int i=0;i<ratioCosts.length;i++)near(ratioCosts[i],ratio.withPreset(1500+i*100).cost(),"Ratio gains a lighter surcharge above 100 percent");
+        double previous=0;
+        for(int preset=1000;preset<=2000;preset++) {
+            var node=ratio.withPreset(preset);double base=2*Math.max(.5,node.setting()/.2);
+            check(node.cost()>=previous,"Ratio cost never falls as strength increases");previous=node.cost();
+            if(node.setting()<=1)near(Math.round(base*100)/100.0,node.cost(),"Ratio at or below 100 percent retains its cost");
+            else check(node.cost()+1e-8>=base,"Amplification never becomes cheaper than the old curve");
+        }
+        near(26.37,ratio.withPreset(2000).cost(path),"Ratio surcharge is not multiplied by affinity");
+        var motion=PathAbilityDesign.Node.module("motion",PathAbilityDesign.Kind.MOTION,0,0);
+        var direction=PathAbilityDesign.Node.module("direction",PathAbilityDesign.Kind.DIRECTION,0,0);
+        var read=PathAbilityDesign.Node.module("read",PathAbilityDesign.Kind.READ,0,0);
+        double maximumAction=motion.withActionTier(10).cost(path)+direction.cost(path)+read.cost(path)+ratio.cost(path);
+        double combined=motion.withActionTier(7).cost(path)+direction.cost(path)+read.cost(path)+ratio.withPreset(1700).cost(path);
+        check(maximumAction<30 && combined<30,"Full-strength motion and combined 140 percent builds fit a default mature interface");
+        check(motion.withActionTier(6).cost(path)+direction.cost(path)+read.cost(path)+ratio.cost(path)<=12,"First amplified tier remains affordable on the initial interface");
         var report=Map.of("sixtySecondEnvelopes",simulations);
         try {
             var target=Path.of("build/reports/ability-balance/balance.json");Files.createDirectories(target.getParent());

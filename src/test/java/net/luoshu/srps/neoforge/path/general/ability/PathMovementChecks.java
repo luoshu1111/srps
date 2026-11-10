@@ -28,7 +28,7 @@ public final class PathMovementChecks {
         for(int mode=0;mode<2;mode++)for(int tier=1;tier<=PathAbilityDesign.Node.MAX_ACTION_TIER;tier++) {
             var configured=motion.withMotion(mode,tier);
             check(configured.motionMode()==mode && configured.actionTier()==tier,"mode and tier are independent");
-            check(configured.setting()==tier/5.0 && Math.abs(configured.cost()-(4*Math.clamp(tier/5.0,.5,1)+Math.max(0,tier-5)*.5))<1e-8,"movement strength refunds below 100 percent and charges above it");
+            check(configured.setting()==tier/5.0 && configured.cost()>=2 && configured.cost()<=11.9,"movement tiers retain refunds and an affordable maximum");
             check(configured.withMotion(1-mode,tier).actionTier()==tier,"changing mode preserves strength tier");
             var nodes=List.of(node(READ),node(RATIO),node(DIRECTION),node(SELF),configured);
             var edges=new ArrayList<PathAbilityDesign.Edge>();
@@ -40,7 +40,7 @@ public final class PathMovementChecks {
         rejects(() -> motion.withMotion(2,5));rejects(() -> motion.withMotion(0,0));rejects(() -> motion.withMotion(0,11));rejects(() -> motion.withPreset(20));
         var path=net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE;
         try(var affinity=PathNodeAffinities.register(path,"tier-check",PathNodeAffinities.Status.CONFLICT,n -> n.kind()==MOTION)) {
-            check(Math.abs(motion.withMotion(1,9).cost(path)-7.6)<1e-8,"tier fee is not multiplied by affinity penalty");
+            check(Math.abs(motion.withMotion(1,9).cost(path)-10.23)<1e-8,"tier fee is not multiplied by affinity penalty");
         } catch(Exception error) {throw new AssertionError(error);}
         check(node(RATIO).withPreset(2000).setting()==2,"amplification reaches 200 percent");
         check(node(RANGE).withRange(new PathAbilityDesign.RangeSettings(8,true,false)).setting()==8,"range reaches eight blocks");
