@@ -1,0 +1,38 @@
+package net.luoshu.srps.neoforge.mixin;
+
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityMovement;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+// 在原版碰撞求解中加入承托面，并收集非网络移动的实际结果。
+@Mixin(Entity.class)
+public abstract class EntityMovementMixin {
+    @Unique private Vec3 srps$resolved=Vec3.ZERO;
+    @Unique private AABB srps$origin;
+    @Inject(method="move",at=@At("HEAD"))
+    private void srps$begin(MoverType type,Vec3 movement,CallbackInfo ci) {
+        srps$resolved=Vec3.ZERO;srps$origin=((Entity)(Object)this).getBoundingBox();
+    }
+    @Inject(method="collide",at=@At("RETURN"),cancellable=true)
+    private void srps$collide(Vec3 movement,CallbackInfoReturnable<Vec3> cir) {
+        srps$resolved=PathAbilityMovement.clipSupport((Entity)(Object)this,cir.getReturnValue());
+        cir.setReturnValue(srps$resolved);
+    }
+    @Inject(method="move",at=@At("RETURN"))
+    private void srps$moved(MoverType type,Vec3 movement,CallbackInfo ci) {
+        var entity=(Entity)(Object)this;
+        if(type==MoverType.PLAYER || entity.level().isClientSide() || srps$resolved.lengthSqr()<1e-10)return;
+        if(entity instanceof ServerPlayer player)PathAbilityMovement.record(player,srps$origin,srps$resolved);
+        if(entity.isVehicle())for(var passenger:entity.getIndirectPassengers())if(passenger instanceof ServerPlayer player)
+            PathAbilityMovement.record(player,player.getBoundingBox(),srps$resolved);
+    }
+}

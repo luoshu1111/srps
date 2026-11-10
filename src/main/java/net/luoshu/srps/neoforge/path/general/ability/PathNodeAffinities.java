@@ -17,6 +17,14 @@ public final class PathNodeAffinities {
     }
     private record Rule(String concept,Status status,Predicate<PathAbilityDesign.Node> matches) {}
     private static final Map<PathType,List<Rule>> RULES=new EnumMap<>(PathType.class);
+    static {
+        register(PathType.TRAILBLAZE,"移动",node -> switch(node.kind()) {
+            case MOTION,SUPPORT,DIRECTION -> true;
+            case READ -> node.preset()==0;
+            case FILTER -> true;
+            default -> false;
+        });
+    }
     private PathNodeAffinities() {}
     public static AutoCloseable register(PathType path,String concept,Predicate<PathAbilityDesign.Node> matches) {
         return register(path,concept,Status.GOOD,matches);

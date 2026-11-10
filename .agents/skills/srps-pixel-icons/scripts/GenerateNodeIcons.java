@@ -23,6 +23,13 @@ public final class GenerateNodeIcons {
         add("self","自身",".....hhh...../....hmmmh..../....hmmms..../.....sss...../............./...hhhhhhh.../..hmmmmmmmh../..hmmmmmmms../..hmmmmmmms../..sssssssss../.....a......./....aha....../.....a.......");
         add("other","事件对方",".......hhh.../......hmmmh../......hmmms../.......sss.../............./a....hhhhhhh./aa..hmmmmmmmh/ahhhmmmmmmmms/aa..hmmmmmmms/a...sssssssss/............./.............");
         add("heal","治疗","..hhh...hhh../.hmmmh.hmmmh./hmmmmmhmmmmmh/hmmmmmammmmms/hmmmmaaammmms/hmmmmmammmmms/.hmmmmmmmmms./..hmmmmmmms../...hmmmmms.../....hmmms..../.....hms...../......s......");
+        add("read","读取",".hhhhhhhhhhh./.hmmmmmmmmms./.hmhhhhhmmms./.hmhssshmmms./.hmm..hmmmms./.hmm.hmmmams./.hm.hmmmaaas./.hmhhhhmmams./.hmmmmmmmmms./.sssssssssss.");
+        add("direction","方向","......a....../.....aha...../....ahmha..../......h....../......h....../.s....h....s./.mhhhhahhhhm./.s....h....s./......h....../......h....../.....sss.....");
+        add("range","范围","....aaaaa..../..aa.....aa../.a...hh....a./a...hmms....a/a....ss.....a/a..hh...hh..a/a.hmms.hmms.a/.a.ss...ss.a./..aa.....aa../....aaaaa....");
+        add("filter","筛选",".a...hh...a../............./.hhhhhhhhhhh./..hmmmmmmms../...hmmmmms.../....hmmms..../.....hms...../.....hms...../.....hms...../......a....../.....aha...../......a......");
+        add("motion","施加运动","............./a.......hhhhh/aa......hmmms/ahhhha..hmmms/aa......hmmms/a.......hmmms/........sssss/.hhh........./..hh........./...h.........");
+        add("support","承托","....hhh....../....hms....../....hmshh..../....hmmmms.../....ssssss.../............./.aaaaaaaaaaa./.hmmmmmmmmms./.sssssssssss./......h....../.....hhh...../....hhhhh....");
+        add("move","移动","......hhh..../.....hmmms.../......sss..../..hh..hh...../..ss.hmma..../....hmmaaa.../....hms.a..../...hhmsh...../..hmss.hm..../..ss....hm.../.aaa....ss.../aaa..........");
     }
     public static void main(String[] args) throws Exception {
         sources();
@@ -32,6 +39,7 @@ public final class GenerateNodeIcons {
         var pattern=java.util.regex.Pattern.compile("[A-Z_]+\\(\"([a-z_]+)\",\"");
         var matches=pattern.matcher(Files.readString(definitions.resolve("ability/PathAbilityDesign.java")));
         while(matches.find())if(!matches.group(1).equals("harm"))expected.add(matches.group(1));
+        expected.add("move");
         if(!expected.equals(ART.keySet()))throw new IllegalArgumentException("Node enum/source coverage differs: expected "+expected+", actual "+ART.keySet());
         var target=root.resolve("src/main/resources/assets/srps/textures/ui/ability_nodes");
         var previews=root.resolve("assets-source/node-icons");
@@ -60,19 +68,19 @@ public final class GenerateNodeIcons {
             g.setColor(new Color(0x18222c));g.fillRect(px+27,py,64,64);g.drawImage(icon,px+27,py,64,64,null);
             g.setColor(new Color(0xe4eff5));g.setFont(new Font("Microsoft YaHei",Font.PLAIN,12));g.drawString(NAMES.get(entry.getKey()),px+4,py+82);
             g.drawImage(icon,px+50,py+92,null);
-            ImageIO.write(icon,"PNG",target.resolve(entry.getKey()+".png").toFile());
+            ImageIO.write(icon,"PNG",(entry.getKey().equals("move")?root.resolve("src/main/resources/assets/srps/textures/ui/ability_rules/move.png"):target.resolve(entry.getKey()+".png")).toFile());
             index++;
         }
         g.dispose();
         ImageIO.write(sheet,"PNG",previews.resolve("preview.png").toFile());
         var rules=root.resolve("src/main/resources/assets/srps/textures/ui/ability_rules");
-        var ids=new String[]{"none","hit","hurt","sneaking","low_health"};
+        var ids=new String[]{"none","hit","hurt","move","sneaking","low_health"};
         var rulePreview=new BufferedImage(1080,190,BufferedImage.TYPE_INT_RGB);
         var rg=rulePreview.createGraphics();
         rg.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         rg.setColor(new Color(0x0c121b));rg.fillRect(0,0,1080,190);
         rg.setColor(new Color(0xe4eff5));rg.setFont(new Font("Microsoft YaHei",Font.BOLD,20));rg.drawString("触发器与条件 · 每个图标一张基础图",22,30);
-        var names=new String[]{"选择触发器","造成伤害后","受到伤害后","下蹲","生命≤50%"};
+        var names=new String[]{"选择触发器","造成伤害后","受到伤害后","移动","下蹲","生命≤50%"};
         for(int i=0;i<ids.length;i++) {
             var icon=ImageIO.read(rules.resolve(ids[i]+".png").toFile());
             if(icon.getWidth()!=16 || icon.getHeight()!=16)throw new IllegalArgumentException("Invalid rule icon: "+ids[i]);

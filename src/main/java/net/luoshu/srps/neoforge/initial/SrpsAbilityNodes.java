@@ -16,7 +16,7 @@ public final class SrpsAbilityNodes {
     public record Settings(int preset) {
         private static final Settings DEFAULT=new Settings(0);
         private static final Codec<Settings> CODEC=RecordCodecBuilder.create(i -> i.group(
-            Codec.intRange(0,1500).fieldOf("preset").forGetter(Settings::preset)
+            Codec.intRange(0,2000).fieldOf("preset").forGetter(Settings::preset)
         ).apply(i,Settings::new));
         public PathAbilityDesign.Node node(String id,PathAbilityDesign.Kind kind,int x,int y) {
             return PathAbilityDesign.Node.module(id,kind,x,y).withPreset(preset);
@@ -45,9 +45,9 @@ public final class SrpsAbilityNodes {
 
     private static PathNodeType.Role role(PathAbilityDesign.Kind kind) {
         return switch(kind) {
-            case HEAL,HARM -> PathNodeType.Role.RESULT;
-            case EVENT_VALUE,SELF,OTHER -> PathNodeType.Role.REGISTRAR;
-            case COUNT,RATIO,STORE -> PathNodeType.Role.MODIFIER;
+            case HEAL,HARM,MOTION,SUPPORT -> PathNodeType.Role.RESULT;
+            case EVENT_VALUE,SELF,OTHER,READ,RANGE -> PathNodeType.Role.REGISTRAR;
+            case COUNT,RATIO,STORE,DIRECTION,FILTER -> PathNodeType.Role.MODIFIER;
             default -> throw new IllegalArgumentException("Node has no runtime contract: "+kind);
         };
     }

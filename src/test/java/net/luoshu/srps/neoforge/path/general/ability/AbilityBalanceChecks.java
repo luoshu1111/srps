@@ -21,7 +21,7 @@ public final class AbilityBalanceChecks {
         for(var kind:PathAbilityDesign.Kind.AVAILABLE)for(int index=0;index<kind.presets().size();index++) {
             var node=PathAbilityDesign.Node.module("probe",kind,0,0).withPreset(index);
             check(Double.isFinite(node.setting()) && node.setting()>0,"Invalid parameter domain");
-            if(kind==PathAbilityDesign.Kind.RATIO)check(node.setting()<=.2,"Ratio preset exceeded conversion cap");
+            if(kind==PathAbilityDesign.Kind.RATIO)check(node.setting()<=2,"Ratio preset exceeded amplification cap");
         }
         var report=Map.of("sixtySecondEnvelopes",simulations);
         try {

@@ -103,14 +103,15 @@ public final class PathProgressChecks {
         check(PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,malformed).error().isPresent(),"removed trigger rejected");
     }
     private static void trialContentChecks() {
-        check(PathAbilityRule.Trigger.AVAILABLE.equals(java.util.List.of(PathAbilityRule.Trigger.HIT,PathAbilityRule.Trigger.HURT)),"only combat trial triggers are open");
+        check(PathAbilityRule.Trigger.AVAILABLE.equals(java.util.List.of(PathAbilityRule.Trigger.HIT,PathAbilityRule.Trigger.HURT,PathAbilityRule.Trigger.MOVE)),"combat and movement triggers are open");
         check(PathAbilityRule.Modifier.AVAILABLE.size()==2,"small trial condition catalog");
-        check(net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind.AVAILABLE.size()==8,"small trial node catalog");
+        check(net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind.AVAILABLE.size()==14,"six composable movement nodes added");
     }
     public static void main(String[] args) {
         trialContentChecks();
         net.luoshu.srps.neoforge.path.general.ability.PathNodeRegistrationChecks.run();
         net.luoshu.srps.neoforge.path.general.ability.AbilityBalanceChecks.run();
+        net.luoshu.srps.neoforge.path.general.ability.PathMovementChecks.run();
         for (var path : PathType.values()) {
             String[] conditions=PathUnlocks.condition(path).split("\n");
             check(conditions.length==PathUnlocks.specialConditions(path).size()+(PathUnlocks.hasFallback(path)?1:0),"numbered conditions include applicable fallback");

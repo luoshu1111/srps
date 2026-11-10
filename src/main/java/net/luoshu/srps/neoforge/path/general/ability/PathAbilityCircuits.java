@@ -134,6 +134,10 @@ public final class PathAbilityCircuits {
 
             if(node.kind()==PathAbilityDesign.Kind.EVENT_VALUE && rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT)
                 throw new IllegalArgumentException("伤害数值需要命中或受伤触发");
+            if((node.kind()==PathAbilityDesign.Kind.READ && node.preset()==0
+                || node.kind()==PathAbilityDesign.Kind.DIRECTION && node.preset()!=1 && node.preset()!=3 && node.preset()!=4
+                || node.kind()==PathAbilityDesign.Kind.FILTER && node.preset()==0) && rule.trigger()!=PathAbilityRule.Trigger.MOVE)
+                throw new IllegalArgumentException("此参数需要移动触发");
             if(node.kind()==PathAbilityDesign.Kind.OTHER && rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT)
                 throw new IllegalArgumentException("事件对方需要命中或受伤触发");
             validateRulePrefix(graph,node.id(),rule,new HashSet<>(visited));
@@ -143,12 +147,12 @@ public final class PathAbilityCircuits {
         validateRules(player,path,graph,root -> root==overrideRoot?overrideRule:PathAbilitySources.rule(player,path,root));
     }
     private static void validateRules(Player player,PathType path,PathAbilityDesign.Graph graph,java.util.function.IntFunction<PathAbilityRule> rules) {
-        for(int root=0;root<5;root++)rules.apply(root).validateAvailable();
+        for(int root=0;root<5;root++)rules.apply(root).validateAvailable(path);
         for(var route:graph.compile(PathInterfaceGrowth.slotCount(player,path))) {
             var rule=rules.apply(route.root());
 
-            if(route.output().kind()==PathAbilityDesign.Kind.HARM && rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT)
-                throw new IllegalArgumentException("伤害需要真实命中或受伤事件");
+            if(route.output().kind()==PathAbilityDesign.Kind.HARM && rule.trigger()!=PathAbilityRule.Trigger.HIT && rule.trigger()!=PathAbilityRule.Trigger.HURT && rule.trigger()!=PathAbilityRule.Trigger.MOVE)
+                throw new IllegalArgumentException("伤害需要有效触发器");
         }
         for(int root=0;root<PathInterfaceGrowth.slotCount(player,path);root++)
             validateRulePrefix(graph,PathAbilityDesign.rootId(root),rules.apply(root),new HashSet<>());
@@ -236,13 +240,14 @@ public final class PathAbilityCircuits {
             if(routes.stream().anyMatch(r -> from.equals(PathAbilityDesign.rootId(r.root())) || r.steps().stream().anyMatch(n -> n.id().equals(from))))return Optional.of(List.of());
         }catch(IllegalArgumentException exception) {return Optional.empty();}
         var outputs=new ArrayList<PathAbilityDesign.Node>();
-        for(var kind:List.of(PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.HARM))
+        for(var kind:PathAbilityDesign.Kind.AVAILABLE.stream().filter(PathAbilityDesign.Kind::terminal).toList())
             if(PathAbilityDesign.Kind.AVAILABLE.contains(kind))outputs.add(PathAbilityDesign.Node.module(freeId(graph,"finish."+kind.getSerializedName()),kind,0,0));
         var self=PathAbilityDesign.Kind.SELF;var ratio=PathAbilityDesign.Kind.RATIO;
         var value=PathAbilityDesign.Kind.EVENT_VALUE;var other=PathAbilityDesign.Kind.OTHER;
         List<List<PathAbilityDesign.Kind>> prefixes=List.of(List.of(),List.of(self),List.of(other),List.of(ratio),
             List.of(ratio,self),List.of(ratio,other),List.of(self,ratio),
-            List.of(value,ratio,self),List.of(value,ratio,other));
+            List.of(value,ratio,self),List.of(value,ratio,other),List.of(PathAbilityDesign.Kind.READ,ratio,self),
+            List.of(PathAbilityDesign.Kind.READ,ratio,PathAbilityDesign.Kind.DIRECTION,self),List.of(PathAbilityDesign.Kind.DIRECTION,self));
         for(var prefix:prefixes)for(var output:outputs) {
             if(!PathAbilityDesign.Kind.AVAILABLE.containsAll(prefix))continue;
             var additions=new ArrayList<PathAbilityDesign.Node>();int x=230,y=170;

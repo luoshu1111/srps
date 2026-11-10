@@ -67,7 +67,7 @@ public final class PathNodeRegistrationChecks {
         for(var kind:PathAbilityDesign.Kind.values()) {
             var presets=new ArrayList<Integer>();presets.add(0);
             for(int i=1;i<kind.presets().size();i++)presets.add(i);
-            if(!kind.presets().isEmpty())presets.addAll(List.of(1000,1100,1500));
+            if(!kind.presets().isEmpty() && !kind.discrete())presets.addAll(List.of(1000,1100,kind.maximumPreset()));
             for(int preset:presets) {
                 var node=new PathAbilityDesign.Node("roundtrip",kind,53,-19,preset);
                 var adapted=SrpsAbilityNodes.adapt(node);
@@ -78,7 +78,7 @@ public final class PathNodeRegistrationChecks {
                 check(json.get("kind").getAsString().equals(kind.getSerializedName()) && json.keySet().equals(java.util.Set.of("id","kind","x","y","preset")),"save retains kind id");
                 check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow().equals(node),"JSON round trip");
             }
-            check(kind.terminal()==List.of(PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.HARM).contains(kind),"result classification preserves route emission");
+            check(kind.terminal()==List.of(PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.HARM,PathAbilityDesign.Kind.MOTION,PathAbilityDesign.Kind.SUPPORT).contains(kind),"result classification preserves route emission");
         }
         check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:heal\",\"parameters\":{\"preset\":1}}")).error().isPresent(),"kind-specific preset validation");
         check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:affix\"}")).error().isPresent(),"removed type rejected");

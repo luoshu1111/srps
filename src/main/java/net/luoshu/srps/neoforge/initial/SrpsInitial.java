@@ -8,6 +8,7 @@ public final class SrpsInitial {
     public static void register(IEventBus bus) {
         SrpsAbilityNodes.REGISTRY.codec();
         SrpsPathData.register(bus);
+        bus.addListener(net.luoshu.srps.neoforge.path.general.ability.PathMovementSync::register);
         SrpsSounds.SOUNDS.register(bus);
         SrpsItems.ITEMS.register(bus);
         SrpsEntities.ENTITIES.register(bus);

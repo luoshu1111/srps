@@ -12,17 +12,26 @@ import net.minecraft.util.StringRepresentable;
 public record PathAbilityDesign(Map<PathType,Graph> paths) {
     public enum Kind implements StringRepresentable {
         EVENT_VALUE("event_value","伤害数值"), RATIO("ratio","取两成"), COUNT("count","每三次触发"), STORE("store","积攒"),
-        SELF("self","自身"), OTHER("other","事件对方"), HEAL("heal","治疗"), HARM("harm","伤害");
+        SELF("self","自身"), OTHER("other","事件对方"), HEAL("heal","治疗"), HARM("harm","伤害"),
+        READ("read","读取"), DIRECTION("direction","方向"), RANGE("range","范围"), FILTER("filter","筛选"),
+        MOTION("motion","施加运动"), SUPPORT("support","承托");
         public static final List<Kind> AVAILABLE=List.of(values());
         private final String id,label;
         Kind(String id,String label) {this.id=id;this.label=label;}
         public String getSerializedName() {return id;}
         public String label() {return label;}
-        public boolean terminal() {return this==HEAL || this==HARM;}
+        public boolean terminal() {return this==HEAL || this==HARM || this==MOTION || this==SUPPORT;}
+        public boolean discrete() {return this==READ || this==DIRECTION || this==FILTER || this==MOTION;}
+        public int maximumPreset() {return this==RATIO?2000:this==RANGE?1200:1500;}
         public List<String> presets() {
             return switch(this) {
-                case COUNT -> List.of("3次","2次","5次");case RATIO -> List.of("20%","10%","5%");
-                case STORE -> List.of("2点","1点");default -> List.of();
+                case COUNT -> List.of("3次","2次","5次");case RATIO -> List.of("20%","10%","5%","100%","150%","200%");
+                case STORE -> List.of("2点","1点");
+                case READ -> List.of("运动速度","生命","损失生命","常数1");
+                case DIRECTION -> List.of("运动方向","视线方向","水平运动","向上","向下","反向");
+                case RANGE -> List.of("3格","1格","6格");
+                case FILTER -> List.of("接触生物","浸在水中","脚下水面","下方有碰撞","下方无碰撞");
+                case MOTION -> List.of("叠加","设定");case SUPPORT -> List.of("2秒","5秒","10秒");default -> List.of();
             };
         }
         public static final Codec<Kind> CODEC=StringRepresentable.fromEnum(Kind::values);
@@ -31,39 +40,40 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public static final Codec<Node> CODEC=RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.fieldOf("id").forGetter(Node::id),Kind.CODEC.fieldOf("kind").forGetter(Node::kind),
             Codec.intRange(-500,1500).fieldOf("x").forGetter(Node::x),Codec.intRange(-500,1200).fieldOf("y").forGetter(Node::y),
-            Codec.intRange(0,1500).fieldOf("preset").forGetter(Node::preset)
+            Codec.intRange(0,2000).fieldOf("preset").forGetter(Node::preset)
         ).apply(i,Node::new));
         public Node {
             Objects.requireNonNull(kind);
             if(id==null || !id.matches("[a-z0-9_.-]{1,48}") || id.startsWith("root.") || x< -500 || x>1500 || y< -500 || y>1200
-                || !(preset>=0 && preset<Math.max(1,kind.presets().size()) || !kind.presets().isEmpty() && preset>=1000 && preset<=1500))
+                || !(preset>=0 && preset<Math.max(1,kind.presets().size()) || !kind.presets().isEmpty() && !kind.discrete() && preset>=1000 && preset<=kind.maximumPreset()))
                 throw new IllegalArgumentException("节点数据无效");
         }
         public Node(String id,Kind kind,int x,int y) {this(id,kind,x,y,0);}
         public static Node module(String id,Kind kind,int x,int y) {return new Node(id,kind,x,y);}
         public Node withPreset(int value) {return new Node(id,kind,x,y,value);}
         public double setting() {
+            if(kind.discrete())return preset+1;
             if(preset>=1000) {
                 double value=withPreset(0).setting()*(preset-1000)/100.0;
                 return switch(kind) {
-                    case COUNT -> Math.max(1,Math.round(value));case STORE -> Math.max(.01,value);default -> value;
+                    case COUNT -> Math.max(1,Math.round(value));case STORE,RANGE,SUPPORT -> Math.max(.01,value);default -> value;
                 };
             }
             return switch(kind) {
-                case COUNT -> new double[]{3,2,5}[preset];case RATIO -> new double[]{.2,.1,.05}[preset];
-                case STORE -> new double[]{2,1}[preset];default -> 0;
+                case COUNT -> new double[]{3,2,5}[preset];case RATIO -> new double[]{.2,.1,.05,1,1.5,2}[preset];
+                case STORE -> new double[]{2,1}[preset];case RANGE -> new double[]{3,1,6}[preset];case SUPPORT -> new double[]{2,5,10}[preset];default -> 0;
             };
         }
         public double cost() {
             double base=defaultCost();
-            return kind.presets().isEmpty()?base:Math.round(base*Math.max(.5,setting()/withPreset(0).setting())*100)/100.0;
+            return (kind.presets().isEmpty() || kind.discrete())?base:Math.round(base*Math.max(.5,setting()/withPreset(0).setting())*100)/100.0;
         }
         public double cost(PathType path) {return PathNodeAffinities.cost(this,path);}
         public PathNodeAffinities.Status affinity(PathType path) {return PathNodeAffinities.status(this,path);}
         public Set<PathType> affinities() {return PathNodeAffinities.paths(this);}
         public int defaultCost() {
             return switch(kind) {
-                case COUNT,SELF,OTHER -> 1;case EVENT_VALUE,RATIO -> 2;case STORE -> 3;case HEAL -> 4;case HARM -> 6;
+                case COUNT,SELF,OTHER,DIRECTION,FILTER -> 1;case EVENT_VALUE,RATIO,READ -> 2;case STORE,RANGE -> 3;case HEAL,MOTION,SUPPORT -> 4;case HARM -> 6;
             };
         }
         public static String number(double value) {return java.math.BigDecimal.valueOf(value).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();}
@@ -71,10 +81,11 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             if(kind.presets().isEmpty())return "";
             if(preset<1000)return kind.presets().get(preset);
             return switch(kind) {
-                case COUNT -> number(setting())+"次";case STORE -> number(setting())+"点";default -> number(setting()*100)+"%";
+                case COUNT -> number(setting())+"次";case STORE -> number(setting())+"点";case RANGE -> number(setting())+"格";case SUPPORT -> number(setting())+"秒";default -> number(setting()*100)+"%";
             };
         }
         public String label() {
+            if(kind.discrete())return kind.label()+"·"+presetLabel();
             if(preset==0)return kind.label();
             return switch(kind) {
                 case COUNT -> "每"+presetLabel()+"触发";case RATIO -> "取"+presetLabel();case STORE -> "积攒"+presetLabel();default -> kind.label();
@@ -129,16 +140,20 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             }
         }
         public static void validateRoute(List<Node> steps) {
-            boolean value=false,ratio=false;Kind target=null;int stores=0;
+            boolean value=false,ratio=false,direction=false;Kind target=null;int stores=0;
             for(var node:steps) {
                 switch(node.kind()) {
-                    case EVENT_VALUE -> {if(value)throw new IllegalArgumentException("事件数值不能重复读取");value=true;}
-                    case RATIO -> {if(!value || ratio)throw new IllegalArgumentException("取比例需要伤害数字且不能重复");ratio=true;}
+                    case EVENT_VALUE,READ -> {if(value)throw new IllegalArgumentException("数字不能重复读取");value=true;}
+                    case DIRECTION -> direction=true;
+                    case RATIO -> {if(!value || ratio)throw new IllegalArgumentException("取比例需要数字且不能重复");ratio=true;}
                     case STORE -> {if(!ratio || ++stores>1)throw new IllegalArgumentException("积蓄前需要效果数字，且不能重复积蓄");}
-                    case SELF,OTHER -> {if(target!=null)throw new IllegalArgumentException("已经选择生物");target=node.kind();}
+                    case SELF,OTHER,RANGE -> {if(target!=null)throw new IllegalArgumentException("已经选择生物");target=node.kind();}
+                    case FILTER -> {if(target==null)throw new IllegalArgumentException("筛选前先选择生物");}
                     case COUNT -> {}
-                    case HEAL,HARM -> {
-                        if(!ratio || target==null)throw new IllegalArgumentException("先准备效果数字并选择一个生物");
+                    case HEAL,HARM,MOTION,SUPPORT -> {
+                        if(target==null)throw new IllegalArgumentException("先选择生物");
+                        if(node.kind()!=Kind.SUPPORT && (!value || !ratio))throw new IllegalArgumentException("先读取数字并取比例");
+                        if(node.kind()==Kind.MOTION && !direction)throw new IllegalArgumentException("施加运动需要方向");
                         if(node.kind()==Kind.HARM && target==Kind.SELF)throw new IllegalArgumentException("不能伤害自己");
                         value=true;ratio=true;target=null;stores=0;
                     }

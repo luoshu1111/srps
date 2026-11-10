@@ -205,9 +205,9 @@ public final class PathAbilityGraphEditor {
         paletteScroll.viewContainer.addClass("graph-icon-grid").addClass("tooltip-icon-list");paletteScroll.viewContainer.layout(l -> l.widthPercent(100));paletteScroll.viewPort.layout(l -> l.paddingAll(0));palette.addChild(paletteScroll);
         for(var kind:PathAbilityDesign.Kind.AVAILABLE) {
             var group=switch(kind) {
-                case EVENT_VALUE -> Category.NUMBER;
-                case SELF,OTHER -> Category.TARGET;
-                case HEAL,HARM -> Category.ACTION;
+                case EVENT_VALUE,READ -> Category.NUMBER;
+                case SELF,OTHER,RANGE -> Category.TARGET;
+                case HEAL,HARM,MOTION,SUPPORT -> Category.ACTION;
                 default -> Category.PROCESS;
             };
             addChoice(group,kind);
@@ -245,7 +245,12 @@ public final class PathAbilityGraphEditor {
         paletteSource=source;choiceGraph=graph;choiceRules=rules;int count=0;
         finishButton.setActive(PathAbilityCircuits.completion(player,path,source).filter(nodes -> !nodes.isEmpty()).isPresent());
         for(var entry:choices.entrySet()) {
-            var node=entry.getValue();boolean available=PathAbilityCircuits.canConnect(player,path,source,node);
+            var node=entry.getValue();
+            if(node.kind().discrete())for(int preset=0;preset<node.kind().presets().size();preset++) {
+                var candidate=node.withPreset(preset);
+                if(PathAbilityCircuits.canConnect(player,path,source,candidate)) {node=candidate;entry.setValue(node);tooltipNodes.put(entry.getKey(),node);break;}
+            }
+            boolean available=PathAbilityCircuits.canConnect(player,path,source,node);
             boolean shown=compatibleOnly?node.affinity(path)==PathNodeAffinities.Status.GOOD:available || showUnavailable;
             var group=choiceCategories.get(entry.getKey());
             shown&=(category==Category.ALL || category==group) && (query.isBlank() || (choiceNames.get(entry.getKey())+" "+description(node.kind())).toLowerCase(Locale.ROOT).contains(query));
@@ -478,14 +483,14 @@ public final class PathAbilityGraphEditor {
         var kind=node.kind();var details=new ArrayList<String>();
         String summary=switch(kind) {
             case COUNT -> "每触发"+node.presetLabel()+"，继续一次";
-            case RATIO -> "留下数字的"+node.presetLabel()+"，最多2";
+            case RATIO -> "数字乘以"+node.presetLabel();
             case STORE -> "攒满"+node.presetLabel()+"再释放";
             default -> description(kind);
         };
         switch(kind) {
             case COUNT -> details.add("分叉不重复计数");
             case EVENT_VALUE -> details.add("读取这次实际造成或受到的伤害");
-            case RATIO -> {details.add("不能重复取比例");details.add("事件数字在有效接口和分叉间平分");}
+            case RATIO -> {details.add("不能重复取比例，输出数字最多2");details.add("事件数字在有效接口和分叉间平分");}
             case STORE -> {details.add("10秒未使用则清空");details.add("未生效时保留积攒；修改参数或连线会清空");}
             case SELF -> details.add("选择自己；接伤害不会伤到自己");
             case OTHER -> {details.add("没有活着的对方就不生效");details.add("不伤队友，不绕过服务器PVP规则");}
@@ -494,16 +499,26 @@ public final class PathAbilityGraphEditor {
                 details.add("每次最多2点；5秒内合计最多4点");
                 details.add("未生效部分退还能量，成功后输出实际效果数字");
             }
+            case READ -> {details.add("读取自身速度、生命、损失生命或常数1");details.add("速度单位为格/刻");}
+            case DIRECTION -> details.add("选择运动、视线、水平、上下或反向");
+            case RANGE -> details.add("最多6格、16个生物；效果数字在目标间平分");
+            case FILTER -> details.add("保留符合接触、水中、水面或下方碰撞条件的目标");
+            case MOTION -> {details.add("叠加或设定速度，每刻共用0.25运动改变量");details.add("最高每刻2格，每单位改变量耗2虚数能");}
+            case SUPPORT -> {details.add("默认持续2秒，移动可续期，下蹲解除");details.add("每秒每目标耗0.1虚数能；水面筛选随目标复查");}
             default -> throw new IllegalArgumentException("节点尚未开放");
         }
         var provided=switch(kind) {
             case COUNT -> List.of("触发");
-            case SELF,OTHER -> List.of("生物");
-            case HEAL,HARM -> List.of("触发","实际效果数字");
+            case SELF,OTHER,RANGE,FILTER -> List.of("生物集合");
+            case DIRECTION -> List.of("方向");
+            case HEAL,HARM,MOTION,SUPPORT -> List.of("触发","实际效果数字");
             default -> List.of("数字");
         };
         var required=switch(kind) {
-            case COUNT,SELF -> List.of("触发");
+            case COUNT,SELF,RANGE,READ,DIRECTION -> List.of("触发");
+            case FILTER -> List.of("生物集合");
+            case SUPPORT -> List.of("生物集合","虚数能");
+            case MOTION -> List.of("数字","方向","生物集合","虚数能");
             case OTHER -> List.of("触发","对方");
             case EVENT_VALUE -> List.of("伤害");
             case RATIO,STORE -> List.of("数字");
@@ -521,12 +536,18 @@ public final class PathAbilityGraphEditor {
         return switch(kind) {
             case COUNT -> "每触发3次，继续1次";
             case EVENT_VALUE -> "把这次伤害变成数字";
-            case RATIO -> "留下数字的20%，最多2";
+            case RATIO -> "按比例缩放数字，可调至200%";
             case STORE -> "攒满2点再释放，10秒不用会清空";
             case SELF -> "选择自己";
             case OTHER -> "选择这次交手的生物";
             case HEAL -> "给选中的生物回血";
             case HARM -> "伤害选中的生物，不伤队友";
+            case READ -> "读取自身速度、生命或常数";
+            case DIRECTION -> "提供运动、视线或指定方向";
+            case RANGE -> "选取周围的生物集合";
+            case FILTER -> "按接触、介质或下方碰撞筛选生物";
+            case MOTION -> "向目标叠加或设定运动";
+            case SUPPORT -> "在目标脚下形成临时承托面";
             default -> throw new IllegalArgumentException("节点尚未开放");
         };
     }

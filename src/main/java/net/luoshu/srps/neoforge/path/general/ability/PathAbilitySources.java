@@ -32,7 +32,7 @@ public final class PathAbilitySources {
             throw new IllegalArgumentException("达到20级后开放检测节点");
     }
     public static void configureRule(ServerPlayer player,PathType path,int index,PathAbilityRule rule) {
-        validate(player,path);validateSlot(player,path,index);Objects.requireNonNull(rule).validateAvailable();
+        validate(player,path);validateSlot(player,path,index);Objects.requireNonNull(rule).validateAvailable(path);
         PathAbilityCircuits.validate(player,path,PathAbilityCircuits.graph(player,path),index,rule);
         var sources=player.getData(SrpsPathData.ABILITY_SOURCES);
         player.setData(SrpsPathData.ABILITY_SOURCES,sources.with(path,index,rule));
@@ -49,7 +49,7 @@ public final class PathAbilitySources {
     private static void validateSlot(Player player,PathType path,int index) {
         if(index<0 || index>=PathInterfaceGrowth.slotCount(player,path))throw new IllegalArgumentException("此接口尚未开放");
     }
-    public static void clearRuntime(ServerPlayer player,PathType path) {player.getData(SrpsPathData.CIRCUIT_STATE).clearPath(path);}
+    public static void clearRuntime(ServerPlayer player,PathType path) {player.getData(SrpsPathData.CIRCUIT_STATE).clearPath(path);if(path==PathType.TRAILBLAZE)PathAbilityMovement.clearOwned(player);}
     public static void refresh(ServerPlayer player) {
         for(var path:PathType.values())if(!eligible(player,path))clearRuntime(player,path);
     }

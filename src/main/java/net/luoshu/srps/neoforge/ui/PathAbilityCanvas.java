@@ -111,6 +111,7 @@ public final class PathAbilityCanvas extends GraphView {
         editorTitle.setId("ability-editor-title");editorTitle.addClass("ability-editor-title");editor.addChild(editorTitle);
         triggerPanel.addClass("ability-icon-row").addClass("tooltip-icon-list");
         for(var trigger:PathAbilityRule.Trigger.AVAILABLE) {
+            if(!trigger.available(path))continue;
             var choice=new Button().setText("");choice.setId("ability-trigger-"+trigger.getSerializedName());choice.addClass("ability-rule-choice");
             choice.style(st -> st.tooltips(Component.literal(trigger.displayName())));
             choice.setOnClick(e -> {if(e.button==0) {draftTrigger=trigger;refreshRuleChoices();}});
@@ -235,13 +236,14 @@ public final class PathAbilityCanvas extends GraphView {
     }
     private AbilityNodeTooltip.Content triggerTooltip(PathAbilityRule.Trigger trigger) {
         String summary=switch(trigger) {
-            case NONE -> "点击选择造成伤害后或受到伤害后";
+            case NONE -> "点击选择触发器";
+            case MOVE -> "实际移动时触发，每刻合并一次";
             case HIT -> "造成实际伤害后触发";
             case HURT -> "受到实际伤害后触发";
         };
         boolean damage=trigger==PathAbilityRule.Trigger.HIT || trigger==PathAbilityRule.Trigger.HURT;
-        return new AbilityNodeTooltip.Content(trigger.displayName(),summary,damage?List.of("触发","伤害","对方"):List.of("触发"),List.of(),
-            trigger==PathAbilityRule.Trigger.HURT?List.of("伤害来源是生物时提供对方"):List.of());
+        return new AbilityNodeTooltip.Content(trigger.displayName(),summary,damage?List.of("触发","伤害","对方"):trigger==PathAbilityRule.Trigger.MOVE?List.of("触发","运动速度","运动方向"):List.of("触发"),List.of(),
+            trigger==PathAbilityRule.Trigger.HURT?List.of("伤害来源是生物时提供对方"):trigger==PathAbilityRule.Trigger.MOVE?List.of(trigger.exclusivePath().displayName()+"专属","步行、击退、下落、滑翔和乘坐均可触发","传送、原地转向和受阻不触发"):List.of());
     }
     private AbilityNodeTooltip.Content conditionTooltip(PathAbilityRule.Modifier modifier) {
         return new AbilityNodeTooltip.Content(modifier.displayName(),"满足条件时继续触发",List.of("触发"),List.of("触发"),List.of());

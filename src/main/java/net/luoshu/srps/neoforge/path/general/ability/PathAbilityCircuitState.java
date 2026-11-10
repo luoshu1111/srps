@@ -5,7 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.*;
 import net.luoshu.srps.neoforge.path.general.PathType;
 
-// 按图节点保存积蓄与计数，全部即时动作共用玩家输出预算。
+// 按图节点保存积蓄与计数，并分别约束战斗和运动输出。
 public final class PathAbilityCircuitState {
     public record Charge(double amount,long expires) {}
     private record Emission(long time,double amount) {
@@ -27,6 +27,24 @@ public final class PathAbilityCircuitState {
     private PathAbilityDesign.Graph compiledGraph;
     private int compiledSlots=-1;
     private List<PathAbilityDesign.Route> routes=List.of();
+    private PathAbilityDesign.Graph validatedGraph;
+    private PathAbilitySourceConfig validatedSources;
+    private int validatedSlots=-1;
+    private long motionTick=Long.MIN_VALUE;
+    private double motionSpent;
+    public void validate(net.minecraft.server.level.ServerPlayer player,PathType active,PathAbilityDesign.Graph graph) {
+        var sources=player.getData(net.luoshu.srps.neoforge.initial.SrpsPathData.ABILITY_SOURCES);
+        int slots=PathInterfaceGrowth.slotCount(player,active);
+        if(!graph.equals(validatedGraph) || !sources.equals(validatedSources) || slots!=validatedSlots) {
+            PathAbilityCircuits.validate(player,active,graph);
+            validatedGraph=graph;validatedSources=sources;validatedSlots=slots;
+        }
+    }
+    public double motionAllowance(long tick) {return motionTick==tick?Math.max(0,.25-motionSpent):.25;}
+    public void spendMotion(long tick,double amount) {
+        if(motionTick!=tick) {motionTick=tick;motionSpent=0;}
+        motionSpent+=amount;
+    }
     public List<PathAbilityDesign.Route> routes(PathAbilityDesign.Graph graph,int slots) {
         if(compiledSlots!=slots || !graph.equals(compiledGraph)) {var compiled=graph.compile(slots);compiledGraph=graph;compiledSlots=slots;routes=compiled;}
         return routes;

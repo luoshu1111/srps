@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.luoshu.srps.neoforge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["EntityMovementMixin", "ServerPlayerMovementMixin", "ServerMovementConnectionMixin"],
+  "injectors": {"defaultRequire": 1}
+}
