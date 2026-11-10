@@ -33,8 +33,8 @@ public final class AbilityNodeTooltip {
             this(title,summary,provided,required,details,"","",0xFFD5E7EF);
         }
     }
-    private final UIElement panel=new UIElement(),parameters=new UIElement(),provided=new UIElement(),required=new UIElement(),details=new UIElement(),affinities=new UIElement(),affinityIcon=new UIElement();
-    private final Label title=new Label(),summary=new Label(),hint=new Label(),cost=new Label(),progress=new Label(),affinityStatus=new Label(),affinityFee=new Label();
+    private final UIElement panel=new UIElement(),parameters=new UIElement(),provided=new UIElement(),required=new UIElement(),details=new UIElement(),affinities=new UIElement(),affinityIcon=new UIElement(),footer=new UIElement();
+    private final Label title=new Label(),summary=new Label(),hint=new Label(),cost=new Label(),progress=new Label(),affinityStatus=new Label(),affinityFee=new Label(),incompatibility=new Label();
     private Content shown;
     private UIElement hoveredSource;
     private int listGapTicks;
@@ -58,17 +58,20 @@ public final class AbilityNodeTooltip {
         provided.setId("ability-tooltip-provided");provided.addClass("ability-tooltip-parameter-group");
         required.setId("ability-tooltip-required");required.addClass("ability-tooltip-parameter-group");
         progress.setId("ability-tooltip-budget");progress.addClass("ability-tooltip-budget");
+        incompatibility.setId("ability-tooltip-incompatibility");incompatibility.addClass("ability-tooltip-incompatibility");
+        footer.addClass("ability-tooltip-footer");footer.setAllowHitTest(false);
+        footer.addChildren(incompatibility,progress);
         var parameterCopy=new UIElement().addClass("ability-tooltip-parameter-copy");parameterCopy.setAllowHitTest(false);
         parameterCopy.addChildren(provided,required);
         var parameterRow=new UIElement().addClass("ability-tooltip-parameter-row");parameterRow.setAllowHitTest(false);
         parameterRow.addChildren(parameterCopy,affinities);
-        parameters.addChildren(parameterRow,progress);
+        parameters.addChildren(parameterRow,footer);
         details.setId("ability-tooltip-details");details.addClass("ability-tooltip-details");
         details.layout(l -> l.gapAll(2).paddingTop(2).paddingBottom(2));
         hint.setId("ability-tooltip-hint");hint.addClass("ability-tooltip-hint");
         var divider=new UIElement().addClass("ability-tooltip-divider");divider.setAllowHitTest(false);
         panel.addChildren(header,divider,summary,hint,details,parameters);
-        for(var label:List.of(title,summary,hint,cost,progress,affinityStatus,affinityFee)) {
+        for(var label:List.of(title,summary,hint,cost,progress,affinityStatus,affinityFee,incompatibility)) {
             label.setAllowHitTest(false);label.textStyle(s -> s.adaptiveHeight(true));
         }
         parameters.setAllowHitTest(false);provided.setAllowHitTest(false);required.setAllowHitTest(false);details.setAllowHitTest(false);
@@ -128,6 +131,10 @@ public final class AbilityNodeTooltip {
             int budgetColor=content.budgetColor()&0xFFFFFF;
             progress.setText(net.minecraft.network.chat.Component.literal(content.progress()).withStyle(style -> style.withColor(budgetColor)));
             display(progress,!content.progress().isEmpty());
+            boolean incompatible=content.path()!=null && content.exclusivePath()!=null && content.path()!=content.exclusivePath();
+            text(incompatibility,incompatible?"此节点为"+content.exclusivePath().displayName()+"专属":"");
+            display(incompatibility,incompatible);
+            display(footer,incompatible || !content.progress().isEmpty());
             text(title,content.title());text(summary,content.summary());display(summary,!content.summary().isBlank());
             if(shown==null || !shown.provided().equals(content.provided()))parameterLines(provided,"提供参数：",content.provided(),"ability-tooltip-provided");
             if(shown==null || !shown.required().equals(content.required()))parameterLines(required,"需求参数：",content.required(),"ability-tooltip-required");

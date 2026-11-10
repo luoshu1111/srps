@@ -516,6 +516,7 @@ public final class PathAbilityGraphEditor {
             int capacity=rootIndex<0?0:PathInterfaceGrowth.capacity(player,path,rootIndex);
             String progress=PathAbilityDesign.Node.number(capacity-PathAbilityCircuits.remaining(player,path,budgetId))+"/"+capacity;
             var issue=choiceIssues.getOrDefault(element,"");
+            if(node.configuration().exclusivePath()!=null && node.configuration().exclusivePath()!=path)issue="";
             boolean interfaceCondition=choiceIssues.containsKey(element) && PathAbilityCircuits.interfaceJudgment(source,node);
             var fee=Component.literal(PathAbilityDesign.Node.number(interfaceCondition?0:nodeCost(node)));
             var affinity=node.affinity(path);
