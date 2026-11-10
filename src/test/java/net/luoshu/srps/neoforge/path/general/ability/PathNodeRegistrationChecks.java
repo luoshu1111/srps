@@ -26,6 +26,19 @@ public final class PathNodeRegistrationChecks {
     private PathNodeRegistrationChecks() {}
 
     public static void run() {
+        var owned=new PathNodeType<>(ResourceLocation.parse("test:owned"),PathNodeType.Role.RESULT,PathType.CODEC,
+            PathType.TRAILBLAZE,List.of(),List.of(),path -> path);
+        var ownershipRegistry=new PathNodeRegistry();ownershipRegistry.register(owned);ownershipRegistry.freeze();
+        for(var owner:PathType.values()) {
+            var instance=owned.instantiate(owner);
+            var encoded=ownershipRegistry.codec().encodeStart(JsonOps.INSTANCE,instance).getOrThrow();
+            var decoded=ownershipRegistry.codec().parse(JsonOps.INSTANCE,encoded).getOrThrow();
+            check(decoded.exclusivePath()==owner,"every path preserves its own registered ownership");
+            for(var candidate:PathType.values()) {
+                if(candidate==owner)decoded.validateAvailable(candidate);
+                else rejects(() -> decoded.validateAvailable(candidate));
+            }
+        }
         var input=new PathNodeType.Port("amount",PathNodeType.ValueType.NUMBER,false);
         var outputs=new ArrayList<>(List.of(new PathNodeType.Port("first",PathNodeType.ValueType.NUMBER,false),
             new PathNodeType.Port("second",PathNodeType.ValueType.NUMBER,false)));
@@ -36,7 +49,12 @@ public final class PathNodeRegistrationChecks {
         check(allocator.accepts("amount",allocator,"first"),"numeric ports connect by name and type");
         check(!allocator.accepts("missing",allocator,"first"),"missing port rejected");
         var result=new PathNodeType<>(ResourceLocation.parse("test:result"),PathNodeType.Role.RESULT,Codec.BOOL,true,
-            List.of(new PathNodeType.Port("enabled",PathNodeType.ValueType.BOOLEAN,false)),List.of());
+            List.of(new PathNodeType.Port("enabled",PathNodeType.ValueType.BOOLEAN,false)),List.of(),enabled -> enabled?PathType.TRAILBLAZE:null);
+        check(allocator.instantiate().exclusivePath()==null,"unconfigured types are common");
+        check(result.instantiate().exclusivePath()==PathType.TRAILBLAZE,"registration declares ownership without Kind");
+        result.instantiate().validateAvailable(PathType.TRAILBLAZE);
+        rejects(() -> result.instantiate().validateAvailable(PathType.HUNT));
+        result.instantiate(false).validateAvailable(PathType.HUNT);
         check(!result.accepts("enabled",allocator,"second"),"number does not implicitly become boolean");
         rejects(() -> new PathNodeType<>(ResourceLocation.parse("test:invalid"),PathNodeType.Role.REGISTRAR,
             Allocation.CODEC,new Allocation(2,0),List.of(),List.of()));
@@ -49,6 +67,10 @@ public final class PathNodeRegistrationChecks {
         rejects(() -> registry.register(allocator));rejects(registry::codec);
         registry.freeze();registry.freeze();rejects(() -> registry.register(result));
         var codec=registry.codec();
+        var exclusive=result.instantiate();
+        var restored=codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,exclusive).getOrThrow()).getOrThrow();
+        check(restored.exclusivePath()==PathType.TRAILBLAZE,"decoded instance uses registered ownership");
+        rejects(() -> restored.validateAvailable(PathType.HUNT));
         var configured=allocator.instantiate(new Allocation(.25,.75));
         check(codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,configured).getOrThrow()).getOrThrow().equals(configured),"custom type round trip without Kind enum");
         check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"test:allocate\"}")).getOrThrow().equals(allocator.instantiate()),"default parameters lower entry cost");

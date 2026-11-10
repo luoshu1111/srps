@@ -212,6 +212,8 @@ public final class PathAbilitySelection {
         }
         for(String id:List.copyOf(borders.keySet()))if(!selected.contains(id) || borders.get(id).getParent()!=element(id))borders.remove(id).removeSelf();
         for(String id:selected)if(!borders.containsKey(id)) {
+            var node=PathAbilityCircuits.graph(player,path).nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow();
+            if(net.luoshu.srps.neoforge.initial.SrpsAbilityNodes.exclusivePath(node)!=null)continue;
             var border=new UIElement();border.setAllowHitTest(false);
             border.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(-2).top(-2).right(-2).bottom(-2));
             border.style(s -> s.zIndex(40).overlayTexture(new ColorBorderTexture(1,0xFFE8CC92)));element(id).addChild(border);borders.put(id,border);

@@ -22,6 +22,7 @@ import org.joml.Vector2f;
 // 按圆环04、圆环06与文字容器22重建独立描线、轨道与列表动效。
 @OnlyIn(Dist.CLIENT)
 public final class PathVisuals {
+    private static final int[] THEME_LIGHT_ORDER={2,1,0,0,0,0,1,2};
     private static final EnumMap<PathType, ResourceLocation> LOGOS = new EnumMap<>(PathType.class);
     private static final int ICON_LOCKED=0xFF536B7D,ICON_NORMAL=0xFF9DB4C5,ICON_BRIGHT=0xFFE4EFF5,ICON_SELECTED=0xFFD5B77B;
     private PathVisuals() {}
@@ -69,6 +70,102 @@ public final class PathVisuals {
                 }
             }
         });
+    }
+    public static void exclusiveWatermark(UIElement element, PathType path) {
+        var mark=element.getChildren().stream().filter(child -> child.hasClass("path-exclusive-watermark")).findFirst().orElse(null);
+        if(path==null) {if(mark!=null)mark.removeSelf();return;}
+        if(mark==null) {
+            mark=new UIElement().addClass("path-exclusive-watermark");mark.setAllowHitTest(false);
+            element.addChildAt(mark,0);
+        }
+        var texture=logo(path).setColor(0x24FFFFFF);
+        mark.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
+            float size=Math.max(0,Math.min(w,h)-8);
+            texture.draw(g,mx,my,x+(w-size)/2,y+(h-size)/2,size,size,pt);
+        });
+    }
+    public static void exclusiveState(UIElement element,PathType path) {
+        var control=element.hasClass("graph-choice-icon") && element.getParent()!=null?element.getParent():element;
+        exclusiveState(element,path,control::isActive,() -> control.hasClass("selected-rule"));
+    }
+    public static void exclusiveState(UIElement element,PathType path,java.util.function.BooleanSupplier available,java.util.function.BooleanSupplier selected) {
+        if(path!=null) {
+            for(var parent=element.getParent();parent!=null;parent=parent.getParent())if(parent.getChildren().stream().anyMatch(child -> child.hasClass("path-exclusive-wash"))) {
+                removeThemeLayers(element);return;
+            }
+            for(var child:List.copyOf(element.getChildren()))if(!child.hasClass("path-exclusive-wash") && !child.hasClass("path-exclusive-glow"))removeThemeLayers(child);
+        }
+        var glow=element.getChildren().stream().filter(child -> child.hasClass("path-exclusive-glow")).findFirst().orElse(null);
+        var wash=element.getChildren().stream().filter(child -> child.hasClass("path-exclusive-wash")).findFirst().orElse(null);
+        if(path==null) {if(glow!=null)glow.removeSelf();if(wash!=null)wash.removeSelf();return;}
+        if(wash==null) {
+            wash=new UIElement().addClass("path-exclusive-wash");wash.setAllowHitTest(false);element.addChildAt(wash,0);
+        }
+        if(glow==null) {
+            glow=new UIElement().addClass("path-exclusive-glow");glow.setAllowHitTest(false);
+            glow.style(s -> s.zIndex(35));element.addChild(glow);
+        }
+        java.util.function.BooleanSupplier highlight=() -> selected.getAsBoolean() || element.hasClass("graph-selected") || element.isSelfOrChildHover();
+        wash.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
+            boolean active=available.getAsBoolean();int alpha=active?(highlight.getAsBoolean()?255:230):75;
+            var palette=PathThemes.forPath(path);
+            for(int light=0;light<3;light++)lightField(g,x+1,y+h*.46f,w-2,h*.54f-1,palette.color(light),alpha,light);
+        });
+        glow.getStyle().overlayTexture(themeBorder(path,available,highlight));
+    }
+    public static IGuiTexture themeBorder(PathType path,java.util.function.BooleanSupplier available,java.util.function.BooleanSupplier highlighted) {
+        return (g,mx,my,x,y,w,h,pt) -> {
+            if(w<6 || h<6)return;
+            boolean active=available.getAsBoolean(),bright=active && highlighted.getAsBoolean();
+            var palette=PathThemes.forPath(path);int alpha=active?255:75;
+            float top=y+h*.46f,bottom=y+h-1,width=bright?1.6f:1.1f;
+            for(int light=0;light<3;light++) {
+                int rgb=palette.color(light);
+                for(int part=0;part<16;part++) {
+                    float a=part/16f,b=(part+1)/16f;
+                    int ca=lightAlpha(alpha,a,0,light)<<24|rgb,cb=lightAlpha(alpha,b,0,light)<<24|rgb;
+                    DrawerHelper.drawLines(g,List.of(new Vector2f(x+1+(w-2)*a,bottom),new Vector2f(x+1+(w-2)*b,bottom)),ca,cb,width);
+                }
+                for(int side=0;side<2;side++)for(int part=0;part<6;part++) {
+                    float a=part/6f,b=(part+1)/6f,sx=side==0?x+1:x+w-1;
+                    int ca=lightAlpha(alpha,side,a,light)<<24|rgb,cb=lightAlpha(alpha,side,b,light)<<24|rgb;
+                    DrawerHelper.drawLines(g,List.of(new Vector2f(sx,bottom-(bottom-top)*a),new Vector2f(sx,bottom-(bottom-top)*b)),ca,cb,width);
+                }
+            }
+        };
+    }
+    private static void removeThemeLayers(UIElement element) {
+        for(var child:List.copyOf(element.getChildren())) {
+            if(child.hasClass("path-exclusive-wash") || child.hasClass("path-exclusive-glow"))child.removeSelf();
+            else removeThemeLayers(child);
+        }
+    }
+    private static float lightFade(float upward) {
+        float fade=1-Math.clamp(upward,0,1);
+        return fade*fade*(3-2*fade);
+    }
+    private static int lightAlpha(int alpha,float across,float upward,int light) {
+        float strength=0;
+        for(int source=0;source<THEME_LIGHT_ORDER.length;source++)if(THEME_LIGHT_ORDER[source]==light) {
+            float distance=(across-(source+.5f)/THEME_LIGHT_ORDER.length)/.16f;
+            strength+=(float)Math.exp(-2*distance*distance);
+        }
+        return Math.round(alpha*Math.min(1,strength)*lightFade(upward));
+    }
+    private static void lightField(GuiGraphics g,float x,float y,float w,float h,int rgb,int alpha,int light) {
+        if(w<=0 || h<=0)return;
+        var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());var pose=g.pose().last().pose();
+        for(int column=0;column<16;column++) {
+            float left=column/16f,right=(column+1)/16f;
+            int leftAlpha=lightAlpha(alpha,left,0,light),rightAlpha=lightAlpha(alpha,right,0,light);
+            for(int row=0;row<6;row++) {
+                float top=row/6f,bottom=(row+1)/6f,topFade=lightFade(1-top),bottomFade=lightFade(1-bottom);
+                buffer.addVertex(pose,x+w*left,y+h*top,0).setColor(Math.round(leftAlpha*topFade)<<24|rgb);
+                buffer.addVertex(pose,x+w*left,y+h*bottom,0).setColor(Math.round(leftAlpha*bottomFade)<<24|rgb);
+                buffer.addVertex(pose,x+w*right,y+h*bottom,0).setColor(Math.round(rightAlpha*bottomFade)<<24|rgb);
+                buffer.addVertex(pose,x+w*right,y+h*top,0).setColor(Math.round(rightAlpha*topFade)<<24|rgb);
+            }
+        }
     }
     public static void frame(UIElement element, boolean scan) {
         element.getStyle().overlayTexture((g, mx, my, x, y, w, h, pt) -> {

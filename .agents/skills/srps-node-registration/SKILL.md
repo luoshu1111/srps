@@ -29,6 +29,7 @@ description: 抽象或扩展 srps 命途编辑节点的类型注册、参数分�
 - `PathNodeType.Instance<P>` 只携带类型与参数，构造时按 Codec 校验。节点实例 ID、坐标、连线、玩家和运行状态不属于类型定义。
 - `PathNodeRegistry.register` 返回已注册类型，重复 ID 直接失败。装配完成后 `freeze`，之后不允许注册。冻结前不能取得目录 Codec；未知 ID 与冒用相同 ID 的外部定义不能编解码。
 - `SrpsAbilityNodes` 集中装配项目类型，由 `SrpsInitial` 触发初始化。新增正式类型应在冻结前进入同一个装配入口，不在节点查询、UI 打开或玩家 tick 时动态注册。
+- 专属归属通过 `PathNodeType` 构造参数 `Function<P,PathType>` 声明，返回 null 表示通用，可按实例参数区分模式；当前节点在 `SrpsAbilityNodes.EXCLUSIVE_PATHS` 集中配置。服务端使用 `Instance.validateAvailable`，UI 使用同一注册数据驱动水印与光效；不得在图模型、校验器和页面分别硬编码节点归属，也不从存档接受归属声明。
 - 目录实例编码为 `type` 加 `parameters`。省略参数整体时采用默认值；显式提供的错误参数必须报错，不能吞掉并回退默认值。图的布局和连线仍由图模型单独编码。
 
 注册步骤：先确定输入输出与职责，再定义参数 record 和 Codec，提供合法默认实例，最后在装配入口注册。参数只改变幅度、比例或目标策略时复用行为类型；执行语义改变才增加类型。不能为每档强度创建一个类型，也不能把注册 ID 从显示名称或枚举序号生成。

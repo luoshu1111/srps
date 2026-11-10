@@ -14,6 +14,10 @@ public final class AbilityGraphVisuals {
         if(kind==PathAbilityDesign.Kind.HARM)PathVisuals.abilityRuleIcon(button,PathAbilityRule.Trigger.HIT);
         else nodeIcon(button,kind.getSerializedName());
     }
+    public static void exclusive(com.lowdragmc.lowdraglib2.gui.ui.UIElement element,PathAbilityDesign.Node node) {
+        var owner=net.luoshu.srps.neoforge.initial.SrpsAbilityNodes.exclusivePath(node);
+        PathVisuals.exclusiveWatermark(element,owner);PathVisuals.exclusiveState(element,owner);
+    }
     private static void nodeIcon(Button button,String id) {
         PathVisuals.pixelIcon(button,ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_nodes/"+id+".png"),0);
     }

@@ -232,6 +232,7 @@ public final class PathAbilityGraphEditor {
         button.style(st -> st.tooltips(nodeTooltips(kind)));
         choices.put(button,PathAbilityDesign.Node.module("preview",kind,0,0));
         tooltipNodes.put(button,choices.get(button));
+        if(player.level().isClientSide())AbilityGraphVisuals.exclusive(button,choices.get(button));
         button.setOnClick(e -> {if(e.button==0)beginPlacement(choices.get(button),e);});
         if(player.level().isClientSide())AbilityGraphVisuals.icon((Button)button.getChildren().stream().filter(c -> c.hasClass("graph-choice-icon")).findFirst().orElseThrow(),kind);
     }
@@ -253,6 +254,7 @@ public final class PathAbilityGraphEditor {
                 var candidate=node.withPreset(preset);
                 if(PathAbilityCircuits.canConnect(player,path,source,candidate)) {node=candidate;entry.setValue(node);tooltipNodes.put(entry.getKey(),node);break;}
             }
+            if(player.level().isClientSide())AbilityGraphVisuals.exclusive(entry.getKey(),node);
             boolean available=PathAbilityCircuits.canConnect(player,path,source,node);
             boolean shown=compatibleOnly?node.affinity(path)==PathNodeAffinities.Status.GOOD:available || showUnavailable;
             var group=choiceCategories.get(entry.getKey());
@@ -343,7 +345,7 @@ public final class PathAbilityGraphEditor {
             toggle.setOnClick(e -> {if(e.button==0)expand(card,!card.expanded);});body.addChild(toggle);
         }
         bindBudgetState(body,node.id());
-        if(player.level().isClientSide()) {PathVisuals.frame(body,false);}return card;
+        if(player.level().isClientSide()) {PathVisuals.frame(body,false);AbilityGraphVisuals.exclusive(body,node);}return card;
     }
     private static int nodeWidth(PathAbilityDesign.Kind kind) {return kind.terminal()?220:78;}
     private double nodeCost(PathAbilityDesign.Node node) {return PathAbilityCircuits.nodeCost(PathAbilityCircuits.graph(player,path),path,node);}
@@ -447,6 +449,7 @@ public final class PathAbilityGraphEditor {
             if(player.level().isClientSide())AbilityGraphVisuals.icon(icon,node.kind());
         }
         preview.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).width(nodeWidth(node.kind())).height(66));
+        if(player.level().isClientSide())AbilityGraphVisuals.exclusive(preview,node);
         preview.setDisplay(true);updatePreview(event.x,event.y);canvas.placementHint("移动鼠标选位置，左键放下并接线，右键取消");
     }
     private void updatePreview(float x,float y) {
@@ -521,7 +524,7 @@ public final class PathAbilityGraphEditor {
             var fee=Component.literal(PathAbilityDesign.Node.number(interfaceCondition?0:nodeCost(node)));
             var affinity=node.affinity(path);
             if(affinity.color()>=0)fee.withStyle(style -> style.withColor(affinity.color()));
-            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(interfaceCondition?" · 接入接口条件槽":"")+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity);
+            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(interfaceCondition?" · 接入接口条件槽":"")+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity,net.luoshu.srps.neoforge.initial.SrpsAbilityNodes.exclusivePath(node));
         });
     }
     private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node,AbilityParameterFeedback.Parameters parameters) {

@@ -169,6 +169,7 @@ public final class PathAbilityCircuits {
         validateRules(player,path,graph,root -> root==overrideRoot?overrideRule:PathAbilitySources.rule(player,path,root));
     }
     private static void validateRules(Player player,PathType path,PathAbilityDesign.Graph graph,java.util.function.IntFunction<PathAbilityRule> rules) {
+        for(var node:graph.nodes())net.luoshu.srps.neoforge.initial.SrpsAbilityNodes.adapt(node).validateAvailable(path);
         for(int root=0;root<5;root++)rules.apply(root).validateAvailable(path);
         for(var route:graph.compile(PathInterfaceGrowth.slotCount(player,path))) {
             var rule=rules.apply(route.root());

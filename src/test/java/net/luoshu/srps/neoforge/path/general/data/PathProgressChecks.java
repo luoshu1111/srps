@@ -112,6 +112,7 @@ public final class PathProgressChecks {
     }
     public static void main(String[] args) {
         net.luoshu.srps.neoforge.ui.AbilityParameterFeedbackChecks.run();
+        net.luoshu.srps.neoforge.ui.PathThemeChecks.run();
         trialContentChecks();
         net.luoshu.srps.neoforge.path.general.ability.PathNodeRegistrationChecks.run();
         net.luoshu.srps.neoforge.path.general.ability.AbilityBalanceChecks.run();

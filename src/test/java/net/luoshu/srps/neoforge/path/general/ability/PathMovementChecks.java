@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.path.general.ability;
 
+import net.luoshu.srps.neoforge.initial.SrpsAbilityNodes;
+
 import java.util.*;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -28,6 +30,18 @@ public final class PathMovementChecks {
         for(int mode=0;mode<2;mode++)for(int tier=1;tier<=PathAbilityDesign.Node.MAX_ACTION_TIER;tier++) {
             var configured=motion.withMotion(mode,tier);
             check(configured.motionMode()==mode && configured.actionTier()==tier,"mode and tier are independent");
+            for(var candidatePath:net.luoshu.srps.neoforge.path.general.PathType.values()) {
+                if(candidatePath==net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE) {
+                    SrpsAbilityNodes.adapt(configured).validateAvailable(candidatePath);
+                    SrpsAbilityNodes.adapt(node(SUPPORT).withActionTier(tier)).validateAvailable(candidatePath);
+                } else {
+                    if(mode==0)rejects(() -> SrpsAbilityNodes.adapt(configured).validateAvailable(candidatePath));
+                    else SrpsAbilityNodes.adapt(configured).validateAvailable(candidatePath);
+                    var support=node(SUPPORT).withActionTier(tier);
+                    rejects(() -> SrpsAbilityNodes.adapt(support).validateAvailable(candidatePath));
+                    SrpsAbilityNodes.adapt(node(HEAL)).validateAvailable(candidatePath);
+                }
+            }
             check(configured.setting()==tier/5.0 && configured.cost()>=2 && configured.cost()<=11.9,"movement tiers retain refunds and an affordable maximum");
             check(configured.withMotion(1-mode,tier).actionTier()==tier,"changing mode preserves strength tier");
             var nodes=List.of(node(READ),node(RATIO),node(DIRECTION),node(SELF),configured);

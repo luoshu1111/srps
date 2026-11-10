@@ -6,6 +6,8 @@ import com.mojang.serialization.MapCodec;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
+import net.luoshu.srps.neoforge.path.general.PathType;
 import net.minecraft.resources.ResourceLocation;
 
 // 定义节点职责、具名端口和独立于画布的类型化参数。
@@ -21,6 +23,11 @@ public final class PathNodeType<P> {
     }
 
     public record Instance<P>(PathNodeType<P> type,P parameters) {
+        public PathType exclusivePath() {return type.exclusivePath(parameters);}
+        public void validateAvailable(PathType path) {
+            var owner=exclusivePath();
+            if(owner!=null && owner!=path)throw new IllegalArgumentException("此节点为"+owner.displayName()+"专属");
+        }
         public Instance {
             Objects.requireNonNull(type);Objects.requireNonNull(parameters);
             type.parametersCodec.encodeStart(JsonOps.INSTANCE,parameters).getOrThrow();
@@ -28,12 +35,18 @@ public final class PathNodeType<P> {
     }
 
     private final ResourceLocation id;
+    private final Function<P,PathType> exclusivePath;
     private final Role role;
     private final Codec<P> parametersCodec;
     private final P defaults;
     private final List<Port> inputs,outputs;
 
     public PathNodeType(ResourceLocation id,Role role,Codec<P> parametersCodec,P defaults,List<Port> inputs,List<Port> outputs) {
+        this(id,role,parametersCodec,defaults,inputs,outputs,parameters -> null);
+    }
+
+    public PathNodeType(ResourceLocation id,Role role,Codec<P> parametersCodec,P defaults,List<Port> inputs,List<Port> outputs,Function<P,PathType> exclusivePath) {
+        this.exclusivePath=Objects.requireNonNull(exclusivePath);
         this.id=Objects.requireNonNull(id);
         this.role=Objects.requireNonNull(role);
         this.parametersCodec=Objects.requireNonNull(parametersCodec);
@@ -49,6 +62,7 @@ public final class PathNodeType<P> {
     }
 
     public ResourceLocation id() {return id;}
+    public PathType exclusivePath(P parameters) {return exclusivePath.apply(parameters);}
     public Role role() {return role;}
     public Codec<P> parametersCodec() {return parametersCodec;}
     public P defaults() {return defaults;}

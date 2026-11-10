@@ -25,9 +25,9 @@ import org.joml.Vector3f;
 @OnlyIn(Dist.CLIENT)
 public final class AbilityNodeTooltip {
     private static final float HOVER_MARGIN=6;
-    public record Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details,Component cost,String progress,int budgetColor,PathType path,PathNodeAffinities.Status affinity) {
+    public record Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details,Component cost,String progress,int budgetColor,PathType path,PathNodeAffinities.Status affinity,PathType exclusivePath) {
         public Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details,String cost,String progress,int budgetColor) {
-            this(title,summary,provided,required,details,Component.literal(cost),progress,budgetColor,null,PathNodeAffinities.Status.GOOD);
+            this(title,summary,provided,required,details,Component.literal(cost),progress,budgetColor,null,PathNodeAffinities.Status.GOOD,null);
         }
         public Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details) {
             this(title,summary,provided,required,details,"","",0xFFD5E7EF);
@@ -110,6 +110,7 @@ public final class AbilityNodeTooltip {
         boolean changed=!Objects.equals(shown,content);
         boolean reposition=changed || expanded!=shift || !panel.isDisplayed();
         if(changed) {
+            PathVisuals.exclusiveWatermark(panel,content.exclusivePath());
             display(affinities,content.path()!=null);
             if(content.path()!=null) {
                 var affinity=content.affinity();

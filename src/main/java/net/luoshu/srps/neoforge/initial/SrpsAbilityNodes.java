@@ -6,6 +6,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
 import net.luoshu.srps.neoforge.path.general.ability.PathNodeRegistry;
 import net.luoshu.srps.neoforge.path.general.ability.PathNodeType;
@@ -25,6 +27,9 @@ public final class SrpsAbilityNodes {
         }
     }
 
+    private static final Map<PathAbilityDesign.Kind,Function<Settings,PathType>> EXCLUSIVE_PATHS=Map.of(
+        PathAbilityDesign.Kind.SUPPORT,settings -> PathType.TRAILBLAZE,
+        PathAbilityDesign.Kind.MOTION,settings -> settings.preset()%2==0?PathType.TRAILBLAZE:null);
     private static final Map<PathAbilityDesign.Kind,PathNodeType<Settings>> GRAPH_TYPES=new EnumMap<>(PathAbilityDesign.Kind.class);
     public static final PathNodeRegistry REGISTRY=create();
 
@@ -39,7 +44,7 @@ public final class SrpsAbilityNodes {
             });
             var type=new PathNodeType<>(ResourceLocation.fromNamespaceAndPath("srps",kind.getSerializedName()),role(kind),codec,Settings.DEFAULT,
                 List.of(new PathNodeType.Port("in",PathNodeType.ValueType.FLOW,false)),
-                List.of(new PathNodeType.Port("next",PathNodeType.ValueType.FLOW,false)));
+                List.of(new PathNodeType.Port("next",PathNodeType.ValueType.FLOW,false)),EXCLUSIVE_PATHS.getOrDefault(kind,settings -> null));
             GRAPH_TYPES.put(kind,registry.register(type));
         }
         return registry.freeze();
@@ -59,8 +64,12 @@ public final class SrpsAbilityNodes {
         if(type==null)throw new IllegalArgumentException("Node kind is not enabled: "+kind);
         return type;
     }
+    public static PathType exclusivePath(PathAbilityDesign.Node node) {return type(node.kind()).exclusivePath(settings(node));}
     public static PathNodeType.Instance<Settings> adapt(PathAbilityDesign.Node node) {
-        return type(node.kind()).instantiate(new Settings(node.preset(),node.kind()==PathAbilityDesign.Kind.RANGE?java.util.Optional.of(node.range()):java.util.Optional.empty()));
+        return type(node.kind()).instantiate(settings(node));
+    }
+    private static Settings settings(PathAbilityDesign.Node node) {
+        return new Settings(node.preset(),node.kind()==PathAbilityDesign.Kind.RANGE?java.util.Optional.of(node.range()):java.util.Optional.empty());
     }
     public static PathAbilityDesign.Node restore(PathNodeType.Instance<?> instance,String id,int x,int y) {
         for(var entry:GRAPH_TYPES.entrySet())if(entry.getValue()==instance.type() && instance.parameters() instanceof Settings settings)
