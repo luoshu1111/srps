@@ -124,7 +124,7 @@ public final class AbilityNodeTooltip {
                 if(affinity.color()>=0)status.withStyle(style -> style.withColor(affinity.color()));
                 affinityStatus.setText(status);
                 display(affinityFee,affinity!=PathNodeAffinities.Status.GOOD);
-                if(affinity!=PathNodeAffinities.Status.GOOD)affinityFee.setText(Component.literal("费用+"+PathAbilityDesign.Node.number(affinity.extraPercent())+"%")
+                if(affinity!=PathNodeAffinities.Status.GOOD)affinityFee.setText(Component.literal(affinity==PathNodeAffinities.Status.INCOMPATIBLE?"无法使用":"费用+"+PathAbilityDesign.Node.number(affinity.extraPercent())+"%")
                     .withStyle(style -> style.withColor(affinity.color())));
             }
             cost.setText(content.cost());display(cost,!content.cost().getString().isEmpty());

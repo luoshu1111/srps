@@ -8,13 +8,13 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 // 以可叠加的概念规则扩展节点相性，不允许客户端声明相性来绕过费用。
 public final class PathNodeAffinities {
     public enum Status {
-        GOOD("良好",0,-1),POOR("不良",1,0xFFD36B),CONFLICT("冲突",2,0xFF6464);
+        GOOD("良好",-1),POOR("不良",0xFFD36B),CONFLICT("冲突",0xFF6464),INCOMPATIBLE("不兼容",0xFF6464);
         private final String label;
-        private final int penaltyUnits,color;
-        Status(String label,int penaltyUnits,int color) {this.label=label;this.penaltyUnits=penaltyUnits;this.color=color;}
+        private final int color;
+        Status(String label,int color) {this.label=label;this.color=color;}
         public String label() {return label;}
         public int color() {return color;}
-        public double extraPercent() {return penaltyUnits*PathAbilityConfig.mismatchPercent();}
+        public double extraPercent() {return switch(this) {case POOR -> PathAbilityConfig.mismatchPercent();case CONFLICT -> PathAbilityConfig.conflictPercent();default -> 0;};}
     }
     private record Rule(String concept,Status status,Predicate<PathAbilityDesign.Node> matches) {}
     private static final Map<PathType,List<Rule>> RULES=new java.util.LinkedHashMap<>();
@@ -31,6 +31,8 @@ public final class PathNodeAffinities {
     }
     public static synchronized Status status(PathAbilityDesign.Node node,PathType path) {
         if(path==null)return Status.GOOD;
+        var owner=node.configuration().exclusivePath();
+        if(owner!=null && owner!=path)return Status.INCOMPATIBLE;
         var rules=RULES.get(path);
         var fallback=node.kind().definition().affinityPaths(node).contains(path)?Status.GOOD:path.definition().defaultAffinity();
         if(rules==null || rules.isEmpty())return fallback;

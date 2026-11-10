@@ -66,7 +66,9 @@ public final class AbundanceAbilityGameTests {
         player.setHealth(12);near(h,player.getHealth(),14);
         PathRewards.unlock(player,SrpsPaths.TRAILBLAZE);PathData.setLevel(player,SrpsPaths.TRAILBLAZE,100);
         MainPathManager.select(player,SrpsPaths.TRAILBLAZE);
-        player.setHealth(12);player.heal(1);near(h,player.getHealth(),13);
-        h.succeed();
+        h.runAfterDelay(21,() -> {
+            player.setHealth(12);player.heal(1);near(h,player.getHealth(),14);
+            h.succeed();
+        });
     }
 }

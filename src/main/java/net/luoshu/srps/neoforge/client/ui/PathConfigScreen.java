@@ -22,11 +22,17 @@ public final class PathConfigScreen {
                 .setSaveConsumer(value -> PathUiConfig.SUB_UI_SCALE.set(value/100.0)).build());
         boolean editable=net.minecraft.client.Minecraft.getInstance().hasSingleplayerServer() && PathAbilityConfig.SPEC.isLoaded();
         var affinityEntry=builder.entryBuilder().startDoubleField(Component.translatable("srps.config.affinityMismatchPercent"),PathAbilityConfig.mismatchPercent())
-                .setDefaultValue(20.0).setMin(0).setMax(1000)
-                .setTooltip(Component.literal("不良相性节点额外占用费用的百分比，冲突相性使用两倍增幅。由服务端决定；单人世界内可编辑。"))
+                .setDefaultValue(30.0).setMin(0).setMax(1000)
+                .setTooltip(Component.literal("不良相性节点费用增加百分比。由服务端决定；单人世界内可编辑。"))
                 .setSaveConsumer(value -> {if(editable)PathAbilityConfig.MISMATCH_PERCENT.set(value);}).build();
         affinityEntry.setEditable(editable);
         builder.getOrCreateCategory(Component.translatable("srps.config.abilityNodes")).addEntry(affinityEntry);
+        var conflictEntry=builder.entryBuilder().startDoubleField(Component.translatable("srps.config.affinityConflictPercent"),PathAbilityConfig.conflictPercent())
+            .setDefaultValue(80.0).setMin(0).setMax(1000)
+            .setTooltip(Component.literal("冲突相性节点费用增加百分比。由服务端决定；单人世界内可编辑。"))
+            .setSaveConsumer(value -> {if(editable)PathAbilityConfig.CONFLICT_PERCENT.set(value);}).build();
+        conflictEntry.setEditable(editable);
+        builder.getOrCreateCategory(Component.translatable("srps.config.abilityNodes")).addEntry(conflictEntry);
         var interfaceEntry=builder.entryBuilder().startIntField(Component.translatable("srps.config.interfaceCapacityLimit"),PathAbilityConfig.interfaceCapacityLimit())
             .setDefaultValue(30).setMin(1).setMax(1000)
             .setTooltip(Component.literal("仅首个接口赠送初始费用，后续接口从0开始；升级与命途分支总量恰好补满五个接口，多购部分自动退还命途点数。"))

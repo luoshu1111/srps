@@ -7,7 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
-import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -48,9 +48,10 @@ public final class PathAbilityExecution {
     public static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement) {
         if(player.getServer()==null || !player.getServer().isSameThread() || PathAbilityEffects.isSecondary()
             || !PathAbilityRule.Trigger.availableTypes().contains(trigger) || !Double.isFinite(value))return;
-        var path=PathData.get(player).selection().primary().orElse(null);
-        if(path==null || !trigger.available(path))return;
-        if(!PathAbilitySources.eligible(player,path))return;
+        for(var path:PathType.values())if(trigger.available(path) && PathAbilitySources.eligible(player,path))
+            triggerPath(player,path,trigger,other,value,movement);
+    }
+    private static void triggerPath(ServerPlayer player,PathType path,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement) {
         var state=player.getData(SrpsPathData.CIRCUIT_STATE);state.activate(path);
         try {
             var graph=PathAbilityCircuits.graph(player,path);

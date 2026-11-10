@@ -12,6 +12,16 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trig
 // 验证悬浮参数的来源、合法性和三色状态。
 public final class AbilityParameterFeedbackChecks {
     public static void run() {
+        var linked=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.HEAL);
+        var provider=linked.nodes().getFirst();
+        var reversedEdges=linked.edges().reversed();
+        var disconnected=new PathAbilityDesign.Graph(linked.nodes(),java.util.List.of(reversedEdges.getFirst()));
+        check(!AbilityParameterFeedback.evaluate(disconnected,null,SrpsTriggers.MOVE,provider,true).provided().getFirst().available(),"downstream-first connection stays gray until the root is linked");
+        var moved=new PathAbilityDesign.Graph(java.util.List.of(provider.relocated(provider.id(),120,80),linked.nodes().getLast()),reversedEdges);
+        check(AbilityParameterFeedback.evaluate(moved,"root.0",SrpsTriggers.MOVE,provider,true).provided().getFirst().available(),"moved provider turns green after upstream connection regardless of edge order");
+        check(AbilityParameterFeedback.evaluate(linked,"root.0",SrpsTriggers.MOVE,provider,true).provided().equals(
+            AbilityParameterFeedback.evaluate(moved,"root.0",SrpsTriggers.MOVE,provider,true).provided()),"position and connection order do not change output feedback");
+        check(!AbilityParameterFeedback.evaluate(linked,"root.0",SrpsTriggers.MOVE,provider.withPreset(2),true).provided().getFirst().available(),"uninstalled parameter preview stays gray");
         var healthValue=feedback(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HEALTH_CHANGE);
         check(healthValue.required().getFirst().label().equals("变动数值") && healthValue.required().getFirst().available(),"health trigger provides change value");
         var healthEntity=feedback(chain(SrpsAbilityNodes.OTHER,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HEALTH_CHANGE);

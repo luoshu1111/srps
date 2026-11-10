@@ -77,7 +77,7 @@ public final class AbilityBalanceChecks {
             if(node.setting()<=1)near(Math.round(base*100)/100.0,node.cost(),"Ratio at or below 100 percent retains its cost");
             else check(node.cost()+1e-8>=base,"Amplification never becomes cheaper than the old curve");
         }
-        near(26.37,ratio.withPreset(2000).cost(path),"Ratio surcharge is not multiplied by affinity");
+        near(28.37,ratio.withPreset(2000).cost(path),"Ratio surcharge is not multiplied by affinity");
         var motion=PathAbilityDesign.Node.module("motion",SrpsAbilityNodes.MOTION,0,0);
         var direction=PathAbilityDesign.Node.module("direction",SrpsAbilityNodes.DIRECTION,0,0);
         var read=PathAbilityDesign.Node.module("read",SrpsAbilityNodes.READ,0,0);

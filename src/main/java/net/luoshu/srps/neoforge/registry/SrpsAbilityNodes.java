@@ -30,6 +30,13 @@ public final class SrpsAbilityNodes {
     public static final PathAbilityDesign.Kind SPRINTING=builtin(BuiltinNode.SPRINTING);
     public static final PathAbilityDesign.Kind JUMPING=builtin(BuiltinNode.JUMPING);
 
+    static {
+        PathNodeAffinities.register(SrpsPaths.ABUNDANCE,"movement",PathNodeAffinities.Status.POOR,
+            node -> node.kind().definition().affinityPaths(node).contains(SrpsPaths.TRAILBLAZE));
+        PathNodeAffinities.register(SrpsPaths.ABUNDANCE,"mathematics",PathNodeAffinities.Status.POOR,
+            node -> node.kind()==RATIO || node.kind()==COUNT || node.kind()==STORE || node.kind()==CONSTANT);
+    }
+
     private static PathAbilityDesign.Kind builtin(BuiltinNode node) {return builtin(node,settings -> null);}
     private static PathAbilityDesign.Kind builtin(BuiltinNode node,java.util.function.Function<BuiltinNodeSettings,PathType> owner) {
         return PathAbilityDesign.Kind.register(new BuiltinGraphNode(node,owner));

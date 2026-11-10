@@ -1,6 +1,8 @@
 # 命途模拟 · 能力节点设置
 [abilityNodes]
-    # 不良相性节点费用增加（%）；20 表示增加20%，冲突使用两倍增幅，0 表示关闭。
-    affinityMismatchPercent = 20.0
+    # 不良相性节点费用增加（%）。
+    affinityMismatchPercent = 30.0
+    # 冲突相性节点费用增加（%）。
+    affinityConflictPercent = 80.0
     # 技能挡位额外费用：每升一档增加的固定费用，第0档不加费；独立于相性。
     skillTierExtraCost = 0.5

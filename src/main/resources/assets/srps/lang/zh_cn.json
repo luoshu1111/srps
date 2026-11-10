@@ -9,5 +9,6 @@
   "srps.config.interfaceCapacityLimit": "接口费用上限",
   "srps.config.abilityNodes": "能力节点",
   "srps.config.skillTierExtraCost": "动作首档增幅费用",
+  "srps.config.affinityConflictPercent": "冲突相性节点费用增加（%）",
   "srps.config.affinityMismatchPercent": "不良相性节点费用增加（%）"
 }

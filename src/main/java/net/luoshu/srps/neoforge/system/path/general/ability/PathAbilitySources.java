@@ -5,7 +5,6 @@ import net.luoshu.srps.neoforge.registry.SrpsPathData;
 
 import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathGrowth;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -23,7 +22,7 @@ public final class PathAbilitySources {
     public static boolean supported(PathType path) {return path.enabled() && path.definition().abilities();}
     public static boolean eligible(ServerPlayer player,PathType path) {
         return supported(path) && player.isAlive() && !player.isSpectator() && PathData.getLevel(player,path)>=20
-            && PathGrowth.isActive(PathData.get(player),path);
+            && PathData.get(player).selection().unlocked().contains(path);
     }
     private static void validate(ServerPlayer player,PathType path) {
         if(player.getServer()==null || !player.getServer().isSameThread())throw new IllegalArgumentException("请在服务端操作");

@@ -49,7 +49,8 @@ public final class AbilityParameterFeedback {
         prefix.add(node);
         boolean available=connected && required.stream().allMatch(p -> p.available() || p.optional()) && valid(prefix,trigger);
         var provided=parameters(available,node.kind().definition().provided(node).toArray(String[]::new));
-        boolean installed=graph.nodes().contains(node) && graph.edges().stream().anyMatch(edge -> edge.to().equals(node.id()) && edge.from().equals(source));
+        boolean installed=graph.nodes().stream().anyMatch(currentNode -> currentNode.id().equals(node.id()) && currentNode.kind().equals(node.kind()) && currentNode.configuration().equals(node.configuration()))
+            && graph.edges().stream().anyMatch(edge -> edge.to().equals(node.id()) && edge.from().equals(source));
         return new Parameters(provided.stream().map(parameter -> new Parameter(parameter.label(),
             available && installed && usedDownstream(graph,node.id(),parameter.label(),prefix,trigger),false,true)).toList(),List.copyOf(required));
     }

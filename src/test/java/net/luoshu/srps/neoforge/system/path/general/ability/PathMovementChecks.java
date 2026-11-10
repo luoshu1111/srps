@@ -58,8 +58,10 @@ public final class PathMovementChecks {
         }
         rejects(() -> motion.withMotion(2,5));rejects(() -> motion.withMotion(0,0));rejects(() -> motion.withMotion(0,11));rejects(() -> motion.withPreset(20));
         var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        check(PathNodeAffinities.Status.POOR.extraPercent()==30,"poor affinity adds thirty percent");
+        check(PathNodeAffinities.Status.CONFLICT.extraPercent()==80,"conflict affinity adds eighty percent");
         try(var affinity=PathNodeAffinities.register(path,"tier-check",PathNodeAffinities.Status.CONFLICT,n -> n.kind()==MOTION)) {
-            check(Math.abs(motion.withMotion(1,9).cost(path)-10.23)<1e-8,"tier fee is not multiplied by affinity penalty");
+            check(Math.abs(motion.withMotion(1,9).cost(path)-11.83)<1e-8,"tier fee is not multiplied by affinity penalty");
         } catch(Exception error) {throw new AssertionError(error);}
         check(node(RATIO).withPreset(2000).setting()==2,"amplification reaches 200 percent");
         check(node(RANGE).withRange(new PathAbilityDesign.RangeSettings(8,true,false)).setting()==8,"range reaches eight blocks");
@@ -71,6 +73,24 @@ public final class PathMovementChecks {
         check(!state.ready("a",29) && state.ready("a",30) && state.ready("b",10),"independent cooldown survives editing");
         check(state.accumulate("charge",12,10,2)==12,"charge retains overflow");
         check(state.charge("charge",210)==0,"charge expires after 200 ticks");
+        var shared=new PathAbilityCircuitState();
+        var abundance=net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE;
+        var trailblaze=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        shared.activate(abundance);shared.accumulate("same",2,10);shared.cooldown("same",10);
+        check(!shared.count("same",2),"first abundance count waits");
+        shared.activate(trailblaze);
+        check(shared.charge("same",10)==0 && shared.ready("same",10) && !shared.count("same",2),"paths isolate identical node IDs");
+        shared.accumulate("same",5,10);
+        shared.activate(abundance);
+        check(shared.charge("same",10)==2 && !shared.ready("same",10) && shared.count("same",2),"other path events preserve runtime state");
+        shared.clearPath(trailblaze);
+        check(shared.charge("same",10)==2,"editing another path preserves charge");
+        var encoded=PathAbilityCircuitState.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,shared).getOrThrow();
+        var restored=PathAbilityCircuitState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,encoded).getOrThrow();
+        restored.activate(abundance);check(!restored.ready("same",10),"path cooldown survives reload");
+        restored.activate(trailblaze);check(restored.ready("same",10),"reloaded cooldown stays isolated");
+        shared.activate(trailblaze);
+        check(shared.charge("same",10)==0 && !shared.count("same",2),"editing clears only changed path");
         var segment=new PathAbilityMovement.Segment(new AABB(0,0,0,1,2,1),new Vec3(4,0,0));
         check(PathAbilityMovement.intersects(segment,new AABB(2,0,0,3,2,1)),"fast movement detects crossed entity");
         check(!PathAbilityMovement.intersects(segment,new AABB(2,0,2,3,2,3)),"nearby entity is not a collision");
@@ -91,6 +111,22 @@ public final class PathMovementChecks {
         check(new PathMovementSync.Impulse(20,20,0).apply(Vec3.ZERO).equals(new Vec3(20,20,0)),"large impulse is not truncated");
         check(node(READ).affinity(net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.GOOD,"speed has movement affinity");
         check(node(READ).withPreset(1).affinity(net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.POOR,"health is not movement affinity");
+        for(var kind:List.of(DIRECTION,SNEAKING,SPRINTING,JUMPING,FILTER))
+            check(node(kind).affinity(abundance)==PathNodeAffinities.Status.POOR,"abundance movement affinity is poor");
+        check(node(READ).affinity(abundance)==PathNodeAffinities.Status.POOR,"abundance speed reading is poor");
+        check(node(READ).withPreset(1).affinity(abundance)==PathNodeAffinities.Status.GOOD,"health reading retains good affinity");
+        for(var kind:List.of(RATIO,COUNT,STORE,CONSTANT)) {
+            var math=node(kind);
+            check(math.affinity(abundance)==PathNodeAffinities.Status.POOR,"abundance mathematics affinity is poor");
+            check(Math.abs(math.cost(abundance)-Math.round(math.cost()*1.3*100)/100.0)<1e-8,"default mathematics fee adds thirty percent");
+        }
+        check(node(EVENT_VALUE).affinity(abundance)==PathNodeAffinities.Status.GOOD,"event input retains good affinity");
+        check(node(MOTION).withPreset(1).affinity(abundance)==PathNodeAffinities.Status.POOR,"shared motion mode is poor");
+        for(var kind:List.of(MOTION,SUPPORT))
+            check(node(kind).affinity(abundance)==PathNodeAffinities.Status.INCOMPATIBLE,"exclusive movement overrides poor affinity");
+        check(node(HEAL).affinity(trailblaze)==PathNodeAffinities.Status.INCOMPATIBLE,"foreign exclusive node cannot show good affinity");
+        check(node(HEAL).affinity(abundance)==PathNodeAffinities.Status.GOOD,"owner retains good affinity");
+        check(PathNodeAffinities.Status.INCOMPATIBLE.color()==0xFF6464,"incompatible affinity is red");
         System.out.println("Movement checks passed: compositions, parameter bounds, swept contacts and independent cooldowns.");
     }
     private static PathAbilityDesign.Node node(PathAbilityDesign.Kind kind) {return PathAbilityDesign.Node.module(kind.getSerializedName(),kind,0,0);}
