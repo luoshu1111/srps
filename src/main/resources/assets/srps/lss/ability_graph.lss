@@ -14,6 +14,8 @@
 #ability-preset-feedback { padding-top: 3; }
 .graph-node { padding-all: 4; }
 .graph-node-title { height: 13; }
+.graph-node.graph-action-node, .graph-placement-preview.graph-action-node { padding-all: 7; gap-all: 4; }
+.graph-action-node .graph-node-title, .graph-action-node .graph-preview-title { width: 170; height: 18; flex-shrink: 0; }
 .graph-node-icon { padding-all: 0; }
 .graph-remove, .graph-disconnect { padding-all: 0; }
 .graph-palette { height: 148; padding-all: 5; gap-all: 3; flex-shrink: 0; }

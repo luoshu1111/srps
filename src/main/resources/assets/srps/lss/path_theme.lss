@@ -50,6 +50,7 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .preset-hint { font-size: 7; text-color: #d7dee6; }
 #ability-preset-feedback { text-color: #d7dee6; }
 .graph-node-title { font-size: 7; text-color: #d7dee6; }
+.graph-action-node .graph-node-title, .graph-action-node .graph-preview-title { font-size: 9; text-color: #edf3f8; }
 .graph-remove .__button_text__, .graph-disconnect .__button_text__ { font-size: 7; }
 .graph-palette-title { font-size: 7; text-color: #d7dee6; }
 .graph-palette-close .__button_text__ { font-size: 7; }
