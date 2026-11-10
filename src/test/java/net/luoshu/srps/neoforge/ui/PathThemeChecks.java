@@ -12,7 +12,7 @@ public final class PathThemeChecks {
         for(var path:PathType.values()) {
             var icon="/assets/srps/textures/path_logo/"+path.getSerializedName()+".png";
             if(PathThemeChecks.class.getResource(icon)==null)throw new AssertionError("Missing path icon: "+icon);
-            if(path==SrpsPaths.TRAILBLAZE)continue;
+            if(path==SrpsPaths.TRAILBLAZE || path==SrpsPaths.ABUNDANCE)continue;
             try {PathThemes.forPath(path);}
             catch(IllegalArgumentException expected) {continue;}
             throw new AssertionError("Unconfigured path must not inherit a palette: "+path);

@@ -51,7 +51,8 @@ public final class ContentExtensionChecks {
         check(path.elementId().equals("extension-3a-example") && !path.elementId().equals(ContentRegistry.elementId("extension-3a-example")),"UI identities escape namespace without collision");
         check(PathType.enabledValues().contains(path) && PathAbilitySources.supported(path),"registered path is available");
         check(path.definition().icon().equals(icon) && PathThemes.forPath(path).first()==0x123456,"independent icon and palette");
-        check(SrpsPaths.ABUNDANCE.definition().palette().isEmpty(),"missing colors stay reserved");
+        check(PathThemes.forPath(SrpsPaths.ABUNDANCE).equals(new PathDefinition.Palette(0x7B7B01,0xCBC004,0xFFEEA9)),"abundance uses its configured palette");
+        check(SrpsPaths.HUNT.definition().palette().isEmpty(),"missing colors stay reserved");
         check(PathGrowth.total(path,100).health()==180,"growth derives from newly registered path");
         var state=PathUnlocks.apply(PathState.EMPTY.withProgress(path,new PathProgress(625,20)));
         check(state.selection().unlocked().contains(path),"generic unlock discovers new path");

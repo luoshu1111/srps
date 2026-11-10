@@ -33,6 +33,10 @@ public final class PathMovementChecks {
             var configured=motion.withMotion(mode,tier);
             check(configured.motionMode()==mode && configured.actionTier()==tier,"mode and tier are independent");
             for(var candidatePath:net.luoshu.srps.neoforge.system.path.general.PathType.values()) {
+                var heal=node(HEAL).withActionTier(tier);
+                check(heal.configuration().exclusivePath()==net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE,"healing belongs to abundance at every tier");
+                if(candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE)heal.configuration().validateAvailable(candidatePath);
+                else rejects(() -> heal.configuration().validateAvailable(candidatePath));
                 if(candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE) {
                     configured.configuration().validateAvailable(candidatePath);
                     node(SUPPORT).withActionTier(tier).configuration().validateAvailable(candidatePath);
@@ -41,7 +45,6 @@ public final class PathMovementChecks {
                     else configured.configuration().validateAvailable(candidatePath);
                     var support=node(SUPPORT).withActionTier(tier);
                     rejects(() -> support.configuration().validateAvailable(candidatePath));
-                    node(HEAL).configuration().validateAvailable(candidatePath);
                 }
             }
             check(configured.setting()==tier/5.0 && configured.cost()>=2 && configured.cost()<=11.9,"movement tiers retain refunds and an affordable maximum");

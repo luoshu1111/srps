@@ -27,7 +27,7 @@ description: 抽象或扩展 srps 命途编辑节点的类型注册、参数分�
 实现与示例见[内容注册框架](../../../docs/registration-framework.md)。注册声明统一放在 `registry/SrpsPaths`、`registry/SrpsTriggers` 和 `registry/SrpsAbilityNodes`，契约和公共服务位于 `system/path/general`，内置行为位于 `system/path/content`。
 
 - `PathType`、`PathAbilityRule.Trigger<P>`、`PathAbilityDesign.Kind` 均为开放注册类型，不再向公共枚举或消费者添加 case。`SrpsRegistries` 统一装配后冻结；不在 UI、查询或玩家 tick 时注册。Codec 可在装配期间取得，启动后目录不可变；重复、未知和冒用标识均拒绝。
-- 命途定义提供独立图标和可选颜色、开放状态、成长、解锁说明、奖励入口及技能树元数据。当前只配置开拓颜色，其余保留空配置；空配置不继承开拓主题。
+- 命途定义提供独立图标和可选颜色、开放状态、成长、解锁说明、奖励入口及技能树元数据。当前配置开拓和丰饶颜色，其余保留空配置；空配置不继承开拓主题。
 - `PathNodeType<P>` 定义稳定 ID、职责、不可变参数 Codec、默认值、具名端口和 `Function<P,PathType>` 专属归属。返回 null 表示通用，可按参数区分模式。专属归属由注册声明提供，服务端与 UI 共用；不接受存档传入的归属。
 - `PathGraphNode<P>` 是进入现有画布的行为契约，提供校验、执行、费用、说明、图标和参数控件。通过 `Kind.register(definition)` 同时装配图身份与类型目录，公共模型、参数面板和执行器不再按具体节点分支。
 - `PathNodeType.Instance<P>` 持有类型与参数，构造时校验 Codec。节点图和接口判定均保存完整实例；不能在复制、移动、撤销或参数提交时降回只有 preset 的结构。

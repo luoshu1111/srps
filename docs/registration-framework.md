@@ -20,11 +20,13 @@
 
 `PathDefinition` 保存显示名、图标资源、开放状态、能力开放状态、五项成长权重、解锁说明、点数来源、技能树说明、事件装配函数、可选三色主题和默认相性。节点主题通过实例归属找到命途定义。
 
-目前开拓配置三色主题；其他命途保持 `Optional.empty()`，只显示各自已有图标，不绘制未配置的专属色彩层。不得回退到开拓颜色，也不填入推测颜色。
+目前开拓和丰饶配置三色主题，丰饶为 `7B7B01 / CBC004 / FFEEA9`；其他命途保持 `Optional.empty()`，只显示各自已有图标，不绘制未配置的专属色彩层。不得回退到开拓颜色，也不填入推测颜色。
 
 节点专属归属是 `PathNodeType` 的 `Function<P,PathType>` 参数，返回 `null` 表示通用。当前声明位于 `SrpsAbilityNodes`：
 
 ```java
+public static final PathAbilityDesign.Kind HEAL =
+    builtin(BuiltinNode.HEAL, settings -> SrpsPaths.ABUNDANCE);
 public static final PathAbilityDesign.Kind SUPPORT =
     builtin(BuiltinNode.SUPPORT, settings -> SrpsPaths.TRAILBLAZE);
 public static final PathAbilityDesign.Kind MOTION =
