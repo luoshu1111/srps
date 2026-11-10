@@ -17,7 +17,7 @@ public final class SrpsAbilityNodes {
     public static final PathAbilityDesign.Kind STORE=builtin(BuiltinNode.STORE);
     public static final PathAbilityDesign.Kind SELF=builtin(BuiltinNode.SELF);
     public static final PathAbilityDesign.Kind OTHER=builtin(BuiltinNode.OTHER);
-    public static final PathAbilityDesign.Kind HEAL=builtin(BuiltinNode.HEAL);
+    public static final PathAbilityDesign.Kind HEAL=builtin(BuiltinNode.HEAL,settings -> SrpsPaths.ABUNDANCE);
     public static final PathAbilityDesign.Kind HARM=builtin(BuiltinNode.HARM);
     public static final PathAbilityDesign.Kind READ=builtin(BuiltinNode.READ);
     public static final PathAbilityDesign.Kind CONSTANT=builtin(BuiltinNode.CONSTANT);

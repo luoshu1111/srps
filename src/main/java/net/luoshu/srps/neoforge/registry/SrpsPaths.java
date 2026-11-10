@@ -62,7 +62,7 @@ public final class SrpsPaths {
                 "成功触发不死图腾：20点",
                 "实际恢复生命：每1点生命获得0.05点，溢出治疗不计"),
             List.of(
-            new PathDefinition.Milestone(20, "血量变动", "开放能力编辑；专属触发器锁定正向血量变动")),AbundanceRewards::register,java.util.Optional.empty(),PathNodeAffinities.Status.GOOD));
+            new PathDefinition.Milestone(20, "血量变动", "开放能力编辑；专属触发器锁定正向血量变动")),AbundanceRewards::register,java.util.Optional.of(new PathDefinition.Palette(0x7B7B01,0xCBC004,0xFFEEA9)),PathNodeAffinities.Status.GOOD));
     }
     private static PathType nihility() {
         return PathType.register("nihility",new PathDefinition("虚无",net.minecraft.resources.ResourceLocation.parse("srps:textures/path_logo/nihility.png"),false,false,
