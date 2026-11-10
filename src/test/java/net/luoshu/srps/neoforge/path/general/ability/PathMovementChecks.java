@@ -33,6 +33,18 @@ public final class PathMovementChecks {
         var diagonal=new PathAbilityMovement.Segment(new AABB(0,0,0,1,1,1),new Vec3(4,0,4));
         check(!PathAbilityMovement.intersects(diagonal,new AABB(0,0,3,1,1,4)),"swept AABB alone is insufficient");
         check(!PathAbilityMovement.finite(new Vec3(Double.NaN,0,0)),"reject non-finite movement");
+        var impulse=new PathMovementSync.Impulse(.01,0,-.02);
+        var current=new Vec3(-.2,-.0784,.1);
+        check(impulse.apply(current).distanceTo(new Vec3(-.19,-.0784,.08))<1e-10,"relative impulse preserves gravity and newer controls");
+        check(Math.abs(new PathMovementSync.Impulse(.1,0,0).apply(new Vec3(1.99,0,0)).length()-2)<1e-10,"client caps late impulses against its current velocity");
+        check(new PathMovementSync.Impulse(.1,0,0).apply(new Vec3(3,0,0)).equals(new Vec3(3,0,0)),"do not erase faster vanilla flight or knockback");
+        var buffer=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),net.minecraft.core.RegistryAccess.EMPTY);
+        try {
+            PathMovementSync.Impulse.CODEC.encode(buffer,impulse);
+            check(PathMovementSync.Impulse.CODEC.decode(buffer).equals(impulse),"relative impulse network roundtrip");
+        } finally {buffer.release();}
+        rejects(() -> new PathMovementSync.Impulse(Double.NaN,0,0));
+        rejects(() -> new PathMovementSync.Impulse(.2,.2,0));
         check(node(READ).affinity(net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE)==PathNodeAffinities.Status.GOOD,"speed has movement affinity");
         check(node(READ).withPreset(1).affinity(net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE)==PathNodeAffinities.Status.POOR,"health is not movement affinity");
         System.out.println("Movement checks passed: compositions, parameter bounds, swept contacts and shared motion budget.");

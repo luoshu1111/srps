@@ -18,7 +18,6 @@ import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -41,7 +40,8 @@ public final class PathAbilityExecution {
     private final Map<String,List<String>> next=new HashMap<>();
     private double spent,motionEnergy;
     private final Map<LivingEntity,Vec3> appliedMotion=new HashMap<>();
-    private record MotionChange(LivingEntity target,Vec3 after) {}
+    private final Map<ServerPlayer,Vec3> playerImpulses=new HashMap<>();
+    private record MotionChange(LivingEntity target,Vec3 after,Vec3 impulse) {}
 
     private PathAbilityExecution(ServerPlayer player,LivingEntity other,double eventValue,PathAbilityMovement.Sample movement) {
         this.player=player;this.other=other;this.eventValue=eventValue;this.movement=movement;
@@ -84,6 +84,7 @@ public final class PathAbilityExecution {
             for(var edge:graph.edges())if(used.contains(edge.to()))execution.next.computeIfAbsent(edge.from(),key -> new ArrayList<>()).add(edge.to());
             state.status("已触发 · 等待条件或积攒");
             for(int root:roots)execution.walk(PathAbilityDesign.rootId(root),new Frame(0,1.0/roots.size(),List.of(),Vec3.ZERO,null,0));
+            execution.playerImpulses.forEach(PathMovementSync::sendImpulse);
             if(execution.spent>0) {
                 state.reserve(execution.now,execution.spent);
                 state.status("已生效 "+PathAbilityDesign.Node.number(execution.spent)+" · 消耗 "+PathAbilityDesign.Node.number(execution.spent*2+execution.motionEnergy)+" 虚数能");
@@ -158,7 +159,7 @@ public final class PathAbilityExecution {
         Vec3 requested=direction.normalize().scale(Math.min(2,amount/targets.size()));
         for(var target:targets) {
             if(target.isPassenger() || !PathAbilityMovement.canAffect(player,target))continue;
-            Vec3 before=appliedMotion.getOrDefault(target,target==player && movement.distance()>0?movement.movement():target.getDeltaMovement());
+            Vec3 before=appliedMotion.getOrDefault(target,target==player && movement.distance()>0?movement.movement():target.getKnownMovement());
             Vec3 change=replace?requested.subtract(before):requested;
             double length=change.length();
             if(length>allowed && length>0)change=change.scale(allowed/length);
@@ -166,15 +167,15 @@ public final class PathAbilityExecution {
             if(after.length()>2)after=after.normalize().scale(2);
             double actual=after.subtract(before).length();
             if(actual<=1e-8 || actual>allowed+1e-8)continue;
-            changes.add(new MotionChange(target,after));total+=actual;
+            changes.add(new MotionChange(target,after,after.subtract(before)));total+=actual;
         }
         if(total<=0 || !PathAbilityEffects.spend(player,total*2))return 0;
         for(var change:changes) {
-            var target=change.target();target.setDeltaMovement(change.after());target.hurtMarked=true;appliedMotion.put(target,change.after());
+            var target=change.target();appliedMotion.put(target,change.after());
             if(target instanceof ServerPlayer receiver) {
-                if(receiver.connection!=null)receiver.connection.send(new ClientboundSetEntityMotionPacket(target));
+                playerImpulses.merge(receiver,change.impulse(),Vec3::add);
                 PathAbilityMovement.flight(player,receiver);
-            }
+            } else {target.setDeltaMovement(change.after());target.hurtMarked=true;}
         }
         state.spendMotion(now,total);motionEnergy+=total*2;return total;
     }

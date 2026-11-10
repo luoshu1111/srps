@@ -45,12 +45,14 @@ public final class AbilityMovementGameTests {
         PathAbilityCircuits.applyPreset(player,PathType.TRAILBLAZE,new PathAbilityDesign.Graph(List.of(nodes),edges),rules);
     }
     private static void flush(ServerPlayer player) {PathAbilityMovement.tick(new PlayerTickEvent.Post(player));}
-    private static void connection(GameTestHelper h,ServerPlayer player) {
+    private static List<net.minecraft.network.protocol.Packet<?>> connection(GameTestHelper h,ServerPlayer player) {
+        var sent=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
         player.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(h.getLevel().getServer(),
             new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),player,
             net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(),false)) {
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {}
+            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {sent.add(packet);}
         };
+        return sent;
     }
     private static void near(GameTestHelper h,double actual,double expected,String message) {
         h.assertTrue(Math.abs(actual-expected)<.0001,message+": "+actual+" != "+expected);
@@ -101,12 +103,42 @@ public final class AbilityMovementGameTests {
     }
     @GameTest(template="empty") public static void movementRequiresEnergyAndCapsSpeed(GameTestHelper h) {
         var player=player(h);graph(player,node(READ,3),node(RATIO,3),node(DIRECTION,3),node(SELF,0),node(MOTION,0));
+        var sent=connection(h,player);
         PathData.setImaginaryEnergy(player,0);player.setDeltaMovement(Vec3.ZERO);
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         near(h,player.getDeltaMovement().length(),0,"No energy means no velocity change");
         PathData.setImaginaryEnergy(player,100);player.setKnownMovement(new Vec3(0,1.99,0));flush(player);
-        near(h,player.getDeltaMovement().length(),2,"Repeated acceleration must stop at speed limit");
+        var impulses=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+            && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).toList();
+        h.assertTrue(impulses.size()==1,"Only paid motion sends an impulse");
+        near(h,impulses.getFirst().apply(new Vec3(0,1.99,0)).length(),2,"Repeated acceleration must stop at speed limit");
         near(h,PathData.getImaginaryEnergy(player),99.98,"Only actual capped change costs energy");
+        PathAbilityMovement.clear(player);h.succeed();
+    }
+    @GameTest(template="empty") public static void playerMotionIsOneRelativeImpulseAcrossBranches(GameTestHelper h) {
+        var player=player(h);var sent=connection(h,player);
+        var nodes=List.of(node(READ,3),node(RATIO,0),node(DIRECTION,3),
+            new PathAbilityDesign.Node("self_a",SELF,0,0,0),new PathAbilityDesign.Node("motion_a",MOTION,0,0,0),
+            new PathAbilityDesign.Node("self_b",SELF,0,0,0),new PathAbilityDesign.Node("motion_b",MOTION,0,0,0));
+        var edges=List.of(new PathAbilityDesign.Edge("root.0","read"),new PathAbilityDesign.Edge("read","ratio"),
+            new PathAbilityDesign.Edge("ratio","direction"),new PathAbilityDesign.Edge("direction","self_a"),
+            new PathAbilityDesign.Edge("self_a","motion_a"),new PathAbilityDesign.Edge("direction","self_b"),new PathAbilityDesign.Edge("self_b","motion_b"));
+        var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(PathAbilityRule.Trigger.MOVE,List.of()));
+        PathAbilityCircuits.applyPreset(player,PathType.TRAILBLAZE,new PathAbilityDesign.Graph(nodes,edges),rules);
+        sent.clear();var original=new Vec3(.02,-.0784,.15);player.setDeltaMovement(original);player.hurtMarked=false;
+        player.setKnownMovement(new Vec3(.4,-.3,0));flush(player);
+        var impulses=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+            && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).toList();
+        h.assertTrue(impulses.size()==1,"Branches send exactly one movement impulse");
+        h.assertTrue(sent.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket),
+            "Do not send absolute velocity alongside relative movement");
+        var impulse=impulses.getFirst();near(h,impulse.y(),.2,"Both branches share one paid impulse");
+        near(h,PathData.getImaginaryEnergy(player),99.6,"Only the combined actual impulse is charged");
+        h.assertTrue(player.getDeltaMovement().equals(original) && !player.hurtMarked,"Do not schedule a second vanilla velocity overwrite");
+        var current=new Vec3(-.12,-.0784,.07);var after=impulse.apply(current);
+        near(h,after.x,current.x,"Retain the client's newer strafe direction");
+        near(h,after.y,current.y+.2,"Retain gravity while adding the impulse");
+        near(h,after.z,current.z,"Retain the client's newer lateral movement");
         PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void airSupportChangesCollisionAndEditingReleasesIt(GameTestHelper h) {
