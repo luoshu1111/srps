@@ -23,11 +23,11 @@ public final class PathUiSupport {
     public static ModularUI finish(UIElement root, Player player) {
         if (player.level().isClientSide()) {
             PathVisuals.frame(root, true);
-            net.luoshu.srps.neoforge.client.ui.UiSounds.attach(root);
             root.select("button").forEach(button -> {
                 if (!button.getClasses().contains("path-card") && !button.getClasses().contains("level-node") && !button.getClasses().contains("branch-node")
                     && !button.getClasses().contains("ability-port")
                     && !button.getClasses().contains("ability-square")
+                    && !button.getClasses().contains("graph-setting-choice")
                     && !button.getClasses().contains("ability-expand") && !button.getClasses().contains("__slider_handle__"))
                     PathVisuals.button(button);
             });
@@ -47,6 +47,7 @@ public final class PathUiSupport {
         scaledBounds.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
         root.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
         scaledBounds.addChild(root);viewport.addScrollViewChild(scaledBounds);
+        if(player.level().isClientSide())net.luoshu.srps.neoforge.client.ui.UiSounds.attach(viewport);
         return ModularUI.of(UI.of(viewport, java.util.List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
             StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/paths.lss")),
             StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/ability_graph.lss")),

@@ -20,14 +20,16 @@ public final class PathMovementChecks {
         }
         rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(READ),node(RATIO),node(SELF),node(MOTION))));
         rejects(() -> node(FILTER).withPreset(1000));
+        rejects(() -> node(CONSTANT).withPreset(-1));rejects(() -> node(CONSTANT).withPreset(20));rejects(() -> node(CONSTANT).withPreset(1100));
+        rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(CONSTANT),node(READ))));
         rejects(() -> node(RANGE).withPreset(1201));
         var motion=node(MOTION);
         check(motion.setting()==1 && motion.withPreset(1).setting()==1,"existing movement modes retain default strength");
-        for(int mode=0;mode<2;mode++)for(int tier=0;tier<=PathAbilityDesign.Node.MAX_MOTION_TIER;tier++) {
+        for(int mode=0;mode<2;mode++)for(int tier=1;tier<=PathAbilityDesign.Node.MAX_ACTION_TIER;tier++) {
             var configured=motion.withMotion(mode,tier);
-            check(configured.motionMode()==mode && configured.motionTier()==tier,"mode and tier are independent");
-            check(configured.setting()==1+tier*.25 && configured.cost()==4+tier*.5,"movement strength and fee grow by tier");
-            check(configured.withMotion(1-mode,tier).motionTier()==tier,"changing mode preserves strength tier");
+            check(configured.motionMode()==mode && configured.actionTier()==tier,"mode and tier are independent");
+            check(configured.setting()==tier/5.0 && Math.abs(configured.cost()-(4*Math.clamp(tier/5.0,.5,1)+Math.max(0,tier-5)*.5))<1e-8,"movement strength refunds below 100 percent and charges above it");
+            check(configured.withMotion(1-mode,tier).actionTier()==tier,"changing mode preserves strength tier");
             var nodes=List.of(node(READ),node(RATIO),node(DIRECTION),node(SELF),configured);
             var edges=new ArrayList<PathAbilityDesign.Edge>();
             for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
@@ -35,13 +37,16 @@ public final class PathMovementChecks {
             var path=net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE;
             check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"movement tier survives share roundtrip");
         }
-        rejects(() -> motion.withMotion(2,0));rejects(() -> motion.withMotion(0,10));rejects(() -> motion.withPreset(20));
+        rejects(() -> motion.withMotion(2,5));rejects(() -> motion.withMotion(0,0));rejects(() -> motion.withMotion(0,11));rejects(() -> motion.withPreset(20));
         var path=net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE;
         try(var affinity=PathNodeAffinities.register(path,"tier-check",PathNodeAffinities.Status.CONFLICT,n -> n.kind()==MOTION)) {
-            check(Math.abs(motion.withMotion(1,4).cost(path)-7.6)<1e-8,"tier fee is not multiplied by affinity penalty");
+            check(Math.abs(motion.withMotion(1,9).cost(path)-7.6)<1e-8,"tier fee is not multiplied by affinity penalty");
         } catch(Exception error) {throw new AssertionError(error);}
         check(node(RATIO).withPreset(2000).setting()==2,"amplification reaches 200 percent");
-        check(node(RANGE).withRange(new PathAbilityDesign.RangeSettings(60,true,false)).setting()==60,"explicit radius exceeds old cap");
+        check(node(RANGE).withRange(new PathAbilityDesign.RangeSettings(8,true,false)).setting()==8,"range reaches eight blocks");
+        check(node(RANGE).withRange(new PathAbilityDesign.RangeSettings(60,true,false)).setting()==8,"oversized range is capped without losing saved nodes");
+        check(node(RANGE).withRange(new PathAbilityDesign.RangeSettings(.01,false,true)).setting()==.01,"positive fractional radius is retained");
+        for(double invalid:new double[]{0,-1,Double.NaN,Double.POSITIVE_INFINITY})rejects(() -> new PathAbilityDesign.RangeSettings(invalid,false,true));
         rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.MOVE,List.of()).validateAvailable(net.luoshu.srps.neoforge.path.general.PathType.HUNT));
         var state=new PathAbilityCircuitState();state.cooldown("a",10);state.clear();
         check(!state.ready("a",29) && state.ready("a",30) && state.ready("b",10),"independent cooldown survives editing");

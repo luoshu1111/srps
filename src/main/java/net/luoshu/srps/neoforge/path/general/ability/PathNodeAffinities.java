@@ -48,7 +48,7 @@ public final class PathNodeAffinities {
         return Collections.unmodifiableSet(result);
     }
     public static double cost(PathAbilityDesign.Node node,PathType path) {
-        double extra=node.tierExtraCost(),adjusted=node.cost()-extra,base=node.defaultCost(),penalty=status(node,path).extraPercent()/100;
+        double extra=node.parameterExtraCost(),adjusted=node.cost()-extra,base=node.defaultCost(),penalty=status(node,path).extraPercent()/100;
         return Math.round((adjusted+Math.max(base,adjusted)*penalty+extra)*100)/100.0;
     }
 }

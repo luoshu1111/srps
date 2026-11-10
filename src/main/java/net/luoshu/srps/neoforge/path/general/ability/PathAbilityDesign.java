@@ -13,7 +13,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
     public enum Kind implements StringRepresentable {
         EVENT_VALUE("event_value","伤害数值"), RATIO("ratio","取两成"), COUNT("count","每三次触发"), STORE("store","积攒"),
         SELF("self","自身"), OTHER("other","事件对方"), HEAL("heal","治疗"), HARM("harm","伤害"),
-        READ("read","读取"), DIRECTION("direction","方向"), RANGE("range","范围实体选择"), FILTER("filter","筛选"),
+        READ("read","读取"), CONSTANT("constant","常数"), DIRECTION("direction","方向"), RANGE("range","范围实体选择"), FILTER("filter","筛选"),
         MOTION("motion","施加运动"), SUPPORT("support","承托");
         public static final List<Kind> AVAILABLE=List.of(values());
         private final String id,label;
@@ -21,31 +21,38 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public String getSerializedName() {return id;}
         public String label() {return label;}
         public boolean terminal() {return this==HEAL || this==HARM || this==MOTION || this==SUPPORT;}
+        public boolean configurable() {return this==CONSTANT || terminal() || !presets().isEmpty();}
         public boolean discrete() {return this==READ || this==DIRECTION || this==FILTER || this==MOTION;}
         public int maximumPreset() {return this==RATIO?2000:this==RANGE?1200:1500;}
         public List<String> presets() {
             return switch(this) {
                 case COUNT -> List.of("3次","2次","5次");case RATIO -> List.of("20%","10%","5%","100%","150%","200%");
                 case STORE -> List.of("2点","1点");
-                case READ -> List.of("运动速度","生命","损失生命","常数1");
+                case READ -> List.of("运动速度","生命","损失生命");
                 case DIRECTION -> List.of("运动方向","视线方向","水平运动","向上","向下","反向");
                 case RANGE -> List.of("3格","1格","6格");
                 case FILTER -> List.of("接触生物","浸在水中","脚下水面","下方有碰撞","下方无碰撞");
-                case MOTION -> List.of("叠加","设定");case SUPPORT -> List.of("2秒","5秒","10秒");default -> List.of();
+                case MOTION -> List.of("叠加","设定");default -> List.of();
             };
         }
         public static final Codec<Kind> CODEC=StringRepresentable.fromEnum(Kind::values);
     }
     public record RangeSettings(double radius,boolean eventCenter,boolean excludeSelf) {
+        public static final double MAX_RADIUS=8;
         public static final Codec<RangeSettings> CODEC=RecordCodecBuilder.create(i -> i.group(
             Codec.DOUBLE.fieldOf("radius").forGetter(RangeSettings::radius),
             Codec.BOOL.fieldOf("event_center").forGetter(RangeSettings::eventCenter),
             Codec.BOOL.fieldOf("exclude_self").forGetter(RangeSettings::excludeSelf)
         ).apply(i,RangeSettings::new));
-        public RangeSettings {if(!Double.isFinite(radius) || radius<=0)throw new IllegalArgumentException("范围半径须为有效正数");}
+        public RangeSettings {
+            if(!Double.isFinite(radius) || radius<=0)throw new IllegalArgumentException("范围半径须为有效正数");
+            radius=Math.min(radius,MAX_RADIUS);
+        }
     }
     public record Node(String id,Kind kind,int x,int y,int preset,RangeSettings range) {
-        public static final int MAX_MOTION_TIER=9;
+        public static final int MAX_ACTION_TIER=10;
+        public static final int DEFAULT_ACTION_TIER=5;
+        public static final int MAX_CONSTANT=20;
         public static final Codec<Node> CODEC=RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.fieldOf("id").forGetter(Node::id),Kind.CODEC.fieldOf("kind").forGetter(Node::kind),
             Codec.intRange(-500,1500).fieldOf("x").forGetter(Node::x),Codec.intRange(-500,1200).fieldOf("y").forGetter(Node::y),
@@ -56,7 +63,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             Objects.requireNonNull(kind);
             if(range==null)range=new RangeSettings(kind==Kind.RANGE?(preset>=1000?Math.max(.01,3*(preset-1000)/100.0):new double[]{3,1,6}[Math.clamp(preset,0,2)]):3,false,true);
             if(id==null || !id.matches("[a-z0-9_.-]{1,48}") || id.startsWith("root.") || x< -500 || x>1500 || y< -500 || y>1200
-                || !(preset>=0 && preset<(kind==Kind.MOTION?2*(MAX_MOTION_TIER+1):Math.max(1,kind.presets().size())) || !kind.presets().isEmpty() && !kind.discrete() && preset>=1000 && preset<=kind.maximumPreset()))
+                || !(preset>=0 && preset<(kind==Kind.CONSTANT?MAX_CONSTANT:kind.terminal()?(kind==Kind.MOTION?2:1)*MAX_ACTION_TIER:Math.max(1,kind.presets().size())) || !kind.terminal() && !kind.presets().isEmpty() && !kind.discrete() && preset>=1000 && preset<=kind.maximumPreset()))
                 throw new IllegalArgumentException("节点数据无效");
         }
         public Node(String id,Kind kind,int x,int y,int preset) {this(id,kind,x,y,preset,null);}
@@ -66,15 +73,28 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public static Node module(String id,Kind kind,int x,int y) {return new Node(id,kind,x,y);}
         public Node withPreset(int value) {return new Node(id,kind,x,y,value,kind==Kind.RANGE?null:range);}
         public int motionMode() {return kind==Kind.MOTION?preset%2:0;}
-        public int motionTier() {return kind==Kind.MOTION?preset/2:0;}
-        public Node withMotion(int mode,int tier) {
-            if(kind!=Kind.MOTION || mode<0 || mode>1 || tier<0 || tier>MAX_MOTION_TIER)throw new IllegalArgumentException("运动模式或档位无效");
-            return withPreset(tier*2+mode);
+        public int actionTier() {
+            if(!kind.terminal())return 0;
+            int index=kind==Kind.MOTION?preset/2:preset;
+            return index==0?DEFAULT_ACTION_TIER:index<DEFAULT_ACTION_TIER?index:index+1;
         }
-        public double tierExtraCost() {return Math.round(motionTier()*PathAbilityConfig.skillTierExtraCost()*100)/100.0;}
+        public Node withActionTier(int tier) {
+            if(!kind.terminal() || tier<1 || tier>MAX_ACTION_TIER)throw new IllegalArgumentException("动作档位无效");
+            int index=tier==DEFAULT_ACTION_TIER?0:tier<DEFAULT_ACTION_TIER?tier:tier-1;
+            return withPreset(kind==Kind.MOTION?index*2+motionMode():index);
+        }
+        public Node withMotion(int mode,int tier) {
+            if(kind!=Kind.MOTION || mode<0 || mode>1)throw new IllegalArgumentException("运动模式无效");
+            return withPreset(mode).withActionTier(tier);
+        }
+        public double parameterExtraCost() {return kind==Kind.CONSTANT?preset*.5:Math.round(Math.max(0,actionTier()-DEFAULT_ACTION_TIER)*PathAbilityConfig.skillTierExtraCost()*100)/100.0;}
+        public double initialValue() {return kind==Kind.SUPPORT?2:1;}
+        public Kind initialTarget() {return kind==Kind.HARM?Kind.OTHER:Kind.SELF;}
+        public double actionValue(Double input) {return (input==null?initialValue():input)*setting();}
         public double setting() {
+            if(kind==Kind.CONSTANT)return preset+1;
             if(kind==Kind.RANGE)return range.radius();
-            if(kind==Kind.MOTION)return 1+motionTier()*.25;
+            if(kind.terminal())return actionTier()/5.0;
             if(kind.discrete())return preset+1;
             if(preset>=1000) {
                 double value=withPreset(0).setting()*(preset-1000)/100.0;
@@ -89,7 +109,8 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         }
         public double cost() {
             double base=defaultCost();
-            if(kind==Kind.MOTION)return base+tierExtraCost();
+            if(kind==Kind.CONSTANT)return base+parameterExtraCost();
+            if(kind.terminal())return Math.round((base*Math.clamp(setting(),.5,1)+parameterExtraCost())*100)/100.0;
             return (kind.presets().isEmpty() || kind.discrete())?base:Math.round(base*Math.max(.5,setting()/(kind==Kind.RANGE?3:withPreset(0).setting()))*100)/100.0;
         }
         public double cost(PathType path) {return PathNodeAffinities.cost(this,path);}
@@ -97,13 +118,14 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public Set<PathType> affinities() {return PathNodeAffinities.paths(this);}
         public int defaultCost() {
             return switch(kind) {
-                case COUNT,SELF,OTHER,DIRECTION,FILTER -> 1;case EVENT_VALUE,RATIO,READ -> 2;case STORE,RANGE -> 3;case HEAL,MOTION,SUPPORT -> 4;case HARM -> 6;
+                case COUNT,SELF,OTHER,DIRECTION,FILTER -> 1;case EVENT_VALUE,RATIO,READ,CONSTANT -> 2;case STORE,RANGE -> 3;case HEAL,MOTION,SUPPORT -> 4;case HARM -> 6;
             };
         }
         public static String number(double value) {return java.math.BigDecimal.valueOf(value).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();}
         public String presetLabel() {
+            if(kind==Kind.CONSTANT)return number(setting());
             if(kind==Kind.RANGE)return number(range.radius())+"格 · "+(range.eventCenter()?"事件对方中心":"自身中心")+" · "+(range.excludeSelf()?"排除自己":"包含自己");
-            if(kind==Kind.MOTION)return kind.presets().get(motionMode())+" · "+number(setting()*100)+"% · "+motionTier()+"档";
+            if(kind.terminal())return (kind==Kind.MOTION?kind.presets().get(motionMode())+" · ":"")+number(setting()*100)+"% · "+actionTier()+"档";
             if(kind.presets().isEmpty())return "";
             if(preset<1000)return kind.presets().get(preset);
             return switch(kind) {
@@ -111,6 +133,8 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             };
         }
         public String label() {
+            if(kind==Kind.READ)return kind.label();
+            if(kind==Kind.CONSTANT)return kind.label()+"·"+presetLabel();
             if(kind.discrete())return kind.label()+"·"+presetLabel();
             if(preset==0)return kind.label();
             return switch(kind) {
@@ -169,7 +193,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             boolean value=false,ratio=false,direction=false;Kind target=null;int stores=0;
             for(var node:steps) {
                 switch(node.kind()) {
-                    case EVENT_VALUE,READ -> {if(value)throw new IllegalArgumentException("数字不能重复读取");value=true;}
+                    case EVENT_VALUE,READ,CONSTANT -> {if(value)throw new IllegalArgumentException("数字不能重复读取");value=true;}
                     case DIRECTION -> direction=true;
                     case RATIO -> {if(!value || ratio)throw new IllegalArgumentException("取比例需要数字且不能重复");ratio=true;}
                     case STORE -> {if(!ratio || ++stores>1)throw new IllegalArgumentException("积蓄前需要效果数字，且不能重复积蓄");}
@@ -177,8 +201,6 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
                     case FILTER -> {if(target==null)throw new IllegalArgumentException("筛选前先选择生物");}
                     case COUNT -> {}
                     case HEAL,HARM,MOTION,SUPPORT -> {
-                        if(target==null)throw new IllegalArgumentException("先选择生物");
-                        if(node.kind()!=Kind.SUPPORT && (!value || !ratio))throw new IllegalArgumentException("先读取数字并取比例");
                         if(node.kind()==Kind.MOTION && !direction)throw new IllegalArgumentException("施加运动需要方向");
                         if(node.kind()==Kind.HARM && target==Kind.SELF)throw new IllegalArgumentException("不能伤害自己");
                         value=true;ratio=true;target=null;stores=0;

@@ -39,9 +39,12 @@ public final class AbilityMovementGameTests {
         return new PathAbilityDesign.Node(kind.getSerializedName(),kind,0,0,preset);
     }
     private static void graph(ServerPlayer player,PathAbilityDesign.Node... nodes) {
+        graph(player,PathAbilityRule.Trigger.MOVE,nodes);
+    }
+    private static void graph(ServerPlayer player,PathAbilityRule.Trigger trigger,PathAbilityDesign.Node... nodes) {
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<nodes.length;i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes[i-1].id(),nodes[i].id()));
-        var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(PathAbilityRule.Trigger.MOVE,List.of()));
+        var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(trigger,List.of()));
         PathAbilityCircuits.applyPreset(player,PathType.TRAILBLAZE,new PathAbilityDesign.Graph(List.of(nodes),edges),rules);
     }
     private static void flush(ServerPlayer player) {PathAbilityMovement.tick(new PlayerTickEvent.Post(player));}
@@ -56,6 +59,42 @@ public final class AbilityMovementGameTests {
     }
     private static void near(GameTestHelper h,double actual,double expected,String message) {
         h.assertTrue(Math.abs(actual-expected)<.0001,message+": "+actual+" != "+expected);
+    }
+    @GameTest(template="empty") public static void actionDefaultsAndOverrides(GameTestHelper h) {
+        var player=player(h);float health=player.getHealth();graph(player,node(HEAL,0));
+        player.setKnownMovement(new Vec3(.1,0,0));flush(player);
+        near(h,player.getHealth(),health+1,"Healing defaults to self and one health");PathAbilityMovement.clear(player);
+        var attacker=player(h);var target=h.spawn(EntityType.COW,new BlockPos(3,3,1));health=target.getHealth();
+        graph(attacker,PathAbilityRule.Trigger.HIT,node(HARM,0));
+        PathAbilityExecution.trigger(attacker,PathAbilityRule.Trigger.HIT,target,7);
+        near(h,target.getHealth(),health-1,"Harm defaults to event opponent and one damage");PathAbilityMovement.clear(attacker);
+        var healer=player(h);target.setHealth(target.getMaxHealth()-6);health=target.getHealth();float ownHealth=healer.getHealth();
+        graph(healer,PathAbilityRule.Trigger.HIT,node(EVENT_VALUE,0),node(OTHER,0),node(HEAL,0).withActionTier(10));
+        PathAbilityExecution.trigger(healer,PathAbilityRule.Trigger.HIT,target,2);
+        near(h,target.getHealth(),health+4,"Explicit target and raw number override both defaults before strength");
+        near(h,healer.getHealth(),ownHealth,"Explicit target does not fall back to self");PathAbilityMovement.clear(healer);
+        var zero=player(h);health=zero.getHealth();
+        graph(zero,node(CONSTANT,0),node(RATIO,1000),node(HEAL,0));zero.setKnownMovement(new Vec3(.1,0,0));flush(zero);
+        near(h,zero.getHealth(),health,"Explicit zero does not fall back to default one");PathAbilityMovement.clear(zero);h.succeed();
+    }
+    @GameTest(template="empty") public static void motionAndSupportDefaultInputs(GameTestHelper h) {
+        for(boolean override:List.of(false,true)) {
+            var player=player(h);var sent=connection(h,player);var nodes=new ArrayList<PathAbilityDesign.Node>();
+            if(override)nodes.add(node(READ,0));
+            nodes.add(node(DIRECTION,3));nodes.add(node(MOTION,0).withActionTier(10));
+            graph(player,nodes.toArray(PathAbilityDesign.Node[]::new));sent.clear();player.setKnownMovement(new Vec3(.1,0,0));flush(player);
+            var impulse=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+                && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
+            near(h,impulse.y(),override?.2:2,"Motion uses initial one or explicit number and defaults to self");PathAbilityMovement.clear(player);
+            var supported=player(h);var packets=connection(h,supported);
+            if(override)graph(supported,node(CONSTANT,0),node(SUPPORT,0).withActionTier(10));
+            else graph(supported,node(SUPPORT,0).withActionTier(10));
+            packets.clear();supported.setKnownMovement(new Vec3(.1,0,0));flush(supported);
+            var support=packets.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+                && custom.payload() instanceof PathMovementSync).map(packet -> (PathMovementSync)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
+            near(h,support.ticks(),override?40:80,"Support scales initial duration or explicit seconds");PathAbilityMovement.clear(supported);
+        }
+        h.succeed();
     }
     @GameTest(template="empty") public static void physicalMovementIsMergedAndPositionsDoNotTrigger(GameTestHelper h) {
         var player=player(h);graph(player,node(READ,0),node(RATIO,0),node(SELF,0),node(HEAL,0));
@@ -102,7 +141,7 @@ public final class AbilityMovementGameTests {
         player.stopRiding();PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);h.succeed();
     }
     @GameTest(template="empty") public static void movementWithoutEnergyHasNoSpeedCap(GameTestHelper h) {
-        var player=player(h);graph(player,node(READ,3),node(RATIO,3),node(DIRECTION,3),node(SELF,0),node(MOTION,0));
+        var player=player(h);graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(SELF,0),node(MOTION,0));
         var sent=connection(h,player);
         PathData.setImaginaryEnergy(player,0);player.setDeltaMovement(Vec3.ZERO);
         player.setKnownMovement(new Vec3(0,1.99,0));flush(player);
@@ -115,10 +154,10 @@ public final class AbilityMovementGameTests {
     }
     @GameTest(template="empty") public static void playerMotionIsOneRelativeImpulseAcrossBranches(GameTestHelper h) {
         var player=player(h);var sent=connection(h,player);
-        var nodes=List.of(node(READ,3),node(RATIO,0),node(DIRECTION,3),
+        var nodes=List.of(node(CONSTANT,0),node(RATIO,0),node(DIRECTION,3),
             new PathAbilityDesign.Node("self_a",SELF,0,0,0),new PathAbilityDesign.Node("motion_a",MOTION,0,0,0),
             new PathAbilityDesign.Node("self_b",SELF,0,0,0),new PathAbilityDesign.Node("motion_b",MOTION,0,0,0));
-        var edges=List.of(new PathAbilityDesign.Edge("root.0","read"),new PathAbilityDesign.Edge("read","ratio"),
+        var edges=List.of(new PathAbilityDesign.Edge("root.0","constant"),new PathAbilityDesign.Edge("constant","ratio"),
             new PathAbilityDesign.Edge("ratio","direction"),new PathAbilityDesign.Edge("direction","self_a"),
             new PathAbilityDesign.Edge("self_a","motion_a"),new PathAbilityDesign.Edge("direction","self_b"),new PathAbilityDesign.Edge("self_b","motion_b"));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(PathAbilityRule.Trigger.MOVE,List.of()));
@@ -154,21 +193,21 @@ public final class AbilityMovementGameTests {
     @GameTest(template="empty") public static void motionTiersScaleBothModes(GameTestHelper h) {
         for(int mode=0;mode<2;mode++) {
             var player=player(h);var sent=connection(h,player);
-            graph(player,node(READ,3),node(RATIO,2),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(mode,4));sent.clear();
+            graph(player,node(CONSTANT,0),node(RATIO,2),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(mode,10));sent.clear();
             player.setKnownMovement(new Vec3(0,.03,0));flush(player);
             var impulse=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
                 && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
             double expected=mode==0?.1:.07;
-            near(h,impulse.y(),expected,"Tier four doubles strength and preserves the chosen mode");
+            near(h,impulse.y(),expected,"Tier ten doubles strength and preserves the chosen mode");
             near(h,PathData.getImaginaryEnergy(player),100,"Tier consumes no energy");
             PathAbilityMovement.clear(player);
         }
         var player=player(h);var sent=connection(h,player);
-        graph(player,node(READ,3),node(RATIO,0),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(0,9));sent.clear();
+        graph(player,node(CONSTANT,0),node(RATIO,0),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(0,10));sent.clear();
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         var impulse=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
-        near(h,impulse.y(),.65,"Highest tier has no shared cap");PathAbilityMovement.clear(player);h.succeed();
+        near(h,impulse.y(),.4,"Highest tier scales input to 200 percent");PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void waterSupportAndCrouchAreComposed(GameTestHelper h) {
         var player=player(h);var water=BlockPos.containing(player.getX(),player.getY()-1,player.getZ());
@@ -193,12 +232,12 @@ public final class AbilityMovementGameTests {
     @GameTest(template="empty") public static void groupMotionRetainsFullValueAndNodeCooldown(GameTestHelper h) {
         var player=player(h);var first=h.spawn(EntityType.COW,new BlockPos(3,3,1));var second=h.spawn(EntityType.COW,new BlockPos(1,3,3));
         first.setNoAi(true);second.setNoAi(true);first.setDeltaMovement(Vec3.ZERO);second.setDeltaMovement(Vec3.ZERO);
-        graph(player,node(READ,3),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
+        graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         double total=first.getDeltaMovement().length()+second.getDeltaMovement().length();
         near(h,total,2,"All targets receive full motion");
         h.assertTrue(first.getDeltaMovement().y>0 && second.getDeltaMovement().y>0,"Both group members must move");
-        graph(player,node(READ,3),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
+        graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         near(h,first.getDeltaMovement().length()+second.getDeltaMovement().length(),total,"Editing cannot reset node cooldown");
         PathAbilityMovement.clear(player);h.succeed();
@@ -217,7 +256,7 @@ public final class AbilityMovementGameTests {
         h.assertTrue(PathAbilityExecution.rangeTargets(player,center,1,true).contains(center),"Event-center query excluded center");
         h.assertTrue(!PathAbilityExecution.rangeTargets(player,player,1,true).contains(center),"Self-center query used event center");
         center.setPos(player.getX()+1,player.getY(),player.getZ());
-        graph(player,node(READ,3),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
+        graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         for(var item:items)near(h,item.getDeltaMovement().y,1,"Crowded nonliving targets must receive full motion");
         for(var item:items)item.discard();

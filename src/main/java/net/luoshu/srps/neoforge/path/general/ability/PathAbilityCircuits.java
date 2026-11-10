@@ -289,7 +289,7 @@ public final class PathAbilityCircuits {
     }
     public static void configurePreset(ServerPlayer player,PathType path,String id,PathAbilityDesign.Node configured) {
         var before=graph(player,path);var node=before.nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("节点已删除"));
-        if(node.kind().presets().isEmpty())throw new IllegalArgumentException("这个节点没有可调参数");
+        if(!node.kind().configurable())throw new IllegalArgumentException("这个节点没有可调参数");
         var changed=new PathAbilityDesign.Node(node.id(),node.kind(),node.x(),node.y(),configured.preset(),configured.range());if(changed.equals(node))return;
         save(player,path,new PathAbilityDesign.Graph(before.nodes().stream().map(n -> n.id().equals(id)?changed:n).toList(),before.edges()));
     }

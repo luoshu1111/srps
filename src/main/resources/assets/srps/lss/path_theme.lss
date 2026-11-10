@@ -117,6 +117,12 @@ scroller-horizontal .__scroller_scroll_bar__, scroller-vertical .__scroller_scro
 .ability-slider .__slider_track__ { background: rect(#2c4352); }
 .ability-slider .__slider_fill__ { background: rect(#7b9caf); }
 .ability-slider .__slider_handle__ { base-background: rect(#7b9caf); hover-background: rect(#aac6d6); pressed-background: rect(#66879c); }
+.ability-slider { slider-track-size: 1; slider-handle-size: 3; }
+.ability-slider-tick { background: rect(#526474); }
+.ability-slider-tick-label { font-size: 6; text-color: #939faa; text-shadow: false; }
+.graph-setting-choices .__scroller_view_view-port__ { background: rect(#101821, 0, 1, #2c3945); }
+.graph-setting-choice { base-background: rect(#18222c); }
+.graph-setting-choice.selected-rule { base-background: rect(#353e48, 0, 1, #d5b77b); }
 
 button .__button_text__ { text-color: #d7dee6; }
 .primary-action .__button_text__, .preset-primary .__button_text__, .selected-info-tab .__button_text__, .graph-category.selected-category .__button_text__, .graph-show-compatible.selected-category .__button_text__ { text-color: #141d26; }

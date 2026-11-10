@@ -105,7 +105,7 @@ public final class PathProgressChecks {
     private static void trialContentChecks() {
         check(PathAbilityRule.Trigger.AVAILABLE.equals(java.util.List.of(PathAbilityRule.Trigger.HIT,PathAbilityRule.Trigger.HURT,PathAbilityRule.Trigger.MOVE)),"combat and movement triggers are open");
         check(PathAbilityRule.Modifier.AVAILABLE.size()==2,"small trial condition catalog");
-        check(net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind.AVAILABLE.size()==14,"six composable movement nodes added");
+        check(net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind.AVAILABLE.size()==15,"constant is independently available alongside movement nodes");
     }
     public static void main(String[] args) {
         net.luoshu.srps.neoforge.ui.AbilityParameterFeedbackChecks.run();

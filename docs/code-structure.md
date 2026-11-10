@@ -32,7 +32,7 @@ UI 类按页面功能归属组织，菜单与其组件放在同一子包，具�
 
 `PathUiSupport.finish` 统一加载样式、绑定页面缩放并装配声音与导航视觉；`state` 提供命途状态绑定；`enabled` 同步按钮可用状态；`action` 保留服务端点击、玩家状态检查和异常反馈。页面间跳转仍调用各自 Menu，公共支持类不负责菜单注册。上述四个方法从 `PathMenu` 原样提取，菜单 ID、资源位置、业务调用和页面表现保持不变。
 
-PathNodeType 与 PathNodeRegistry 不依赖玩家、画布或初始注册器。SrpsAbilityNodes 根据 Kind.AVAILABLE 装配当前14个可执行类型，参数只保存 preset。图模型不能反向初始化该目录；结果分类属于图本身的拓扑规则。
+PathNodeType 与 PathNodeRegistry 不依赖玩家、画布或初始注册器。SrpsAbilityNodes 根据 Kind.AVAILABLE 装配当前15个可执行类型，参数只保存 preset。图模型不能反向初始化该目录；结果分类属于图本身的拓扑规则。
 
 PathAbilitySources 管理来源规则、使用资格和状态清理；PathAbilityCircuits 负责服务端编辑校验和图提交；PathAbilityExecution 订阅实际伤害事件并执行图；PathAbilityEffects 管理能量支付和次生效果保护。PathAbilityCircuitState 仅保留计数、积攒与独立节点冷却。接口成长方案由 PathInterfaceGrowthPlan 管理，服务端购买由 PathInterfaceGrowth 处理，UI 使用 PathInterfaceBranches。
 
@@ -69,7 +69,7 @@ PathAbilitySources 管理来源规则、使用资格和状态清理；PathAbilit
 
 ## 功能边界与维护入口
 
-当前仅开拓可玩，20级编辑能力并在选为主命途后执行。14种节点、三类触发器、两项条件和移动组合以[能力说明](dynamic-path-abilities.md)为准。其他八条命途的奖励、成长和技能树入口仍保留，不能将这些类的存在当成已开放功能。
+当前仅开拓可玩，20级编辑能力并在选为主命途后执行。15种节点、三类触发器、两项条件和移动组合以[能力说明](dynamic-path-abilities.md)为准。其他八条命途的奖励、成长和技能树入口仍保留，不能将这些类的存在当成已开放功能。
 
 `PathCommands` 提供菜单、查询、升级、主命途选择、试玩预设，以及受权限控制的点数/等级/能量调整和全开/重置。虚无转化命令入口保留，但服务端的命途开放校验阻止当前使用。编辑器提供连线、参数、框选、复制粘贴、撤销重做及预设；通用多数据边、循环调度和子图仍未实现。
 

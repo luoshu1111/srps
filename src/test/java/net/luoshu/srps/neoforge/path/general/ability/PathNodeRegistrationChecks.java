@@ -67,7 +67,8 @@ public final class PathNodeRegistrationChecks {
         for(var kind:PathAbilityDesign.Kind.values()) {
             var presets=new ArrayList<Integer>();presets.add(0);
             for(int i=1;i<kind.presets().size();i++)presets.add(i);
-            if(kind==PathAbilityDesign.Kind.MOTION)for(int i=2;i<2*(PathAbilityDesign.Node.MAX_MOTION_TIER+1);i++)presets.add(i);
+            if(kind==PathAbilityDesign.Kind.CONSTANT)for(int i=1;i<PathAbilityDesign.Node.MAX_CONSTANT;i++)presets.add(i);
+            if(kind.terminal())for(int i=1;i<(kind==PathAbilityDesign.Kind.MOTION?2:1)*PathAbilityDesign.Node.MAX_ACTION_TIER;i++)presets.add(i);
             if(!kind.presets().isEmpty() && !kind.discrete())presets.addAll(List.of(1000,1100,kind.maximumPreset()));
             for(int preset:presets) {
                 var node=new PathAbilityDesign.Node("roundtrip",kind,53,-19,preset);
@@ -81,12 +82,17 @@ public final class PathNodeRegistrationChecks {
             }
             check(kind.terminal()==List.of(PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.HARM,PathAbilityDesign.Kind.MOTION,PathAbilityDesign.Kind.SUPPORT).contains(kind),"result classification preserves route emission");
         }
-        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:heal\",\"parameters\":{\"preset\":1}}")).error().isPresent(),"kind-specific preset validation");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:heal\",\"parameters\":{\"preset\":10}}")).error().isPresent(),"kind-specific preset validation");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:constant\",\"parameters\":{\"preset\":20}}")).error().isPresent(),"constant above twenty is rejected");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:read\",\"parameters\":{\"preset\":3}}")).error().isPresent(),"constant is no longer a read option");
         check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:affix\"}")).error().isPresent(),"removed type rejected");
         check(PathAbilityDesign.Kind.CODEC.parse(JsonOps.INSTANCE,JsonParser.parseString("\"base_value\"")).error().isPresent(),"removed kind rejected");
-        var customRange=new PathAbilityDesign.Node("range_custom",PathAbilityDesign.Kind.RANGE,0,0,0).withRange(new PathAbilityDesign.RangeSettings(32.5,true,false));
+        var customRange=new PathAbilityDesign.Node("range_custom",PathAbilityDesign.Kind.RANGE,0,0,0).withRange(new PathAbilityDesign.RangeSettings(7.5,true,false));
         var customJson=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,customRange).getOrThrow();
         check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,customJson).getOrThrow().equals(customRange),"range settings roundtrip");
+        var oversizedRange=customJson.deepCopy().getAsJsonObject();oversizedRange.getAsJsonObject("range").addProperty("radius",32.5);
+        var limitedRange=PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,oversizedRange).getOrThrow();
+        check(limitedRange.range().equals(new PathAbilityDesign.RangeSettings(8,true,false)),"saved oversized radius is capped while preserving options");
         var customType=SrpsAbilityNodes.adapt(customRange);
         check(SrpsAbilityNodes.restore(codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,customType).getOrThrow()).getOrThrow(),"range_custom",0,0).equals(customRange),"range registration roundtrip");
         var customSnapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(customRange),List.of()),java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
@@ -106,6 +112,10 @@ public final class PathNodeRegistrationChecks {
         check(graph.compile(1).size()==2,"result can continue to downstream result");
         var snapshot=new PathAbilityPresets.Snapshot(graph,java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
         check(PathAbilityPresets.unshare(PathType.TRAILBLAZE,PathAbilityPresets.share(PathType.TRAILBLAZE,snapshot)).equals(snapshot),"current share round trip");
+        try {
+            var example=PathAbilityPresets.unshare(PathType.TRAILBLAZE,java.nio.file.Files.readString(java.nio.file.Path.of("docs/for-human/presets/trailblaze-comfort.txt")).trim());
+            check(!example.graph().compile(5).isEmpty() && example.graph().nodes().stream().anyMatch(n -> n.kind()==PathAbilityDesign.Kind.CONSTANT),"bundled movement example uses the standalone constant");
+        }catch(java.io.IOException error) {throw new AssertionError(error);}
         rejects(() -> new PathAbilityDesign.Graph(List.of(nodes.getFirst()),List.of(new PathAbilityDesign.Edge("n0","n0"))).compile(1));
     }
 

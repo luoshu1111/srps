@@ -27,7 +27,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 @EventBusSubscriber(modid="srps")
 public final class PathAbilityExecution {
     private static final ResourceKey<DamageType> DAMAGE=ResourceKey.create(Registries.DAMAGE_TYPE,ResourceLocation.parse("srps:ability_result"));
-    private record Frame(double value,List<Entity> targets,Vec3 direction,String charge,int filters) {}
+    private record Frame(Double value,List<Entity> targets,Vec3 direction,String charge,int filters) {}
     private final ServerPlayer player;
     private final Entity other;
     private final double eventValue;
@@ -81,7 +81,7 @@ public final class PathAbilityExecution {
             for(var node:graph.nodes())if(used.contains(node.id()))execution.nodes.put(node.id(),node);
             for(var edge:graph.edges())if(used.contains(edge.to()))execution.next.computeIfAbsent(edge.from(),key -> new ArrayList<>()).add(edge.to());
             state.status("已触发 · 等待条件或积攒");
-            for(int root:roots)execution.walk(PathAbilityDesign.rootId(root),new Frame(0,List.of(),Vec3.ZERO,null,0));
+            for(int root:roots)execution.walk(PathAbilityDesign.rootId(root),new Frame(null,List.of(),Vec3.ZERO,null,0));
             execution.playerImpulses.forEach(PathMovementSync::sendImpulse);
             if(execution.spent>0) {
                 state.status("已生效 "+PathAbilityDesign.Node.number(execution.spent)+" · 虚数能消耗暂时停用");
@@ -98,12 +98,13 @@ public final class PathAbilityExecution {
     }
 
     private Frame step(PathAbilityDesign.Node node,Frame input) {
-        double value=input.value();var targets=input.targets();var direction=input.direction();String charge=input.charge();int filters=input.filters();
+        Double value=input.value();var targets=input.targets();var direction=input.direction();String charge=input.charge();int filters=input.filters();
         switch(node.kind()) {
             case EVENT_VALUE -> value=eventValue;
-            case READ -> value=(switch(node.preset()) {
+            case CONSTANT -> value=node.setting();
+            case READ -> value=(double)(switch(node.preset()) {
                 case 0 -> movement.distance();case 1 -> player.getHealth();
-                case 2 -> player.getMaxHealth()-player.getHealth();default -> 1;
+                case 2 -> player.getMaxHealth()-player.getHealth();default -> throw new IllegalArgumentException("读取模式无效");
             });
             case DIRECTION -> direction=switch(node.preset()) {
                 case 0 -> movement.movement().normalize();case 1 -> player.getLookAngle();
@@ -132,11 +133,18 @@ public final class PathAbilityExecution {
             }
             case HEAL,HARM,MOTION,SUPPORT -> {
                 if(node.kind()!=PathAbilityDesign.Kind.SUPPORT && !state.ready(node.id(),now))return null;
+                if(targets.isEmpty()) {
+                    Entity target=node.initialTarget()==PathAbilityDesign.Kind.OTHER?other:player;
+                    if(target==null || !target.isAlive() || target.level()!=player.level())return null;
+                    targets=List.of(target);
+                }
+                double amount=node.actionValue(value);
+                if(!Double.isFinite(amount) || amount<=0)return null;
                 double actual=0;
-                if(node.kind()==PathAbilityDesign.Kind.MOTION)actual=applyMotion(value*node.setting(),targets,direction,node.motionMode()==1);
+                if(node.kind()==PathAbilityDesign.Kind.MOTION)actual=applyMotion(amount,targets,direction,node.motionMode()==1);
                 else if(node.kind()==PathAbilityDesign.Kind.SUPPORT) {
-                    actual=PathAbilityMovement.support(player,targets.stream().filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList(),node.setting(),filters);motionEnergy+=actual*2;
-                } else for(var target:targets)actual+=apply(node.kind(),value,target);
+                    actual=PathAbilityMovement.support(player,targets.stream().filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList(),amount,filters);motionEnergy+=actual*2;
+                } else for(var target:targets)actual+=apply(node.kind(),amount,target);
                 if(actual>0 && node.kind()!=PathAbilityDesign.Kind.SUPPORT)state.cooldown(node.id(),now);
                 value=actual;
                 if(value<=0)return null;

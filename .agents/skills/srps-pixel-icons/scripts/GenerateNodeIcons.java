@@ -23,7 +23,8 @@ public final class GenerateNodeIcons {
         add("self","自身",".....hhh...../....hmmmh..../....hmmms..../.....sss...../............./...hhhhhhh.../..hmmmmmmmh../..hmmmmmmms../..hmmmmmmms../..sssssssss../.....a......./....aha....../.....a.......");
         add("other","事件对方",".......hhh.../......hmmmh../......hmmms../.......sss.../............./a....hhhhhhh./aa..hmmmmmmmh/ahhhmmmmmmmms/aa..hmmmmmmms/a...sssssssss/............./.............");
         add("heal","治疗","..hhh...hhh../.hmmmh.hmmmh./hmmmmmhmmmmmh/hmmmmmammmmms/hmmmmaaammmms/hmmmmmammmmms/.hmmmmmmmmms./..hmmmmmmms../...hmmmmms.../....hmmms..../.....hms...../......s......");
-        add("read","读取",".hhhhhhhhhhh./.hmmmmmmmmms./.hmhhhhhmmms./.hmhssshmmms./.hmm..hmmmms./.hmm.hmmmams./.hm.hmmmaaas./.hmhhhhmmams./.hmmmmmmmmms./.sssssssssss.");
+        add("read","读取",".hhhhhhhhhhh./.hmmmmmmmmms./.hm..h..hmms./.hm..h..hmms./.hmhhhhhhmms./.hm..h..hmms./.hmhhhhhhmms./.hm..h..hmms./.hm..h..hmms./.hmmmmmmmmms./.hmaaaaaaams./.sssssssssss.");
+        add("constant","常数",".hhhhhhhhhhh./.hmmmmmmmmms./.hmhhhhhmmms./.hmhssshmmms./.hmm..hmmmms./.hmm.hmmmams./.hm.hmmmaaas./.hmhhhhmmams./.hmmmmmmmmms./.sssssssssss.");
         add("direction","方向","......a....../.....aha...../....ahmha..../......h....../......h....../.s....h....s./.mhhhhahhhhm./.s....h....s./......h....../......h....../.....sss.....");
         add("range","范围","....aaaaa..../..aa.....aa../.a...hh....a./a...hmms....a/a....ss.....a/a..hh...hh..a/a.hmms.hmms.a/.a.ss...ss.a./..aa.....aa../....aaaaa....");
         add("filter","筛选",".a...hh...a../............./.hhhhhhhhhhh./..hmmmmmmms../...hmmmmms.../....hmmms..../.....hms...../.....hms...../.....hms...../......a....../.....aha...../......a......");

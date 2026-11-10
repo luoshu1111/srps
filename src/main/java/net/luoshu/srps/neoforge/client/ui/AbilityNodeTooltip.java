@@ -218,7 +218,7 @@ public final class AbilityNodeTooltip {
             for(String status:List.of("valid","missing","optional")) {
                 if(status.equals(value.status()))dot.addClass("parameter-"+status);else dot.removeClass("parameter-"+status);
             }
-            text((Label)row.getChildren().get(1),(i+1)+"、"+value.label()+(value.optional()?" · 可选":""));
+            text((Label)row.getChildren().get(1),(i+1)+"、"+value.label()+(value.optional()?"（可选）":""));
         }
     }
     private void lines(UIElement group,List<String> values,String style) {
