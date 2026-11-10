@@ -19,7 +19,7 @@ public final class PathNodeAffinities {
     private static final Map<PathType,List<Rule>> RULES=new EnumMap<>(PathType.class);
     static {
         register(PathType.TRAILBLAZE,"移动",node -> switch(node.kind()) {
-            case MOTION,SUPPORT,DIRECTION -> true;
+            case MOTION,SUPPORT,DIRECTION,SNEAKING,SPRINTING,JUMPING -> true;
             case READ -> node.preset()==0;
             case FILTER -> true;
             default -> false;

@@ -37,11 +37,11 @@ public final class PathAbilityCanvas extends GraphView {
     private final UIElement editor=new UIElement();
     private final Label editorTitle=new Label(),editorHint=new Label();
     private PathAbilityRule.Trigger draftTrigger=PathAbilityRule.Trigger.NONE;
-    private final EnumSet<PathAbilityRule.Modifier> draftModifiers=EnumSet.noneOf(PathAbilityRule.Modifier.class);
+    private final Map<PathAbilityDesign.Kind,PathAbilityRule.Condition> draftModifiers=new LinkedHashMap<>();
     private int editingSlot=-1,visibleSlots;
-    private final UIElement triggerPanel=new UIElement(),conditionPanel=new UIElement();
+    private final UIElement triggerPanel=new UIElement(),conditionPanel=new UIElement(),conditionSettings=new UIElement(),ruleActions=new UIElement();
     private final EnumMap<PathAbilityRule.Trigger,Button> triggerChoices=new EnumMap<>(PathAbilityRule.Trigger.class);
-    private final EnumMap<PathAbilityRule.Modifier,Button> modifierChoices=new EnumMap<>(PathAbilityRule.Modifier.class);
+    private final EnumMap<PathAbilityDesign.Kind,Button> modifierChoices=new EnumMap<>(PathAbilityDesign.Kind.class);
     private UIElement editorAnchor;
     private int editorPlacementTicks;
     private final List<UIElement> socketRows=new ArrayList<>();
@@ -111,7 +111,7 @@ public final class PathAbilityCanvas extends GraphView {
     private void buildEditor() {
         editor.setId("ability-link-editor");editor.addClass("ability-link-editor");editor.setDisplay(false);
         editor.style(s -> s.zIndex(PathUiLayers.LINK_EDITOR));
-        editor.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(184));
+        editor.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(220));
         editorTitle.setId("ability-editor-title");editorTitle.addClass("ability-editor-title");editor.addChild(editorTitle);
         triggerPanel.addClass("ability-icon-row").addClass("tooltip-icon-list");
         for(var trigger:PathAbilityRule.Trigger.AVAILABLE) {
@@ -127,7 +127,7 @@ public final class PathAbilityCanvas extends GraphView {
         editor.addChild(triggerPanel);
         conditionPanel.addClass("tooltip-icon-list");
         conditionPanel.addChild(new Label().setText("条件 · 最多三项").addClass("ability-editor-caption"));
-        var values=PathAbilityRule.Modifier.AVAILABLE.toArray(PathAbilityRule.Modifier[]::new);
+        var values=PathAbilityRule.Condition.AVAILABLE.toArray(PathAbilityDesign.Kind[]::new);
         for(int i=0;i<values.length;i+=6) {
             var row=new UIElement().addClass("ability-icon-row");
             for(int j=i;j<Math.min(i+6,values.length);j++) {
@@ -135,16 +135,16 @@ public final class PathAbilityCanvas extends GraphView {
                 button.setText("");
                 button.setOnClick(e -> {
                     if(e.button!=0)return;
-                    if(!draftModifiers.remove(modifier) && draftModifiers.size()<3)draftModifiers.add(modifier);
-                    refreshRuleChoices();
+                    openConditionSettings(modifier);
                 });
                 modifierChoices.put(modifier,button);
-                ruleTooltips.put(button,() -> conditionTooltip(modifier,draftTrigger!=PathAbilityRule.Trigger.NONE,false));
-                button.style(st -> st.tooltips(Component.literal(modifier.displayName())));button.addClass("ability-rule-choice");if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);fixedText(button);row.addChild(button);
+                ruleTooltips.put(button,() -> conditionTooltip(draftModifiers.getOrDefault(modifier,new PathAbilityRule.Condition(modifier)),draftTrigger!=PathAbilityRule.Trigger.NONE,false));
+                button.style(st -> st.tooltips(Component.literal(modifier.label())));button.addClass("ability-rule-choice");if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);fixedText(button);row.addChild(button);
             }
             conditionPanel.addChild(row);
         }
         editor.addChild(conditionPanel);
+        conditionSettings.setId("ability-condition-settings");conditionSettings.addClass("ability-condition-settings");conditionSettings.setDisplay(false);editor.addChild(conditionSettings);
         editor.addEventListener(UIEvents.TICK,e -> refreshRuleChoices());
         dragPopup(editorTitle,editor,"ability-editor");
         editor.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);
@@ -156,7 +156,7 @@ public final class PathAbilityCanvas extends GraphView {
         });
         if(player.level().isClientSide())PathVisuals.frame(editor,false);
         editorHint.addClass("ability-editor-hint");editorHint.setDisplay(false);editor.addChild(editorHint);
-        var actions=new UIElement().addClass("ability-editor-row");
+        var actions=ruleActions.addClass("ability-editor-row");
         var confirm=new Button().setText("应用设置");confirm.setId("ability-link-confirm");confirm.addClass("ability-editor-choice");
         confirm.setOnClick(e -> {if(e.button==0)submitConnection();});fixedText(confirm);
         var cancel=new Button().setText("取消");cancel.setId("ability-link-cancel");cancel.addClass("ability-editor-choice");
@@ -165,7 +165,7 @@ public final class PathAbilityCanvas extends GraphView {
     }
     private void refreshRuleChoices() {
         if(editingSlot<0)return;
-        var modifiers=List.copyOf(draftModifiers);
+        var modifiers=List.copyOf(draftModifiers.values());
         for(var entry:triggerChoices.entrySet()) {
             var choice=entry.getValue();
             if(draftTrigger==entry.getKey())choice.addClass("selected-rule");else choice.removeClass("selected-rule");
@@ -173,13 +173,33 @@ public final class PathAbilityCanvas extends GraphView {
         }
         for(var entry:modifierChoices.entrySet()) {
             var modifier=entry.getKey();var choice=entry.getValue();
-            boolean selected=draftModifiers.contains(modifier);
+            boolean selected=draftModifiers.containsKey(modifier);
             if(selected)choice.addClass("selected-rule");else choice.removeClass("selected-rule");
-            var next=new ArrayList<>(modifiers);if(!next.remove(modifier))next.add(modifier);
+            var next=new ArrayList<>(modifiers);if(!next.removeIf(c -> c.kind()==modifier))next.add(new PathAbilityRule.Condition(modifier));
             choice.setDisplay(selected || validDraft(draftTrigger,next));
         }
     }
-    private boolean validDraft(PathAbilityRule.Trigger trigger,List<PathAbilityRule.Modifier> modifiers) {
+    private void openConditionSettings(PathAbilityDesign.Kind kind) {
+        var condition=draftModifiers.getOrDefault(kind,new PathAbilityRule.Condition(kind));
+        conditionSettings.clearAllChildren();
+        conditionSettings.addChild(new Label().setText(kind.label()).addClass("ability-editor-caption"));
+        conditionSettings.addChild(PathAbilityNodeSettings.create(condition.node(),node -> 0,node -> {
+            draftModifiers.put(kind,new PathAbilityRule.Condition(node.kind(),node.preset()));closeConditionSettings();refreshRuleChoices();
+        }));
+        var actions=new UIElement().addClass("ability-editor-row");
+        var remove=new Button().setText("移除判定");remove.addClass("ability-editor-choice");
+        remove.setId("ability-condition-remove");remove.setDisplay(draftModifiers.containsKey(kind));
+        remove.setOnClick(e -> {if(e.button==0) {draftModifiers.remove(kind);closeConditionSettings();refreshRuleChoices();}});fixedText(remove);
+        var cancel=new Button().setText("取消");cancel.addClass("ability-editor-choice");cancel.setId("ability-condition-cancel");
+        cancel.setOnClick(e -> {if(e.button==0)closeConditionSettings();});fixedText(cancel);
+        if(player.level().isClientSide()) {PathVisuals.button(remove);PathVisuals.button(cancel);}
+        actions.addChildren(remove,cancel);conditionSettings.addChild(actions);
+        conditionPanel.setDisplay(false);ruleActions.setDisplay(false);conditionSettings.setDisplay(true);editorPlacementTicks=3;
+    }
+    private void closeConditionSettings() {
+        conditionSettings.setDisplay(false);conditionSettings.clearAllChildren();conditionPanel.setDisplay(true);ruleActions.setDisplay(true);
+    }
+    private boolean validDraft(PathAbilityRule.Trigger trigger,List<PathAbilityRule.Condition> modifiers) {
         try {return editingSlot>=0 && PathAbilityCircuits.canConfigureRule(player,path,editingSlot,new PathAbilityRule(trigger,modifiers));}
         catch(IllegalArgumentException exception) {return false;}
     }
@@ -187,7 +207,8 @@ public final class PathAbilityCanvas extends GraphView {
         if(slot<0 || slot>=visibleSlots)return;
         editorAnchor=null;editingSlot=slot;pendingSlot=-1;pendingNode=null;
         var rule=PathAbilitySources.rule(player,path,slot);
-        draftTrigger=rule.trigger();draftModifiers.clear();draftModifiers.addAll(rule.modifiers());
+        draftTrigger=rule.trigger();draftModifiers.clear();rule.modifiers().forEach(c -> draftModifiers.put(c.kind(),c));
+        closeConditionSettings();
         refreshRuleChoices();editorHint.setDisplay(false);editor.setDisplay(true);localHint.setDisplay(false);
         editorPlacementTicks=3;
     }
@@ -195,6 +216,7 @@ public final class PathAbilityCanvas extends GraphView {
         if(editor.isDisplayed() && editingSlot==slot && editorAnchor==anchor) {closeEditor();return;}
         if(!editor.isDisplayed() || editingSlot!=slot)openEditor(slot);
         editorAnchor=anchor;
+        closeConditionSettings();
         triggerPanel.setDisplay(trigger);conditionPanel.setDisplay(!trigger);
         editorTitle.setText("接口 "+(slot+1)+(trigger?" · 触发器":" · 条件"));
         var position=new Vector2f((detector.x+(trigger?26:92)-getOffsetX())*getScale(),(detector.y+47+slot*28-getOffsetY())*getScale());
@@ -212,7 +234,7 @@ public final class PathAbilityCanvas extends GraphView {
                 boolean draft=editor.isDisplayed() && editingSlot==slot;
                 if(trigger)return triggerTooltip(draft?draftTrigger:installed.trigger());
                 boolean active=(draft?draftTrigger:installed.trigger())!=PathAbilityRule.Trigger.NONE;
-                var modifiers=draft?List.copyOf(draftModifiers):installed.modifiers();
+                var modifiers=draft?List.copyOf(draftModifiers.values()):installed.modifiers();
                 boolean used=active && modifiers.equals(installed.modifiers()) && (!draft || draftTrigger==installed.trigger())
                     && (cell+1<installed.modifiers().size() || AbilityParameterFeedback.usesTrigger(PathAbilityCircuits.graph(player,path),PathAbilityDesign.rootId(slot),installed.trigger()));
                 return cell<modifiers.size()?conditionTooltip(modifiers.get(cell),active,used):
@@ -221,18 +243,18 @@ public final class PathAbilityCanvas extends GraphView {
             if(!player.level().isClientSide())continue;
             socket.style(st -> st.overlayTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF596B79)));
             var icons=new ArrayList<UIElement>();
-            int count=trigger?PathAbilityRule.Trigger.values().length:PathAbilityRule.Modifier.values().length;
+            int count=trigger?PathAbilityRule.Trigger.values().length:PathAbilityRule.Condition.AVAILABLE.size();
             for(int value=0;value<count;value++) {
                 var icon=new UIElement();icon.setAllowHitTest(false);icon.layout(l -> l.width(18).height(18));
                 if(trigger)PathVisuals.abilityRuleIcon(icon,PathAbilityRule.Trigger.values()[value]);
-                else PathVisuals.abilityRuleIcon(icon,PathAbilityRule.Modifier.values()[value]);
+                else PathVisuals.abilityRuleIcon(icon,PathAbilityRule.Condition.AVAILABLE.get(value));
                 icon.setDisplay(false);socket.addChild(icon);icons.add(icon);
             }
             socket.addEventListener(UIEvents.TICK,e -> {
                 var installed=PathAbilitySources.rule(player,path,slot);
                 boolean draft=editor.isDisplayed() && editingSlot==slot;
-                var modifiers=draft?List.copyOf(draftModifiers):installed.modifiers();
-                int selected=trigger?(draft?draftTrigger:installed.trigger()).ordinal():cell<modifiers.size()?modifiers.get(cell).ordinal():-1;
+                var modifiers=draft?List.copyOf(draftModifiers.values()):installed.modifiers();
+                int selected=trigger?(draft?draftTrigger:installed.trigger()).ordinal():cell<modifiers.size()?PathAbilityRule.Condition.AVAILABLE.indexOf(modifiers.get(cell).kind()):-1;
                 if(trigger && !PathAbilityRule.Trigger.AVAILABLE.contains(draft?draftTrigger:installed.trigger()))selected=-1;
                 for(int i=0;i<icons.size();i++)icons.get(i).setDisplay(i==selected);
             });
@@ -252,18 +274,19 @@ public final class PathAbilityCanvas extends GraphView {
         return new AbilityNodeTooltip.Content(trigger.displayName(),summary,damage?AbilityParameterFeedback.parameters(true,"触发","伤害","对方"):trigger==PathAbilityRule.Trigger.MOVE?AbilityParameterFeedback.parameters(true,"触发","运动速度","运动方向"):AbilityParameterFeedback.parameters(false,"触发"),List.of(),
             trigger==PathAbilityRule.Trigger.HURT?List.of("伤害来源是生物时提供对方"):trigger==PathAbilityRule.Trigger.MOVE?List.of(trigger.exclusivePath().displayName()+"专属","步行、击退、下落、滑翔和乘坐均可触发","传送、原地转向和受阻不触发"):List.of());
     }
-    private AbilityNodeTooltip.Content conditionTooltip(PathAbilityRule.Modifier modifier,boolean active,boolean used) {
-        return new AbilityNodeTooltip.Content(modifier.displayName(),"满足条件时继续触发",AbilityParameterFeedback.providedParameters(used,"触发"),AbilityParameterFeedback.parameters(active,"触发"),List.of());
+    private AbilityNodeTooltip.Content conditionTooltip(PathAbilityRule.Condition modifier,boolean active,boolean used) {
+        return new AbilityNodeTooltip.Content(modifier.displayName(),"按自身状态决定是否继续",AbilityParameterFeedback.providedParameters(used,"触发"),AbilityParameterFeedback.parameters(active,"触发"),
+            modifier.kind()==PathAbilityDesign.Kind.JUMPING?List.of("起跳后至落地有效，直接下落不算跳跃"):List.of(),"费用 0","",0xFFD5E7EF);
     }
     private void submitConnection() {
         if(editingSlot<0)return;
         try {
             var tag=new CompoundTag();tag.putInt("slot",editingSlot);
-            tag.put("rule",PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,new PathAbilityRule(draftTrigger,List.copyOf(draftModifiers))).getOrThrow());
+            tag.put("rule",PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,new PathAbilityRule(draftTrigger,List.copyOf(draftModifiers.values()))).getOrThrow());
             sendMessage("ability.rule",tag);closeEditor();
         } catch(IllegalArgumentException exception) {editorHint.setText(exception.getMessage());editorHint.setDisplay(true);}
     }
-    private void closeEditor() {editor.setDisplay(false);editingSlot=-1;localHint.setDisplay(true);}
+    private void closeEditor() {editor.setDisplay(false);closeConditionSettings();editingSlot=-1;localHint.setDisplay(true);}
     private void buildDetector() {
         detector.x=35;detector.y=35;
         var box=detector.element;box.setId("detector-card");box.addClass("ability-detector-card");

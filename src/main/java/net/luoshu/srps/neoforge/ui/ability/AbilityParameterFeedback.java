@@ -49,7 +49,7 @@ public final class AbilityParameterFeedback {
         }
         var required=new ArrayList<Parameter>();
         switch(node.kind()) {
-            case COUNT,SELF,CONSTANT -> required.add(new Parameter("触发",flow,false));
+            case COUNT,SELF,CONSTANT,SNEAKING,SPRINTING,JUMPING -> required.add(new Parameter("触发",flow,false));
             case RANGE -> {required.add(new Parameter("触发",flow,false));if(node.range().eventCenter())required.add(new Parameter("对方",flow && (trigger==Trigger.HIT || trigger==Trigger.HURT),false));}
             case READ -> required.add(new Parameter(node.preset()==0?"运动速度":"触发",flow && (node.preset()!=0 || trigger==Trigger.MOVE),false));
             case DIRECTION -> {
@@ -76,7 +76,7 @@ public final class AbilityParameterFeedback {
         prefix.add(node);
         boolean available=flow && required.stream().allMatch(p -> p.available() || p.optional()) && valid(prefix,trigger);
         var provided=switch(node.kind()) {
-            case COUNT -> parameters(available,"触发");
+            case COUNT,SNEAKING,SPRINTING,JUMPING -> parameters(available,"触发");
             case SELF,OTHER,RANGE,FILTER -> parameters(available,"实体集合");
             case DIRECTION -> parameters(available,"方向");
             case HEAL,HARM,MOTION,SUPPORT -> parameters(available,"触发","实际效果数字");

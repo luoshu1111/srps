@@ -60,6 +60,104 @@ public final class AbilityMovementGameTests {
     private static void near(GameTestHelper h,double actual,double expected,String message) {
         h.assertTrue(Math.abs(actual-expected)<.0001,message+": "+actual+" != "+expected);
     }
+    @GameTest(template="empty") public static void sharedJudgmentsMatchInNodesAndFreeSlots(GameTestHelper h) {
+        for(var kind:PathAbilityRule.Condition.AVAILABLE)for(int preset=0;preset<2;preset++)
+            for(boolean active:List.of(false,true))for(boolean slot:List.of(false,true)) {
+                var player=player(h);var condition=new PathAbilityRule.Condition(kind,preset);var heal=node(HEAL,0);
+                if(slot) {
+                    graph(player,PathAbilityRule.Trigger.HIT,heal);
+                    PathAbilitySources.configureRule(player,PathType.TRAILBLAZE,0,new PathAbilityRule(PathAbilityRule.Trigger.HIT,List.of(condition)));
+                } else graph(player,PathAbilityRule.Trigger.HIT,condition.node(),heal);
+                if(kind==SNEAKING)player.setShiftKeyDown(active);
+                if(kind==SPRINTING)player.setSprinting(active);
+                if(kind==JUMPING) {
+                    player.setOnGround(true);
+                    if(active)player.jumpFromGround();
+                    player.setOnGround(false);player.setDeltaMovement(0,.42,0);
+                }
+                float before=player.getHealth();
+                PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,1);
+                near(h,player.getHealth(),before+(condition.matches(active)?1:0),"Same judgment in node and condition slot: "+kind+"/"+preset+"/"+slot);
+                near(h,PathInterfaceGrowth.capacity(player,PathType.TRAILBLAZE,0)-PathAbilityCircuits.remaining(player,PathType.TRAILBLAZE,"root.0"),
+                    heal.cost(PathType.TRAILBLAZE)+(slot?0:condition.node().cost(PathType.TRAILBLAZE)),"Only graph judgments use fees");
+                PathAbilityMovement.clear(player);
+            }
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void jumpJudgmentClearsOnLandingAndTeleport(GameTestHelper h) {
+        var player=player(h);player.setOnGround(false);player.setDeltaMovement(0,-.2,0);
+        h.assertTrue(!PathAbilityMovement.jumping(player),"Falling does not start a jump");
+        player.setOnGround(true);player.jumpFromGround();player.setOnGround(false);
+        h.assertTrue(PathAbilityMovement.jumping(player),"Actual jump event starts the judgment");
+        player.setDeltaMovement(0,-.2,0);
+        h.assertTrue(PathAbilityMovement.jumping(player),"The descending part of a jump remains active");
+        h.runAfterDelay(1,() -> {
+            player.setOnGround(true);
+            h.assertTrue(!PathAbilityMovement.jumping(player),"Landing ends the judgment");
+            player.jumpFromGround();player.setOnGround(false);connection(h,player);
+            player.connection.teleport(player.getX()+2,player.getY(),player.getZ(),0,0);
+            h.assertTrue(!PathAbilityMovement.jumping(player),"Teleport clears jump state");
+            PathAbilityMovement.clear(player);h.succeed();
+        });
+    }
+    @GameTest(template="empty") public static void firstJudgmentBecomesInterfaceCondition(GameTestHelper h) {
+        var player=player(h);graph(player,PathAbilityRule.Trigger.MOVE);
+        var judgment=node(SPRINTING,1);var before=PathAbilityPresets.capture(player,PathType.TRAILBLAZE);
+        double budget=PathAbilityCircuits.remaining(player,PathType.TRAILBLAZE,"root.0");
+        h.assertTrue(PathAbilityCircuits.canConnect(player,PathType.TRAILBLAZE,"root.0",judgment),"First judgment is selectable");
+        PathAbilityEditHistory.begin(player,PathType.TRAILBLAZE);
+        PathAbilityEditHistory.edit(player,PathType.TRAILBLAZE,() -> PathAbilityCircuits.place(player,PathType.TRAILBLAZE,"root.0",judgment));
+        var installed=PathAbilitySources.rule(player,PathType.TRAILBLAZE,0);
+        h.assertTrue(installed.modifiers().equals(List.of(new PathAbilityRule.Condition(SPRINTING,1))),"First judgment keeps its parameters in the condition slot");
+        h.assertTrue(PathAbilityCircuits.graph(player,PathType.TRAILBLAZE).equals(before.graph()),"Automatic condition leaves no graph node or edge");
+        near(h,PathAbilityCircuits.remaining(player,PathType.TRAILBLAZE,"root.0"),budget,"Automatic condition is free");
+        PathAbilityEditHistory.restore(player,PathType.TRAILBLAZE,false);
+        h.assertTrue(PathAbilityPresets.capture(player,PathType.TRAILBLAZE).equals(before),"Undo restores the source and graph together");
+        PathAbilityEditHistory.restore(player,PathType.TRAILBLAZE,true);
+        h.assertTrue(PathAbilitySources.rule(player,PathType.TRAILBLAZE,0).equals(installed),"Redo restores the condition");
+        PathAbilityCircuits.place(player,PathType.TRAILBLAZE,"root.0",judgment.withPreset(0));
+        h.assertTrue(PathAbilitySources.rule(player,PathType.TRAILBLAZE,0).modifiers().equals(List.of(new PathAbilityRule.Condition(SPRINTING))),"Selecting the same judgment updates it without duplicating slots");
+        graph(player,PathAbilityRule.Trigger.MOVE,node(CONSTANT,0),node(HEAL,0));
+        PathAbilityCircuits.place(player,PathType.TRAILBLAZE,"constant",judgment);
+        h.assertTrue(PathAbilityCircuits.graph(player,PathType.TRAILBLAZE).nodes().contains(judgment),"A downstream judgment remains a graph node");
+        h.assertTrue(PathAbilitySources.rule(player,PathType.TRAILBLAZE,0).modifiers().isEmpty(),"A downstream judgment does not change source conditions");
+        var snapshot=PathAbilityPresets.capture(player,PathType.TRAILBLAZE);
+        h.assertTrue(!PathAbilityCircuits.canConnect(player,PathType.TRAILBLAZE,"root.1",node(JUMPING,0)),"Missing trigger blocks automatic installation");
+        boolean rejected=false;
+        try {PathAbilityCircuits.place(player,PathType.TRAILBLAZE,"root.1",node(JUMPING,0));}
+        catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && PathAbilityPresets.capture(player,PathType.TRAILBLAZE).equals(snapshot),"Rejected installation leaves graph and rules unchanged");
+        PathAbilityMovement.clear(player);h.succeed();
+    }
+    @GameTest(template="empty") public static void connectedJudgmentMovesIntoInterfaceAtomically(GameTestHelper h) {
+        var player=player(h);var judgment=node(JUMPING,0);var heal=node(HEAL,0);
+        graph(player,judgment,heal);var before=PathAbilityPresets.capture(player,PathType.TRAILBLAZE);
+        double remaining=PathAbilityCircuits.remaining(player,PathType.TRAILBLAZE,"root.0");
+        h.assertTrue(PathAbilityCircuits.canConnect(player,PathType.TRAILBLAZE,"root.0",judgment),"Existing first judgment can move into its interface");
+        PathAbilityEditHistory.begin(player,PathType.TRAILBLAZE);
+        PathAbilityEditHistory.edit(player,PathType.TRAILBLAZE,() -> PathAbilityCircuits.connectConfigured(player,PathType.TRAILBLAZE,"root.0",judgment.id(),judgment.withPreset(1)));
+        var installed=PathAbilityPresets.capture(player,PathType.TRAILBLAZE);
+        h.assertTrue(installed.graph().nodes().equals(List.of(heal)) && installed.graph().edges().equals(List.of(new PathAbilityDesign.Edge("root.0",heal.id()))),"Moving judgment removes it and reconnects its downstream node");
+        h.assertTrue(installed.rules().getFirst().modifiers().equals(List.of(new PathAbilityRule.Condition(JUMPING,1))),"Reconnect keeps confirmed parameters");
+        near(h,PathAbilityCircuits.remaining(player,PathType.TRAILBLAZE,"root.0"),remaining+judgment.cost(PathType.TRAILBLAZE),"Removed graph judgment releases its fee");
+        PathAbilityEditHistory.restore(player,PathType.TRAILBLAZE,false);
+        h.assertTrue(PathAbilityPresets.capture(player,PathType.TRAILBLAZE).equals(before),"Undo restores node, edges and conditions together");
+        PathAbilityEditHistory.restore(player,PathType.TRAILBLAZE,true);
+        h.assertTrue(PathAbilityPresets.capture(player,PathType.TRAILBLAZE).equals(installed),"Redo restores the entire conversion");
+        graph(player,judgment,heal);
+        var rules=new ArrayList<>(PathAbilityPresets.capture(player,PathType.TRAILBLAZE).rules());rules.set(1,new PathAbilityRule(PathAbilityRule.Trigger.MOVE,List.of()));
+        var a=heal.relocated("a",0,0);var b=heal.relocated("b",0,0);
+        var full=new PathAbilityDesign.Graph(List.of(judgment,heal,a,b),List.of(new PathAbilityDesign.Edge("root.0",judgment.id()),
+            new PathAbilityDesign.Edge(judgment.id(),heal.id()),new PathAbilityDesign.Edge("root.1",a.id()),new PathAbilityDesign.Edge("root.1",b.id())));
+        PathAbilityCircuits.applyPreset(player,PathType.TRAILBLAZE,full,rules);
+        var snapshot=PathAbilityPresets.capture(player,PathType.TRAILBLAZE);
+        h.assertTrue(!PathAbilityCircuits.canConnect(player,PathType.TRAILBLAZE,"root.1",judgment),"Downstream edges cannot overflow interface fanout");
+        boolean rejected=false;
+        try {PathAbilityCircuits.connect(player,PathType.TRAILBLAZE,"root.1",judgment.id());}
+        catch(IllegalArgumentException expected) {rejected=true;}
+        h.assertTrue(rejected && PathAbilityPresets.capture(player,PathType.TRAILBLAZE).equals(snapshot),"Invalid conversion does not partially remove a node or install a condition");
+        PathAbilityMovement.clear(player);h.succeed();
+    }
     @GameTest(template="empty") public static void actionDefaultsAndOverrides(GameTestHelper h) {
         var player=player(h);float health=player.getHealth();graph(player,node(HEAL,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);

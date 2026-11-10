@@ -26,7 +26,7 @@ import org.joml.Vector2f;
 // 在原画布直接增删可拖动中间节点，所有端口连线写入同一技能图。
 public final class PathAbilityGraphEditor {
     private enum Category {
-        PROCESS("处理"),NUMBER("数字"),TARGET("目标"),ACTION("动作"),ALL("全部");
+        PROCESS("处理"),NUMBER("数字"),TARGET("目标"),JUDGMENT("判定"),ACTION("动作"),ALL("全部");
         final String name;
         Category(String name) {this.name=name;}
     }
@@ -209,6 +209,7 @@ public final class PathAbilityGraphEditor {
             var group=switch(kind) {
                 case EVENT_VALUE,READ,CONSTANT -> Category.NUMBER;
                 case SELF,OTHER,RANGE -> Category.TARGET;
+                case SNEAKING,SPRINTING,JUMPING -> Category.JUDGMENT;
                 case HEAL,HARM,MOTION,SUPPORT -> Category.ACTION;
                 default -> Category.PROCESS;
             };
@@ -267,7 +268,7 @@ public final class PathAbilityGraphEditor {
         paletteScroll.verticalScroller.setValue(0f);
     }
     private void refresh() {
-        var graph=PathAbilityCircuits.graph(player,path);if(graph.equals(rendered))return;rendered=graph;
+        var graph=PathAbilityCircuits.graph(player,path);if(graph.equals(rendered))return;var previous=rendered;rendered=graph;
         var source=canvas.selectedSource();
         if(source!=null && !source.startsWith("root.") && graph.nodes().stream().noneMatch(node -> node.id().equals(source))) {
             cancelPlacement();closePalette();canvas.clearNodeWire();
@@ -275,7 +276,8 @@ public final class PathAbilityGraphEditor {
         var present=new HashSet<String>();
         for(var node:graph.nodes())if(PathAbilityDesign.Kind.AVAILABLE.contains(node.kind())) {
             present.add(node.id());var card=cards.get(node.id());
-            if(card==null || (card.preset!=node.preset() || !card.configuration.range().equals(node.range()))) {
+            if(card==null || card.preset!=node.preset() || !card.configuration.range().equals(node.range())
+                || previous!=null && PathAbilityCircuits.duplicateMultiplier(previous,node)!=PathAbilityCircuits.duplicateMultiplier(graph,node)) {
                 if(card!=null)card.element.removeSelf();boolean expanded=card!=null && card.expanded;card=buildNode(node);card.expanded=expanded;
                 if(expanded)expand(card,true);
                 cards.put(node.id(),card);canvas.addContentChild(card.element);
@@ -332,7 +334,7 @@ public final class PathAbilityGraphEditor {
         }
         if(node.kind().configurable()) {
             var options=new UIElement().addClass("graph-node-options");options.setDisplay(false);
-            options.addChild(PathAbilityNodeSettings.create(node,path,value -> {
+            options.addChild(PathAbilityNodeSettings.create(node,this::nodeCost,value -> {
                 var tag=new CompoundTag();tag.putString("operation","setting");tag.putString("id",node.id());tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,value).getOrThrow());channel.sendMessage("ability.graph",tag);
             }));body.addChild(options);
             var toggle=new Button().setText("");toggle.setId("graph-toggle-"+node.id());toggle.addClass("ability-expand");
@@ -344,11 +346,12 @@ public final class PathAbilityGraphEditor {
         if(player.level().isClientSide()) {PathVisuals.frame(body,false);}return card;
     }
     private static int nodeWidth(PathAbilityDesign.Kind kind) {return kind.terminal()?220:78;}
+    private double nodeCost(PathAbilityDesign.Node node) {return PathAbilityCircuits.nodeCost(PathAbilityCircuits.graph(player,path),path,node);}
     private void addActionDetails(UIElement body,PathAbilityDesign.Node node) {
         body.addClass("graph-action-node");
         var summary=new Label().setText(description(node.kind())).addClass("ability-node-note").addClass("graph-action-details");summary.setAllowHitTest(false);
         String setting=node.presetLabel();
-        var state=new Label().setText((setting.isEmpty()?"":setting+" · ")+"占用费用 "+PathAbilityDesign.Node.number(node.cost(path))).addClass("ability-node-note").addClass("graph-action-details");state.setAllowHitTest(false);
+        var state=new Label().setText((setting.isEmpty()?"":setting+" · ")+"占用费用 "+PathAbilityDesign.Node.number(nodeCost(node))).addClass("ability-node-note").addClass("graph-action-details");state.setAllowHitTest(false);
         body.addChildren(summary,state);
     }
     public Vector2f position(String id,boolean output) {var card=cards.get(id);return card==null?null:new Vector2f(card.x+(output?card.width:0),card.y+32);}
@@ -359,7 +362,7 @@ public final class PathAbilityGraphEditor {
         java.util.function.Consumer<PathAbilityDesign.Node> submit=preset -> {
             var tag=new CompoundTag();tag.putString("operation","connect");tag.putString("from",from);tag.putString("to",to);tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,preset).getOrThrow());channel.sendMessage("ability.graph",tag);closePalette();canvas.clearNodeWire();
         };
-        if(!node.kind().configurable())submit.accept(node);else chooseParameters(node,submit);
+        if(!node.kind().configurable())submit.accept(node);else chooseParameters(node,submit,PathAbilityCircuits.interfaceJudgment(from,node));
 
     }
     private void expand(Card card,boolean show) {
@@ -424,6 +427,15 @@ public final class PathAbilityGraphEditor {
     private void beginPlacement(PathAbilityDesign.Node node,UIEvent event) {
         String source=canvas.selectedSource();
         if(!PathAbilityCircuits.canConnect(player,path,source,node))return;
+        if(PathAbilityCircuits.interfaceJudgment(source,node)) {
+            cancelPlacement();
+            chooseParameters(node,value -> {
+                var tag=new CompoundTag();tag.putString("operation","place");tag.putString("from",source);
+                tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,value).getOrThrow());channel.sendMessage("ability.graph",tag);
+                canvas.placementHint("判定已接入接口条件槽");
+            },true);
+            return;
+        }
         placing=node;placingSource=source;closePalette();
         for(var child:List.copyOf(preview.getChildren()))child.removeSelf();
         preview.removeClass("graph-action-node");
@@ -458,13 +470,16 @@ public final class PathAbilityGraphEditor {
         if(!node.kind().configurable())submit.accept(node);else chooseParameters(node,submit);
     }
     private void chooseParameters(PathAbilityDesign.Node node,java.util.function.Consumer<PathAbilityDesign.Node> submit) {
+        chooseParameters(node,submit,false);
+    }
+    private void chooseParameters(PathAbilityDesign.Node node,java.util.function.Consumer<PathAbilityDesign.Node> submit,boolean interfaceCondition) {
         closeParameterPopup();closePalette();canvas.clearNodeWire();canvas.placementHint("选择参数，确认后完成连接");
         parameterPopup=new UIElement().addClass("ability-link-editor");parameterPopup.setId("graph-parameter-popup");
         parameterPopup.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(220));
         parameterPopup.style(st -> st.zIndex(PathUiLayers.PARAMETERS));
-        var title=new Label().setText(node.label()+" · 连接参数").addClass("ability-editor-title");parameterPopup.addChild(title);
+        var title=new Label().setText(node.label()+(interfaceCondition?" · 接口条件":" · 连接参数")).addClass("ability-editor-title");parameterPopup.addChild(title);
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
-        var settings=PathAbilityNodeSettings.create(node,path,value -> {submit.accept(value);closeParameterPopup();});
+        var settings=PathAbilityNodeSettings.create(node,value -> interfaceCondition?0:nodeCost(value),value -> {submit.accept(value);closeParameterPopup();});
         settings.setId("graph-connection-setting");
         settings.select(".ability-slider").forEach(slider -> slider.setId(slider.hasClass("motion-tier-slider")?"graph-connection-tier-slider":"graph-connection-slider"));
         settings.select("#graph-setting-confirm-"+node.id()).forEach(button -> button.setId("graph-connection-confirm"));
@@ -502,10 +517,11 @@ public final class PathAbilityGraphEditor {
             int capacity=rootIndex<0?0:PathInterfaceGrowth.capacity(player,path,rootIndex);
             String progress=PathAbilityDesign.Node.number(capacity-PathAbilityCircuits.remaining(player,path,budgetId))+"/"+capacity;
             var issue=choiceIssues.getOrDefault(element,"");
-            var fee=Component.literal(PathAbilityDesign.Node.number(node.cost(path)));
+            boolean interfaceCondition=choiceIssues.containsKey(element) && PathAbilityCircuits.interfaceJudgment(source,node);
+            var fee=Component.literal(PathAbilityDesign.Node.number(interfaceCondition?0:nodeCost(node)));
             var affinity=node.affinity(path);
             if(affinity.color()>=0)fee.withStyle(style -> style.withColor(affinity.color()));
-            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity);
+            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(interfaceCondition?" · 接入接口条件槽":"")+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity);
         });
     }
     private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node,AbilityParameterFeedback.Parameters parameters) {
@@ -517,6 +533,8 @@ public final class PathAbilityGraphEditor {
             default -> description(kind);
         };
         switch(kind) {
+            case SNEAKING,SPRINTING -> details.add("当前判定："+node.presetLabel());
+            case JUMPING -> {details.add("当前判定："+node.presetLabel());details.add("起跳后至落地有效，直接下落不算跳跃");}
             case COUNT -> details.add("分叉不重复计数");
             case EVENT_VALUE -> details.add("读取这次实际造成或受到的伤害");
             case RATIO -> {details.add("数字乘以比例，分叉不分摊");details.add("超过100%追加递增费用");}
@@ -538,6 +556,8 @@ public final class PathAbilityGraphEditor {
             default -> throw new IllegalArgumentException("节点尚未开放");
         }
         if(kind.terminal()) {
+            double multiplier=PathAbilityCircuits.duplicateMultiplier(PathAbilityCircuits.graph(player,path),node);
+            details.add("同类第"+(int)((multiplier-1)*2+1)+"个 · 费用×"+PathAbilityDesign.Node.number(multiplier));
             details.add(node.presetLabel()+" · 每档20%，最高200%");
             details.add("低于100%返还费用；超过后首档加"+PathAbilityDesign.Node.number(net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig.skillTierExtraCost())+"，后续每档加价增至1.6倍");
             details.add("初始："+node.initialTarget().label()+" · 数字"+PathAbilityDesign.Node.number(node.initialValue())+"，可由参数覆盖");
@@ -553,6 +573,9 @@ public final class PathAbilityGraphEditor {
     }
     private static String description(PathAbilityDesign.Kind kind) {
         return switch(kind) {
+            case SNEAKING -> "按自身下蹲状态决定是否继续";
+            case SPRINTING -> "按自身疾跑状态决定是否继续";
+            case JUMPING -> "按自身跳跃状态决定是否继续";
             case COUNT -> "每触发3次，继续1次";
             case EVENT_VALUE -> "把这次伤害变成数字";
             case RATIO -> "按比例缩放数字，可调至200%";

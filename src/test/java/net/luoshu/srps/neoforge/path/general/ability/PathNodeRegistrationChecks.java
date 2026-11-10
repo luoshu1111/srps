@@ -58,7 +58,28 @@ public final class PathNodeRegistrationChecks {
         check(codec.encodeStart(JsonOps.INSTANCE,imposter.instantiate()).error().isPresent(),"same id does not authorize a foreign definition");
         rejects(() -> SrpsAbilityNodes.restore(configured,"node",0,0));
         graphChecks();
+        judgmentChecks();
         System.out.println("Node registration checks passed: typed ports, defaults, bounds, frozen registry, JSON/NBT/network and current graph validation.");
+    }
+
+    private static void judgmentChecks() {
+        for(var kind:PathAbilityRule.Condition.AVAILABLE)for(int preset=0;preset<kind.presets().size();preset++) {
+            var condition=new PathAbilityRule.Condition(kind,preset);var node=condition.node();
+            check(SrpsAbilityNodes.type(kind).role()==PathNodeType.Role.MODIFIER,"judgments use the shared registered modifier type");
+            check(condition.matches(true)==(preset==0) && condition.matches(false)==(preset!=0),"positive and negative state judgments");
+            check(PathAbilityRule.Condition.CODEC.parse(JsonOps.INSTANCE,PathAbilityRule.Condition.CODEC.encodeStart(JsonOps.INSTANCE,condition).getOrThrow()).getOrThrow().equals(condition),"judgment parameters round trip");
+            check(node.cost(PathType.TRAILBLAZE)==1,"graph judgments have one fee at either parameter");
+            var graph=new PathAbilityDesign.Graph(List.of(node,new PathAbilityDesign.Node("heal",PathAbilityDesign.Kind.HEAL,0,0)),
+                List.of(new PathAbilityDesign.Edge("root.0",node.id()),new PathAbilityDesign.Edge(node.id(),"heal")));
+            check(graph.compile(1).size()==1 && PathAbilityCircuits.descendantsCost(graph,PathType.TRAILBLAZE,"root.0")==node.cost(PathType.TRAILBLAZE)+graph.nodes().getLast().cost(PathType.TRAILBLAZE),"judgments pass flow and enter graph budget");
+            var rule=new PathAbilityRule(PathAbilityRule.Trigger.MOVE,List.of(condition));
+            var snapshot=new PathAbilityPresets.Snapshot(graph,java.util.Collections.nCopies(5,rule));
+            check(PathAbilityPresets.unshare(PathType.TRAILBLAZE,PathAbilityPresets.share(PathType.TRAILBLAZE,snapshot)).equals(snapshot),"shared node and condition parameters survive sharing");
+        }
+        for(String json:List.of("{\"kind\":\"low_health\",\"preset\":0}","{\"kind\":\"heal\",\"preset\":0}","{\"kind\":\"sprinting\",\"preset\":2}","{\"kind\":\"jumping\",\"preset\":-1}"))
+            check(PathAbilityRule.Condition.CODEC.parse(JsonOps.INSTANCE,JsonParser.parseString(json)).error().isPresent(),"invalid or retired judgment rejected");
+        rejects(() -> new PathAbilityRule.Condition(PathAbilityDesign.Kind.HEAL));
+        rejects(() -> new PathAbilityRule.Condition(PathAbilityDesign.Kind.JUMPING,2));
     }
 
     private static void graphChecks() {

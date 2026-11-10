@@ -11,13 +11,13 @@ import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.ArrayList;
 import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
-import net.luoshu.srps.neoforge.path.general.PathType;
+import java.util.function.ToDoubleFunction;
 
 // 用滑块预览节点参数与费用，确认后提交服务端校验。
 public final class PathAbilityNodeSettings {
     private PathAbilityNodeSettings() {}
     private record Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change) {}
-    public static UIElement create(PathAbilityDesign.Node node,PathType path,Consumer<PathAbilityDesign.Node> save) {
+    public static UIElement create(PathAbilityDesign.Node node,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save) {
         var panel=new UIElement().addClass("graph-node-setting");panel.setId("graph-setting-"+node.id());
         var value=new Label();value.addClass("ability-node-note");
         var cost=new Label();cost.addClass("ability-node-note");
@@ -27,15 +27,19 @@ public final class PathAbilityNodeSettings {
         boolean constant=node.kind()==PathAbilityDesign.Kind.CONSTANT;
         boolean motion=node.kind()==PathAbilityDesign.Kind.MOTION;
         boolean action=node.kind().terminal();
+        double[] displayedCost={Double.NaN};
         Runnable update=() -> {
             var current=draft[0];
             value.setText(range?"范围半径 "+PathAbilityDesign.Node.number(current.range().radius())+"格"
                 :constant?"常数 "+current.presetLabel()
+                :current.kind().discrete()?"参数 "+current.presetLabel()
                 :"参数 "+current.presetLabel()+" · "+PathAbilityDesign.Node.number(current.setting()/node.withPreset(0).setting())+"倍");
             strength.setText("强度 "+PathAbilityDesign.Node.number(current.setting()*100)+"% · "+current.actionTier()+"档");
-            double difference=current.cost(path)-node.withPreset(0).cost(path);
-            cost.setText("占用费用 "+PathAbilityDesign.Node.number(current.cost(path))+" · "+(difference<0?"返还 "+PathAbilityDesign.Node.number(-difference):difference>0?"额外消耗 "+PathAbilityDesign.Node.number(difference):"默认费用"));
+            double difference=nodeCost.applyAsDouble(current)-nodeCost.applyAsDouble(node.withPreset(0));
+            cost.setText("占用费用 "+PathAbilityDesign.Node.number(nodeCost.applyAsDouble(current))+" · "+(difference<0?"返还 "+PathAbilityDesign.Node.number(-difference):difference>0?"额外消耗 "+PathAbilityDesign.Node.number(difference):"默认费用"));
+            displayedCost[0]=nodeCost.applyAsDouble(current);
         };
+        panel.addEventListener(UIEvents.TICK,e -> {if(displayedCost[0]!=nodeCost.applyAsDouble(draft[0]))update.run();});
         var choices=new ArrayList<Choice>();
         if(node.kind().discrete()) {
             for(int i=0;i<node.kind().presets().size();i++) {

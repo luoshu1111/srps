@@ -49,7 +49,7 @@ public final class SrpsAbilityNodes {
         return switch(kind) {
             case HEAL,HARM,MOTION,SUPPORT -> PathNodeType.Role.RESULT;
             case EVENT_VALUE,SELF,OTHER,READ,CONSTANT,RANGE -> PathNodeType.Role.REGISTRAR;
-            case COUNT,RATIO,STORE,DIRECTION,FILTER -> PathNodeType.Role.MODIFIER;
+            case COUNT,RATIO,STORE,DIRECTION,FILTER,SNEAKING,SPRINTING,JUMPING -> PathNodeType.Role.MODIFIER;
             default -> throw new IllegalArgumentException("Node has no runtime contract: "+kind);
         };
     }

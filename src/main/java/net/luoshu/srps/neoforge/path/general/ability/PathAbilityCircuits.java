@@ -13,6 +13,18 @@ public final class PathAbilityCircuits {
     public static int capacity(long level,int root) {
         return PathInterfaceGrowth.project(level,0,0,PathAbilityConfig.interfaceCapacityLimit()).capacity(root);
     }
+    public static double duplicateMultiplier(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node) {
+        if(!node.kind().terminal())return 1;
+        int previous=0;
+        for(var existing:graph.nodes()) {
+            if(existing.id().equals(node.id()))break;
+            if(existing.kind()==node.kind())previous++;
+        }
+        return 1+previous*.5;
+    }
+    public static double nodeCost(PathAbilityDesign.Graph graph,PathType path,PathAbilityDesign.Node node) {
+        return Math.round(node.cost(path)*duplicateMultiplier(graph,node)*100)/100.0;
+    }
     public static double descendantsCost(PathAbilityDesign.Graph graph,String from) {
         return descendantsCost(graph,null,from,new HashSet<>());
     }
@@ -24,7 +36,7 @@ public final class PathAbilityCircuits {
         double total=0;
         for(var edge:graph.edges())if(edge.from().equals(from)) {
             var node=graph.nodes().stream().filter(n -> n.id().equals(edge.to())).findFirst().orElseThrow(() -> new IllegalArgumentException("节点不存在"));
-            total+=node.cost(path)+descendantsCost(graph,path,node.id(),seen);
+            total+=nodeCost(graph,path,node)+descendantsCost(graph,path,node.id(),seen);
         }
         return Math.round(total*100)/100.0;
     }
@@ -44,6 +56,7 @@ public final class PathAbilityCircuits {
         return rootOf(graph(player,path),id)>=0 && remaining(player,path,id)<0;
     }
     public static boolean wouldOverBudget(Player player,PathType path,String from,PathAbilityDesign.Node target) {
+        if(interfaceJudgment(from,target))return descendantsCost(interfaceConditionGraph(graph(player,path),from,target),path,from)>PathInterfaceGrowth.capacity(player,path,Integer.parseInt(from.substring(5)));
         var candidate=append(graph(player,path),from,List.of(target));int root=rootOf(candidate,target.id());
         return root>=0 && descendantsCost(candidate,path,PathAbilityDesign.rootId(root))>PathInterfaceGrowth.capacity(player,path,root);
     }
@@ -55,6 +68,15 @@ public final class PathAbilityCircuits {
         return remaining(player,path,from)<4;
     }
     public static boolean canConnect(Player player,PathType path,String from,PathAbilityDesign.Node target) {
+        if(interfaceJudgment(from,target)) {
+            int root=Integer.parseInt(from.substring(5));
+            if(root>=PathInterfaceGrowth.slotCount(player,path))return false;
+            try {
+                var rule=PathAbilitySources.rule(player,path,root).withCondition(new PathAbilityRule.Condition(target.kind(),target.preset()));
+                validateRules(player,path,interfaceConditionGraph(graph(player,path),from,target),root,rule);return true;
+            }
+            catch(IllegalArgumentException invalid) {return false;}
+        }
         if(!compatible(player,path,from,target))return false;
         if(target.kind().terminal())return true;
         try {return completion(player,path,append(graph(player,path),from,List.of(target)),target.id()).isPresent();}
@@ -178,12 +200,16 @@ public final class PathAbilityCircuits {
         player.setData(SrpsPathData.ABILITY_DESIGNS,player.getData(SrpsPathData.ABILITY_DESIGNS).with(path,graph));
     }
     public static void connectConfigured(ServerPlayer player,PathType path,String from,String to,PathAbilityDesign.Node configured) {
+        var existing=graph(player,path).nodes().stream().filter(node -> node.id().equals(to)).findFirst().orElseThrow(() -> new IllegalArgumentException("节点不存在"));
+        var updated=new PathAbilityDesign.Node(existing.id(),existing.kind(),existing.x(),existing.y(),configured.preset(),configured.range());
+        if(interfaceJudgment(from,updated)) {installInterfaceCondition(player,path,from,updated);return;}
         var graph=connected(player,path,from,to);
         var nodes=graph.nodes().stream().map(node -> node.id().equals(to)?new PathAbilityDesign.Node(node.id(),node.kind(),node.x(),node.y(),configured.preset(),configured.range()):node).toList();
         save(player,path,new PathAbilityDesign.Graph(nodes,graph.edges()));
     }
     public static void connect(ServerPlayer player,PathType path,String from,String to) {
-        save(player,path,connected(player,path,from,to));
+        var node=graph(player,path).nodes().stream().filter(n -> n.id().equals(to)).findFirst().orElseThrow(() -> new IllegalArgumentException("节点不存在"));
+        connectConfigured(player,path,from,to,node);
     }
     private static PathAbilityDesign.Graph connected(Player player,PathType path,String from,String to) {
         var before=graph(player,path);var nodes=new ArrayList<>(before.nodes());var edges=new ArrayList<>(before.edges());
@@ -197,11 +223,32 @@ public final class PathAbilityCircuits {
         var before=graph(player,path);var nodes=new ArrayList<>(before.nodes());nodes.add(node);save(player,path,new PathAbilityDesign.Graph(nodes,before.edges()));
     }
     public static void place(ServerPlayer player,PathType path,String source,PathAbilityDesign.Node node) {
+        if(interfaceJudgment(source,node)) {
+            if(graph(player,path).nodes().stream().anyMatch(existing -> existing.id().equals(node.id())))throw new IllegalArgumentException("这个节点已经放下了");
+            installInterfaceCondition(player,path,source,node);
+            return;
+        }
         if(!canConnect(player,path,source,node))throw new IllegalArgumentException("这里接不了这个节点，请重新选一个输出口");
         var before=graph(player,path);var nodes=new ArrayList<>(before.nodes());var edges=new ArrayList<>(before.edges());
         if(nodes.stream().anyMatch(existing -> existing.id().equals(node.id())))throw new IllegalArgumentException("这个节点已经放下了");
         nodes.add(node);edges.removeIf(edge -> edge.to().equals(node.id()));edges.add(new PathAbilityDesign.Edge(source,node.id()));
         save(player,path,new PathAbilityDesign.Graph(nodes,edges));
+    }
+    public static boolean interfaceJudgment(String source,PathAbilityDesign.Node node) {
+        return source!=null && source.matches("root\\.[0-4]") && node.kind().judgment();
+    }
+    private static PathAbilityDesign.Graph interfaceConditionGraph(PathAbilityDesign.Graph graph,String source,PathAbilityDesign.Node node) {
+        var nodes=graph.nodes().stream().filter(existing -> !existing.id().equals(node.id())).toList();
+        var edges=graph.edges().stream().filter(edge -> !edge.to().equals(node.id()))
+            .map(edge -> edge.from().equals(node.id())?new PathAbilityDesign.Edge(source,edge.to()):edge).toList();
+        return new PathAbilityDesign.Graph(nodes,edges);
+    }
+    private static void installInterfaceCondition(ServerPlayer player,PathType path,String source,PathAbilityDesign.Node node) {
+        int root=Integer.parseInt(source.substring(5));
+        if(root>=PathInterfaceGrowth.slotCount(player,path))throw new IllegalArgumentException("此接口尚未开放");
+        var rules=new ArrayList<>(player.getData(SrpsPathData.ABILITY_SOURCES).rules(path));
+        rules.set(root,rules.get(root).withCondition(new PathAbilityRule.Condition(node.kind(),node.preset())));
+        applyPreset(player,path,interfaceConditionGraph(graph(player,path),source,node),rules);
     }
     public static void remove(ServerPlayer player,PathType path,String id) {
         var before=graph(player,path);save(player,path,new PathAbilityDesign.Graph(before.nodes().stream().filter(node -> !node.id().equals(id)).toList(),
@@ -227,7 +274,8 @@ public final class PathAbilityCircuits {
     private static PathAbilityDesign.Graph append(PathAbilityDesign.Graph graph,String from,List<PathAbilityDesign.Node> additions) {
         var nodes=new ArrayList<>(graph.nodes());var edges=new ArrayList<>(graph.edges());String previous=from;
         for(var node:additions) {
-            nodes.removeIf(n -> n.id().equals(node.id()));nodes.add(node);
+            int index=-1;for(int i=0;i<nodes.size();i++)if(nodes.get(i).id().equals(node.id())) {index=i;break;}
+            if(index<0)nodes.add(node);else nodes.set(index,node);
             edges.removeIf(e -> e.to().equals(node.id()));edges.add(new PathAbilityDesign.Edge(previous,node.id()));previous=node.id();
         }
         return new PathAbilityDesign.Graph(nodes,edges);
@@ -295,7 +343,16 @@ public final class PathAbilityCircuits {
     }
     public static String unavailable(Player player,PathType path,String from,PathAbilityDesign.Node node) {
         if(from==null)return "先选一个输出圆点";
+        if(interfaceJudgment(from,node) && PathAbilitySources.rule(player,path,Integer.parseInt(from.substring(5))).trigger()==PathAbilityRule.Trigger.NONE)
+            return "请先选择触发器";
         try {
+            if(interfaceJudgment(from,node)) {
+                int root=Integer.parseInt(from.substring(5));
+                if(root>=PathInterfaceGrowth.slotCount(player,path))return "此接口尚未开放";
+                var rule=PathAbilitySources.rule(player,path,root).withCondition(new PathAbilityRule.Condition(node.kind(),node.preset()));
+                validateRules(player,path,interfaceConditionGraph(graph(player,path),from,node),root,rule);
+                return "";
+            }
             var graph=graph(player,path);var steps=new ArrayList<PathAbilityDesign.Node>();steps.add(node);String current=from;var visited=new HashSet<String>();
             while(!current.matches("root\\.[0-4]")) {
                 if(!visited.add(current) || current.equals(node.id()))return "不能连成环";

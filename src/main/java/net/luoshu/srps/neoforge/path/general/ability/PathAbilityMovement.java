@@ -24,12 +24,27 @@ public final class PathAbilityMovement {
     private record Support(UUID owner,double height,long expires,int filters) {}
     private record SupportChange(LivingEntity target,Support support) {}
     private static final Map<ServerPlayer,Sample> PENDING=new WeakHashMap<>();
+    private static final Map<ServerPlayer,Long> JUMPS=new WeakHashMap<>();
     private static final Map<Entity,Support> SUPPORTS=Collections.synchronizedMap(new WeakHashMap<>());
     private record Flight(UUID owner,long expires) {}
     private static final Map<ServerPlayer,Flight> FLIGHT=new WeakHashMap<>();
     private static final Set<UUID> OWNERS=new HashSet<>();
     private static final Map<UUID,Set<Entity>> OWNED_SUPPORTS=new HashMap<>();
     private PathAbilityMovement() {}
+
+    @SubscribeEvent public static void jump(net.neoforged.neoforge.event.entity.living.LivingEvent.LivingJumpEvent event) {
+        if(event.getEntity() instanceof ServerPlayer player)JUMPS.put(player,player.level().getGameTime());
+    }
+    public static boolean jumping(net.minecraft.world.entity.player.Player player) {
+        if(!(player instanceof ServerPlayer server))return false;
+        var started=JUMPS.get(server);
+        if(started==null)return false;
+        if(!player.isAlive() || player.isPassenger() || player.isInWaterOrBubble() || player.onClimbable()
+            || player.getAbilities().flying || player.isFallFlying() || player.onGround() && started<player.level().getGameTime()) {
+            JUMPS.remove(server);return false;
+        }
+        return true;
+    }
 
     public static boolean finite(Vec3 vector) {
         return Double.isFinite(vector.x) && Double.isFinite(vector.y) && Double.isFinite(vector.z);
@@ -52,6 +67,7 @@ public final class PathAbilityMovement {
     }
     @SubscribeEvent public static void tick(PlayerTickEvent.Post event) {
         if(!(event.getEntity() instanceof ServerPlayer player))return;
+        jumping(player);
         var sample=PENDING.remove(player);
         if(!PathAbilitySources.eligible(player,PathType.TRAILBLAZE)) {clearOwned(player);return;}
         if(sample!=null && sample.distance()>1e-5)PathAbilityExecution.move(player,sample);
@@ -184,7 +200,7 @@ public final class PathAbilityMovement {
         }
     }
     public static void clear(ServerPlayer player) {
-        clearOwned(player);FLIGHT.remove(player);
+        clearOwned(player);FLIGHT.remove(player);JUMPS.remove(player);
         if(SUPPORTS.remove(player)!=null)PathMovementSync.send(player,0,0,0);
     }
     @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {

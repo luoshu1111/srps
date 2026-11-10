@@ -82,7 +82,10 @@ public final class PathProgressChecks {
         check(codec.parse(NbtOps.INSTANCE,new CompoundTag()).getOrThrow().equals(net.luoshu.srps.neoforge.path.general.ability.PathInterfaceProgress.EMPTY),"empty progress map is valid");
     }
     private static void abilityRuleChecks() {
-        var rule=new PathAbilityRule(PathAbilityRule.Trigger.HIT,java.util.List.of(PathAbilityRule.Modifier.LOW_HEALTH,PathAbilityRule.Modifier.SNEAKING));
+        var sneaking=new PathAbilityRule.Condition(net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind.SNEAKING,1);
+        var sprinting=new PathAbilityRule.Condition(net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind.SPRINTING);
+        var jumping=new PathAbilityRule.Condition(net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind.JUMPING);
+        var rule=new PathAbilityRule(PathAbilityRule.Trigger.HIT,java.util.List.of(sneaking,sprinting,jumping));
         var sources=PathAbilitySourceConfig.EMPTY.with(PathType.TRAILBLAZE,0,rule);
         var tag=PathAbilitySourceConfig.CODEC.encodeStart(NbtOps.INSTANCE,sources).getOrThrow();
         check(PathAbilitySourceConfig.CODEC.parse(NbtOps.INSTANCE,tag).getOrThrow().equals(sources),"source config NBT round trip");
@@ -93,8 +96,8 @@ public final class PathProgressChecks {
         } finally {buffer.release();}
         for(var path:PathType.values())if(path!=PathType.TRAILBLAZE)
             check(sources.rules(path).equals(java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT)),"source path isolation");
-        rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.NONE,java.util.List.of(PathAbilityRule.Modifier.SNEAKING)));
-        rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.HIT,java.util.List.of(PathAbilityRule.Modifier.SNEAKING,PathAbilityRule.Modifier.SNEAKING)));
+        rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.NONE,java.util.List.of(sneaking)));
+        rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.HIT,java.util.List.of(sneaking,new PathAbilityRule.Condition(sneaking.kind()))));
         rejects(() -> sources.with(PathType.TRAILBLAZE,java.util.List.of(rule)));
         var mutable=new java.util.ArrayList<>(sources.rules(PathType.TRAILBLAZE));
         var copied=sources.with(PathType.HUNT,mutable);mutable.set(0,PathAbilityRule.DEFAULT);
@@ -104,8 +107,8 @@ public final class PathProgressChecks {
     }
     private static void trialContentChecks() {
         check(PathAbilityRule.Trigger.AVAILABLE.equals(java.util.List.of(PathAbilityRule.Trigger.HIT,PathAbilityRule.Trigger.HURT,PathAbilityRule.Trigger.MOVE)),"combat and movement triggers are open");
-        check(PathAbilityRule.Modifier.AVAILABLE.size()==2,"small trial condition catalog");
-        check(net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind.AVAILABLE.size()==15,"constant is independently available alongside movement nodes");
+        check(PathAbilityRule.Condition.AVAILABLE.size()==3,"shared crouch, sprint and jump judgments");
+        check(net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind.AVAILABLE.size()==18,"judgments are available as graph nodes");
     }
     public static void main(String[] args) {
         net.luoshu.srps.neoforge.ui.AbilityParameterFeedbackChecks.run();

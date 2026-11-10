@@ -84,12 +84,51 @@ public final class AbilityBalanceChecks {
         double combined=motion.withActionTier(7).cost(path)+direction.cost(path)+read.cost(path)+ratio.withPreset(1700).cost(path);
         check(maximumAction<30 && combined<30,"Full-strength motion and combined 140 percent builds fit a default mature interface");
         check(motion.withActionTier(6).cost(path)+direction.cost(path)+read.cost(path)+ratio.cost(path)<=12,"First amplified tier remains affordable on the initial interface");
+        duplicateActionChecks();
         var report=Map.of("sixtySecondEnvelopes",simulations);
         try {
             var target=Path.of("build/reports/ability-balance/balance.json");Files.createDirectories(target.getParent());
             Files.writeString(target,new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(report));
         }catch(java.io.IOException error) {throw new AssertionError("Could not write balance report",error);}
         System.out.println("Ability balance checks passed: independent node cooldowns and uncapped outputs.");
+    }
+    private static void duplicateActionChecks() {
+        var path=net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE;
+        for(var kind:PathAbilityDesign.Kind.AVAILABLE)if(kind.terminal()) {
+            var first=PathAbilityDesign.Node.module("first",kind,0,0);
+            var second=first.relocated("second",100,0).withActionTier(10);
+            if(kind==PathAbilityDesign.Kind.MOTION)second=second.withMotion(1,10);
+            var third=first.relocated("third",200,0).withActionTier(1);
+            var nodes=List.of(first,second,third);
+            var edges=List.of(new PathAbilityDesign.Edge("root.0","first"),new PathAbilityDesign.Edge("root.1","second"),new PathAbilityDesign.Edge("root.1","third"));
+            var graph=new PathAbilityDesign.Graph(nodes,edges);
+            near(first.cost(path),PathAbilityCircuits.nodeCost(graph,path,first),"First action retains its fee");
+            near(Math.round(second.cost(path)*1.5*100)/100.0,PathAbilityCircuits.nodeCost(graph,path,second),"Second action multiplies the full configured fee including affinity");
+            near(third.cost(path)*2,PathAbilityCircuits.nodeCost(graph,path,third),"Third action doubles its own discounted fee");
+            near(2.5,PathAbilityCircuits.duplicateMultiplier(graph,first.relocated("preview",0,0)),"New action preview includes every existing copy");
+            near(1.5,PathAbilityCircuits.duplicateMultiplier(graph,second.withActionTier(6)),"Editing strength retains insertion order");
+            near(first.cost(path),PathAbilityCircuits.descendantsCost(graph,path,"root.0"),"Adding later copies does not reprice the first interface");
+            near(PathAbilityCircuits.nodeCost(graph,path,second)+PathAbilityCircuits.nodeCost(graph,path,third),PathAbilityCircuits.descendantsCost(graph,path,"root.1"),"Duplicate count spans interfaces");
+            var reordered=new PathAbilityDesign.Graph(nodes,edges.reversed());
+            near(PathAbilityCircuits.descendantsCost(graph,path,"root.1"),PathAbilityCircuits.descendantsCost(reordered,path,"root.1"),"Edge order cannot change duplicate prices");
+            var removed=new PathAbilityDesign.Graph(List.of(second,third),edges.subList(1,3));
+            near(second.cost(path),PathAbilityCircuits.nodeCost(removed,path,second),"Removing the first copy restores the next copy to original price");
+            near(1.5,PathAbilityCircuits.duplicateMultiplier(removed,third),"Deletion recalculates following copies");
+            var moved=new PathAbilityDesign.Graph(nodes.stream().map(n -> n.relocated(n.id(),n.x()+10,20)).toList(),edges);
+            near(PathAbilityCircuits.nodeCost(graph,path,second),PathAbilityCircuits.nodeCost(moved,path,second),"Moving nodes does not reorder their fees");
+            var data=PathAbilityDesign.Graph.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,graph).getOrThrow();
+            var restored=PathAbilityDesign.Graph.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,data).getOrThrow();
+            near(PathAbilityCircuits.nodeCost(graph,path,third),PathAbilityCircuits.nodeCost(restored,path,third),"Stored node order retains duplicate fees");
+        }
+        var heal=PathAbilityDesign.Node.module("heal",PathAbilityDesign.Kind.HEAL,0,0);
+        var support=PathAbilityDesign.Node.module("support",PathAbilityDesign.Kind.SUPPORT,0,0);
+        var ratio=PathAbilityDesign.Node.module("ratio",PathAbilityDesign.Kind.RATIO,0,0);
+        var mixed=new PathAbilityDesign.Graph(List.of(heal,support,ratio,ratio.relocated("ratio2",0,0)),List.of());
+        near(1,PathAbilityCircuits.duplicateMultiplier(mixed,support),"Different action kinds do not share a penalty");
+        near(1,PathAbilityCircuits.duplicateMultiplier(mixed,ratio.relocated("ratio3",0,0)),"Parameter nodes have no duplicate penalty");
+        var shared=new PathAbilityDesign.Graph(List.of(heal,support,support.relocated("support2",0,0)),List.of(
+            new PathAbilityDesign.Edge("root.0","heal"),new PathAbilityDesign.Edge("heal","support"),new PathAbilityDesign.Edge("heal","support2")));
+        near(heal.cost(path)+support.cost(path)*2.5,PathAbilityCircuits.descendantsCost(shared,path,"root.0"),"Shared prefix is charged once and support copies are penalized");
     }
     private static double window(double[] values,int size) {
         double sum=0,max=0;for(int i=0;i<values.length;i++) {sum+=values[i];if(i>=size)sum-=values[i-size];max=Math.max(max,sum);}return max;

@@ -14,6 +14,12 @@ public final class AbilityParameterFeedbackChecks {
         check(new AbilityParameterFeedback.Parameter("数字",false,false).status().equals("missing"),"missing required input is red");
         check(new AbilityParameterFeedback.Parameter("数字",false,true).status().equals("optional"),"missing optional input is gray");
         var empty=PathAbilityDesign.Graph.EMPTY;
+        for(var kind:java.util.List.of(Kind.SNEAKING,Kind.SPRINTING,Kind.JUMPING)) {
+            var judgment=feedback(chain(kind,Kind.HEAL),0,Trigger.MOVE);
+            check(judgment.required().getFirst().available() && judgment.provided().getFirst().available(),"judgments consume and provide flow");
+            check(judgment.provided().getFirst().label().equals("触发"),"judgments do not invent numeric output");
+            check(feedback(chain(Kind.CONSTANT,kind,Kind.HEAL),0,Trigger.HIT).provided().getFirst().available(),"judgments preserve upstream numbers");
+        }
         for(var trigger:java.util.List.of(Trigger.HIT,Trigger.HURT,Trigger.MOVE)) {
             var constant=feedback(chain(Kind.CONSTANT,Kind.HEAL),0,trigger);
             check(constant.required().getFirst().label().equals("触发") && constant.required().getFirst().available(),"Constant only requires a trigger");

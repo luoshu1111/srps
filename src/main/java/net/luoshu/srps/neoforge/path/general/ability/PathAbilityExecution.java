@@ -113,6 +113,7 @@ public final class PathAbilityExecution {
             };
             case RATIO -> value=value*node.setting();
             case COUNT -> {if(!state.count(node.id(),(int)node.setting()))return null;}
+            case SNEAKING,SPRINTING,JUMPING -> {if(!new PathAbilityRule.Condition(node.kind(),node.preset()).matches(player))return null;}
             case STORE -> {
                 value=state.accumulate(node.id(),value,now,node.setting());
                 if(value+1e-8<node.setting())return null;

@@ -181,8 +181,8 @@ public final class PathVisuals {
     public static void abilityRuleIcon(UIElement button,PathAbilityRule.Trigger trigger) {
         abilityRuleIcon(button,trigger.getSerializedName());
     }
-    public static void abilityRuleIcon(UIElement button,PathAbilityRule.Modifier modifier) {
-        abilityRuleIcon(button,modifier.getSerializedName());
+    public static void abilityRuleIcon(UIElement button,net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.Kind kind) {
+        pixelIcon(button,ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_nodes/"+kind.getSerializedName()+".png"),0);
     }
     private static void abilityRuleIcon(UIElement button,String id) {
         pixelIcon(button,ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_rules/"+id+".png"),0);

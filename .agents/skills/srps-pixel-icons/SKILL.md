@@ -23,7 +23,7 @@ description: 绘制、扩充或重画 srps 触发器、条件、能力节点与�
 
 每个节点只生成一张 16×16 PNG。普通、悬停和禁用的明暗由 `PathVisuals.pixelIcon` 统一着色，选中时统一绘制金色选框；不生成状态变体，不把选框画进图标。使用 [生成器](scripts/GenerateNodeIcons.java) 的统一基础色板。
 
-触发器与条件直接读取单图，不生成无人消费的图集。新增节点资源在 `textures/ui/ability_nodes/`，稳定标识命名。新增枚举时同时补全源稿和显示映射，不用不相关的默认图形掩盖漏项。
+触发器读取 `textures/ui/ability_rules/` 单图；画布与条件槽共用的判定统一读取 `textures/ui/ability_nodes/`，不维护重复贴图，不生成无人消费的图集。新增节点资源按稳定标识命名。新增枚举时同时补全源稿和显示映射，不用不相关的默认图形掩盖漏项。
 
 ## 源稿和显示
 

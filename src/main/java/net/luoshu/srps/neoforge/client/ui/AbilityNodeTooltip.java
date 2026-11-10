@@ -87,7 +87,8 @@ public final class AbilityNodeTooltip {
     private void update(UIElement root,Function<UIElement,Content> source) {
         var ui=root.getModularUI();if(ui==null)return;
         ui.setDrawTooltips(false);
-        boolean choosingParameter=root.select("#graph-parameter-popup").anyMatch(UIElement::isDisplayed);
+        boolean choosingParameter=root.select("#graph-parameter-popup").anyMatch(UIElement::isDisplayed)
+            || root.select("#ability-condition-settings").anyMatch(UIElement::isDisplayed);
         if(choosingParameter) {hoveredSource=null;listGapTicks=0;display(panel,false);return;}
         Content content=null;
         UIElement nextSource=null;

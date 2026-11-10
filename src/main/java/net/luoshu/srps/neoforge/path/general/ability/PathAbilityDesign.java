@@ -14,7 +14,8 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         EVENT_VALUE("event_value","伤害数值"), RATIO("ratio","取两成"), COUNT("count","每三次触发"), STORE("store","积攒"),
         SELF("self","自身"), OTHER("other","事件对方"), HEAL("heal","治疗"), HARM("harm","伤害"),
         READ("read","读取"), CONSTANT("constant","常数"), DIRECTION("direction","方向"), RANGE("range","范围实体选择"), FILTER("filter","筛选"),
-        MOTION("motion","施加运动"), SUPPORT("support","承托");
+        MOTION("motion","施加运动"), SUPPORT("support","承托"),
+        SNEAKING("sneaking","下蹲"), SPRINTING("sprinting","疾跑"), JUMPING("jumping","跳跃");
         public static final List<Kind> AVAILABLE=List.of(values());
         private final String id,label;
         Kind(String id,String label) {this.id=id;this.label=label;}
@@ -22,10 +23,12 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public String label() {return label;}
         public boolean terminal() {return this==HEAL || this==HARM || this==MOTION || this==SUPPORT;}
         public boolean configurable() {return this==CONSTANT || terminal() || !presets().isEmpty();}
-        public boolean discrete() {return this==READ || this==DIRECTION || this==FILTER || this==MOTION;}
+        public boolean judgment() {return this==SNEAKING || this==SPRINTING || this==JUMPING;}
+        public boolean discrete() {return judgment() || this==READ || this==DIRECTION || this==FILTER || this==MOTION;}
         public int maximumPreset() {return this==RATIO?2000:this==RANGE?1200:1500;}
         public List<String> presets() {
             return switch(this) {
+                case SNEAKING,SPRINTING,JUMPING -> List.of("满足","不满足");
                 case COUNT -> List.of("3次","2次","5次");case RATIO -> List.of("20%","10%","5%","100%","150%","200%");
                 case STORE -> List.of("2点","1点");
                 case READ -> List.of("运动速度","生命","损失生命");
@@ -123,7 +126,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public Set<PathType> affinities() {return PathNodeAffinities.paths(this);}
         public int defaultCost() {
             return switch(kind) {
-                case COUNT,SELF,OTHER,DIRECTION,FILTER -> 1;case EVENT_VALUE,RATIO,READ,CONSTANT -> 2;case STORE,RANGE -> 3;case HEAL,MOTION,SUPPORT -> 4;case HARM -> 6;
+                case COUNT,SELF,OTHER,DIRECTION,FILTER,SNEAKING,SPRINTING,JUMPING -> 1;case EVENT_VALUE,RATIO,READ,CONSTANT -> 2;case STORE,RANGE -> 3;case HEAL,MOTION,SUPPORT -> 4;case HARM -> 6;
             };
         }
         public static String number(double value) {return java.math.BigDecimal.valueOf(value).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();}
@@ -204,7 +207,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
                     case STORE -> {if(!ratio || ++stores>1)throw new IllegalArgumentException("积蓄前需要效果数字，且不能重复积蓄");}
                     case SELF,OTHER,RANGE -> {if(target!=null)throw new IllegalArgumentException("已经选择生物");target=node.kind();}
                     case FILTER -> {if(target==null)throw new IllegalArgumentException("筛选前先选择生物");}
-                    case COUNT -> {}
+                    case COUNT,SNEAKING,SPRINTING,JUMPING -> {}
                     case HEAL,HARM,MOTION,SUPPORT -> {
                         if(node.kind()==Kind.MOTION && !direction)throw new IllegalArgumentException("施加运动需要方向");
                         if(node.kind()==Kind.HARM && target==Kind.SELF)throw new IllegalArgumentException("不能伤害自己");

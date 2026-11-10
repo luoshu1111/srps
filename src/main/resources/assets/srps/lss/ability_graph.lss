@@ -63,6 +63,7 @@
 .ability-tooltip-header .ability-tooltip-cost { width: 62; horizontal-align: right; }
 .ability-tooltip .ability-tooltip-budget { padding-all: 3; horizontal-align: right; }
 .graph-node-setting { width: 100%; gap-all: 3; flex-shrink: 0; }
+.ability-condition-settings { width: 100%; gap-all: 5; flex-shrink: 0; }
 .graph-node-setting .ability-slider { width: 100%; height: 8; margin-all: 0; margin-left: 0; margin-right: 0; flex-shrink: 0; }
 .ability-slider-control { width: 100%; padding-left: 3; padding-right: 3; flex-shrink: 0; }
 .ability-slider-scale { width: 100%; height: 11; flex-shrink: 0; }
