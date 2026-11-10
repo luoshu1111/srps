@@ -1,20 +1,4 @@
 {
-  "charging": {
-    "sounds": [
-      {
-        "name": "srps:charging",
-        "stream": false
-      }
-    ]
-  },
-  "charging_end": {
-    "sounds": [
-      {
-        "name": "srps:charging_end",
-        "stream": false
-      }
-    ]
-  },
   "open": {
     "sounds": [
       {

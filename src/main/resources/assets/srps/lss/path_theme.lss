@@ -29,7 +29,6 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .ability-node-note { font-size: 7; text-color: #939faa; }
 .ability-socket-label { font-size: 7; text-color: #d7dee6; }
 .ability-unlink .__button_text__ { font-size: 8; }
-.ability-affix-name { font-size: 9; text-color: #d7dee6; }
 .ability-expand .__button_text__ { font-size: 7; }
 #ability-link-editor label { font-size: 7; text-color: #d7dee6; }
 #ability-link-editor .ability-editor-title { font-size: 8; text-color: #edf3f8; }
@@ -43,8 +42,6 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 #skill-tree-shell .tree-sidebar .tree-summary { font-size: 8; }
 #skill-tree-shell .tree-sidebar .node-inspector { font-size: 7; }
 #skill-tree-shell .tree-sidebar .branch-feedback, #skill-tree-shell .tree-sidebar .menu-status { font-size: 6; }
-.ability-use .__button_text__ { font-size: 7; }
-#ability-link-editor .ability-tuning-detail { font-size: 7; }
 .ability-interface-budget { font-size: 8; text-color: #edf3f8; }
 #ability-preset-dialog .__dialog_title__ label { font-size: 9; text-color: #edf3f8; }
 .preset-heading { font-size: 7; text-color: #939faa; }
@@ -72,7 +69,7 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .ability-tooltip .ability-tooltip-hint { font-size: 7; text-color: #939faa; }
 .ability-tooltip-header .ability-tooltip-cost { font-size: 8; text-color: #edf3f8; }
 .ability-tooltip .ability-tooltip-budget { font-size: 8; text-color: #edf3f8; }
-.ability-over-budget .graph-node-title, .ability-over-budget .ability-affix-name { text-color: #ff6464; }
+.ability-over-budget .graph-node-title { text-color: #ff6464; }
 .graph-node-setting .ability-node-note { font-size: 7; }
 #graph-parameter-popup .ability-editor-title { font-size: 8; }
 .graph-node .ability-editor-choice .__button_text__, #graph-parameter-popup .ability-editor-choice .__button_text__ { font-size: 7; }
@@ -80,9 +77,8 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .ability-tooltip .ability-tooltip-affinity-status { font-size: 7; }
 .ability-tooltip .ability-tooltip-affinity-fee { font-size: 7; }
 .graph-show-compatible .__button_text__ { font-size: 7; }
-#ability-link-editor .ability-skill-fee { text-color: #edf3f8; }
 #paths-shell, #skill-tree-shell, #ability-shell { background: rect(#f5080d13); }
-.dossier, .path-actions, .ability-detector-card, .ability-affix-card, .graph-node { background: rect(#17212b); }
+.dossier, .path-actions, .ability-detector-card, .graph-node { background: rect(#17212b); }
 .skill-tree, .ability-canvas { background: rect(#101821); }
 .ability-tooltip, .graph-palette, #ability-link-editor, #graph-parameter-popup,
 #ability-preset-dialog .__dialog_overlay__, #ability-preset-dialog .__dialog_title__,
@@ -94,7 +90,7 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .ability-tooltip-divider { background: rect(#526474); }
 .ability-local-hint { background: rect(#d0101821); }
 .graph-placement-preview { background: rect(#c817212b); }
-.graph-node.ability-over-budget, .ability-affix-card.ability-over-budget { background: rect(#402127); }
+.graph-node.ability-over-budget { background: rect(#402127); }
 button { base-background: rect(#353e48); hover-background: rect(#455462); pressed-background: rect(#586977); }
 button .__button_text__ { text-shadow: false; }
 .primary-action, .preset-primary, .selected-info-tab, .graph-category.selected-category, .graph-show-compatible.selected-category { base-background: rect(#c5d0db); hover-background: rect(#f1f6fa); pressed-background: rect(#9aaab8); }
@@ -120,12 +116,4 @@ scroller-horizontal .__scroller_scroll_bar__, scroller-vertical .__scroller_scro
 button .__button_text__ { text-color: #d7dee6; }
 .primary-action .__button_text__, .preset-primary .__button_text__, .selected-info-tab .__button_text__, .graph-category.selected-category .__button_text__, .graph-show-compatible.selected-category .__button_text__ { text-color: #141d26; }
 button.__disabled__ .__button_text__ { text-color: #6d7680; }
-.page-heading, .tree-heading, .center-heading, .ability-node-heading, .ability-affix-name, .graph-node.expanded-node .graph-node-title, .milestone-label { text-color: #edf3f8; }
-
-.path-exclusive-watermark, .path-exclusive-glow, .path-exclusive-wash {
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-}
+.page-heading, .tree-heading, .center-heading, .ability-node-heading, .graph-node.expanded-node .graph-node-title, .milestone-label { text-color: #edf3f8; }

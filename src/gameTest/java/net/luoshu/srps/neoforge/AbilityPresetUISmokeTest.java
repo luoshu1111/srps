@@ -1,5 +1,8 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityPresets;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
@@ -9,7 +12,6 @@ import net.luoshu.srps.neoforge.initial.SrpsPathData;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.path.general.talent.*;
 import net.luoshu.srps.neoforge.ui.PathAbilityMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -18,7 +20,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import static net.luoshu.srps.neoforge.ExclusiveUISmokeTest.*;
+import static net.luoshu.srps.neoforge.UiTestInteractions.*;
 
 // 在独立客户端验证预设按钮、跨端消息和剪贴板分享码闭环。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
@@ -106,7 +108,7 @@ public final class AbilityPresetUISmokeTest {
                 ((TextField)element(screen,"ability-preset-name")).setText(NAME);click(screen,"ability-preset-import");
             }
             case 5 -> {
-                server(p -> {PathAbilityPresets.get(p,PATH,NAME);PathAbilityCircuits.add(p,PATH,PathAbilityDesign.Node.module("temporary",PathAbilityDesign.Kind.STRENGTH,300,100));});
+                server(p -> {PathAbilityPresets.get(p,PATH,NAME);PathAbilityCircuits.add(p,PATH,PathAbilityDesign.Node.module("temporary",PathAbilityDesign.Kind.COUNT,300,100));});
             }
             case 6 -> {click(screen,"ability-preset-close");stage=61;ticks=0;return;}
             case 61 -> {

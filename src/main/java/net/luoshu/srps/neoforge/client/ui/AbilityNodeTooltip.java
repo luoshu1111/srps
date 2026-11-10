@@ -12,8 +12,8 @@ import net.luoshu.srps.neoforge.ui.PathUiLayers;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.luoshu.srps.neoforge.path.general.talent.PathNodeAffinities;
-import net.luoshu.srps.neoforge.path.general.talent.PathAbilityDesign;
+import net.luoshu.srps.neoforge.path.general.ability.PathNodeAffinities;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Vector2f;
@@ -24,9 +24,9 @@ import org.joml.Vector3f;
 @OnlyIn(Dist.CLIENT)
 public final class AbilityNodeTooltip {
     private static final float HOVER_MARGIN=6;
-    public record Content(String title,String summary,List<String> provided,List<String> required,List<String> details,Component cost,String progress,int budgetColor,PathType path,PathNodeAffinities.Status affinity,PathType exclusivePath) {
+    public record Content(String title,String summary,List<String> provided,List<String> required,List<String> details,Component cost,String progress,int budgetColor,PathType path,PathNodeAffinities.Status affinity) {
         public Content(String title,String summary,List<String> provided,List<String> required,List<String> details,String cost,String progress,int budgetColor) {
-            this(title,summary,provided,required,details,Component.literal(cost),progress,budgetColor,null,PathNodeAffinities.Status.GOOD,null);
+            this(title,summary,provided,required,details,Component.literal(cost),progress,budgetColor,null,PathNodeAffinities.Status.GOOD);
         }
         public Content(String title,String summary,List<String> provided,List<String> required,List<String> details) {
             this(title,summary,provided,required,details,"","",0xFFD5E7EF);
@@ -86,8 +86,7 @@ public final class AbilityNodeTooltip {
     private void update(UIElement root,Function<UIElement,Content> source) {
         var ui=root.getModularUI();if(ui==null)return;
         ui.setDrawTooltips(false);
-        boolean choosingParameter=root.select("#graph-parameter-popup").anyMatch(UIElement::isDisplayed)
-            || root.select("#ability-link-editor").anyMatch(editor -> editor.isDisplayed() && editor.select(".ability-tuner").anyMatch(UIElement::isDisplayed));
+        boolean choosingParameter=root.select("#graph-parameter-popup").anyMatch(UIElement::isDisplayed);
         if(choosingParameter) {hoveredSource=null;listGapTicks=0;display(panel,false);return;}
         Content content=null;
         UIElement nextSource=null;
@@ -109,7 +108,6 @@ public final class AbilityNodeTooltip {
         boolean changed=!Objects.equals(shown,content);
         boolean reposition=changed || expanded!=shift || !panel.isDisplayed();
         if(changed) {
-            PathVisuals.exclusiveWatermark(panel,content.exclusivePath());
             display(affinities,content.path()!=null);
             if(content.path()!=null) {
                 var affinity=content.affinity();

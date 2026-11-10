@@ -1,12 +1,14 @@
 package net.luoshu.srps.neoforge;
 
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySourceConfig;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import java.util.*;
 import net.luoshu.srps.neoforge.initial.SrpsPathData;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.path.general.talent.*;
 import net.luoshu.srps.neoforge.ui.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -16,7 +18,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
-import static net.luoshu.srps.neoforge.ExclusiveUISmokeTest.*;
+import static net.luoshu.srps.neoforge.UiTestInteractions.*;
 
 // 真实鼠标验证快速平移、长按框选、整组移动删除与原版缩放。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
@@ -44,9 +46,9 @@ public final class SelectionUISmokeTest {
             original=mc.options.guiScale().get();mc.options.guiScale().set(2);mc.resizeDisplay();
             mc.getSingleplayerServer().execute(() -> {try {
                 var p=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());PathRewards.unlock(p,PATH);PathData.setLevel(p,PATH,40);
-                p.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
-                PathData.setPathExp(p,PATH,1000);PathDetectorTalents.purchaseBulk(p,PATH,AffixType.SPEED,2);
-                var effect=new PathAbilityDesign.Node("effect.speed",PathAbilityDesign.Kind.AFFIX,AffixType.SPEED,2,PathAbilityRule.Modifier.LOW_HEALTH,540,100);
+                p.setData(SrpsPathData.ABILITY_SOURCES,PathAbilitySourceConfig.EMPTY);p.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
+                PathData.setPathExp(p,PATH,1000);
+                var effect=PathAbilityDesign.Node.module("three",PathAbilityDesign.Kind.HEAL,540,100);
                 PathAbilityCircuits.save(p,PATH,new PathAbilityDesign.Graph(List.of(PathAbilityDesign.Node.module("one",PathAbilityDesign.Kind.COUNT,300,100),PathAbilityDesign.Node.module("two",PathAbilityDesign.Kind.RATIO,420,100),effect),List.of()));
                 PathAbilityMenu.open(p,PATH);
             }catch(Throwable t) {failure=t;}});next();return;
@@ -102,10 +104,10 @@ public final class SelectionUISmokeTest {
             }
             case 35 -> {
                 require(node("one").x()>300 && node("two").x()==420,"Unselected icon did not move just its own card");
-                dragCard(screen,center(screen,element(screen,"affix-choice-speed")));
+                dragCard(screen,center(screen,element(screen,"graph-node-three")));
             }
             case 36 -> {
-                require(node("effect.speed").x()>540,"Unselected skill description was not draggable");
+                require(node("three").x()>540,"Unselected skill description was not draggable");
                 var detector=element(screen,"detector-card");detectorBefore=detector.getLayoutX();dragCard(screen,center(screen,element(screen,"ability-next-interface")));
             }
             case 37 -> {
@@ -122,7 +124,7 @@ public final class SelectionUISmokeTest {
             }
             case 40 -> {
                 requireGroupMoved();requireCount(screen,3);groupBefore=PathAbilityCircuits.graph(mc.player,PATH);
-                dragCard(screen,center(screen,element(screen,"affix-choice-speed")));
+                dragCard(screen,center(screen,element(screen,"graph-node-three")));
             }
             case 41 -> {requireGroupMoved();requireCount(screen,3);click(screen,"graph-toggle-two");}
             case 42 -> {
@@ -188,7 +190,6 @@ public final class SelectionUISmokeTest {
             case 56 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"Del did not delete selection");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);}
             case 57 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"Copy/delete/paste did not restore whole selection");requireCount(screen,5);
-                require(PathDetectorTalents.unlockedTier(mc.player,PATH,AffixType.SPEED)==2,"Clipboard operations changed unlocked tier");
                 groupBefore=PathAbilityCircuits.graph(mc.player,PATH);mc.keyboardHandler.setClipboard("ordinary text");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);
             }
             case 58 -> {
@@ -251,7 +252,6 @@ public final class SelectionUISmokeTest {
             }
             case 7 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"Batch deletion failed");
-                require(PathDetectorTalents.unlockedTier(mc.player,PATH,AffixType.SPEED)==2,"Group deletion lost unlocked tier");
                 PathUiConfig.SCALE.set(0.7);mc.resizeDisplay();
             }
             case 8 -> {

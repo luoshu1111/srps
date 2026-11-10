@@ -6,15 +6,11 @@ import net.neoforged.bus.api.IEventBus;
 public final class SrpsInitial {
     private SrpsInitial() {}
     public static void register(IEventBus bus) {
+        SrpsAbilityNodes.REGISTRY.codec();
         SrpsPathData.register(bus);
-        SrpsInheritanceData.register(bus);
-        SrpsDevourData.register(bus);
-        SrpsTraversalData.register(bus);
-        SrpsParticles.PARTICLES.register(bus);
         SrpsSounds.SOUNDS.register(bus);
         SrpsItems.ITEMS.register(bus);
         SrpsEntities.ENTITIES.register(bus);
-        SrpsEffects.EFFECTS.register(bus);
         SrpsAttributes.ATTRIBUTES.register(bus);
         bus.addListener(SrpsEntities::attributes);
         bus.addListener(SrpsAttributes::modify);

@@ -36,7 +36,7 @@ public final class OpeningUISmokeTest {
             if(paletteWait++==0)movePointer(screen,"ability-add-node");
             if(paletteWait<3)return;
             if(paletteCycle>0)press(screen,"graph-palette-close");
-            ExclusiveUISmokeTest.click(screen,"ability-add-node");
+            UiTestInteractions.click(screen,"ability-add-node");
             paletteCycle++;frames=0;paletteWait=0;geometry.clear();return;
         }
         if(stage<0 || frames>=30) {
@@ -98,7 +98,7 @@ public final class OpeningUISmokeTest {
     }
     private static void movePointer(ModularUIContainerScreen screen,String id) {
         var window=Minecraft.getInstance().getWindow();
-        var point=ExclusiveUISmokeTest.center(screen,screen.getMenu().getModularUI().select("#"+id).findFirst().orElseThrow());
+        var point=UiTestInteractions.center(screen,screen.getMenu().getModularUI().select("#"+id).findFirst().orElseThrow());
         var nativeApi=com.sun.jna.NativeLibrary.getInstance("user32");
         var handle=new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window.getWindow()));
         nativeApi.getFunction("SetForegroundWindow").invokeInt(new Object[]{handle});
@@ -107,7 +107,7 @@ public final class OpeningUISmokeTest {
         require(nativeApi.getFunction("ClientToScreen").invokeInt(new Object[]{handle,physical})!=0,"Cannot locate palette button on screen");
         physical.read();
         require(nativeApi.getFunction("SetCursorPos").invokeInt(new Object[]{physical.x,physical.y})!=0,"Cannot move pointer to palette button");
-        ExclusiveUISmokeTest.hover(screen,point);
+        UiTestInteractions.hover(screen,point);
     }
     private static void require(boolean condition,String message) {if(!condition)throw new IllegalStateException(message);}
 }

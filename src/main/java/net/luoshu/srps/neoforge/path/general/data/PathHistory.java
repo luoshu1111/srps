@@ -21,10 +21,7 @@ public record PathHistory(Map<String, Set<String>> discoveries, Map<String, Long
         var copy = new HashMap<String, Set<String>>();
         discoveries.forEach((key, value) -> copy.put(key, Set.copyOf(value)));
         discoveries = Map.copyOf(copy);
-        var retainedCounters = new HashMap<>(counters);
-        retainedCounters.remove("voracity/bite_ready");
-        retainedCounters.remove("propagation/summon_ready");
-        counters = Map.copyOf(retainedCounters);
+        counters = Map.copyOf(counters);
     }
 
     public boolean contains(String category, String id) {

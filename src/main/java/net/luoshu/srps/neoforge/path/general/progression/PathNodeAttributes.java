@@ -1,7 +1,7 @@
 package net.luoshu.srps.neoforge.path.general.progression;
 
 import net.luoshu.srps.neoforge.path.general.data.PathData;
-import net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources;
 import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
 import net.luoshu.srps.neoforge.path.general.PathType;
 
@@ -33,8 +33,7 @@ public final class PathNodeAttributes {
             update(player, SrpsAttributes.ENERGY_RECOVERY, id, bonus.recovery());
         }
         if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
-        net.luoshu.srps.neoforge.path.preservation.PreservationTalents.refresh(player);
-        PathDetectorTalents.refresh(player);
+        PathAbilitySources.refresh(player);
     }
 
     private static void update(ServerPlayer player, Holder<Attribute> attribute, ResourceLocation id, double amount) {

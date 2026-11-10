@@ -1,9 +1,9 @@
 package net.luoshu.srps.neoforge.ui;
 
-import net.luoshu.srps.neoforge.path.general.talent.PathTalentRules;
-import net.luoshu.srps.neoforge.path.general.talent.PathAbilityConfig;
-import net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth;
-import net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowthPlan;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig;
+import net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowth;
+import net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowthPlan;
 
 import net.luoshu.srps.neoforge.path.general.data.PathData;
 import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
@@ -68,13 +68,13 @@ public final class PathSkillTreeUI {
         var begin=new Button().setText("起点").setOnClick(e -> {if(e.button==0)canvas.focusLevel(1);});
         var end=new Button().setText("终点").setOnClick(e -> {if(e.button==0)canvas.focusLevel(100);});end.setId("tree-end");
         navigation.addChildren(home,begin,end,new Label().setText("拖动平移 · 滚轮缩放").addClass("micro"));
-        if(PathTalentRules.supported(path)) {
-            var growth=new Button().setText("费用成长").setOnClick(e -> {if(e.button==0) {var branch=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.nextBranch(player,path);canvas.setScale(1);canvas.panTo(branch.x()-134,Math.clamp(branch.y()-115,-1000,80));}});
+        if(PathAbilitySources.supported(path)) {
+            var growth=new Button().setText("费用成长").setOnClick(e -> {if(e.button==0) {var branch=net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowth.nextBranch(player,path);canvas.setScale(1);canvas.panTo(branch.x()-134,Math.clamp(branch.y()-115,-1000,80));}});
             growth.setId("tree-interface-growth");navigation.addChild(growth);
         }
         root.addChildren(detail,canvas,navigation,level,active);
-        if(PathTalentRules.supported(path)) {
-            root.addChild(PathTalentBranches.attach(root,canvas,player,path));
+        if(PathAbilitySources.supported(path)) {
+            root.addChild(PathInterfaceBranches.attach(root,canvas,player,path));
         }
         return root;
     }
@@ -99,5 +99,4 @@ public final class PathSkillTreeUI {
     }
 
 }
-
 

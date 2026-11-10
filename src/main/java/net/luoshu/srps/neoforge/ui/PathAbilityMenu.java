@@ -1,6 +1,6 @@
 package net.luoshu.srps.neoforge.ui;
 
-import net.luoshu.srps.neoforge.path.general.talent.PathTalentRules;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources;
 
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
@@ -28,8 +28,8 @@ public final class PathAbilityMenu {
     public static ModularUI create(Player player,PathType path) {
         path.requireEnabled();
         var root=new UIElement().setId("ability-shell");
-        if(player instanceof ServerPlayer server)net.luoshu.srps.neoforge.path.general.talent.PathAbilityEditHistory.begin(server,path);
-        String[] message={"点输出圆点选节点，左键放下自动接线，右键取消。"};
+        if(player instanceof ServerPlayer server)net.luoshu.srps.neoforge.path.general.ability.PathAbilityEditHistory.begin(server,path);
+        String[] message={"先点接口左侧选择触发器，再点右侧圆点添加节点。"};
         var header=new UIElement().addClass("tree-header");
         header.addChild(new Label().setText(path.displayName()+" · 命途能力编辑").addClass("tree-heading"));
         var info=new Label();info.addClass("tree-summary");
@@ -44,11 +44,11 @@ public final class PathAbilityMenu {
         {
             var canvas=new PathAbilityCanvas(player,path,message);
             var nodes=new Button().setText("添加节点").setOnClick(e -> {if(e.button==0)canvas.openNodePalette();});nodes.setId("ability-add-node");
-            nodes.setActive(PathTalentRules.supported(path));tools.addChild(nodes);
+            nodes.setActive(PathAbilitySources.supported(path));tools.addChild(nodes);
             tools.addChild(new UIElement().addClass("ability-toolbar-spacer"));
             var reset=new Button().setText("重置视图").setOnClick(e -> {if(e.button==0)canvas.resetView();});reset.setId("ability-reset-view");tools.addChild(reset);
             var collapse=new Button().setText("收起未连技能").setOnClick(e -> {if(e.button==0)canvas.collapseAll();});
-            collapse.setId("ability-collapse");collapse.setActive(PathTalentRules.supported(path));tools.addChild(collapse);
+            collapse.setId("ability-collapse");collapse.setActive(PathAbilitySources.supported(path));tools.addChild(collapse);
             tools.addChild(PathAbilityPresetUI.create(player,path,message,root));
             root.addChild(canvas);
             canvas.attachNodeTooltips(root);

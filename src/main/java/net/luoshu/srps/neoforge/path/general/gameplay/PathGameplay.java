@@ -17,17 +17,21 @@ public final class PathGameplay {
     public static void register(IEventBus bus) {
         bus.addListener(PathTasks::tick);
         bus.addListener(PathTasks::stopped);
-        // bus.addListener(RaidVictoryTracking::observe);
-        // bus.addListener(RaidVictoryTracking::tick);
-        // bus.addListener(RaidVictoryTracking::stopped);
-        // DestructionRewards.register(bus);
-        // HuntRewards.register(bus);
-        // PreservationRewards.register(bus);
-        // AbundanceRewards.register(bus);
-        // NihilityRewards.register(bus);
-        // ElationRewards.register(bus);
-        // VoracityRewards.register(bus);
-        TrailblazeRewards.register(bus);
-        // PropagationRewards.register(bus);
+        for(var path:net.luoshu.srps.neoforge.path.general.PathType.ENABLED)switch(path) {
+            case DESTRUCTION -> DestructionRewards.register(bus);
+            case HUNT -> HuntRewards.register(bus);
+            case PRESERVATION -> PreservationRewards.register(bus);
+            case ABUNDANCE -> AbundanceRewards.register(bus);
+            case NIHILITY -> NihilityRewards.register(bus);
+            case ELATION -> ElationRewards.register(bus);
+            case VORACITY -> VoracityRewards.register(bus);
+            case TRAILBLAZE -> TrailblazeRewards.register(bus);
+            case PROPAGATION -> PropagationRewards.register(bus);
+        }
+        if(net.luoshu.srps.neoforge.path.general.PathType.HUNT.enabled() || net.luoshu.srps.neoforge.path.general.PathType.PRESERVATION.enabled()) {
+            bus.addListener(RaidVictoryTracking::observe);
+            bus.addListener(RaidVictoryTracking::tick);
+            bus.addListener(RaidVictoryTracking::stopped);
+        }
     }
 }

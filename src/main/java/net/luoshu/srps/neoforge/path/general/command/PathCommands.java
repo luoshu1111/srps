@@ -8,12 +8,7 @@ import net.luoshu.srps.neoforge.path.general.data.PathState;
 import net.luoshu.srps.neoforge.path.general.PathType;
 import net.luoshu.srps.neoforge.initial.SrpsPathData;
 import net.luoshu.srps.neoforge.path.general.data.PathSelection;
-import net.luoshu.srps.neoforge.path.general.talent.PathAbilityRuntime;
-import net.luoshu.srps.neoforge.path.general.talent.PathTalentDurations;
-import net.luoshu.srps.neoforge.path.general.talent.PathTalentLoadout;
-import net.luoshu.srps.neoforge.path.general.talent.PathTalentPurchases;
-import net.luoshu.srps.neoforge.path.general.talent.PathTalentRules;
-import net.luoshu.srps.neoforge.path.general.talent.PathTalentRuntime;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources;
 import net.minecraft.server.level.ServerPlayer;
 
 import com.mojang.brigadier.arguments.ArgumentType;
@@ -25,7 +20,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -49,6 +43,10 @@ public final class PathCommands {
             .then(allChange("unlock_all",true))
             .then(allChange("lock_all",false))
             .then(Commands.literal("ui").executes(context -> perform(context, net.luoshu.srps.neoforge.ui.PathMenu::open)))
+            .then(Commands.literal("node_demo").executes(context -> perform(context, player -> {
+                net.luoshu.srps.neoforge.path.general.ability.PathAbilityPresets.storeTrials(player);
+                net.luoshu.srps.neoforge.ui.PathAbilityMenu.open(player,PathType.TRAILBLAZE);
+            })))
             .then(Commands.literal("get")
                 .executes(context -> show(context.getSource(), context.getSource().getEntityOrException()))
                 .then(Commands.argument("target", EntityArgument.entity()).requires(source -> source.hasPermission(2))
@@ -100,39 +98,27 @@ public final class PathCommands {
     }
     private static int changeAll(CommandSourceStack source,Collection<ServerPlayer> targets,boolean unlock) {
         for(var player:targets) {
-            PathTalentPurchases.cancel(player);player.closeContainer();
+            player.closeContainer();
             var state=PathData.get(player);
             if(unlock) {
-                var loadout=player.getData(SrpsPathData.TALENTS);
-                var durations=new java.util.EnumMap<PathType,Integer>(PathType.class);
-                durations.putAll(player.getData(SrpsPathData.TALENT_DURATIONS).purchased());
                 for(var path:PathType.ENABLED) {
                     state=state.withProgress(path,state.progress(path).withLevel(PathProgress.MAX_LEVEL))
                         .withSelection(state.selection().unlock(path));
-                    if(!PathTalentRules.supported(path))continue;
+                    if(!PathAbilitySources.supported(path))continue;
                     var interfaces=player.getData(SrpsPathData.INTERFACE_PROGRESS);
-                    int growth=net.luoshu.srps.neoforge.path.general.talent.PathInterfaceGrowth.branchBudget(net.luoshu.srps.neoforge.path.general.talent.PathAbilityConfig.interfaceCapacityLimit());
-                    player.setData(SrpsPathData.INTERFACE_PROGRESS,interfaces.with(path,new net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.Entry(Math.max(interfaces.entry(path).purchased(),growth),5)));
-                    var entry=loadout.entry(path);
-                    for(var affix:PathTalentRules.configurableAffixes(path))entry=entry.withUnlocked(affix,PathTalentRules.maxTier(path,affix));
-                    loadout=loadout.with(path,entry);durations.put(path,9);
+                    int growth=net.luoshu.srps.neoforge.path.general.ability.PathInterfaceGrowth.branchBudget(net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig.interfaceCapacityLimit());
+                    player.setData(SrpsPathData.INTERFACE_PROGRESS,interfaces.with(path,new net.luoshu.srps.neoforge.path.general.ability.PathInterfaceProgress.Entry(Math.max(interfaces.entry(path).purchased(),growth),5)));
                 }
                 if(state.selection().primary().filter(PathType::enabled).isEmpty() && !PathType.ENABLED.isEmpty())
                     state=state.withSelection(state.selection().select(PathType.ENABLED.getFirst()));
-                player.setData(SrpsPathData.TALENTS,loadout);
-                player.setData(SrpsPathData.TALENT_DURATIONS,new PathTalentDurations(durations));
             } else {
                 state=new PathState(java.util.Map.of(),state.imaginaryEnergy(),state.baseMaxImaginaryEnergy(),PathSelection.EMPTY);
-                player.setData(SrpsPathData.TALENTS,PathTalentLoadout.EMPTY);
-                player.setData(SrpsPathData.ABILITY_DESIGNS,net.luoshu.srps.neoforge.path.general.talent.PathAbilityDesign.EMPTY);
+                player.setData(SrpsPathData.ABILITY_SOURCES,net.luoshu.srps.neoforge.path.general.ability.PathAbilitySourceConfig.EMPTY);
+                player.setData(SrpsPathData.ABILITY_DESIGNS,net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign.EMPTY);
                 player.getData(SrpsPathData.CIRCUIT_STATE).clear();
-                player.setData(SrpsPathData.TALENT_DURATIONS,PathTalentDurations.EMPTY);
-                player.setData(SrpsPathData.INTERFACE_PROGRESS,net.luoshu.srps.neoforge.path.general.talent.PathInterfaceProgress.EMPTY);
+                player.setData(SrpsPathData.INTERFACE_PROGRESS,net.luoshu.srps.neoforge.path.general.ability.PathInterfaceProgress.EMPTY);
             }
-            player.setData(SrpsPathData.TALENT_RUNTIME,PathTalentRuntime.EMPTY);
-            player.setData(SrpsPathData.ABILITY_RUNTIME,PathAbilityRuntime.EMPTY);
             PathData.set(player,state);
-            net.luoshu.srps.neoforge.path.trailblaze.TrailblazeExclusiveTalents.refresh(player);
         }
         source.sendSuccess(() -> Component.literal((unlock?"已全开":"已锁定所有命途并重置等级、点数和技能配置")+"："+targets.size()+"名玩家"),true);
         return targets.size();

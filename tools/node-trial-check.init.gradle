@@ -1,0 +1,10 @@
+gradle.beforeProject { project ->
+    project.plugins.withId('net.neoforged.moddev') {
+        def tests = project.sourceSets.maybeCreate('gameTest')
+        tests.java.setIncludes(['**/AbilityTrialGameTests.java', '**/AbilityPresetGameTests.java'])
+        tests.output.classesDirs.setFrom(project.layout.buildDirectory.dir('classes/nodeTrial'))
+        project.tasks.named('compileGameTestJava') {
+            destinationDirectory = project.layout.buildDirectory.dir('classes/nodeTrial')
+        }
+    }
+}

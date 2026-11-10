@@ -10,7 +10,7 @@ import java.util.*;
 import net.luoshu.srps.neoforge.client.ui.AbilityPresetClipboard;
 import net.luoshu.srps.neoforge.initial.SrpsPathData;
 import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.talent.PathAbilityPresets;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityPresets;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -109,7 +109,7 @@ public final class PathAbilityPresetUI {
                 PathAbilityPresets.name(key);
                 switch(op) {
                     case "save" -> PathAbilityPresets.store(server,path,key,PathAbilityPresets.capture(server,path));
-                    case "apply" -> {String nameKey=key;net.luoshu.srps.neoforge.path.general.talent.PathAbilityEditHistory.edit(server,path,() -> PathAbilityPresets.apply(server,path,nameKey));}
+                    case "apply" -> {String nameKey=key;net.luoshu.srps.neoforge.path.general.ability.PathAbilityEditHistory.edit(server,path,() -> PathAbilityPresets.apply(server,path,nameKey));}
                     case "delete" -> PathAbilityPresets.delete(server,path,key);
                     case "import" -> PathAbilityPresets.store(server,path,key,PathAbilityPresets.unshare(path,tag.getString("code")));
                     case "export" -> response.putString("code",PathAbilityPresets.share(path,PathAbilityPresets.get(server,path,key)));
@@ -151,7 +151,7 @@ public final class PathAbilityPresetUI {
                 tag.putString("name",op.equals("save") || op.equals("import")?name.getText().strip():Objects.toString(selected[0],""));
                 if(op.equals("import")) {
                     var entered=name.getText().strip();
-                    boolean pastedCode=entered.startsWith("SRPS1:");
+                    boolean pastedCode=entered.startsWith("SRPS2:");
                     var code=pastedCode?entered:AbilityPresetClipboard.read();
                     if(pastedCode)tag.putString("name","");
                     try {PathAbilityPresets.unshare(path,code);}catch(IllegalArgumentException error) {local.setText(error.getMessage());return;}

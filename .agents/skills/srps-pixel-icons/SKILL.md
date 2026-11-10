@@ -5,7 +5,7 @@ description: 绘制、扩充或重画 srps 触发器、条件、能力节点与�
 
 # 冰银与金色像素图标
 
-本项目认可的视觉基准是 `src/main/resources/assets/srps/textures/ui/ability_rules/` 的十个触发器与条件图标。先查看 [原版预览](../../../assets-source/ability-rules/preview.png) 和当前消费代码，扩展时保持同一套造型语言。资源与流程全部位于本仓库。
+本项目认可的视觉基准是 `src/main/resources/assets/srps/textures/ui/ability_rules/` 的现行触发器与条件图标。先查看 [原版预览](../../../assets-source/ability-rules/preview.png) 和当前消费代码，扩展时保持同一套造型语言。资源与流程全部位于本仓库。
 
 ## 画法
 
@@ -23,11 +23,11 @@ description: 绘制、扩充或重画 srps 触发器、条件、能力节点与�
 
 每个节点只生成一张 16×16 PNG。普通、悬停和禁用的明暗由 `PathVisuals.pixelIcon` 统一着色，选中时统一绘制金色选框；不生成状态变体，不把选框画进图标。使用 [生成器](scripts/GenerateNodeIcons.java) 的统一基础色板。
 
-原始规则图集是 160×16 单行，由既有十张 16×16 基础图组装，维持列顺序。新增节点资源在 `textures/ui/ability_nodes/`，稳定标识命名；技能专用图标加 `affix_` 前缀。新增枚举时同时补全源稿和显示映射，不用不相关的默认图形掩盖漏项。
+触发器与条件直接读取单图，不生成无人消费的图集。新增节点资源在 `textures/ui/ability_nodes/`，稳定标识命名。新增枚举时同时补全源稿和显示映射，不用不相关的默认图形掩盖漏项。
 
 ## 源稿和显示
 
-`scripts/GenerateNodeIcons.java` 保存逐像素源稿，字符 `.` 透明、`s` 阴影、`m` 中间色、`h` 高光、`a` 金色；四向一像素轮廓由生成器统一添加。同族变体可复用主体并添加有意义的标记。
+`scripts/GenerateNodeIcons.java` 保存逐像素源稿，字符 `.` 透明、`s` 阴影、`m` 中间色、`h` 高光、`a` 金色；四向一像素轮廓由生成器统一添加。删除节点时同步删除对应源稿和正式贴图，生成器的覆盖检查只读取现行模型。
 
 在仓库根目录运行 Java 21：
 
@@ -35,7 +35,7 @@ description: 绘制、扩充或重画 srps 触发器、条件、能力节点与�
 java '-Djava.awt.headless=true' .agents/skills/srps-pixel-icons/scripts/GenerateNodeIcons.java .
 ```
 
-输出基础 PNG 和 `assets-source/node-icons/preview.png`，节点不再逐图生成内容相同的 `.png.mcmeta`；用原始规则单图组装单行图集，不改画它们。只修改源稿后重生成，勿单独编辑导出 PNG。
+输出基础 PNG 和 `assets-source/node-icons/preview.png`，节点不再逐图生成内容相同的 `.png.mcmeta`；预览只汇总现行规则单图，不改画它们。只修改源稿后重生成，勿单独编辑导出 PNG。
 
 LDLib2 使用现有 `SpriteTexture.setSprite` 读取切片；绘制统一走 `PathVisuals.pixelIcon`。16×16 图形居中于当前按钮；布局、背景与点击范围由现有 Java/LSS 保持。图标不拦截鼠标，状态读取实际选择按钮（包含图标子按钮的父按钮），绘制时不要创建新贴图。
 
@@ -43,6 +43,6 @@ LDLib2 使用现有 `SpriteTexture.setSprite` 读取切片；绘制统一走 `Pa
 
 ## 检查
 
-查看整套 4×最近邻预览与 1×原生图，确认语义、轮廓、尺寸和透明度；核对 `Kind` 与 `AffixType` 的所有消费入口，包括选择器、已放置节点和鼠标跟随预览。悬停、禁用明暗和选框优先静态核对公共渲染入口。
+查看整套 4×最近邻预览与 1×原生图，确认语义、轮廓、尺寸和透明度；核对 `Kind`、触发器与条件 的所有消费入口，包括选择器、已放置节点和鼠标跟随预览。悬停、禁用明暗和选框优先静态核对公共渲染入口。
 
-按本仓库 [验证技能](../srps-project-verification/SKILL.md) 选择检查，默认预览图、静态核对与适用编译；非必要不启动游戏。仅必须确认运行时贴图或交互风险，或用户明确要求时，才按需使用 `tools/ability-graph-ui-check.init.gradle`，并遵守桌面输入授权与失败停止规则。技能本身用 skill-creator 的 `quick_validate.py` 检查 frontmatter，另行核对相对链接。
+按本仓库 [验证技能](../srps-project-verification/SKILL.md) 选择检查，默认预览图、静态核对与适用编译；非必要不启动游戏。仅必须确认运行时贴图或交互风险，或用户明确要求时，才按需使用当前界面专项入口，并遵守桌面输入授权与失败停止规则。技能本身用 skill-creator 的 `quick_validate.py` 检查 frontmatter，另行核对相对链接。

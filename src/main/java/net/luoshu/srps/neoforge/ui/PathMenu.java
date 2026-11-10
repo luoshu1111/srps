@@ -264,42 +264,12 @@ public final class PathMenu {
         value.registerValueListener(v -> button.setActive(Boolean.TRUE.equals(v)));
         value.bind(DataBindingBuilder.boolS2C(condition).build());parent.addChild(value);
     }
-    static Button purchaseAction(Player player,net.luoshu.srps.neoforge.path.general.PathType path,net.luoshu.srps.neoforge.path.general.talent.AffixType affix,int tier,String[] message) {
-        var button=new Button().setText("按住解锁");
-        button.onMessage("purchase.begin",tag -> {
-            if(!(player instanceof ServerPlayer server))return;
-            try {net.luoshu.srps.neoforge.path.general.talent.PathTalentPurchases.begin(server,path,affix,tier,tag.getString("token"));message[0]="按住左键1.5秒解锁；松开取消";}
-            catch(IllegalArgumentException error) {message[0]=error.getMessage();}
-        });
-        button.onMessage("purchase.heartbeat",tag -> {if(player instanceof ServerPlayer server)net.luoshu.srps.neoforge.path.general.talent.PathTalentPurchases.heartbeat(server,tag.getString("token"));});
-        button.onMessage("purchase.end",tag -> {if(player instanceof ServerPlayer server)net.luoshu.srps.neoforge.path.general.talent.PathTalentPurchases.cancel(server,tag.getString("token"));});
-        if(player.level().isClientSide()) {
-            button.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.MOUSE_DOWN,event -> {
-                if(event.button==0 && button.isActive() && net.luoshu.srps.neoforge.path.general.talent.PathDetectorTalents.unlockedTier(player,path,affix)<tier)net.luoshu.srps.neoforge.client.PurchaseHoldClient.start(button);
-            });
-            button.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.MOUSE_UP,event -> {if(event.button==0)net.luoshu.srps.neoforge.client.PurchaseHoldClient.release(button);});
-        }
-        var value=new BindableValue<Integer>(0);value.setDisplay(false);
-        value.bind(DataBindingBuilder.intValS2C(() -> player instanceof ServerPlayer server?net.luoshu.srps.neoforge.path.general.talent.PathTalentPurchases.progress(server,path,affix,tier):0).build());button.addChild(value);
-        var ring=new UIElement();ring.setAllowHitTest(false);
-        ring.layout(l -> l.positionType(dev.vfyjxf.taffy.style.TaffyPosition.ABSOLUTE).left(0).top(0).widthPercent(100).heightPercent(100));button.addChild(ring);
-        if(player.level().isClientSide())ring.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
-            float progress=Math.clamp(value.getValue()/1000f,0,1);
-            if(progress<=0)return;
-            float cx=x+w/2,cy=y+h/2,r=Math.min(14,Math.min(w,h)/2+3);
-            net.luoshu.srps.neoforge.client.ui.PathVisuals.arc(g,cx,cy,r,-90,360,1,0xFF30414E);
-            net.luoshu.srps.neoforge.client.ui.PathVisuals.arc(g,cx,cy,r,-90,360*progress,1.8f,0xFFE5EFC3);
-        });
-        return button;
-    }
     static Button action(Player player,String label,Consumer<ServerPlayer> operation,String[] message) {
         return new Button().setText(label).setOnServerClick(event -> {
             if(event.button!=0 || !(player instanceof ServerPlayer target) || !target.isAlive() || target.isSpectator()) return;
-            net.luoshu.srps.neoforge.path.general.talent.PathTalentPurchases.cancel(target);
             try { operation.accept(target);message[0]=label+"完成"; }
             catch(IllegalArgumentException | ArithmeticException exception) {message[0]=exception.getMessage();}
         });
     }
 }
-
 

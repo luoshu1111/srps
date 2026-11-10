@@ -76,6 +76,3 @@
 .ability-tooltip .ability-tooltip-affinity-fee { width: 100%; horizontal-align: center; }
 .graph-palette-filters { width: 100%; flex-direction: row; gap-all: 4; flex-shrink: 0; }
 .graph-show-compatible { width: 30; height: 14; padding-all: 0; flex-shrink: 0; }
-.ability-skill-slider-row { width: 100%; flex-direction: row; gap-all: 6; align-items: center; flex-shrink: 0; }
-.ability-skill-slider-row .ability-slider { width: auto; flex-grow: 1; min-width: 0; }
-#ability-link-editor .ability-skill-fee { width: 30; height: 14; horizontal-align: right; vertical-align: center; flex-shrink: 0; }

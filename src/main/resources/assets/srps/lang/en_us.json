@@ -4,14 +4,11 @@
   "entity.srps.yzc": "Propagation Bug",
   "key.srps.paths": "Open Paths",
   "key.categories.srps": "SRPS",
-  "effect.srps.weathering_curse": "Weathering Curse",
-  "effect.srps.preservation_will": "Preservation Will",
   "attribute.srps.path_attack": "Path Attack",
   "attribute.srps.path_defense": "Path Defense",
   "attribute.srps.imaginary_energy_recovery": "Imaginary Energy Recovery",
   "srps.paths": "Paths",
   "srps.config.title": "Path Simulation Settings",
   "srps.config.abilityNodes": "Ability Nodes",
-  "srps.config.affinityMismatchPercent": "Poor-affinity node extra fee (%)",
-  "srps.config.skillTierExtraCost": "Extra fee per skill tier"
+  "srps.config.affinityMismatchPercent": "Poor-affinity node extra fee (%)"
 }

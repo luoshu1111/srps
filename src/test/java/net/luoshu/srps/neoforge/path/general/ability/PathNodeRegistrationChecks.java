@@ -1,0 +1,109 @@
+package net.luoshu.srps.neoforge.path.general.ability;
+
+import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
+import java.util.List;
+import net.luoshu.srps.neoforge.initial.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.path.general.PathType;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.ResourceLocation;
+
+// 验证类型注册、参数边界和当前图编解码，不启动游戏。
+public final class PathNodeRegistrationChecks {
+    private record Allocation(double first,double second) {
+        private static final Codec<Double> FRACTION=Codec.doubleRange(0,1).validate(value -> Double.isFinite(value)
+            ?com.mojang.serialization.DataResult.success(value):com.mojang.serialization.DataResult.error(() -> "Non-finite fraction"));
+        private static final Codec<Allocation> CODEC=RecordCodecBuilder.create(i -> i.group(
+            FRACTION.fieldOf("first").forGetter(Allocation::first),FRACTION.fieldOf("second").forGetter(Allocation::second)
+        ).apply(i,Allocation::new));
+    }
+
+    private PathNodeRegistrationChecks() {}
+
+    public static void run() {
+        var input=new PathNodeType.Port("amount",PathNodeType.ValueType.NUMBER,false);
+        var outputs=new ArrayList<>(List.of(new PathNodeType.Port("first",PathNodeType.ValueType.NUMBER,false),
+            new PathNodeType.Port("second",PathNodeType.ValueType.NUMBER,false)));
+        var allocator=new PathNodeType<>(ResourceLocation.parse("test:allocate"),PathNodeType.Role.REGISTRAR,
+            Allocation.CODEC,new Allocation(.5,.5),List.of(input),outputs);
+        outputs.clear();
+        check(allocator.outputs().size()==2,"type must own its port list");
+        check(allocator.accepts("amount",allocator,"first"),"numeric ports connect by name and type");
+        check(!allocator.accepts("missing",allocator,"first"),"missing port rejected");
+        var result=new PathNodeType<>(ResourceLocation.parse("test:result"),PathNodeType.Role.RESULT,Codec.BOOL,true,
+            List.of(new PathNodeType.Port("enabled",PathNodeType.ValueType.BOOLEAN,false)),List.of());
+        check(!result.accepts("enabled",allocator,"second"),"number does not implicitly become boolean");
+        rejects(() -> new PathNodeType<>(ResourceLocation.parse("test:invalid"),PathNodeType.Role.REGISTRAR,
+            Allocation.CODEC,new Allocation(2,0),List.of(),List.of()));
+        rejects(() -> new PathNodeType<>(ResourceLocation.parse("test:invalid"),PathNodeType.Role.REGISTRAR,
+            Allocation.CODEC,new Allocation(.5,.5),List.of(input,input),List.of()));
+        rejects(() -> allocator.instantiate(new Allocation(Double.NaN,.5)));
+        rejects(() -> allocator.instantiate(new Allocation(Double.POSITIVE_INFINITY,.5)));
+        rejects(() -> allocator.instantiate(new Allocation(-.1,.5)));
+        var registry=new PathNodeRegistry();registry.register(allocator);registry.register(result);
+        rejects(() -> registry.register(allocator));rejects(registry::codec);
+        registry.freeze();registry.freeze();rejects(() -> registry.register(result));
+        var codec=registry.codec();
+        var configured=allocator.instantiate(new Allocation(.25,.75));
+        check(codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,configured).getOrThrow()).getOrThrow().equals(configured),"custom type round trip without Kind enum");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"test:allocate\"}")).getOrThrow().equals(allocator.instantiate()),"default parameters lower entry cost");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"test:missing\"}")).error().isPresent(),"unknown type cannot fall back");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"test:allocate\",\"parameters\":{\"first\":2,\"second\":0}}")).error().isPresent(),"malformed explicit parameters cannot fall back");
+        var imposter=new PathNodeType<>(allocator.id(),PathNodeType.Role.REGISTRAR,Allocation.CODEC,allocator.defaults(),allocator.inputs(),allocator.outputs());
+        check(codec.encodeStart(JsonOps.INSTANCE,imposter.instantiate()).error().isPresent(),"same id does not authorize a foreign definition");
+        rejects(() -> SrpsAbilityNodes.restore(configured,"node",0,0));
+        graphChecks();
+        System.out.println("Node registration checks passed: typed ports, defaults, bounds, frozen registry, JSON/NBT/network and current graph validation.");
+    }
+
+    private static void graphChecks() {
+        var codec=SrpsAbilityNodes.REGISTRY.codec();
+        check(SrpsAbilityNodes.REGISTRY.types().size()==PathAbilityDesign.Kind.AVAILABLE.size(),"only enabled kinds registered");
+        for(var kind:PathAbilityDesign.Kind.values()) {
+            var presets=new ArrayList<Integer>();presets.add(0);
+            for(int i=1;i<kind.presets().size();i++)presets.add(i);
+            if(!kind.presets().isEmpty())presets.addAll(List.of(1000,1100,1500));
+            for(int preset:presets) {
+                var node=new PathAbilityDesign.Node("roundtrip",kind,53,-19,preset);
+                var adapted=SrpsAbilityNodes.adapt(node);
+                var restored=SrpsAbilityNodes.restore(codec.parse(NbtOps.INSTANCE,codec.encodeStart(NbtOps.INSTANCE,adapted).getOrThrow()).getOrThrow(),node.id(),node.x(),node.y());
+                check(restored.kind()==node.kind() && restored.preset()==node.preset() && restored.id().equals(node.id()) && restored.x()==node.x() && restored.y()==node.y(),"active settings and placement: "+kind);
+                check(restored.setting()==node.setting() && restored.cost()==node.cost(),"settings and cost preserved");
+                var json=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow().getAsJsonObject();
+                check(json.get("kind").getAsString().equals(kind.getSerializedName()) && json.keySet().equals(java.util.Set.of("id","kind","x","y","preset")),"save retains kind id");
+                check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow().equals(node),"JSON round trip");
+            }
+            check(kind.terminal()==List.of(PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.HARM).contains(kind),"result classification preserves route emission");
+        }
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:heal\",\"parameters\":{\"preset\":1}}")).error().isPresent(),"kind-specific preset validation");
+        check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:affix\"}")).error().isPresent(),"removed type rejected");
+        check(PathAbilityDesign.Kind.CODEC.parse(JsonOps.INSTANCE,JsonParser.parseString("\"base_value\"")).error().isPresent(),"removed kind rejected");
+        var buffer=Unpooled.buffer();
+        try {
+            var stream=ByteBufCodecs.fromCodec(codec);var node=SrpsAbilityNodes.adapt(PathAbilityDesign.Node.module("n",PathAbilityDesign.Kind.RATIO,0,0).withPreset(1250));
+            stream.encode(buffer,node);check(stream.decode(buffer).equals(node) && !buffer.isReadable(),"registered network round trip");
+        } finally {buffer.release();}
+        var kinds=List.of(PathAbilityDesign.Kind.EVENT_VALUE,PathAbilityDesign.Kind.RATIO,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL,PathAbilityDesign.Kind.SELF,PathAbilityDesign.Kind.HEAL);
+        var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
+        for(int i=0;i<kinds.size();i++) {
+            nodes.add(PathAbilityDesign.Node.module("n"+i,kinds.get(i),0,0));
+            edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"n"+(i-1),"n"+i));
+        }
+        var graph=new PathAbilityDesign.Graph(nodes,edges);
+        check(graph.compile(1).size()==2,"result can continue to downstream result");
+        var snapshot=new PathAbilityPresets.Snapshot(graph,java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+        check(PathAbilityPresets.unshare(PathType.TRAILBLAZE,PathAbilityPresets.share(PathType.TRAILBLAZE,snapshot)).equals(snapshot),"current share round trip");
+        rejects(() -> new PathAbilityDesign.Graph(List.of(nodes.getFirst()),List.of(new PathAbilityDesign.Edge("n0","n0"))).compile(1));
+    }
+
+    private static void check(boolean passed,String message) {if(!passed)throw new AssertionError(message);}
+    private static void rejects(Runnable action) {
+        try {action.run();}catch(IllegalArgumentException | IllegalStateException expected) {return;}
+        throw new AssertionError("Expected registration failure");
+    }
+}

@@ -1,3 +1,0 @@
-gradle.beforeProject { project ->
-    project.layout.buildDirectory = project.layout.projectDirectory.dir('build/mobility-verification')
-}

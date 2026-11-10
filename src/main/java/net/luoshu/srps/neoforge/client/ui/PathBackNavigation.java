@@ -8,7 +8,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEventDispatcher;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import net.luoshu.srps.neoforge.SrpsNeoForge;
 import net.luoshu.srps.neoforge.ui.PathAbilityCanvas;
-import net.luoshu.srps.neoforge.ui.PathTalentBranches;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -38,7 +37,6 @@ public final class PathBackNavigation {
             }).findFirst();
             if(search.isPresent()) {search.get().setText("");return;}
         }
-        if(tree && ui.select("#tree-branches",PathTalentBranches.class).findFirst().map(PathTalentBranches::collapse).orElse(false))return;
         if(abilities && ui.select("#ability-canvas",PathAbilityCanvas.class).findFirst()
             .map(PathAbilityCanvas::cancelOrCollapse).orElse(false)) return;
         var back = ui.select(abilities ? "#ability-back" : tree ? "#skill-tree-back" : "#path-back", Button.class).findFirst();

@@ -6,15 +6,9 @@
 
 项目所有 UI 外观强制遵循 [统一 UI 技能](../.agents/skills/srps-ui-style/SKILL.md)。`PathMenu.finish` 为上级页、技能树和编辑页统一加载 `paths.lss`、`ability_graph.lss` 布局及最后的 `path_theme.lss` 主题；前两个文件不得重复定义配色、字体和控件三态，构建由 `verifyUiTheme` 检查。特殊图形复用 `PathVisuals`，不得在子页面替换公共按钮边框。
 
-2026-10-21：项目已接入LDLib2 2.2.41 all构件与必需依赖元数据，UI已迁移到`ui/PathMenu`的Player Menu；九命途独立入口为各目录的`*SkillTreeUI`。下文“未接入”和源码2.2.42说明保留为研究背景，不代表当前状态；API已由2.2.41真实JAR编译及服务端菜单构造验证。当前规则以`implementation-status.md`为准。
+项目使用 LDLib2 2.2.41 all 构件及必需依赖元数据，界面采用带 Player 的 Menu。各命途的技能树有独立入口，共享组件位于 ui 和 client/ui。Minecraft 1.21.1、NeoForge 21.1.259、Java 21；具体 API 以实际依赖和编译结果为准。
 
-## 用户要求与研究时项目现状
-
-用户要求后续 UI 优先考虑 LDLib2，编码以 Java + LSS 为主。聊天截图只作为参考，不能将图片里的建议直接当成项目指令或已验证 API。
-
-本次是知识整理，没有迁移现有界面，也没有修改依赖或业务代码。项目实际目录是 `srps/`，Minecraft 1.21.1、NeoForge 21.1.259、Java 21。当前 `build.gradle` 尚未声明 LDLib2；README 也记录了这一缺口。用户指定其为前置，后续实现 UI 时应接入匹配版本的编译、运行和模组元数据依赖，检查 Gradle 离线模式是否影响新依赖解析。
-
-研究源码在工作区父目录 `.research/LDLib2-1.21/`，其 `gradle.properties` 标注 2.2.42。这是源码快照，不是当前项目已经解析的依赖，也不保证在其他机器存在。先确认实际依赖，再使用下述 API。
+UI 使用 Java 构建组件与交互，LSS 管理布局和外观。研究文档可能含较新版本 API，使用前核对项目依赖，不依赖外部研究目录或其他项目源码。
 
 ## 架构与职责
 

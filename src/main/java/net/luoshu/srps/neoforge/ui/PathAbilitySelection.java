@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.ui;
 
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.path.general.ability.PathAbilityDesign;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.*;
@@ -7,7 +9,6 @@ import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.*;
 import net.luoshu.srps.neoforge.path.general.PathType;
-import net.luoshu.srps.neoforge.path.general.talent.*;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Vector2f;
 
@@ -115,7 +116,7 @@ public final class PathAbilitySelection {
         if(ids.isEmpty())return;
         var copied=new PathAbilityDesign.Graph(graph.nodes().stream().filter(n -> ids.contains(n.id())).map(n -> {
             var card=element(n.id());
-            return card==null?n:new PathAbilityDesign.Node(n.id(),n.kind(),n.affix(),n.tier(),n.condition(),Math.round(card.getLayoutX()),Math.round(card.getLayoutY()),n.preset());
+            return card==null?n:new PathAbilityDesign.Node(n.id(),n.kind(),Math.round(card.getLayoutX()),Math.round(card.getLayoutY()),n.preset());
         }).toList(),graph.edges().stream().filter(e -> ids.contains(e.from()) && ids.contains(e.to())).toList());
         net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(CLIPBOARD_PREFIX+PathAbilityDesign.Graph.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,copied).getOrThrow());
         pasteSequence=0;canvas.placementHint("已复制 "+copied.nodes().size()+" 个节点及内部连线");
@@ -127,9 +128,9 @@ public final class PathAbilitySelection {
             if(active!=null || canvas.draggedNode()!=null)canvas.getModularUI().getDragHandler().stopDrag(null);
             if(text.length()>65536)throw new IllegalArgumentException("剪贴板内容过大");
             var source=PathAbilityDesign.Graph.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,com.google.gson.JsonParser.parseString(text.substring(CLIPBOARD_PREFIX.length()))).getOrThrow(IllegalArgumentException::new);
-            var existing=PathAbilityCircuits.graph(player,path).nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());
-            var originals=source.nodes().stream().filter(n -> n.kind()!=PathAbilityDesign.Kind.AFFIX || !existing.contains(PathAbilityDesign.effectId(n.affix()))).toList();
-            if(originals.isEmpty())throw new IllegalArgumentException("所复制的技能节点已存在，不能重复放置");
+            var originals=source.nodes();
+            if(originals.stream().anyMatch(n -> !PathAbilityDesign.Kind.AVAILABLE.contains(n.kind())))throw new IllegalArgumentException("剪贴板包含已退役节点");
+            if(originals.isEmpty())throw new IllegalArgumentException("剪贴板没有节点");
             var ui=canvas.getModularUI();
             var point=canvas.contentRoot.worldToLocalLayoutOffset(new Vector2f(ui.getLastMouseX(),ui.getLastMouseY()));
             if(!canvas.isMouseOverContent(ui.getLastMouseX(),ui.getLastMouseY()))point=new Vector2f(canvas.getOffsetX()+canvas.getContentWidth()/canvas.getScale()/2,canvas.getOffsetY()+canvas.getContentHeight()/canvas.getScale()/2);
@@ -137,11 +138,11 @@ public final class PathAbilitySelection {
             int minY=originals.stream().mapToInt(PathAbilityDesign.Node::y).min().orElse(0),maxY=originals.stream().mapToInt(PathAbilityDesign.Node::y).max().orElse(0);
             int dx=Math.clamp(Math.round(point.x)+24*pasteSequence-minX,-500-minX,1500-maxX),dy=Math.clamp(Math.round(point.y)+24*pasteSequence-minY,-500-minY,1200-maxY);
             var ids=new HashMap<String,String>();
-            originals.forEach(n -> ids.put(n.id(),n.kind()==PathAbilityDesign.Kind.AFFIX?PathAbilityDesign.effectId(n.affix()):"copy-"+UUID.randomUUID().toString().replace("-","")));
-            var nodes=originals.stream().map(n -> new PathAbilityDesign.Node(ids.get(n.id()),n.kind(),n.affix(),n.tier(),n.condition(),n.x()+dx,n.y()+dy,n.preset())).toList();
+            originals.forEach(n -> ids.put(n.id(),"copy-"+UUID.randomUUID().toString().replace("-","")));
+            var nodes=originals.stream().map(n -> new PathAbilityDesign.Node(ids.get(n.id()),n.kind(),n.x()+dx,n.y()+dy,n.preset())).toList();
             var edges=source.edges().stream().filter(e -> ids.containsKey(e.from()) && ids.containsKey(e.to())).map(e -> new PathAbilityDesign.Edge(ids.get(e.from()),ids.get(e.to()))).toList();
             editor.paste(new PathAbilityDesign.Graph(nodes,edges));pasteSequence=(pasteSequence+1)%20;
-            canvas.placementHint(originals.size()<source.nodes().size()?"已跳过已存在的技能节点，其余节点已提交粘贴":"已提交粘贴，保留参数与内部连线");
+            canvas.placementHint("已提交粘贴，保留参数与内部连线");
         } catch(RuntimeException error) {canvas.placementHint("无法粘贴："+(error.getMessage()==null?"剪贴板数据无效":error.getMessage()));}
     }
     void pasted(PathAbilityDesign.Graph graph) {pastedIds=graph.nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());pasteWait=100;}
@@ -156,7 +157,7 @@ public final class PathAbilitySelection {
     private UIElement element(String id) {
         var node=PathAbilityCircuits.graph(player,path).nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElse(null);
         if(node==null)return null;
-        String selector=node.kind()==PathAbilityDesign.Kind.AFFIX?"affix-card-"+node.affix().getSerializedName():"graph-node-"+id;
+        String selector="graph-node-"+id;
         return canvas.selectId(selector).findFirst().orElse(null);
     }
     private void start(UIEvent e,int mode) {
@@ -213,8 +214,7 @@ public final class PathAbilitySelection {
         for(String id:selected)if(!borders.containsKey(id)) {
             var border=new UIElement();border.setAllowHitTest(false);
             border.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(-2).top(-2).right(-2).bottom(-2));
-            var owner=PathAbilityCircuits.graph(player,path).nodes().stream().filter(node -> node.id().equals(id)).findFirst().orElseThrow().exclusivePath();
-            border.style(s -> s.zIndex(40).overlayTexture(new ColorBorderTexture(1,0xFFE8CC92)));border.setDisplay(owner==null);element(id).addChild(border);borders.put(id,border);
+            border.style(s -> s.zIndex(40).overlayTexture(new ColorBorderTexture(1,0xFFE8CC92)));element(id).addChild(border);borders.put(id,border);
         }
         delete.setText("删除所选 ("+selected.size()+")");toolbar.setDisplay(!selected.isEmpty());
     }

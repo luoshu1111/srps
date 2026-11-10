@@ -3,7 +3,6 @@ package net.luoshu.srps.neoforge.path.general.data;
 import net.luoshu.srps.neoforge.path.general.progression.PathGrowth;
 import net.luoshu.srps.neoforge.path.general.PathType;
 
-import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -25,7 +24,7 @@ public record PathState(Map<PathType, PathProgress> paths, double imaginaryEnerg
         Double.isFinite(value) && value >= 0 ? DataResult.success(value)
             : DataResult.error(() -> "Imaginary energy must be finite and non-negative"));
 
-    private static final Codec<PathState> CURRENT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final Codec<PathState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
         Codec.unboundedMap(PathType.CODEC, PathProgress.CODEC).fieldOf("paths").forGetter(PathState::paths),
         ENERGY_CODEC.optionalFieldOf("imaginary_energy", 0.0).forGetter(PathState::imaginaryEnergy),
         ENERGY_CODEC.optionalFieldOf("max_imaginary_energy", DEFAULT_MAX_IMAGINARY_ENERGY)
@@ -33,8 +32,6 @@ public record PathState(Map<PathType, PathProgress> paths, double imaginaryEnerg
         PathSelection.CODEC.optionalFieldOf("selection", PathSelection.EMPTY).forGetter(PathState::selection)
     ).apply(instance, PathState::new));
 
-    public static final Codec<PathState> CODEC = Codec.either(CURRENT_CODEC, PathProgress.CODEC).xmap(
-        value -> value.map(state -> state, progress -> EMPTY), Either::left);
 
     public static final StreamCodec<ByteBuf, PathState> STREAM_CODEC = new StreamCodec<>() {
         @Override

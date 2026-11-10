@@ -1,0 +1,67 @@
+package net.luoshu.srps.neoforge.path.general.ability;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.MapCodec;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import net.minecraft.resources.ResourceLocation;
+
+// 定义节点职责、具名端口和独立于画布的类型化参数。
+public final class PathNodeType<P> {
+    public enum Role { TRIGGER, REGISTRAR, MODIFIER, RESULT }
+    public enum ValueType { FLOW, BOOLEAN, NUMBER, ENTITY, ENTITIES, VECTOR }
+
+    public record Port(String name,ValueType type,boolean optional) {
+        public Port {
+            if(name==null || !name.matches("[a-z][a-z0-9_]{0,47}"))throw new IllegalArgumentException("Invalid port name");
+            Objects.requireNonNull(type);
+        }
+    }
+
+    public record Instance<P>(PathNodeType<P> type,P parameters) {
+        public Instance {
+            Objects.requireNonNull(type);Objects.requireNonNull(parameters);
+            type.parametersCodec.encodeStart(JsonOps.INSTANCE,parameters).getOrThrow();
+        }
+    }
+
+    private final ResourceLocation id;
+    private final Role role;
+    private final Codec<P> parametersCodec;
+    private final P defaults;
+    private final List<Port> inputs,outputs;
+
+    public PathNodeType(ResourceLocation id,Role role,Codec<P> parametersCodec,P defaults,List<Port> inputs,List<Port> outputs) {
+        this.id=Objects.requireNonNull(id);
+        this.role=Objects.requireNonNull(role);
+        this.parametersCodec=Objects.requireNonNull(parametersCodec);
+        this.defaults=Objects.requireNonNull(defaults);
+        this.inputs=ports(inputs);this.outputs=ports(outputs);
+        parametersCodec.encodeStart(JsonOps.INSTANCE,defaults).getOrThrow();
+    }
+
+    private static List<Port> ports(List<Port> ports) {
+        var copy=List.copyOf(ports);var names=new HashSet<String>();
+        for(var port:copy)if(!names.add(port.name()))throw new IllegalArgumentException("Duplicate port: "+port.name());
+        return copy;
+    }
+
+    public ResourceLocation id() {return id;}
+    public Role role() {return role;}
+    public Codec<P> parametersCodec() {return parametersCodec;}
+    public P defaults() {return defaults;}
+    public List<Port> inputs() {return inputs;}
+    public List<Port> outputs() {return outputs;}
+    public Instance<P> instantiate() {return instantiate(defaults);}
+    public Instance<P> instantiate(P parameters) {return new Instance<>(this,parameters);}
+    public boolean accepts(String input,PathNodeType<?> source,String output) {
+        var destination=inputs.stream().filter(port -> port.name().equals(input)).findFirst();
+        var origin=source.outputs.stream().filter(port -> port.name().equals(output)).findFirst();
+        return destination.isPresent() && origin.isPresent() && destination.get().type()==origin.get().type();
+    }
+    MapCodec<Instance<P>> instanceCodec() {
+        return parametersCodec.optionalFieldOf("parameters",defaults).xmap(this::instantiate,Instance::parameters);
+    }
+}

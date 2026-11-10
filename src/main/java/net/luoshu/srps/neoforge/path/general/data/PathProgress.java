@@ -19,9 +19,8 @@ public record PathProgress(double pathExp, long level) {
 
     public static final Codec<PathProgress> CODEC = RecordCodecBuilder.create(instance -> instance.group(
         POINTS_CODEC.fieldOf("path_exp").forGetter(PathProgress::pathExp),
-        Codec.LONG.validate(value -> value >= 0 && value <= 46340 ? DataResult.success(value)
-            : DataResult.error(() -> "level is outside the supported range"))
-            .xmap(value -> Math.min(value, MAX_LEVEL), value -> value).optionalFieldOf("level", 0L).forGetter(PathProgress::level)
+        Codec.LONG.validate(value -> value>=0 && value<=MAX_LEVEL ? DataResult.success(value)
+            : DataResult.error(() -> "level is outside the supported range")).fieldOf("level").forGetter(PathProgress::level)
     ).apply(instance, PathProgress::new));
 
     public static final StreamCodec<ByteBuf, PathProgress> STREAM_CODEC =
