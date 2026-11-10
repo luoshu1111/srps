@@ -490,7 +490,7 @@ public final class PathAbilityGraphEditor {
                 .filter(edge -> edge.to().equals(node.id())).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
             var trigger=rootIndex<0?PathAbilityRule.Trigger.NONE:net.luoshu.srps.neoforge.path.general.ability.PathAbilitySources.rule(player,path,rootIndex).trigger();
             var parameters=AbilityParameterFeedback.evaluate(graph,source,trigger,node,
-                net.luoshu.srps.neoforge.path.general.data.PathData.getImaginaryEnergy(player)>0);
+                true);
             var basic=tooltipContent(node,parameters);
             int capacity=rootIndex<0?0:PathInterfaceGrowth.capacity(player,path,rootIndex);
             String progress=PathAbilityDesign.Node.number(capacity-PathAbilityCircuits.remaining(player,path,budgetId))+"/"+capacity;
@@ -517,7 +517,7 @@ public final class PathAbilityGraphEditor {
             case SELF -> details.add("选择自己；接伤害不会伤到自己");
             case OTHER -> {details.add("没有活着的对方就不生效");details.add("不伤队友，不绕过服务器PVP规则");}
             case HEAL,HARM -> {
-                details.add("每点消耗2虚数能；共用1秒冷却");
+                details.add("虚数能消耗暂时停用；共用1秒冷却");
                 details.add("每次最多2点；5秒内合计最多4点");
                 details.add("未生效部分退还能量，成功后输出实际效果数字");
             }
@@ -525,8 +525,8 @@ public final class PathAbilityGraphEditor {
             case DIRECTION -> details.add("选择运动、视线、水平、上下或反向");
             case RANGE -> details.add("最多6格、16个生物；效果数字在目标间平分");
             case FILTER -> details.add("保留符合接触、水中、水面或下方碰撞条件的目标");
-            case MOTION -> {details.add(node.presetLabel()+"，强度乘入效果数字");details.add("每档增加25%强度，另占"+PathAbilityDesign.Node.number(net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig.skillTierExtraCost())+"费用");details.add("每刻共用0.25运动改变量，最高每刻2格");details.add("每单位改变量耗2虚数能");}
-            case SUPPORT -> {details.add("默认持续2秒，移动可续期，下蹲解除");details.add("每秒每目标耗0.1虚数能；水面筛选随目标复查");}
+            case MOTION -> {details.add(node.presetLabel()+"，强度乘入效果数字");details.add("每档增加25%强度，另占"+PathAbilityDesign.Node.number(net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig.skillTierExtraCost())+"费用");details.add("每刻共用0.25运动改变量，最高每刻2格");details.add("虚数能消耗暂时停用");}
+            case SUPPORT -> {details.add("默认持续2秒，移动可续期，下蹲解除");details.add("虚数能消耗暂时停用；水面筛选随目标复查");}
             default -> throw new IllegalArgumentException("节点尚未开放");
         }
         return new AbilityNodeTooltip.Content(node.label(),summary,parameters.provided(),parameters.required(),List.copyOf(details));
@@ -535,7 +535,7 @@ public final class PathAbilityGraphEditor {
     private static Component[] nodeTooltips(PathAbilityDesign.Kind kind) {
         String name=kind.label();
         if(kind==PathAbilityDesign.Kind.HEAL || kind==PathAbilityDesign.Kind.HARM)
-            return new Component[]{Component.literal(name),Component.literal(description(kind)),Component.literal("每点耗2虚数能；共用1秒冷却"),Component.literal("5秒内合计最多4点")};
+            return new Component[]{Component.literal(name),Component.literal(description(kind)),Component.literal("虚数能消耗暂时停用；共用1秒冷却"),Component.literal("5秒内合计最多4点")};
         return new Component[]{Component.literal(name),Component.literal(description(kind))};
     }
     private static String description(PathAbilityDesign.Kind kind) {

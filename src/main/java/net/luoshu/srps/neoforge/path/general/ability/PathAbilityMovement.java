@@ -102,7 +102,8 @@ public final class PathAbilityMovement {
             return false;
         });
         long active=owned.size();
-        var changes=new ArrayList<SupportChange>();double cost=0,energy=net.luoshu.srps.neoforge.path.general.data.PathData.getImaginaryEnergy(owner);
+        var changes=new ArrayList<SupportChange>();double cost=0;
+        // double energy=net.luoshu.srps.neoforge.path.general.data.PathData.getImaginaryEnergy(owner);
         for(var target:targets) {
             if(!canAffect(owner,target) || target.isPassenger() || target.isShiftKeyDown())continue;
             double height=(filters & (1<<2))!=0?waterSurface(target):target.getY();
@@ -111,7 +112,8 @@ public final class PathAbilityMovement {
             if(exists && !old.owner().equals(owner.getUUID()) || !exists && active>=64)continue;
             long added=until-(exists?old.expires():now);
             double extra=added*.005;
-            if(added<=0 || cost+extra>energy)continue;
+            // if(added<=0 || cost+extra>energy)continue;
+            if(added<=0)continue;
             if(exists && (filters & (1<<2))==0 && target.getY()<=old.height()+.05)height=old.height();
             changes.add(new SupportChange(target,new Support(owner.getUUID(),height,until,filters)));cost+=extra;
             if(!exists)active++;

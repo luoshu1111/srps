@@ -56,11 +56,12 @@ public final class AbilityTrialGameTests {
 
     @GameTest(template="empty") public static void actualDamageTriggersHealing(GameTestHelper h) {
         var player=player(h);var cow=cow(h);example(player,"试用_吸血");
+        PathData.setImaginaryEnergy(player,0);
         float before=player.getHealth();
         cow.hurt(player.damageSources().playerAttack(player),1);
         double healed=player.getHealth()-before;
         h.assertTrue(healed>0 && healed<=2,"Real damage event did not execute healing");
-        near(h,PathData.getImaginaryEnergy(player),100-healed*2,"Charge actual healing only");
+        near(h,PathData.getImaginaryEnergy(player),0,"Healing works without energy and does not refund it");
         PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,cow,10);
         near(h,player.getHealth(),before+healed,"Output cooldown must survive energy refresh");
         h.succeed();
@@ -76,7 +77,7 @@ public final class AbilityTrialGameTests {
         PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,cow,10);
         near(h,player.getHealth(),health+1,"Heal branch receives half");
         near(h,cow.getHealth(),target-1,"Damage branch receives half");
-        near(h,PathData.getImaginaryEnergy(player),96,"Both branches share one activation budget");
+        near(h,PathData.getImaginaryEnergy(player),100,"Neither branch consumes energy");
         near(h,player.getData(SrpsPathData.CIRCUIT_STATE).charge("trial.3",PathRewards.time(player)),0,"Actual effects consume shared charge once");
         h.succeed();
     }
@@ -110,7 +111,7 @@ public final class AbilityTrialGameTests {
             h.assertTrue(victim.getHealth()<victimBefore,"Primary hit failed");
             h.assertTrue(attacker.getHealth()<attackerBefore,"Retaliation did not hit original attacker");
             near(h,PathData.getImaginaryEnergy(attacker),100,"Secondary damage must not trigger another retaliation");
-            h.assertTrue(PathData.getImaginaryEnergy(victim)<100,"Retaliation must cost energy");
+            near(h,PathData.getImaginaryEnergy(victim),100,"Retaliation consumes no energy");
             h.assertTrue(!PathAbilityExecution.canHarm(victim,victim),"Cannot hurt self");
         } finally {server.setPvpAllowed(pvp);}
         h.succeed();
@@ -141,7 +142,7 @@ public final class AbilityTrialGameTests {
         var rules=new ArrayList<>(original.rules());rules.set(1,rules.getFirst());
         PathAbilityCircuits.applyPreset(player,PATH,new PathAbilityDesign.Graph(nodes,edges),rules);
         float before=player.getHealth();PathAbilityExecution.trigger(player,PathAbilityRule.Trigger.HIT,null,10);
-        near(h,player.getHealth(),before+2,"Multiple roots copied event value");near(h,PathData.getImaginaryEnergy(player),96,"Root results charged once");
+        near(h,player.getHealth(),before+2,"Multiple roots copied event value");near(h,PathData.getImaginaryEnergy(player),100,"Root results consume no energy");
         near(h,other.getData(SrpsPathData.CIRCUIT_STATE).allowance(PathRewards.time(other)),4,"Output budget leaked to another player");
         h.succeed();
     }

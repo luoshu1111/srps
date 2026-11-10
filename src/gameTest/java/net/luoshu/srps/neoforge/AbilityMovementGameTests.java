@@ -63,7 +63,7 @@ public final class AbilityMovementGameTests {
         near(h,player.getHealth(),health,"setPos is not physical movement");
         player.move(MoverType.SELF,new Vec3(.2,0,0));player.move(MoverType.PISTON,new Vec3(.3,0,0));flush(player);
         near(h,player.getHealth(),health+.1,"Both actual moves combine into one event");
-        near(h,PathData.getImaginaryEnergy(player),99.8,"Merged event charges actual result");
+        near(h,PathData.getImaginaryEnergy(player),100,"Merged event consumes no energy");
         player.getData(SrpsPathData.CIRCUIT_STATE).status("sentinel");flush(player);
         h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().equals("sentinel"),"No stale movement retrigger");
         PathAbilityMovement.clear(player);h.succeed();
@@ -101,18 +101,16 @@ public final class AbilityMovementGameTests {
         near(h,player.getHealth(),before+.08,"Vehicle physical movement must reach rider trigger");
         player.stopRiding();PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);h.succeed();
     }
-    @GameTest(template="empty") public static void movementRequiresEnergyAndCapsSpeed(GameTestHelper h) {
+    @GameTest(template="empty") public static void movementWithoutEnergyStillCapsSpeed(GameTestHelper h) {
         var player=player(h);graph(player,node(READ,3),node(RATIO,3),node(DIRECTION,3),node(SELF,0),node(MOTION,0));
         var sent=connection(h,player);
         PathData.setImaginaryEnergy(player,0);player.setDeltaMovement(Vec3.ZERO);
-        player.setKnownMovement(new Vec3(.1,0,0));flush(player);
-        near(h,player.getDeltaMovement().length(),0,"No energy means no velocity change");
-        PathData.setImaginaryEnergy(player,100);player.setKnownMovement(new Vec3(0,1.99,0));flush(player);
+        player.setKnownMovement(new Vec3(0,1.99,0));flush(player);
         var impulses=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).toList();
-        h.assertTrue(impulses.size()==1,"Only paid motion sends an impulse");
+        h.assertTrue(impulses.size()==1,"Motion sends an impulse with zero energy");
         near(h,impulses.getFirst().apply(new Vec3(0,1.99,0)).length(),2,"Repeated acceleration must stop at speed limit");
-        near(h,PathData.getImaginaryEnergy(player),99.98,"Only actual capped change costs energy");
+        near(h,PathData.getImaginaryEnergy(player),0,"Capped motion consumes no energy");
         PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void playerMotionIsOneRelativeImpulseAcrossBranches(GameTestHelper h) {
@@ -133,7 +131,7 @@ public final class AbilityMovementGameTests {
         h.assertTrue(sent.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket),
             "Do not send absolute velocity alongside relative movement");
         var impulse=impulses.getFirst();near(h,impulse.y(),.2,"Both branches share one paid impulse");
-        near(h,PathData.getImaginaryEnergy(player),99.6,"Only the combined actual impulse is charged");
+        near(h,PathData.getImaginaryEnergy(player),100,"Combined impulse consumes no energy");
         h.assertTrue(player.getDeltaMovement().equals(original) && !player.hurtMarked,"Do not schedule a second vanilla velocity overwrite");
         var current=new Vec3(-.12,-.0784,.07);var after=impulse.apply(current);
         near(h,after.x,current.x,"Retain the client's newer strafe direction");
@@ -143,7 +141,9 @@ public final class AbilityMovementGameTests {
     }
     @GameTest(template="empty") public static void airSupportChangesCollisionAndEditingReleasesIt(GameTestHelper h) {
         var player=player(h);graph(player,node(SELF,0),node(SUPPORT,0));
+        PathData.setImaginaryEnergy(player,0);
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);double height=player.getY();
+        near(h,PathData.getImaginaryEnergy(player),0,"Support works without energy and does not refund it");
         player.move(MoverType.SELF,new Vec3(0,-.5,0));
         near(h,player.getY(),height,"Air support must physically stop descent");
         h.assertTrue(player.onGround(),"Support participates in ground collision");
@@ -160,7 +160,7 @@ public final class AbilityMovementGameTests {
                 && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
             double expected=mode==0?.1:.07;
             near(h,impulse.y(),expected,"Tier four doubles strength and preserves the chosen mode");
-            near(h,PathData.getImaginaryEnergy(player),100-expected*2,"Tier charges actual output energy");
+            near(h,PathData.getImaginaryEnergy(player),100,"Tier consumes no energy");
             PathAbilityMovement.clear(player);
         }
         var player=player(h);var sent=connection(h,player);

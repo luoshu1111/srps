@@ -9,9 +9,10 @@ public final class PathAbilityEffects {
     private PathAbilityEffects() {}
     public static boolean spend(ServerPlayer player,double amount) {
         if(!Double.isFinite(amount) || amount<0)return false;
-        double points=PathData.getImaginaryEnergy(player);
-        if(points<amount)return false;
-        PathData.setImaginaryEnergy(player,points-amount);return true;
+        // double points=PathData.getImaginaryEnergy(player);
+        // if(points<amount)return false;
+        // PathData.setImaginaryEnergy(player,points-amount);
+        return true;
     }
     public static void secondary(Runnable action) {
         boolean previous=SECONDARY.get();SECONDARY.set(true);

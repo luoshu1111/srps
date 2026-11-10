@@ -87,8 +87,8 @@ public final class PathAbilityExecution {
             execution.playerImpulses.forEach(PathMovementSync::sendImpulse);
             if(execution.spent>0) {
                 state.reserve(execution.now,execution.spent);
-                state.status("已生效 "+PathAbilityDesign.Node.number(execution.spent)+" · 消耗 "+PathAbilityDesign.Node.number(execution.spent*2+execution.motionEnergy)+" 虚数能");
-            } else if(execution.motionEnergy>0)state.status("运动已生效 · 消耗 "+PathAbilityDesign.Node.number(execution.motionEnergy)+" 虚数能");
+                state.status("已生效 "+PathAbilityDesign.Node.number(execution.spent)+" · 虚数能消耗暂时停用");
+            } else if(execution.motionEnergy>0)state.status("运动已生效 · 虚数能消耗暂时停用");
         } catch(IllegalArgumentException error) {state.status(error.getMessage());}
     }
 
@@ -155,7 +155,8 @@ public final class PathAbilityExecution {
         if(targets.isEmpty() || !PathAbilityMovement.finite(direction) || direction.lengthSqr()<1e-10)return 0;
         var changes=new ArrayList<MotionChange>();double total=0;
         double budget=Math.min(state.motionAllowance(now),.25*share)/targets.size();
-        double allowed=Math.min(budget,PathData.getImaginaryEnergy(player)/2/targets.size());
+        // double allowed=Math.min(budget,PathData.getImaginaryEnergy(player)/2/targets.size());
+        double allowed=budget;
         Vec3 requested=direction.normalize().scale(Math.min(2,amount/targets.size()));
         for(var target:targets) {
             if(target.isPassenger() || !PathAbilityMovement.canAffect(player,target))continue;
@@ -182,7 +183,8 @@ public final class PathAbilityExecution {
 
     private double apply(PathAbilityDesign.Kind kind,double value,LivingEntity target) {
         if(target==null || !target.isAlive() || target.isSpectator() || target.level()!=player.level())return 0;
-        double amount=Math.min(Math.min(2,value),Math.min(allowance-spent,PathData.getImaginaryEnergy(player)/2));
+        // double amount=Math.min(Math.min(2,value),Math.min(allowance-spent,PathData.getImaginaryEnergy(player)/2));
+        double amount=Math.min(Math.min(2,value),allowance-spent);
         boolean heal=kind==PathAbilityDesign.Kind.HEAL;
         if(heal) {
             amount=Math.min(amount,target.getMaxHealth()-target.getHealth());
@@ -196,7 +198,7 @@ public final class PathAbilityExecution {
             else target.hurt(new DamageSource(player.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DAMAGE),player),(float)requested);
         });
         double actual=Math.clamp(heal?target.getHealth()-before:before-target.getHealth(),0,requested);
-        PathData.addImaginaryEnergy(player,(requested-actual)*2);
+        // PathData.addImaginaryEnergy(player,(requested-actual)*2);
         spent+=actual;
         if(heal && target instanceof ServerPlayer receiver)receiver.getData(SrpsPathData.CIRCUIT_STATE).receive(now,actual);
         return actual;
