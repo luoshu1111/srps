@@ -137,7 +137,7 @@ public final class PathAbilityExecution {
             }
             case HEAL,HARM,MOTION,SUPPORT -> {
                 double actual=0,each=targets.isEmpty()?0:value/targets.size();
-                if(node.kind()==PathAbilityDesign.Kind.MOTION)actual=applyMotion(value,targets,direction,node.preset()==1,input.share());
+                if(node.kind()==PathAbilityDesign.Kind.MOTION)actual=applyMotion(value*node.setting(),targets,direction,node.motionMode()==1,input.share());
                 else if(node.kind()==PathAbilityDesign.Kind.SUPPORT) {
                     actual=PathAbilityMovement.support(player,targets,node.setting(),filters);motionEnergy+=actual*2;
                 } else for(var target:targets)actual+=apply(node.kind(),each,target);

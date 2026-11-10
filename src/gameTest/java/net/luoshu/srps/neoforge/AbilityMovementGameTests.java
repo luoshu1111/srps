@@ -151,6 +151,25 @@ public final class AbilityMovementGameTests {
         player.move(MoverType.SELF,new Vec3(0,-.5,0));near(h,player.getY(),height-.5,"Editing removes physical support");
         PathAbilityMovement.clear(player);h.succeed();
     }
+    @GameTest(template="empty") public static void motionTiersScaleBothModesWithinBudget(GameTestHelper h) {
+        for(int mode=0;mode<2;mode++) {
+            var player=player(h);var sent=connection(h,player);
+            graph(player,node(READ,3),node(RATIO,2),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(mode,4));sent.clear();
+            player.setKnownMovement(new Vec3(0,.03,0));flush(player);
+            var impulse=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+                && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
+            double expected=mode==0?.1:.07;
+            near(h,impulse.y(),expected,"Tier four doubles strength and preserves the chosen mode");
+            near(h,PathData.getImaginaryEnergy(player),100-expected*2,"Tier charges actual output energy");
+            PathAbilityMovement.clear(player);
+        }
+        var player=player(h);var sent=connection(h,player);
+        graph(player,node(READ,3),node(RATIO,0),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(0,9));sent.clear();
+        player.setKnownMovement(new Vec3(.1,0,0));flush(player);
+        var impulse=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+            && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
+        near(h,impulse.y(),.25,"Highest tier still respects shared per-tick allowance");PathAbilityMovement.clear(player);h.succeed();
+    }
     @GameTest(template="empty") public static void waterSupportAndCrouchAreComposed(GameTestHelper h) {
         var player=player(h);var water=BlockPos.containing(player.getX(),player.getY()-1,player.getZ());
         h.getLevel().setBlockAndUpdate(water,Blocks.WATER.defaultBlockState());

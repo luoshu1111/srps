@@ -67,6 +67,7 @@ public final class PathNodeRegistrationChecks {
         for(var kind:PathAbilityDesign.Kind.values()) {
             var presets=new ArrayList<Integer>();presets.add(0);
             for(int i=1;i<kind.presets().size();i++)presets.add(i);
+            if(kind==PathAbilityDesign.Kind.MOTION)for(int i=2;i<2*(PathAbilityDesign.Node.MAX_MOTION_TIER+1);i++)presets.add(i);
             if(!kind.presets().isEmpty() && !kind.discrete())presets.addAll(List.of(1000,1100,kind.maximumPreset()));
             for(int preset:presets) {
                 var node=new PathAbilityDesign.Node("roundtrip",kind,53,-19,preset);

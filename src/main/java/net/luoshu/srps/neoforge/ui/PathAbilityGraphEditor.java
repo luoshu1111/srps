@@ -29,7 +29,7 @@ public final class PathAbilityGraphEditor {
         Category(String name) {this.name=name;}
     }
     private static final class Card {
-        UIElement element;float x,y;int preset,width;boolean expanded;
+        UIElement element;float x,y;int preset,width,expandedHeight;boolean expanded;
     }
     private final PathAbilityCanvas canvas;
     private final Player player;
@@ -285,6 +285,7 @@ public final class PathAbilityGraphEditor {
     private Card buildNode(PathAbilityDesign.Node node) {
         var card=new Card();card.x=node.x();card.y=node.y();card.preset=node.preset();var body=new UIElement();card.element=body;
         card.width=nodeWidth(node.kind());
+        card.expandedHeight=node.kind()==PathAbilityDesign.Kind.MOTION?214:176;
         body.setId("graph-node-"+node.id());body.addClass("graph-node");
         body.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.x()).top(node.y()).width(card.width).height(66));
         var title=new Label().setText(node.kind().terminal()?node.kind().label():node.label());title.setId("graph-title-"+node.id());title.addClass("graph-node-title");body.addChild(title);
@@ -362,7 +363,7 @@ public final class PathAbilityGraphEditor {
         card.expanded=show;
         if(show)card.element.addClass("expanded-node");else card.element.removeClass("expanded-node");
         card.element.select(".graph-node-options").findFirst().ifPresent(options -> options.setDisplay(show));
-        card.element.layout(l -> l.width(show?220:card.width).height(show?176:66));card.element.style(st -> st.zIndex(show?20:0));
+        card.element.layout(l -> l.width(show?220:card.width).height(show?card.expandedHeight:66));card.element.style(st -> st.zIndex(show?20:0));
         boolean wide=show || card.element.hasClass("graph-action-node");
         card.element.select(".ability-expand").forEach(toggle -> toggle.layout(l -> l.left(wide?185:47).top(wide?7:1).width(wide?18:12).height(wide?18:12)));
         card.element.select(".graph-remove").forEach(remove -> remove.layout(l -> l.left(wide?-22:64).top(wide?5:1)));
@@ -459,7 +460,7 @@ public final class PathAbilityGraphEditor {
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
         var settings=PathAbilityNodeSettings.create(node,path,value -> {submit.accept(value);closeParameterPopup();});
         settings.setId("graph-connection-setting");
-        settings.select(".ability-slider").forEach(slider -> slider.setId("graph-connection-slider"));
+        settings.select(".ability-slider").forEach(slider -> slider.setId(slider.hasClass("motion-tier-slider")?"graph-connection-tier-slider":"graph-connection-slider"));
         settings.select(".ability-editor-choice").forEach(button -> button.setId("graph-connection-confirm"));
         parameterPopup.addChild(settings);
         var cancel=new Button().setText("取消连接");cancel.setId("graph-parameter-cancel");cancel.addClass("ability-editor-choice");
@@ -519,7 +520,7 @@ public final class PathAbilityGraphEditor {
             case DIRECTION -> details.add("选择运动、视线、水平、上下或反向");
             case RANGE -> details.add("最多6格、16个生物；效果数字在目标间平分");
             case FILTER -> details.add("保留符合接触、水中、水面或下方碰撞条件的目标");
-            case MOTION -> {details.add("叠加或设定速度，每刻共用0.25运动改变量");details.add("最高每刻2格，每单位改变量耗2虚数能");}
+            case MOTION -> {details.add(node.presetLabel()+"，强度乘入效果数字");details.add("每档增加25%强度，另占"+PathAbilityDesign.Node.number(net.luoshu.srps.neoforge.path.general.ability.PathAbilityConfig.skillTierExtraCost())+"费用");details.add("每刻共用0.25运动改变量，最高每刻2格");details.add("每单位改变量耗2虚数能");}
             case SUPPORT -> {details.add("默认持续2秒，移动可续期，下蹲解除");details.add("每秒每目标耗0.1虚数能；水面筛选随目标复查");}
             default -> throw new IllegalArgumentException("节点尚未开放");
         }

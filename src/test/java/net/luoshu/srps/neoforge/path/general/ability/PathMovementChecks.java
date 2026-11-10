@@ -21,6 +21,25 @@ public final class PathMovementChecks {
         rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(READ),node(RATIO),node(SELF),node(MOTION))));
         rejects(() -> node(FILTER).withPreset(1000));
         rejects(() -> node(RANGE).withPreset(1201));
+        var motion=node(MOTION);
+        check(motion.setting()==1 && motion.withPreset(1).setting()==1,"existing movement modes retain default strength");
+        for(int mode=0;mode<2;mode++)for(int tier=0;tier<=PathAbilityDesign.Node.MAX_MOTION_TIER;tier++) {
+            var configured=motion.withMotion(mode,tier);
+            check(configured.motionMode()==mode && configured.motionTier()==tier,"mode and tier are independent");
+            check(configured.setting()==1+tier*.25 && configured.cost()==4+tier*.5,"movement strength and fee grow by tier");
+            check(configured.withMotion(1-mode,tier).motionTier()==tier,"changing mode preserves strength tier");
+            var nodes=List.of(node(READ),node(RATIO),node(DIRECTION),node(SELF),configured);
+            var edges=new ArrayList<PathAbilityDesign.Edge>();
+            for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
+            var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(nodes,edges),Collections.nCopies(5,PathAbilityRule.DEFAULT));
+            var path=net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE;
+            check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"movement tier survives share roundtrip");
+        }
+        rejects(() -> motion.withMotion(2,0));rejects(() -> motion.withMotion(0,10));rejects(() -> motion.withPreset(20));
+        var path=net.luoshu.srps.neoforge.path.general.PathType.TRAILBLAZE;
+        try(var affinity=PathNodeAffinities.register(path,"tier-check",PathNodeAffinities.Status.CONFLICT,n -> n.kind()==MOTION)) {
+            check(Math.abs(motion.withMotion(1,4).cost(path)-7.6)<1e-8,"tier fee is not multiplied by affinity penalty");
+        } catch(Exception error) {throw new AssertionError(error);}
         check(node(RATIO).withPreset(2000).setting()==2,"amplification reaches 200 percent");
         check(node(RANGE).withPreset(1200).setting()==6,"range caps at six blocks");
         rejects(() -> new PathAbilityRule(PathAbilityRule.Trigger.MOVE,List.of()).validateAvailable(net.luoshu.srps.neoforge.path.general.PathType.HUNT));
