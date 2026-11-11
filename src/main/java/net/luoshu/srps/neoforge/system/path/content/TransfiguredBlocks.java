@@ -1,0 +1,101 @@
+package net.luoshu.srps.neoforge.system.path.content;
+
+import java.util.List;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEffects;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+
+// 管理幻化方块的权限、持久化时限与有限次数的还原放置。
+@EventBusSubscriber(modid="srps")
+public final class TransfiguredBlocks {
+    private static final String DATA="srps:transfigure";
+    private TransfiguredBlocks() {}
+    public static long durationTicks(double seconds) {
+        if(!Double.isFinite(seconds) || seconds<=0 || seconds>Long.MAX_VALUE/20.0)return 0;
+        return Math.max(1,(long)Math.ceil(seconds*20));
+    }
+    private static boolean accessible(ServerPlayer player,BlockPos pos) {
+        var level=player.serverLevel();
+        return !player.isSpectator() && player.mayBuild() && level.isInWorldBounds(pos) && level.hasChunkAt(pos)
+            && level.getWorldBorder().isWithinBounds(pos) && level.mayInteract(player,pos);
+    }
+    public static boolean legal(BlockState state,ServerLevel level,BlockPos pos) {
+        return !state.isAir() && !state.hasBlockEntity() && state.getDestroySpeed(level,pos)>=0
+            && state.getPistonPushReaction()!=PushReaction.BLOCK && !state.getCollisionShape(level,pos).isEmpty()
+            && !state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF);
+    }
+    public static FallingBlockEntity create(ServerPlayer player,BlockPos pos,double seconds) {
+        long ticks=durationTicks(seconds);
+        if(ticks==0 || !accessible(player,pos))return null;
+        var level=player.serverLevel();var state=level.getBlockState(pos);
+        if(!legal(state,level,pos))return null;
+        var broken=new BlockEvent.BreakEvent(level,pos,state,player);
+        PathAbilityEffects.secondary(() -> NeoForge.EVENT_BUS.post(broken));
+        if(broken.isCanceled() || !level.getBlockState(pos).equals(state) || !accessible(player,pos))return null;
+        var entity=new FallingBlockEntity(EntityType.FALLING_BLOCK,level);
+        var carried=state.hasProperty(BlockStateProperties.WATERLOGGED)?state.setValue(BlockStateProperties.WATERLOGGED,false):state;
+        var tag=new CompoundTag();tag.put("BlockState",NbtUtils.writeBlockState(carried));tag.putBoolean("DropItem",false);tag.putBoolean("HurtEntities",false);
+        entity.load(tag);entity.blocksBuilding=true;entity.setPos(pos.getX()+.5,pos.getY(),pos.getZ()+.5);entity.setStartPos(pos);
+        var data=new CompoundTag();data.putLong("remaining",ticks);data.putUUID("owner",player.getUUID());data.putString("ownerName",player.getGameProfile().getName());
+        entity.getPersistentData().put(DATA,data);
+        var replacement=state.getFluidState().createLegacyBlock();
+        if(!level.setBlock(pos,replacement,3))return null;
+        if(!level.addFreshEntity(entity)) {
+            if(level.getBlockState(pos).equals(replacement))level.setBlock(pos,state,3);
+            return null;
+        }
+        return entity;
+    }
+    @SubscribeEvent public static void tick(EntityTickEvent.Pre event) {
+        if(!(event.getEntity() instanceof FallingBlockEntity entity) || !(entity.level() instanceof ServerLevel level)
+            || !entity.getPersistentData().contains(DATA))return;
+        event.setCanceled(true);entity.dropItem=false;entity.blocksBuilding=true;
+        var data=entity.getPersistentData().getCompound(DATA);
+        long remaining=data.getLong("remaining");
+        if(remaining<=1) {
+            var player=data.hasUUID("owner")?level.getServer().getPlayerList().getPlayer(data.getUUID("owner")):null;
+            if(data.hasUUID("owner") && (player==null || player.level()!=level))
+                player=net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(data.getUUID("owner"),data.getString("ownerName")));
+            if(player!=null && player.level()==level)restore(player,entity);
+            entity.discard();return;
+        }
+        data.putLong("remaining",remaining-1);
+        if(!entity.isNoGravity())entity.setDeltaMovement(entity.getDeltaMovement().add(0,-.04,0));
+        entity.move(MoverType.SELF,entity.getDeltaMovement());
+        entity.setDeltaMovement(entity.getDeltaMovement().multiply(.98,entity.onGround()?0:.98,.98));
+        if(entity.getY()<level.getMinBuildHeight()-64)entity.discard();
+    }
+    public static boolean restore(ServerPlayer player,FallingBlockEntity entity) {
+        if(player.level()!=entity.level())return false;
+        var level=player.serverLevel();var origin=entity.blockPosition();var state=entity.getBlockState();
+        for(var pos:List.of(origin,origin.above(),origin.north(),origin.south(),origin.west(),origin.east(),origin.below())) {
+            if(!accessible(player,pos))continue;
+            var before=level.getBlockState(pos);
+            if(!(before.isAir() || before.liquid()) || !state.canSurvive(level,pos)
+                || !level.isUnobstructed(entity,state.getCollisionShape(level,pos,CollisionContext.of(entity)).move(pos.getX(),pos.getY(),pos.getZ())))continue;
+            var placement=new BlockEvent.EntityPlaceEvent(BlockSnapshot.create(level.dimension(),level,pos),level.getBlockState(pos.below()),player) {
+                @Override public BlockState getPlacedBlock() {return state;}
+                @Override public BlockState getState() {return state;}
+            };
+            PathAbilityEffects.secondary(() -> NeoForge.EVENT_BUS.post(placement));
+            if(!placement.isCanceled() && level.getBlockState(pos).equals(before) && level.setBlock(pos,state,3))return true;
+        }
+        return false;
+    }
+}

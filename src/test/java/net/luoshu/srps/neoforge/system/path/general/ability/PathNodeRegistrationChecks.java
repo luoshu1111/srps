@@ -102,6 +102,21 @@ public final class PathNodeRegistrationChecks {
     }
 
     private static void blockChecks() {
+        var transfigure=new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0);
+        var transfigureDefinition=transfigure.kind().definition();
+        rejects(() -> transfigureDefinition.validateSource(transfigure,new PathNodeFlow(),SrpsTriggers.HIT));
+        transfigureDefinition.validateSource(transfigure,new PathNodeFlow(),SrpsTriggers.BLOCK_INTERACT);
+        var suppliedBlock=new PathNodeFlow();suppliedBlock.block=true;
+        transfigureDefinition.validateSource(transfigure,suppliedBlock,SrpsTriggers.HIT);
+        transfigureDefinition.advance(transfigure,suppliedBlock);
+        check(suppliedBlock.target==SrpsAbilityNodes.TRANSFIGURE,"transfigure provides its entity to downstream actions");
+        check(transfigureDefinition.requirements(transfigure,new PathNodeFlow(),SrpsTriggers.BLOCK_INTERACT,true,true).stream()
+            .anyMatch(p -> p.label().equals("数字") && p.optional()),"duration is optional");
+        check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,transfigure).getOrThrow()).getOrThrow().equals(transfigure),"transfigure NBT roundtrip");
+        check(net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks.durationTicks(1)==20
+            && net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks.durationTicks(.01)==1,"seconds convert to ticks without truncating positive durations");
+        for(double invalid:new double[]{0,-1,Double.NaN,Double.POSITIVE_INFINITY,Double.MAX_VALUE})
+            check(net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks.durationTicks(invalid)==0,"invalid durations cannot mutate blocks");
         var blockDefinition=(net.luoshu.srps.neoforge.system.path.content.EntityBlockNode)SrpsAbilityNodes.ENTITY_BLOCK.definition();
         var blockNode=new PathAbilityDesign.Node("entity_block",SrpsAbilityNodes.ENTITY_BLOCK,0,0);
         var defaultBlockFlow=new PathNodeFlow();blockDefinition.advance(blockNode,defaultBlockFlow);

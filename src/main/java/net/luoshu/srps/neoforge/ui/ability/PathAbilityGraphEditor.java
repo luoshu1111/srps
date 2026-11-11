@@ -531,9 +531,11 @@ public final class PathAbilityGraphEditor {
         if(kind.terminal()) {
             double multiplier=PathAbilityCircuits.duplicateMultiplier(PathAbilityCircuits.graph(player,path),node);
             details.add("同类第"+(int)((multiplier-1)*2+1)+"个 · 费用×"+PathAbilityDesign.Node.number(multiplier));
-            details.add(node.presetLabel()+" · 每档20%，最高200%");
-            details.add("低于100%返还费用；超过后首档加"+PathAbilityDesign.Node.number(PathAbilityConfig.skillTierExtraCost())+"，后续每档加价增至1.6倍");
-            details.add("初始："+node.initialTarget().label()+" · 数字"+PathAbilityDesign.Node.number(node.initialValue())+"，可由参数覆盖");
+            if(node.actionTier()>0) {
+                details.add(node.presetLabel()+" · 每档20%，最高200%");
+                details.add("低于100%返还费用；超过后首档加"+PathAbilityDesign.Node.number(PathAbilityConfig.skillTierExtraCost())+"，后续每档加价增至1.6倍");
+            }
+            if(node.initialTarget()!=null)details.add("初始："+node.initialTarget().label()+" · 数字"+PathAbilityDesign.Node.number(node.initialValue())+"，可由参数覆盖");
         }
         return new AbilityNodeTooltip.Content(node.label(),summary,parameters.provided(),parameters.required(),List.copyOf(details));
     }

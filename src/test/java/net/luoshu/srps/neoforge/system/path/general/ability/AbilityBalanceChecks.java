@@ -47,6 +47,7 @@ public final class AbilityBalanceChecks {
         double[] actionExtra={0,0,0,0,0,.5,1.3,2.58,4.63,7.9};
         for(var kind:PathAbilityDesign.Kind.availableTypes())if(kind.terminal()) {
             var initial=PathAbilityDesign.Node.module("action",kind,0,0);
+            if(initial.actionTier()==0)continue;
             check(initial.actionTier()==5 && initial.setting()==1,"Action starts at 100 percent");
             check(initial.initialTarget()==(kind==SrpsAbilityNodes.HARM?SrpsAbilityNodes.OTHER:SrpsAbilityNodes.SELF),"Action initial target");
             near(kind==SrpsAbilityNodes.SUPPORT?2:1,initial.actionValue(null),"Missing input uses initial number");
@@ -97,9 +98,11 @@ public final class AbilityBalanceChecks {
         var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
         for(var kind:PathAbilityDesign.Kind.availableTypes())if(kind.terminal()) {
             var first=PathAbilityDesign.Node.module("first",kind,0,0);
-            var second=first.relocated("second",100,0).withActionTier(10);
+            var second=first.relocated("second",100,0);
+            if(first.actionTier()>0)second=second.withActionTier(10);
             if(kind==SrpsAbilityNodes.MOTION)second=second.withMotion(1,10);
-            var third=first.relocated("third",200,0).withActionTier(1);
+            var third=first.relocated("third",200,0);
+            if(first.actionTier()>0)third=third.withActionTier(1);
             var nodes=List.of(first,second,third);
             var edges=List.of(new PathAbilityDesign.Edge("root.0","first"),new PathAbilityDesign.Edge("root.1","second"),new PathAbilityDesign.Edge("root.1","third"));
             var graph=new PathAbilityDesign.Graph(nodes,edges);
@@ -107,7 +110,7 @@ public final class AbilityBalanceChecks {
             near(Math.round(second.cost(path)*1.5*100)/100.0,PathAbilityCircuits.nodeCost(graph,path,second),"Second action multiplies the full configured fee including affinity");
             near(third.cost(path)*2,PathAbilityCircuits.nodeCost(graph,path,third),"Third action doubles its own discounted fee");
             near(2.5,PathAbilityCircuits.duplicateMultiplier(graph,first.relocated("preview",0,0)),"New action preview includes every existing copy");
-            near(1.5,PathAbilityCircuits.duplicateMultiplier(graph,second.withActionTier(6)),"Editing strength retains insertion order");
+            near(1.5,PathAbilityCircuits.duplicateMultiplier(graph,first.actionTier()>0?second.withActionTier(6):second),"Editing strength retains insertion order");
             near(first.cost(path),PathAbilityCircuits.descendantsCost(graph,path,"root.0"),"Adding later copies does not reprice the first interface");
             near(PathAbilityCircuits.nodeCost(graph,path,second)+PathAbilityCircuits.nodeCost(graph,path,third),PathAbilityCircuits.descendantsCost(graph,path,"root.1"),"Duplicate count spans interfaces");
             var reordered=new PathAbilityDesign.Graph(nodes,edges.reversed());
