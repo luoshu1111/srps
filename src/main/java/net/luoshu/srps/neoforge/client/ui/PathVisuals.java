@@ -153,7 +153,8 @@ public final class PathVisuals {
     }
     private static void lightField(GuiGraphics g,float x,float y,float w,float h,int rgb,int alpha,int light) {
         if(w<=0 || h<=0)return;
-        var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());var pose=g.pose().last().pose();
+        var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.guiOverlay());var pose=g.pose().last().pose();
+        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
         for(int column=0;column<16;column++) {
             float left=column/16f,right=(column+1)/16f;
             int leftAlpha=lightAlpha(alpha,left,0,light),rightAlpha=lightAlpha(alpha,right,0,light);

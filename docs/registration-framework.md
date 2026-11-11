@@ -22,16 +22,16 @@
 
 目前开拓和丰饶配置三色主题，丰饶为 `7B7B01 / CBC004 / FFEEA9`；其他命途保持 `Optional.empty()`，只显示各自已有图标，不绘制未配置的专属色彩层。不得回退到开拓颜色，也不填入推测颜色。
 
-节点专属归属是 `PathNodeType` 的 `Function<P,PathType>` 参数，返回 `null` 表示通用。当前声明位于 `SrpsAbilityNodes`：
+节点专属归属是 `PathNodeType` 的 `PathType` 类型级配置，`null` 表示通用；同一节点的所有分支和档位共用此设定。当前声明位于 `SrpsAbilityNodes`：
 
 ```java
 public static final PathAbilityDesign.Kind HEAL =
-    builtin(BuiltinNode.HEAL, settings -> SrpsPaths.ABUNDANCE);
+    builtin(BuiltinNode.HEAL, SrpsPaths.ABUNDANCE);
 public static final PathAbilityDesign.Kind SUPPORT =
-    builtin(BuiltinNode.SUPPORT, settings -> SrpsPaths.TRAILBLAZE);
+    builtin(BuiltinNode.SUPPORT, SrpsPaths.TRAILBLAZE);
 public static final PathAbilityDesign.Kind MOTION =
     builtin(BuiltinNode.MOTION,
-        settings -> settings.preset() % 2 == 0 ? SrpsPaths.TRAILBLAZE : null);
+        SrpsPaths.TRAILBLAZE);
 ```
 
 所有档位共用此声明；服务端和水印读取相同实例归属。调整归属只改这处配置。

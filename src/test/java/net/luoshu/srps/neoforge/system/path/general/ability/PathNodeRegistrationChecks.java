@@ -40,17 +40,19 @@ public final class PathNodeRegistrationChecks {
             check(!healthRule.source().accepts(delta),"positive lock rejects nonpositive or nonfinite changes");
         check(healthRule.source().accepts(.25),"positive lock accepts actual fractional health increase");
 
-        var owned=new PathNodeType<>(ResourceLocation.parse("test:owned"),PathNodeType.Role.RESULT,PathType.CODEC,
-            SrpsPaths.TRAILBLAZE,List.of(),List.of(),path -> path);
-        var ownershipRegistry=new PathNodeRegistry();ownershipRegistry.register(owned);ownershipRegistry.freeze();
         for(var owner:PathType.values()) {
-            var instance=owned.instantiate(owner);
-            var encoded=ownershipRegistry.codec().encodeStart(JsonOps.INSTANCE,instance).getOrThrow();
-            var decoded=ownershipRegistry.codec().parse(JsonOps.INSTANCE,encoded).getOrThrow();
-            check(decoded.exclusivePath()==owner,"every path preserves its own registered ownership");
-            for(var candidate:PathType.values()) {
-                if(candidate==owner)decoded.validateAvailable(candidate);
-                else rejects(() -> decoded.validateAvailable(candidate));
+            var owned=new PathNodeType<>(ResourceLocation.parse("test:owned"),PathNodeType.Role.RESULT,PathType.CODEC,
+                SrpsPaths.TRAILBLAZE,List.of(),List.of(),owner);
+            var ownershipRegistry=new PathNodeRegistry();ownershipRegistry.register(owned);ownershipRegistry.freeze();
+            for(var parameter:PathType.values()) {
+                var instance=owned.instantiate(parameter);
+                var encoded=ownershipRegistry.codec().encodeStart(JsonOps.INSTANCE,instance).getOrThrow();
+                var decoded=ownershipRegistry.codec().parse(JsonOps.INSTANCE,encoded).getOrThrow();
+                check(decoded.exclusivePath()==owner,"every parameter preserves its type's registered ownership");
+                for(var candidate:PathType.values()) {
+                    if(candidate==owner)decoded.validateAvailable(candidate);
+                    else rejects(() -> decoded.validateAvailable(candidate));
+                }
             }
         }
         var input=new PathNodeType.Port("amount",PathNodeType.ValueType.NUMBER,false);
@@ -63,12 +65,13 @@ public final class PathNodeRegistrationChecks {
         check(allocator.accepts("amount",allocator,"first"),"numeric ports connect by name and type");
         check(!allocator.accepts("missing",allocator,"first"),"missing port rejected");
         var result=new PathNodeType<>(ResourceLocation.parse("test:result"),PathNodeType.Role.RESULT,Codec.BOOL,true,
-            List.of(new PathNodeType.Port("enabled",PathNodeType.ValueType.BOOLEAN,false)),List.of(),enabled -> enabled?SrpsPaths.TRAILBLAZE:null);
+            List.of(new PathNodeType.Port("enabled",PathNodeType.ValueType.BOOLEAN,false)),List.of(),SrpsPaths.TRAILBLAZE);
         check(allocator.instantiate().exclusivePath()==null,"unconfigured types are common");
         check(result.instantiate().exclusivePath()==SrpsPaths.TRAILBLAZE,"registration declares ownership without Kind");
         result.instantiate().validateAvailable(SrpsPaths.TRAILBLAZE);
         rejects(() -> result.instantiate().validateAvailable(SrpsPaths.HUNT));
-        result.instantiate(false).validateAvailable(SrpsPaths.HUNT);
+        check(result.instantiate(false).exclusivePath()==SrpsPaths.TRAILBLAZE,"all branches share type ownership");
+        rejects(() -> result.instantiate(false).validateAvailable(SrpsPaths.HUNT));
         check(!result.accepts("enabled",allocator,"second"),"number does not implicitly become boolean");
         rejects(() -> new PathNodeType<>(ResourceLocation.parse("test:invalid"),PathNodeType.Role.REGISTRAR,
             Allocation.CODEC,new Allocation(2,0),List.of(),List.of()));

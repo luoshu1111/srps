@@ -26,7 +26,7 @@ public final class ContentExtensionChecks {
         ExampleNode(String id,PathType owner,PathNodeType.Role role) {
             super(new PathNodeType<>(ResourceLocation.parse(id),role,Amount.FIELDS.codec(),new Amount(2),
                 List.of(new PathNodeType.Port("in",PathNodeType.ValueType.FLOW,false)),
-                List.of(new PathNodeType.Port("next",PathNodeType.ValueType.FLOW,false)),p -> owner),
+                List.of(new PathNodeType.Port("next",PathNodeType.ValueType.FLOW,false)),owner),
                 Amount.FIELDS,"测试节点","类型参数贯通",role==PathNodeType.Role.RESULT?Category.ACTION:Category.JUDGMENT);
         }
         @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.value=true;}

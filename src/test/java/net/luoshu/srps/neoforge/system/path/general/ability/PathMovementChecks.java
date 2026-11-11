@@ -31,6 +31,7 @@ public final class PathMovementChecks {
         check(motion.setting()==1 && motion.withPreset(1).setting()==1,"existing movement modes retain default strength");
         for(int mode=0;mode<2;mode++)for(int tier=1;tier<=PathAbilityDesign.Node.MAX_ACTION_TIER;tier++) {
             var configured=motion.withMotion(mode,tier);
+            check(configured.configuration().exclusivePath()==net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE,"all motion modes and tiers share trailblaze ownership");
             check(configured.motionMode()==mode && configured.actionTier()==tier,"mode and tier are independent");
             for(var candidatePath:net.luoshu.srps.neoforge.system.path.general.PathType.values()) {
                 var heal=node(HEAL).withActionTier(tier);
@@ -41,8 +42,7 @@ public final class PathMovementChecks {
                     configured.configuration().validateAvailable(candidatePath);
                     node(SUPPORT).withActionTier(tier).configuration().validateAvailable(candidatePath);
                 } else {
-                    if(mode==0)rejects(() -> configured.configuration().validateAvailable(candidatePath));
-                    else configured.configuration().validateAvailable(candidatePath);
+                    rejects(() -> configured.configuration().validateAvailable(candidatePath));
                     var support=node(SUPPORT).withActionTier(tier);
                     rejects(() -> support.configuration().validateAvailable(candidatePath));
                 }
@@ -121,7 +121,7 @@ public final class PathMovementChecks {
             check(Math.abs(math.cost(abundance)-Math.round(math.cost()*1.3*100)/100.0)<1e-8,"default mathematics fee adds thirty percent");
         }
         check(node(EVENT_VALUE).affinity(abundance)==PathNodeAffinities.Status.GOOD,"event input retains good affinity");
-        check(node(MOTION).withPreset(1).affinity(abundance)==PathNodeAffinities.Status.POOR,"shared motion mode is poor");
+        check(node(MOTION).withPreset(1).affinity(abundance)==PathNodeAffinities.Status.INCOMPATIBLE,"motion setting mode retains exclusive ownership");
         for(var kind:List.of(MOTION,SUPPORT))
             check(node(kind).affinity(abundance)==PathNodeAffinities.Status.INCOMPATIBLE,"exclusive movement overrides poor affinity");
         check(node(HEAL).affinity(trailblaze)==PathNodeAffinities.Status.INCOMPATIBLE,"foreign exclusive node cannot show good affinity");

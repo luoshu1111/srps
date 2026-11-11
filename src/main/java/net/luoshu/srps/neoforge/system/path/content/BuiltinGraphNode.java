@@ -18,10 +18,10 @@ import net.minecraft.world.phys.Vec3;
 // 现有节点内容实现，通过图节点契约向公共编辑器和执行器提供行为。
 public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     private final BuiltinNode builtin;
-    public BuiltinGraphNode(BuiltinNode builtin,java.util.function.Function<BuiltinNodeSettings,PathType> owner) {
+    public BuiltinGraphNode(BuiltinNode builtin,PathType owner) {
         super(type(builtin,owner),BuiltinNodeSettings.FIELDS,builtin.label(),description(builtin),category(builtin));this.builtin=builtin;
     }
-    private static PathNodeType<BuiltinNodeSettings> type(BuiltinNode kind,java.util.function.Function<BuiltinNodeSettings,PathType> owner) {
+    private static PathNodeType<BuiltinNodeSettings> type(BuiltinNode kind,PathType owner) {
         var codec=BuiltinNodeSettings.CODEC.validate(settings -> {
             int preset=settings.preset();
             boolean valid=preset>=0 && preset<(kind==BuiltinNode.CONSTANT?20:kind.terminal()?(kind==BuiltinNode.MOTION?2:1)*10:Math.max(1,kind.presets().size()))
