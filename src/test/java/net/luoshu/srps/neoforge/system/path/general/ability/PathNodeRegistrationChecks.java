@@ -102,6 +102,20 @@ public final class PathNodeRegistrationChecks {
     }
 
     private static void blockChecks() {
+        var blockDefinition=(net.luoshu.srps.neoforge.system.path.content.EntityBlockNode)SrpsAbilityNodes.ENTITY_BLOCK.definition();
+        var blockNode=new PathAbilityDesign.Node("entity_block",SrpsAbilityNodes.ENTITY_BLOCK,0,0);
+        var defaultBlockFlow=new PathNodeFlow();blockDefinition.advance(blockNode,defaultBlockFlow);
+        check(defaultBlockFlow.target==SrpsAbilityNodes.SELF && defaultBlockFlow.position && defaultBlockFlow.block,"entity block defaults to self and provides both values");
+        check(blockDefinition.type().inputs().getFirst().optional() && blockDefinition.requirements(blockNode,new PathNodeFlow(),SrpsTriggers.HIT,true,true).get(1).optional(),"entity block input and feedback are optional");
+        var blockFlow=new PathNodeFlow();blockFlow.target=SrpsAbilityNodes.SELF;blockDefinition.advance(blockNode,blockFlow);
+        check(blockFlow.position && blockFlow.block,"entity block provides both values");
+        for(var mode:net.luoshu.srps.neoforge.system.path.content.EntityBlockNode.Mode.values()) {
+            var configured=blockDefinition.configure(blockNode,mode);
+            var json=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,configured).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow().equals(configured),"entity block side roundtrip");
+            var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(configured),List.of()),java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+            check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,snapshot)).equals(snapshot),"entity block side share roundtrip");
+        }
         var exact=new PathPositionParameter(new net.minecraft.world.phys.Vec3(-1.25,64.75,3.5),java.util.Optional.empty());
         rejects(() -> new PathPositionParameter(new net.minecraft.world.phys.Vec3(Double.NaN,0,0),java.util.Optional.empty()));
         var exactFrame=PathAbilityExecution.Frame.empty().withPosition(exact).withValue(2.0).withFilters(1);
