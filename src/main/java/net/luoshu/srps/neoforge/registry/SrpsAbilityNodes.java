@@ -31,6 +31,7 @@ public final class SrpsAbilityNodes {
     public static final PathAbilityDesign.Kind JUMPING=builtin(BuiltinNode.JUMPING);
     public static final PathAbilityDesign.Kind ENTITY_POSITION=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.EntityPositionNode());
     public static final PathAbilityDesign.Kind ENTITY_TYPE_FILTER=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode());
+    public static final PathAbilityDesign.Kind ENTITY_BLOCK=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.EntityBlockNode());
 
     static {
         PathNodeAffinities.register(SrpsPaths.ABUNDANCE,"movement",PathNodeAffinities.Status.POOR,

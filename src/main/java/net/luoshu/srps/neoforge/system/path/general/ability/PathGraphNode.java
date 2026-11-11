@@ -85,6 +85,9 @@ public abstract class PathGraphNode<P> {
     public void validateSource(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger) {}
     public abstract void advance(PathAbilityDesign.Node node,PathNodeFlow flow);
     public abstract PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input);
+    public Iterable<PathAbilityExecution.Frame> executeFrames(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
+        var frame=execute(context,node,input);return frame==null?List.of():List.of(frame);
+    }
     public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
         return List.of(new Requirement("触发",connected,false));
     }

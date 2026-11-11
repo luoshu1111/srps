@@ -61,6 +61,9 @@ public final class PathAbilityExecution {
     private final Map<String,PathAbilityDesign.Node> nodes=new HashMap<>();
     private final Map<String,List<String>> next=new HashMap<>();
     private double spent,motionEnergy;
+    private int remainingSteps=1024;
+    private boolean exhausted;
+    private final Map<String,Boolean> readyNodes=new HashMap<>();
     private final Map<Entity,Vec3> appliedMotion=new HashMap<>();
     private final Map<ServerPlayer,Vec3> playerImpulses=new HashMap<>();
     private record MotionChange(Entity target,Vec3 after,Vec3 impulse) {}
@@ -107,6 +110,7 @@ public final class PathAbilityExecution {
             if(execution.spent>0) {
                 state.status("已生效 "+PathAbilityDesign.Node.number(execution.spent)+" · 虚数能消耗暂时停用");
             } else if(execution.motionEnergy>0)state.status("运动已生效 · 虚数能消耗暂时停用");
+            if(execution.exhausted)state.status("本次执行达到步数上限，剩余目标已跳过");
         } catch(IllegalArgumentException error) {state.status(error.getMessage());}
     }
 
@@ -117,16 +121,21 @@ public final class PathAbilityExecution {
     public PathAbilityCircuitState state() {return state;}
     public long time() {return now;}
     public PathAbilityMovement.Sample movement() {return movement;}
+    public boolean ready(String node) {return readyNodes.computeIfAbsent(node,id -> state.ready(id,now));}
     private void walk(String from,Frame input) {
         var children=next.getOrDefault(from,List.of());
         for(String id:children) {
-            var node=nodes.get(id);var frame=step(node,input);
-            if(frame!=null)walk(id,frame);
+            if(!allowStep())return;
+            var node=nodes.get(id);
+            for(var frame:node.kind().definition().executeFrames(this,node,input)) {
+                if(!allowStep())return;
+                walk(id,frame);
+            }
         }
     }
-
-    private Frame step(PathAbilityDesign.Node node,Frame input) {
-        return node.execute(this,input);
+    private boolean allowStep() {
+        if(remainingSteps>0) {remainingSteps--;return true;}
+        exhausted=true;return false;
     }
 
     public double applyMotion(double amount,List<Entity> targets,Vec3 direction,boolean replace) {

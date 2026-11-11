@@ -1,6 +1,8 @@
 package net.luoshu.srps.neoforge;
 
 import net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityPresets;
+import net.luoshu.srps.neoforge.system.path.content.EntityBlockNode;
+import net.luoshu.srps.neoforge.system.path.content.EntityBlockNode.Mode;
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
@@ -56,6 +58,44 @@ public final class AbilityTrialGameTests {
     }
     private static void near(GameTestHelper h,double actual,double expected,String message) {
         h.assertTrue(Math.abs(actual-expected)<.0001,message+": "+actual+" != "+expected);
+    }
+    @GameTest(template="empty",templateNamespace="srps_nodes") public static void entityBlockDirections(GameTestHelper h) {
+        var cow=cow(h);var base=h.absolutePos(new BlockPos(3,5,3));cow.setPos(base.getX()+.5,base.getY(),base.getZ()+.5);cow.setYRot(0);cow.setXRot(0);
+        h.assertTrue(EntityBlockNode.resolve(cow,Mode.BELOW).equals(base.below()),"Feet block");
+        h.assertTrue(EntityBlockNode.resolve(cow,Mode.ABOVE).equals(base.above(2)),"Block above the full entity height");
+        h.assertTrue(EntityBlockNode.resolve(cow,Mode.FRONT).equals(base.south()),"Forward follows yaw");
+        h.assertTrue(EntityBlockNode.resolve(cow,Mode.BACK).equals(base.north()),"Back follows yaw");
+        h.assertTrue(EntityBlockNode.resolve(cow,Mode.LEFT).equals(base.east()),"Left follows yaw");
+        h.assertTrue(EntityBlockNode.resolve(cow,Mode.RIGHT).equals(base.west()),"Right follows yaw");
+        cow.setYRot(90);h.assertTrue(EntityBlockNode.resolve(cow,Mode.FRONT).equals(base.west()),"Turning rotates directions");cow.setYRot(0);
+        cow.setYHeadRot(0);
+        for(int distance=0;distance<=6;distance++)h.getLevel().setBlockAndUpdate(BlockPos.containing(cow.getEyePosition()).south(distance),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        h.assertTrue(EntityBlockNode.resolve(cow,Mode.LOOK)==null,"Empty sight skips target");
+        var wall=BlockPos.containing(cow.getEyePosition()).south(2);h.getLevel().setBlockAndUpdate(wall,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        h.assertTrue(wall.equals(EntityBlockNode.resolve(cow,Mode.LOOK)),"Sight ray finds first block");h.succeed();
+    }
+    @GameTest(template="empty",templateNamespace="srps_nodes") public static void entityBlocksExecuteEveryTarget(GameTestHelper h) {
+        var player=player(h);var first=cow(h);var second=h.spawn(EntityType.COW,new BlockPos(4,2,3));second.setNoAi(true);
+        var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.RANGE,0,0).withRange(new PathAbilityDesign.RangeSettings(8,false,true));
+        var filter=((net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode)SrpsAbilityNodes.ENTITY_TYPE_FILTER.definition()).configure(new PathAbilityDesign.Node("filter",SrpsAbilityNodes.ENTITY_TYPE_FILTER,0,0),1);
+        var block=new PathAbilityDesign.Node("block",SrpsAbilityNodes.ENTITY_BLOCK,0,0);var harm=new PathAbilityDesign.Node("harm",SrpsAbilityNodes.HARM,0,0);
+        var graph=new PathAbilityDesign.Graph(List.of(range,filter,block,harm),List.of(new PathAbilityDesign.Edge("root.0","range"),new PathAbilityDesign.Edge("range","filter"),new PathAbilityDesign.Edge("filter","block"),new PathAbilityDesign.Edge("block","harm")));
+        PathAbilityCircuits.applyPreset(player,PATH,graph,java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
+        float firstBefore=first.getHealth(),secondBefore=second.getHealth();PathAbilityExecution.trigger(player,SrpsTriggers.HIT,first,1);
+        h.assertTrue(first.getHealth()<firstBefore && second.getHealth()<secondBefore,"Every entity runs the same downstream result despite shared node cooldown");
+        firstBefore=first.getHealth();secondBefore=second.getHealth();first.invulnerableTime=0;second.invulnerableTime=0;
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,first,1);
+        near(h,first.getHealth(),firstBefore,"Next activation still obeys cooldown");near(h,second.getHealth(),secondBefore,"All targets obey next activation cooldown");h.succeed();
+    }
+    @GameTest(template="empty",templateNamespace="srps_nodes") public static void entityBlockFanoutIsBounded(GameTestHelper h) {
+        var player=player(h);for(int i=0;i<12;i++)cow(h).setInvulnerable(true);
+        var center=h.absolutePos(new BlockPos(3,2,3));player.setPos(center.getX()+.5,center.getY(),center.getZ()+.5);
+        var kinds=List.of(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_BLOCK,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_BLOCK,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_BLOCK,SrpsAbilityNodes.HARM);
+        var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
+        for(int i=0;i<kinds.size();i++) {nodes.add(new PathAbilityDesign.Node("bounded."+i,kinds.get(i),0,0));edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"bounded."+(i-1),"bounded."+i));}
+        PathAbilityCircuits.applyPreset(player,PATH,new PathAbilityDesign.Graph(nodes,edges),java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+        h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().contains("步数上限"),"Nested entity fanout stops at the execution budget: "+player.getData(SrpsPathData.CIRCUIT_STATE).status());h.succeed();
     }
 
     @GameTest(template="empty",templateNamespace="srps_nodes") public static void positionAndEntityTypes(GameTestHelper h) {

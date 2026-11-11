@@ -144,7 +144,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 filters|=1<<node.preset();
             }
             case HEAL,HARM,MOTION,SUPPORT -> {
-                if(node.kind()!=SrpsAbilityNodes.SUPPORT && !context.state().ready(node.id(),context.time()))return null;
+                if(node.kind()!=SrpsAbilityNodes.SUPPORT && !context.ready(node.id()))return null;
                 if(targets.isEmpty()) {
                     Entity target=node.initialTarget()==SrpsAbilityNodes.OTHER?context.eventEntity():context.player();
                     if(target==null || !target.isAlive() || target.level()!=context.player().level())return null;
