@@ -1,0 +1,10 @@
+gradle.beforeProject { project ->
+    project.plugins.withId('net.neoforged.moddev') {
+        project.neoForge.runs.create('directionCheck') {
+            type = 'gameTestServer'
+            sourceSet = project.sourceSets.maybeCreate('gameTest')
+            gameDirectory = project.layout.buildDirectory.dir('directionGameTestRun')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'srps_direction'
+        }
+    }
+}

@@ -12,6 +12,7 @@ import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 // 检查通用组合、扫掠接触和跨编辑的运动预算。
 public final class PathMovementChecks {
     public static void run() {
+        positionDirections();
         for(var kinds:List.of(List.of(SELF,FILTER,SUPPORT),List.of(SELF,SUPPORT),
             List.of(READ,RATIO,DIRECTION,SELF,FILTER,MOTION),List.of(READ,RATIO,DIRECTION,SELF,MOTION),
             List.of(READ,RATIO,RANGE,FILTER,HARM),List.of(READ,RATIO,DIRECTION,RANGE,MOTION))) {
@@ -128,6 +129,58 @@ public final class PathMovementChecks {
         check(node(HEAL).affinity(abundance)==PathNodeAffinities.Status.GOOD,"owner retains good affinity");
         check(PathNodeAffinities.Status.INCOMPATIBLE.color()==0xFF6464,"incompatible affinity is red");
         System.out.println("Movement checks passed: compositions, parameter bounds, swept contacts and independent cooldowns.");
+    }
+    private static void positionDirections() {
+        var destination=node(DIRECTION).withPreset(6);
+        var horizontal=node(DIRECTION).withPreset(2);
+        var reverse=node(DIRECTION).withPreset(5);
+        var definition=DIRECTION.definition();
+        var flow=new PathNodeFlow();
+        rejects(() -> definition.validateSource(destination,flow,SrpsTriggers.HIT));
+        definition.validateSource(destination,flow,SrpsTriggers.BLOCK_INTERACT);
+        definition.advance(destination,flow);
+        definition.validateSource(reverse,flow,SrpsTriggers.HIT);
+        definition.validateSource(horizontal,flow,SrpsTriggers.HIT);
+        check(flow.copy().positionalDirection,"branches retain positional direction validation");
+        definition.advance(horizontal,flow);definition.advance(reverse,flow);
+        check(flow.positionalDirection,"horizontal and reverse preserve positional direction");
+        definition.advance(node(DIRECTION).withPreset(1),flow);
+        check(!flow.positionalDirection,"explicit look direction replaces positional direction");
+        rejects(() -> definition.validateSource(reverse,flow,SrpsTriggers.HIT));
+        rejects(() -> definition.validateSource(horizontal,flow,SrpsTriggers.HIT));
+        var center=new Vec3(10,6,10);
+        var input=PathAbilityExecution.Frame.empty().withPosition(new PathPositionParameter(center,Optional.empty()));
+        check(destination.execute(null,PathAbilityExecution.Frame.empty())==null,"missing position does not invent a direction");
+        var toward=destination.execute(null,input);
+        check(toward.motionDirection().resolve(new Vec3(8,4,10)).equals(new Vec3(2,2,0)),"west target moves east and up");
+        check(toward.motionDirection().resolve(new Vec3(12,4,10)).equals(new Vec3(-2,2,0)),"east target moves west and up");
+        check(toward.motionDirection().resolve(center).lengthSqr()==0,"coincident target has no direction");
+        var away=reverse.execute(null,horizontal.execute(null,toward));
+        check(away.motionDirection().resolve(new Vec3(8,4,10)).distanceTo(new Vec3(-2,0,0))<1e-10,"horizontal repulsion points away from center");
+        check(away.motionDirection().resolve(new Vec3(10,4,10)).lengthSqr()==0,"horizontal coincident target has no direction");
+        check(reverse.execute(null,away).motionDirection().resolve(new Vec3(8,4,10)).equals(new Vec3(2,0,0)),"two reversals cancel");
+        check(toward.motionDirection().resolve(new Vec3(8,4,10)).equals(new Vec3(2,2,0)),"sibling transformations do not mutate the original");
+        check(node(CONSTANT).execute(null,away).motionDirection().equals(away.motionDirection()),"ordinary nodes preserve positional directions");
+        check(away.withPosition(new PathPositionParameter(Vec3.ZERO,Optional.empty())).motionDirection().equals(away.motionDirection()),"later position writes do not retarget an existing direction");
+        check(!away.withDirection(new Vec3(0,1,0)).motionDirection().positional(),"fixed directions clear positional transforms");
+        rejects(() -> PathDirectionParameter.toward(new Vec3(Double.NaN,0,0)));
+        for(int preset=0;preset<=6;preset++) {
+            var configured=node(DIRECTION).withPreset(preset);
+            var json=com.google.gson.JsonParser.parseString("{\"kind\":\"direction\",\"id\":\"direction\",\"x\":0,\"y\":0,\"preset\":"+preset+"}");
+            check(PathAbilityDesign.Node.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,json).getOrThrow().equals(configured),"legacy direction fields retain preset identity");
+            var encoded=PathAbilityDesign.Node.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,configured).getOrThrow();
+            check(encoded.equals(json),"direction writes the existing fields without migration");
+            check(configured.cost()==1,"direction modes preserve base cost");
+        }
+        rejects(() -> destination.withPreset(7));
+        var nodes=List.of(node(ENTITY_POSITION),node(RANGE),destination,horizontal.relocated("horizontal",0,0),reverse.relocated("reverse",0,0),node(MOTION));
+        var edges=new ArrayList<PathAbilityDesign.Edge>();
+        for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
+        var graph=new PathAbilityDesign.Graph(nodes,edges);
+        check(graph.compile(1).size()==1,"position and transformed direction compose with range motion");
+        var snapshot=new PathAbilityPresets.Snapshot(graph,Collections.nCopies(5,PathAbilityRule.DEFAULT));
+        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"position direction survives SRPS2 share");
     }
     private static PathAbilityDesign.Node node(PathAbilityDesign.Kind kind) {return PathAbilityDesign.Node.module(kind.getSerializedName(),kind,0,0);}
     private static void check(boolean success,String message) {if(!success)throw new AssertionError(message);}

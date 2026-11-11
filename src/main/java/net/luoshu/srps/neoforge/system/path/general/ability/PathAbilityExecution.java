@@ -26,26 +26,28 @@ public final class PathAbilityExecution {
     public static final class Frame {
         private final Double value;
         private final List<Entity> targets;
-        private final Vec3 direction;
+        private final PathDirectionParameter direction;
         private final String charge;
         private final int filters;
         private final PathBlockParameter block;
         private final PathPositionParameter position;
 
-        private Frame(Double value,List<Entity> targets,Vec3 direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position) {
+        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position) {
             this.value=value;this.targets=List.copyOf(targets);this.direction=java.util.Objects.requireNonNull(direction);
             this.charge=charge;this.filters=filters;this.block=block;this.position=position;
         }
-        public static Frame empty() {return new Frame(null,List.of(),Vec3.ZERO,null,0,null,null);}
+        public static Frame empty() {return new Frame(null,List.of(),PathDirectionParameter.fixed(Vec3.ZERO),null,0,null,null);}
         public Double value() {return value;}
         public List<Entity> targets() {return targets;}
-        public Vec3 direction() {return direction;}
+        public Vec3 direction() {return direction.positional()?Vec3.ZERO:direction.resolve(Vec3.ZERO);}
+        public PathDirectionParameter motionDirection() {return direction;}
         public String charge() {return charge;}
         public int filters() {return filters;}
         public PathBlockParameter block() {return block;}
         public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position);}
         public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position);}
-        public Frame withDirection(Vec3 direction) {return new Frame(value,targets,direction,charge,filters,block,position);}
+        public Frame withDirection(Vec3 direction) {return withMotionDirection(PathDirectionParameter.fixed(direction));}
+        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,direction,charge,filters,block,position);}
         public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position);}
         public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position);}
         public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()));}
@@ -138,12 +140,14 @@ public final class PathAbilityExecution {
         exhausted=true;return false;
     }
 
-    public double applyMotion(double amount,List<Entity> targets,Vec3 direction,boolean replace) {
-        if(targets.isEmpty() || !PathAbilityMovement.finite(direction) || direction.lengthSqr()<1e-10)return 0;
+    public double applyMotion(double amount,List<Entity> targets,PathDirectionParameter direction,boolean replace) {
+        if(targets.isEmpty())return 0;
         var changes=new ArrayList<MotionChange>();double total=0;
-        Vec3 requested=direction.normalize().scale(amount);
         for(var target:targets) {
             if(target.isPassenger() || !canMove(player,target))continue;
+            var vector=direction.resolve(target.position());
+            if(!PathAbilityMovement.finite(vector) || vector.lengthSqr()<1e-10)continue;
+            Vec3 requested=vector.normalize().scale(amount);
             Vec3 before=appliedMotion.getOrDefault(target,target==player && movement.distance()>0?movement.movement():target.getKnownMovement());
             Vec3 change=replace?requested.subtract(before):requested;
             Vec3 after=before.add(change);

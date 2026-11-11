@@ -47,7 +47,7 @@ public static final PathAbilityDesign.Kind MOTION =
 
 参数面板统一渲染 `Choice` 和 `NumberControl`。定义中的回调返回新的节点实例，服务端再次通过类型 Codec、归属和图校验。判定节点声明 `judgment` 与 `matches`，自动进入接口判定目录；接口和画布保存同一种类型参数，不增加条件枚举。
 
-现有 `BuiltinGraphNode`、`BuiltinNodeParameters`、`BuiltinNodeSettings` 封装原有18种节点的数字档位行为，`BuiltinNode` 仅是这些内置实现的内部索引。新增语义节点直接注册新的定义，不继续扩充这组内置适配类，也不需要给图模型添加 case。
+`BuiltinGraphNode`、`BuiltinNodeParameters`、`BuiltinNodeSettings` 封装原有节点的数字档位行为，`BuiltinNode` 仅是这些内置实现的内部索引。方向由 `DirectionNode` 独立定义，保留 `direction` ID 和原有 `preset` 编号，新增目标位置选项。新增语义节点直接注册新的定义，不继续扩充这组内置适配类，也不需要给图模型添加 case。
 
 试玩组合位于 `BuiltinAbilityPresets`，使用已注册节点的类型引用构建。通用预设服务通过 `storeMissing` 批量补入内容，保留已有同名预设，容量检查通过后一次提交；增加样例不修改存档和分享服务。
 

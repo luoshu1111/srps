@@ -32,7 +32,7 @@ description: 抽象或扩展 srps 命途编辑节点的类型注册、参数分�
 - `PathGraphNode<P>` 是进入现有画布的行为契约，提供校验、执行、费用、说明、图标和参数控件。通过 `Kind.register(definition)` 同时装配图身份与类型目录，公共模型、参数面板和执行器不再按具体节点分支。
 - `PathNodeType.Instance<P>` 持有类型与参数，构造时校验 Codec。节点图和接口判定均保存完整实例；不能在复制、移动、撤销或参数提交时降回只有 preset 的结构。
 - `Choice` 与 `NumberControl` 由通用参数面板渲染。控件回调返回新节点，服务端继续校验参数、命途、等级、费用及图合法性。显示层不替代服务端验证。
-- `BuiltinGraphNode`、`BuiltinNodeParameters`、`BuiltinNodeSettings` 保持现有18种节点的档位与玩法；`BuiltinNode` 是这组内置实现的索引。新增语义类型直接新增定义并注册，不继续向这些内置适配类追加分支。
+- `BuiltinGraphNode`、`BuiltinNodeParameters`、`BuiltinNodeSettings` 保持内置节点的档位与玩法；`BuiltinNode` 是这组内置实现的索引。方向独立为 `DirectionNode`，保留原有 ID 与预设字段。新增语义类型直接新增定义并注册，不继续向这些内置适配类追加分支。
 - `Trigger.Instance<P>` 保存来源独立参数，定义提供归属、事件输出、默认值、开放约束与事件匹配。当前来源参数由定义锁定，界面尚未实现可调触发器参数控件。血量变动当前仅开放正向，保留 change_direction 字段；负向参数契约不等于已开放负向触发。
 - `BuiltinAbilityEvents` 连接已有伤害、运动和血量事件，新增事件来源调用 `PathAbilityExecution.trigger`。次生效果不递归。`PathAbilitySources` 管理资格，`PathAbilityCircuits` 统一检查拓扑与内容约束，`PathAbilityExecution` 分发注册行为，`PathAbilityEffects` 保留结果保护。
 - 内置节点保留现行 kind/id/x/y/preset 与 range 存档字段，新类型由自己的 MapCodec 定义参数字段。命途身份和网络以稳定 ID 编码，不保存注册顺序。现行 SRPS2 可往返，不恢复退役附件、节点或旧版本分享。

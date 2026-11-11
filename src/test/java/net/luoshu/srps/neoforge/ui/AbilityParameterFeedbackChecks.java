@@ -76,6 +76,25 @@ public final class AbilityParameterFeedbackChecks {
         var motion=new PathAbilityDesign.Node("result",SrpsAbilityNodes.MOTION,0,0);
         check(!AbilityParameterFeedback.evaluate(graph,"n2",SrpsTriggers.HIT,motion,true).required().get(1).available(),"motion needs explicit direction");
         var direction=new PathAbilityDesign.Node("direction",SrpsAbilityNodes.DIRECTION,0,0);
+        var positionDirection=direction.withPreset(6);
+        var missingPosition=AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,positionDirection,true);
+        check(missingPosition.required().stream().anyMatch(p -> p.label().equals("位置") && !p.available() && !p.optional()),"position direction has a mandatory position input");
+        var blockPosition=AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.BLOCK_INTERACT,positionDirection,true);
+        check(blockPosition.required().stream().allMatch(AbilityParameterFeedback.Parameter::available),"position direction accepts trigger position");
+        var radialNodes=java.util.List.of(new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0),positionDirection,
+            direction.withPreset(2).relocated("horizontal",0,0),direction.withPreset(5).relocated("reverse",0,0),motion);
+        var radialEdges=new ArrayList<PathAbilityDesign.Edge>();
+        for(int i=0;i<radialNodes.size();i++)radialEdges.add(new PathAbilityDesign.Edge(i==0?"root.0":radialNodes.get(i-1).id(),radialNodes.get(i).id()));
+        var radial=new PathAbilityDesign.Graph(radialNodes,radialEdges);
+        for(int i=0;i<4;i++)check(feedback(radial,i,SrpsTriggers.HIT).provided().getFirst().available(),"position and direction transforms show actual downstream consumption");
+        var directPosition=new PathAbilityDesign.Graph(java.util.List.of(positionDirection,motion),java.util.List.of(
+            new PathAbilityDesign.Edge("root.0",positionDirection.id()),new PathAbilityDesign.Edge(positionDirection.id(),motion.id())));
+        var positionRule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,java.util.List.of());
+        check(AbilityParameterFeedback.triggerParameters(directPosition,"root.0",positionRule,true).stream().anyMatch(p -> p.label().equals("位置") && p.available()),"trigger position is consumed by target direction");
+        var oldReverseNodes=java.util.List.of(direction.withPreset(1),direction.withPreset(5).relocated("reverse",0,0),motion);
+        var oldReverse=new PathAbilityDesign.Graph(oldReverseNodes,java.util.List.of(new PathAbilityDesign.Edge("root.0","direction"),
+            new PathAbilityDesign.Edge("direction","reverse"),new PathAbilityDesign.Edge("reverse","result")));
+        check(!feedback(oldReverse,0,SrpsTriggers.MOVE).provided().getFirst().available(),"legacy reverse still reads motion instead of an upstream fixed direction");
         check(!AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,direction,true).required().getFirst().available(),"movement direction needs movement trigger");
         check(AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,direction.withPreset(1),true).required().getFirst().available(),"look direction accepts damage trigger");
         var invalid=AbilityParameterFeedback.evaluate(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO),"n1",SrpsTriggers.MOVE,heal,true);

@@ -79,12 +79,14 @@ public final class AbilityParameterFeedback {
         return false;
     }
     private static boolean usedDownstream(PathAbilityDesign.Graph graph,String source,String parameter,List<PathAbilityDesign.Node> prefix,Trigger<?> trigger) {
+        var flow=new net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow();
+        for(var node:prefix)node.kind().definition().advance(node,flow);
         for(var edge:graph.edges())if(edge.from().equals(source)) {
             var child=graph.nodes().stream().filter(node -> node.id().equals(edge.to())).findFirst().orElse(null);
             if(child==null || prefix.size()>=8 || prefix.stream().anyMatch(node -> node.id().equals(child.id())))continue;
             var steps=new ArrayList<>(prefix);steps.add(child);
             if(!valid(steps,trigger))continue;
-            if(child.kind().definition().consumes(child,parameter))return true;
+            if(child.kind().definition().consumes(child,flow,parameter))return true;
             if(child.kind().definition().overwrites(child,parameter))continue;
             if(usedDownstream(graph,child.id(),parameter,steps,trigger))return true;
         }
