@@ -25,7 +25,18 @@ public final class AbilityParameterFeedbackChecks {
         var healthValue=feedback(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HEALTH_CHANGE);
         check(healthValue.required().getFirst().label().equals("变动数值") && healthValue.required().getFirst().available(),"health trigger provides change value");
         var healthEntity=feedback(chain(SrpsAbilityNodes.OTHER,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HEALTH_CHANGE);
-        check(healthEntity.required().get(1).label().equals("实体") && healthEntity.provided().getFirst().available(),"health trigger provides event entity");
+        check(healthEntity.required().get(1).label().equals("任何生物") && healthEntity.provided().getFirst().available(),"health trigger provides event entity");
+        var positioned=chain(SrpsAbilityNodes.SELF,SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_TYPE_FILTER,SrpsAbilityNodes.HEAL);
+        check(!positioned.compile(1).isEmpty(),"position enables selecting a new range around an existing target");
+        check(feedback(positioned,1,SrpsTriggers.HIT).provided().getFirst().available(),"position is used by downstream range");
+        check(feedback(positioned,2,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("位置") && p.available() && p.optional()),"range accepts optional upstream position");
+        for(var blockTrigger:java.util.List.of(SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE)) {
+            var range=feedback(chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL),0,blockTrigger);
+            check(range.required().stream().anyMatch(p -> p.label().equals("位置") && p.available()),"block triggers provide range position");
+            for(var path:net.luoshu.srps.neoforge.system.path.general.PathType.values())check(blockTrigger.available(path),"block triggers are common");
+            check(blockTrigger.groupChoices().size()==3 && blockTrigger.icon().equals(SrpsTriggers.BLOCK_INTERACT.icon()),"block triggers share one icon and three options");
+        }
+        check(!feedback(chain(SrpsAbilityNodes.ENTITY_TYPE_FILTER,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HIT).required().get(1).available(),"type filter requires targets");
 
         check(new AbilityParameterFeedback.Parameter("数字",true,true).status().equals("valid"),"present optional input is green");
         check(new AbilityParameterFeedback.Parameter("数字",false,false).status().equals("missing"),"missing required input is red");
@@ -87,7 +98,21 @@ public final class AbilityParameterFeedbackChecks {
         check(!AbilityParameterFeedback.providedParameters(false,"触发").getFirst().optional(),"unused condition output is not labeled optional");
         check(!AbilityParameterFeedback.usesTrigger(empty,"root.0",SrpsTriggers.MOVE),"condition with no downstream use is gray");
         check(AbilityParameterFeedback.usesTrigger(chain(SrpsAbilityNodes.HEAL),"root.0",SrpsTriggers.MOVE),"condition supplies trigger to a connected action");
-        check(AbilityParameterFeedback.parameters(true,"触发").getFirst().status().equals("valid"),"trigger providers retain their status");
+        var blockRule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,java.util.List.of());
+        var unused=AbilityParameterFeedback.triggerParameters(empty,"root.0",blockRule,true);
+        check(unused.stream().allMatch(p -> p.status().equals("optional") && p.provided() && !p.optional()),"unused trigger outputs are gray without optional suffix");
+        var usedPosition=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL),"root.0",blockRule,true);
+        check(usedPosition.get(0).available() && usedPosition.get(1).available() && !usedPosition.get(2).available(),"trigger and position are used but raw block is not");
+        var overwrittenPosition=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL),"root.0",blockRule,true);
+        check(!overwrittenPosition.get(1).available(),"replaced trigger position remains gray");
+        check(AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL),"root.0",blockRule,false).stream().noneMatch(AbilityParameterFeedback.Parameter::available),"unapplied source preview stays gray");
+        var hitRule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.HIT,java.util.List.of());
+        var damageRead=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.HEAL),"root.0",hitRule,true);
+        check(damageRead.get(1).available() && !damageRead.get(2).available(),"reading event value does not light event entity");
+        var defaultTarget=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.HARM),"root.0",hitRule,true);
+        check(!defaultTarget.get(1).available() && defaultTarget.get(2).available(),"default opponent consumes event entity only");
+        var invalidTriggerOutput=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.MOTION),"root.0",hitRule,true);
+        check(invalidTriggerOutput.stream().noneMatch(AbilityParameterFeedback.Parameter::available),"invalid downstream input does not light trigger outputs");
     }
     private static AbilityParameterFeedback.Parameters feedback(PathAbilityDesign.Graph graph,int index,Trigger<?> trigger) {
         var node=graph.nodes().get(index);

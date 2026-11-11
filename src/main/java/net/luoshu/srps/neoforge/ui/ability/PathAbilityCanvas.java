@@ -43,6 +43,7 @@ public final class PathAbilityCanvas extends GraphView {
     private final Map<PathAbilityDesign.Kind,PathAbilityRule.Condition> draftModifiers=new LinkedHashMap<>();
     private int editingSlot=-1,visibleSlots;
     private final UIElement triggerPanel=new UIElement(),conditionPanel=new UIElement(),conditionSettings=new UIElement(),ruleActions=new UIElement();
+    private final UIElement triggerOptions=new UIElement();
     private final java.util.Map<PathAbilityRule.Trigger<?>,Button> triggerChoices=new java.util.LinkedHashMap<>();
     private final java.util.Map<PathAbilityDesign.Kind,Button> modifierChoices=new java.util.LinkedHashMap<>();
     private UIElement editorAnchor;
@@ -119,15 +120,20 @@ public final class PathAbilityCanvas extends GraphView {
         triggerPanel.addClass("ability-icon-row").addClass("tooltip-icon-list");
         for(var trigger:PathAbilityRule.Trigger.availableTypes()) {
             if(!trigger.available(path))continue;
+            if(triggerChoices.keySet().stream().anyMatch(t -> t.group().equals(trigger.group())))continue;
             var choice=new Button().setText("");choice.setId("ability-trigger-"+trigger.elementId());choice.addClass("ability-rule-choice");
-            choice.style(st -> st.tooltips(Component.literal(trigger.displayName())));
-            choice.setOnClick(e -> {if(e.button==0) {draftTrigger=trigger;draftSource=trigger.instantiate();refreshRuleChoices();}});
+            choice.style(st -> st.tooltips(Component.literal(trigger.group().label())));
+            choice.setOnClick(e -> {if(e.button==0) {
+                if(!draftTrigger.group().equals(trigger.group())) {draftTrigger=trigger;draftSource=trigger.instantiate();}
+                refreshTriggerOptions();refreshRuleChoices();
+            }});
             triggerChoices.put(trigger,choice);
-            ruleTooltips.put(choice,() -> triggerTooltip(trigger));
+            ruleTooltips.put(choice,() -> triggerTooltip(draftTrigger.group().equals(trigger.group())?draftTrigger:trigger,editingSlot,true));
             if(player.level().isClientSide())PathVisuals.abilityRuleIcon(choice,trigger);
             triggerPanel.addChild(choice);
         }
         editor.addChild(triggerPanel);
+        triggerOptions.setDisplay(false);editor.addChild(triggerOptions);
         conditionPanel.addClass("tooltip-icon-list");
         conditionPanel.addChild(new Label().setText("条件 · 最多三项").addClass("ability-editor-caption"));
         var values=PathAbilityRule.Condition.availableTypes().toArray(PathAbilityDesign.Kind[]::new);
@@ -171,8 +177,8 @@ public final class PathAbilityCanvas extends GraphView {
         var modifiers=List.copyOf(draftModifiers.values());
         for(var entry:triggerChoices.entrySet()) {
             var choice=entry.getValue();
-            if(draftTrigger==entry.getKey())choice.addClass("selected-rule");else choice.removeClass("selected-rule");
-            choice.setDisplay(validDraft(entry.getKey(),modifiers));
+            if(draftTrigger.group().equals(entry.getKey().group()))choice.addClass("selected-rule");else choice.removeClass("selected-rule");
+            choice.setDisplay(entry.getKey().groupChoices().stream().anyMatch(t -> validDraft(t,modifiers)));
         }
         for(var entry:modifierChoices.entrySet()) {
             var modifier=entry.getKey();var choice=entry.getValue();
@@ -199,6 +205,17 @@ public final class PathAbilityCanvas extends GraphView {
         actions.addChildren(remove,cancel);conditionSettings.addChild(actions);
         conditionPanel.setDisplay(false);ruleActions.setDisplay(false);conditionSettings.setDisplay(true);editorPlacementTicks=3;
     }
+    private void refreshTriggerOptions() {
+        triggerOptions.clearAllChildren();
+        var options=draftTrigger.groupChoices().stream().filter(t -> t.available(path)).toList();
+        triggerOptions.setDisplay(triggerPanel.isDisplayed() && options.size()>1);
+        if(options.size()<2)return;
+        triggerOptions.addChild(PathAbilityNodeSettings.optionList(options.stream().map(t -> new PathAbilityNodeSettings.Choice(
+            "ability-trigger-option-"+t.elementId(),t.displayName(),() -> draftTrigger==t,() -> {
+                if(validDraft(t,List.copyOf(draftModifiers.values()))) {draftTrigger=t;draftSource=t.instantiate();}
+            })).toList(),this::refreshRuleChoices));
+        editorPlacementTicks=3;
+    }
     private void closeConditionSettings() {
         conditionSettings.setDisplay(false);conditionSettings.clearAllChildren();conditionPanel.setDisplay(true);ruleActions.setDisplay(true);
     }
@@ -212,6 +229,7 @@ public final class PathAbilityCanvas extends GraphView {
         var rule=PathAbilitySources.rule(player,path,slot);
         draftTrigger=rule.trigger();draftSource=rule.source();draftModifiers.clear();rule.modifiers().forEach(c -> draftModifiers.put(c.kind(),c));
         closeConditionSettings();
+        refreshTriggerOptions();
         refreshRuleChoices();editorHint.setDisplay(false);editor.setDisplay(true);localHint.setDisplay(false);
         editorPlacementTicks=3;
     }
@@ -221,6 +239,7 @@ public final class PathAbilityCanvas extends GraphView {
         editorAnchor=anchor;
         closeConditionSettings();
         triggerPanel.setDisplay(trigger);conditionPanel.setDisplay(!trigger);
+        refreshTriggerOptions();
         editorTitle.setText("接口 "+(slot+1)+(trigger?" · 触发器":" · 条件"));
         var position=new Vector2f((detector.x+(trigger?26:92)-getOffsetX())*getScale(),(detector.y+47+slot*28-getOffsetY())*getScale());
         editor.layout(l -> l.left(position.x+6).top(Math.max(0,position.y)));
@@ -235,7 +254,7 @@ public final class PathAbilityCanvas extends GraphView {
             ruleTooltips.put(socket,() -> {
                 var installed=PathAbilitySources.rule(player,path,slot);
                 boolean draft=editor.isDisplayed() && editingSlot==slot;
-                if(trigger)return triggerTooltip(draft?draftTrigger:installed.trigger());
+                if(trigger)return triggerTooltip(draft?draftTrigger:installed.trigger(),slot,draft);
                 boolean active=(draft?draftTrigger:installed.trigger())!=SrpsTriggers.NONE;
                 var modifiers=draft?List.copyOf(draftModifiers.values()):installed.modifiers();
                 boolean used=active && modifiers.equals(installed.modifiers()) && (!draft || draftTrigger==installed.trigger())
@@ -266,13 +285,12 @@ public final class PathAbilityCanvas extends GraphView {
     AbilityNodeTooltip.Content ruleTooltip(UIElement element) {
         var source=ruleTooltips.get(element);return source==null?null:source.get();
     }
-    private AbilityNodeTooltip.Content triggerTooltip(PathAbilityRule.Trigger<?> trigger) {
-        var provided=new ArrayList<AbilityParameterFeedback.Parameter>();
-        provided.addAll(AbilityParameterFeedback.parameters(trigger!=SrpsTriggers.NONE,"触发"));
-        if(trigger!=SrpsTriggers.NONE) {
-            for(var output:trigger.outputs())provided.addAll(AbilityParameterFeedback.parameters(true,output.label()));
-        }
-        return new AbilityNodeTooltip.Content(trigger.displayName(),trigger.summary(),List.copyOf(provided),List.of(),trigger.details());
+    private AbilityNodeTooltip.Content triggerTooltip(PathAbilityRule.Trigger<?> trigger,int slot,boolean draft) {
+        var installed=slot<0?PathAbilityRule.DEFAULT:PathAbilitySources.rule(player,path,slot);
+        var shown=draft && trigger==draftTrigger?new PathAbilityRule(draftSource,List.copyOf(draftModifiers.values())):
+            installed.trigger()==trigger?installed:new PathAbilityRule(trigger,List.of());
+        var provided=AbilityParameterFeedback.triggerParameters(PathAbilityCircuits.graph(player,path),PathAbilityDesign.rootId(slot),shown,slot>=0 && shown.equals(installed));
+        return new AbilityNodeTooltip.Content(trigger.displayName(),trigger.summary(),provided,List.of(),trigger.details());
     }
 
     private AbilityNodeTooltip.Content conditionTooltip(PathAbilityRule.Condition modifier,boolean active,boolean used) {

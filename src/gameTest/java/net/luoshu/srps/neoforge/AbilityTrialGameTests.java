@@ -58,6 +58,78 @@ public final class AbilityTrialGameTests {
         h.assertTrue(Math.abs(actual-expected)<.0001,message+": "+actual+" != "+expected);
     }
 
+    @GameTest(template="empty",templateNamespace="srps_nodes") public static void positionAndEntityTypes(GameTestHelper h) {
+        var player=player(h);var cow=cow(h);
+        var item=h.spawn(EntityType.ITEM,new BlockPos(3,2,3));item.setItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE));
+        h.assertTrue(net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode.matches(player,0),"Player category");
+        h.assertTrue(!net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode.matches(player,1),"Mob category excludes players");
+        h.assertTrue(net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode.matches(cow,1),"Living category");
+        h.assertTrue(net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode.matches(item,2),"Ordinary entity category");
+        player.setPos(cow.getX()+12,cow.getY(),cow.getZ());
+        var kinds=List.of(SrpsAbilityNodes.OTHER,SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_TYPE_FILTER,SrpsAbilityNodes.HARM);
+        var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
+        for(int i=0;i<kinds.size();i++) {
+            var node=new PathAbilityDesign.Node("position."+i,kinds.get(i),0,0);
+            if(i==3)node=((net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode)kinds.get(i).definition()).configure(node,1);
+            nodes.add(node);edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"position."+(i-1),node.id()));
+        }
+        PathAbilityCircuits.applyPreset(player,PATH,new PathAbilityDesign.Graph(nodes,edges),java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
+        var before=cow.getHealth();PathAbilityExecution.trigger(player,SrpsTriggers.HIT,item,1);
+        h.assertTrue(cow.getHealth()<before,"Range uses ordinary entity position instead of distant player position");
+        h.succeed();
+    }
+
+    @GameTest(template="empty",templateNamespace="srps_nodes") public static void blockEventsProvidePosition(GameTestHelper h) {
+        var player=player(h);var cow=cow(h);player.setPos(cow.getX()+12,cow.getY(),cow.getZ());
+        var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.RANGE,0,0);
+        var harm=new PathAbilityDesign.Node("harm",SrpsAbilityNodes.HARM,0,0);
+        var graph=new PathAbilityDesign.Graph(List.of(range,harm),List.of(new PathAbilityDesign.Edge("root.0","range"),new PathAbilityDesign.Edge("range","harm")));
+        var pos=cow.blockPosition();
+        PathAbilityCircuits.applyPreset(player,PATH,graph,java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_BREAK,List.of())));
+        var event=new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(h.getLevel(),pos,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(),player);
+        float before=cow.getHealth();event.setCanceled(true);
+        net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.breakBlock(event);
+        near(h,cow.getHealth(),before,"Canceled break does not trigger");
+        event.setCanceled(false);net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.breakBlock(event);
+        h.assertTrue(cow.getHealth()<before,"Break provides the block position to range");
+        var interacting=player(h);interacting.setPos(player.position());cow.invulnerableTime=0;
+        PathAbilityCircuits.applyPreset(interacting,PATH,graph,java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of())));
+        var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),net.minecraft.core.Direction.UP,pos,false);
+        var offhand=new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(interacting,net.minecraft.world.InteractionHand.OFF_HAND,pos,hit);
+        before=cow.getHealth();net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.interactBlock(offhand);
+        near(h,cow.getHealth(),before,"Offhand does not duplicate block interaction");
+        var mainhand=new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(interacting,net.minecraft.world.InteractionHand.MAIN_HAND,pos,hit);
+        mainhand.setCanceled(true);net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.interactBlock(mainhand);
+        near(h,cow.getHealth(),before,"Canceled interaction does not trigger");
+        mainhand.setCanceled(false);net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.interactBlock(mainhand);
+        net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.finishBlockInteractions(null);
+        h.assertTrue(cow.getHealth()<before,"Main hand interaction supplies block position");
+        h.succeed();
+    }
+
+    @GameTest(template="empty",templateNamespace="srps_nodes") public static void placingDoesNotInteract(GameTestHelper h) {
+        var interacting=player(h);var placing=player(h);var cow=cow(h);cow.setPos(cow.getX()+1,cow.getY(),cow.getZ());
+        var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.RANGE,0,0);
+        var harm=new PathAbilityDesign.Node("harm",SrpsAbilityNodes.HARM,0,0);
+        var graph=new PathAbilityDesign.Graph(List.of(range,harm),List.of(new PathAbilityDesign.Edge("root.0","range"),new PathAbilityDesign.Edge("range","harm")));
+        PathAbilityCircuits.applyPreset(interacting,PATH,graph,java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of())));
+        PathAbilityCircuits.applyPreset(placing,PATH,graph,java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_PLACE,List.of())));
+        var base=h.absolutePos(new BlockPos(3,1,3));h.getLevel().setBlockAndUpdate(base,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        var stack=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE,4);
+        interacting.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,stack);
+        var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(base).add(0,.5,0),net.minecraft.core.Direction.UP,base,false);
+        float before=cow.getHealth();
+        interacting.gameMode.useItemOn(interacting,h.getLevel(),stack,net.minecraft.world.InteractionHand.MAIN_HAND,hit);
+        h.assertTrue(h.getLevel().getBlockState(base.above()).is(net.minecraft.world.level.block.Blocks.STONE),"Test actually placed a block");
+        h.runAfterDelay(2,() -> {
+            near(h,cow.getHealth(),before,"Actual placement must not fire interaction");
+            h.getLevel().removeBlock(base.above(),false);
+            var second=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE,4);placing.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,second);
+            placing.gameMode.useItemOn(placing,h.getLevel(),second,net.minecraft.world.InteractionHand.MAIN_HAND,hit);
+            h.runAfterDelay(2,() -> {h.assertTrue(cow.getHealth()<before,"Actual placement fires the placement option");h.succeed();});
+        });
+    }
+
     @GameTest(template="empty") public static void actualDamageTriggersHealing(GameTestHelper h) {
         var player=player(h);var cow=cow(h);example(player,"试用_吸血");
         PathData.setImaginaryEnergy(player,0);

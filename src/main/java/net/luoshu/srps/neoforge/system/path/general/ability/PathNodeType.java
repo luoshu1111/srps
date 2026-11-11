@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 // 定义节点职责、具名端口和独立于画布的类型化参数。
 public final class PathNodeType<P> {
     public enum Role { TRIGGER, REGISTRAR, MODIFIER, RESULT }
-    public enum ValueType { FLOW, BOOLEAN, NUMBER, ENTITY, ENTITIES, VECTOR }
+    public enum ValueType { FLOW, BOOLEAN, NUMBER, ENTITY, ENTITIES, VECTOR, BLOCK, POSITION }
 
     public record Port(String name,ValueType type,boolean optional) {
         public Port {

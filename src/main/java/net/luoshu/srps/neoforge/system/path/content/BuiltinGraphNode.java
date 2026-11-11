@@ -83,7 +83,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     @Override public void validateSource(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger) {
         if(builtin==BuiltinNode.HARM && trigger==SrpsTriggers.NONE)throw new IllegalArgumentException("伤害需要有效触发器");
         if(builtin==BuiltinNode.EVENT_VALUE && !trigger.hasEventValue())throw new IllegalArgumentException("此节点需要事件数值");
-        if((builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE && node.range().eventCenter()) && !trigger.hasEventEntity())throw new IllegalArgumentException("此节点需要事件实体");
+        if((builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE && node.range().eventCenter() && !flow.position && !trigger.hasPosition()) && !trigger.hasEventEntity())throw new IllegalArgumentException("此节点需要事件中的任何生物");
         if((builtin==BuiltinNode.READ && node.preset()==0 || builtin==BuiltinNode.DIRECTION && node.preset()!=1 && node.preset()!=3 && node.preset()!=4 || builtin==BuiltinNode.FILTER && node.preset()==0)
             && trigger!=SrpsTriggers.MOVE)throw new IllegalArgumentException("此参数需要移动触发");
     }
@@ -93,7 +93,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case DIRECTION -> flow.direction=true;
             case RATIO -> {if(!flow.value || flow.ratio)throw new IllegalArgumentException("取比例需要数字且不能重复");flow.ratio=true;}
             case STORE -> {if(!flow.ratio || ++flow.stores>1)throw new IllegalArgumentException("积蓄前需要效果数字，且不能重复积蓄");}
-            case SELF,OTHER,RANGE -> {if(flow.target!=null)throw new IllegalArgumentException("已经选择生物");flow.target=node.kind();}
+            case SELF,OTHER,RANGE -> {if(flow.target!=null && !(builtin==BuiltinNode.RANGE && flow.position))throw new IllegalArgumentException("已经选择任何生物");flow.target=node.kind();}
             case FILTER -> {if(flow.target==null)throw new IllegalArgumentException("筛选前先选择生物");}
             case COUNT,SNEAKING,SPRINTING,JUMPING -> {}
             case HEAL,HARM,MOTION,SUPPORT -> {
@@ -128,6 +128,11 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case SELF -> targets=List.of(context.player());
             case OTHER -> {if(context.eventEntity()==null || !context.eventEntity().isAlive() || context.eventEntity().level()!=context.player().level())return null;targets=List.of(context.eventEntity());}
             case RANGE -> {
+                if(input.position()!=null) {
+                    targets=PathAbilityExecution.rangeTargets(context.player(),input.position().pos(),node.range().radius(),node.range().excludeSelf());
+                    if(targets.isEmpty())return null;
+                    break;
+                }
                 Entity center=node.range().eventCenter()?context.eventEntity():context.player();
                 if(center==null || center.level()!=context.player().level())return null;
                 targets=PathAbilityExecution.rangeTargets(context.player(),center,node.range().radius(),node.range().excludeSelf());
@@ -160,7 +165,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             }
             default -> throw new IllegalArgumentException("节点尚未接入执行");
         }
-        return new PathAbilityExecution.Frame(value,targets,direction,charge,filters);
+        return input.withValue(value).withTargets(targets).withDirection(direction).withCharge(charge).withFilters(filters);
     }
     private static String description(BuiltinNode kind) {
         return switch(kind) {
@@ -172,13 +177,13 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case RATIO -> "按比例缩放数字，可调至200%";
             case STORE -> "攒满2点再释放，10秒不用会清空";
             case SELF -> "选择自己";
-            case OTHER -> "选择触发事件提供的实体";
+            case OTHER -> "选择触发事件提供的任何生物";
             case HEAL -> "给选中的生物回血";
             case HARM -> "伤害选中的生物，不伤队友";
             case READ -> "读取自身速度、生命或损失生命";
             case CONSTANT -> "提供固定数字";
             case DIRECTION -> "提供运动、视线或指定方向";
-            case RANGE -> "选取周围的生物集合";
+            case RANGE -> "选取周围的任何生物";
             case FILTER -> "按接触、介质或下方碰撞筛选生物";
             case MOTION -> "向目标叠加或设定运动";
             case SUPPORT -> "在目标脚下形成临时承托面";
@@ -201,7 +206,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case RATIO -> {details.add("数字乘以比例，分叉不分摊");details.add("超过100%追加递增费用");}
             case STORE -> {details.add("10秒未使用则清空");details.add("未生效时保留积攒；修改参数或连线会清空");}
             case SELF -> details.add("选择自己；接伤害不会伤到自己");
-            case OTHER -> {details.add("事件实体无效时不生效");details.add("不伤队友，不绕过服务器PVP规则");}
+            case OTHER -> {details.add("事件中的任何生物无效时不生效");details.add("不伤队友，不绕过服务器PVP规则");}
             case HEAL,HARM -> {
                 details.add("虚数能消耗暂时停用；节点独立冷却1秒");
                 details.add("每个目标获得完整效果数字");
@@ -210,7 +215,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case READ -> {details.add("读取本刻移动距离、自身生命或损失生命");details.add("速度单位为格/刻");}
             case CONSTANT -> details.add("默认1，最大20；每增加1，费用增加0.5");
             case DIRECTION -> details.add("选择运动、视线、水平、上下或反向");
-            case RANGE -> details.add("按所选中心与半径选择已加载实体，可选排除自己");
+            case RANGE -> details.add("按所选中心与半径选择已加载的任何生物，可选排除自己");
             case FILTER -> details.add("保留符合接触、水中、水面或下方碰撞条件的目标");
             case MOTION -> {details.add("强度乘入效果数字");details.add("每个动作节点独立冷却1秒，目标不分摊效果");details.add("虚数能消耗暂时停用");}
             case SUPPORT -> {details.add("默认持续2秒，移动可续期，下蹲解除");details.add("虚数能消耗暂时停用；水面筛选随目标复查");}
@@ -231,7 +236,12 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         var required=new ArrayList<Requirement>();
         switch(builtin) {
             case COUNT,SELF,CONSTANT,SNEAKING,SPRINTING,JUMPING -> required.add(new Requirement("触发",flow,false));
-            case RANGE -> {required.add(new Requirement("触发",flow,false));if(node.range().eventCenter())required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));}
+            case RANGE -> {
+                required.add(new Requirement("触发",flow,false));
+                boolean position=state.position || flow && trigger.hasPosition();
+                required.add(new Requirement("位置",position,true));
+                if(node.range().eventCenter() && !position)required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));
+            }
             case READ -> required.add(new Requirement(node.preset()==0?"运动速度":"触发",flow && (node.preset()!=0 || trigger==SrpsTriggers.MOVE),false));
             case DIRECTION -> {
                 boolean movement=node.preset()!=1 && node.preset()!=3 && node.preset()!=4;
@@ -242,13 +252,13 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case RATIO -> required.add(new Requirement("数字",value && !ratio,false));
             case STORE -> required.add(new Requirement("数字",value && ratio,false));
             case FILTER -> {
-                required.add(new Requirement("实体集合",target!=null,false));
+                required.add(new Requirement("任何生物",target!=null,false));
                 if(node.preset()==0)required.add(new Requirement("运动轨迹",flow && trigger==SrpsTriggers.MOVE,false));
             }
             case HEAL,HARM,MOTION,SUPPORT -> {
                 required.add(new Requirement("数字",value,true));
                 if(node.kind()==SrpsAbilityNodes.MOTION)required.add(new Requirement("方向",direction,false));
-                required.add(new Requirement("实体集合",target!=null && (node.kind()!=SrpsAbilityNodes.HARM || target!=SrpsAbilityNodes.SELF),true));
+                required.add(new Requirement("任何生物",target!=null && (node.kind()!=SrpsAbilityNodes.HARM || target!=SrpsAbilityNodes.SELF),true));
                 if(target==null && node.initialTarget()==SrpsAbilityNodes.OTHER)
                     required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));
                 required.add(new Requirement("虚数能",energy,false));
@@ -258,7 +268,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
     @Override public List<String> provided(PathAbilityDesign.Node node) {return switch(builtin) {
             case COUNT,SNEAKING,SPRINTING,JUMPING -> List.of("触发");
-            case SELF,OTHER,RANGE,FILTER -> List.of("实体集合");
+            case SELF,OTHER,RANGE,FILTER -> List.of("任何生物");
             case DIRECTION -> List.of("方向");
             case HEAL,HARM,MOTION,SUPPORT -> List.of("触发","实际效果数字");
             default -> List.of("数字");
@@ -267,12 +277,26 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         return switch(parameter) {
             case "触发" -> true;
             case "数字","实际效果数字" -> builtin==BuiltinNode.RATIO || builtin==BuiltinNode.STORE || terminal();
-            case "实体集合" -> builtin==BuiltinNode.FILTER || terminal();
+            case "任何生物" -> builtin==BuiltinNode.FILTER || terminal();
             case "方向" -> builtin==BuiltinNode.MOTION;
+            case "位置" -> builtin==BuiltinNode.RANGE;
             default -> false;
         };
     }
-    @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("方向") && builtin==BuiltinNode.DIRECTION;}
+    @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
+        return switch(parameter.id()) {
+            case "event_value" -> builtin==BuiltinNode.EVENT_VALUE;
+            case "event_entity" -> builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE && node.range().eventCenter() && !flow.position
+                || terminal() && flow.target==null && node.initialTarget()==SrpsAbilityNodes.OTHER;
+            case "motion_speed" -> builtin==BuiltinNode.READ && node.preset()==0;
+            case "motion_direction" -> builtin==BuiltinNode.DIRECTION && node.preset()!=1 && node.preset()!=3 && node.preset()!=4;
+            case "position" -> builtin==BuiltinNode.RANGE && !flow.position;
+            default -> false;
+        };
+    }
+    @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {
+        return parameter.equals("方向") && builtin==BuiltinNode.DIRECTION || parameter.equals("任何生物") && builtin==BuiltinNode.RANGE;
+    }
 
     @Override public String parameterText(PathAbilityDesign.Node node) {
         if(builtin==BuiltinNode.RANGE)return "范围半径 "+PathAbilityDesign.Node.number(node.range().radius())+"格";

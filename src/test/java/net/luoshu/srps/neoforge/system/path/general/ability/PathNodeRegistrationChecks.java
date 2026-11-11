@@ -28,6 +28,7 @@ public final class PathNodeRegistrationChecks {
     private PathNodeRegistrationChecks() {}
 
     public static void run() {
+        blockChecks();
         var healthRule=new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE,List.of());
         healthRule.validateAvailable(SrpsPaths.ABUNDANCE);
         for(var path:PathType.values())if(path!=SrpsPaths.ABUNDANCE)rejects(() -> healthRule.validateAvailable(path));
@@ -100,6 +101,53 @@ public final class PathNodeRegistrationChecks {
         System.out.println("Node registration checks passed: typed ports, defaults, bounds, frozen registry, JSON/NBT/network and current graph validation.");
     }
 
+    private static void blockChecks() {
+        var exact=new PathPositionParameter(new net.minecraft.world.phys.Vec3(-1.25,64.75,3.5),java.util.Optional.empty());
+        rejects(() -> new PathPositionParameter(new net.minecraft.world.phys.Vec3(Double.NaN,0,0),java.util.Optional.empty()));
+        var exactFrame=PathAbilityExecution.Frame.empty().withPosition(exact).withValue(2.0).withFilters(1);
+        check(exactFrame.position()==exact,"precise position survives other field updates");
+        var positionDefinition=(net.luoshu.srps.neoforge.system.path.content.EntityPositionNode)SrpsAbilityNodes.ENTITY_POSITION.definition();
+        var filterDefinition=(net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode)SrpsAbilityNodes.ENTITY_TYPE_FILTER.definition();
+        for(var configured:List.of(positionDefinition.configure(new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0),true),
+            filterDefinition.configure(new PathAbilityDesign.Node("filter",SrpsAbilityNodes.ENTITY_TYPE_FILTER,0,0),2))) {
+            check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,configured).getOrThrow()).getOrThrow().equals(configured),"new node options survive NBT");
+            var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(configured),List.of()),java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_BREAK,List.of())));
+            check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,snapshot)).equals(snapshot),"new nodes and block triggers survive sharing");
+        }
+        rejects(() -> filterDefinition.configure(new PathAbilityDesign.Node("filter",SrpsAbilityNodes.ENTITY_TYPE_FILTER,0,0),3));
+        var pos=new net.minecraft.core.BlockPos.MutableBlockPos(-3,64,9);
+        var block=new PathBlockParameter(pos);
+        pos.set(1,2,3);
+        check(block.pos().equals(new net.minecraft.core.BlockPos(-3,64,9)) && block.owner().isEmpty(),"block position is a snapshot with optional ownership");
+        var frame=PathAbilityExecution.Frame.empty().withValue(2.0);
+        var branch=frame.withBlock(block);
+        check(branch.position().pos().equals(net.minecraft.world.phys.Vec3.atCenterOf(block.pos())),"block provides center position");
+        check(frame.block()==null && branch.block()==block && branch.value().equals(frame.value()),"assigning a block isolates branches and preserves other parameters");
+        var constant=new PathAbilityDesign.Node("block_constant",SrpsAbilityNodes.CONSTANT,0,0);
+        var ratio=new PathAbilityDesign.Node("block_ratio",SrpsAbilityNodes.RATIO,0,0);
+        var output=ratio.execute(null,constant.execute(null,branch));
+        check(output.block()==block && output.value()!=null,"block survives multiple existing nodes");
+        check(branch.withBlock(null).block()==null && branch.block()==block,"clearing a block does not change sibling frames");
+        var targets=new ArrayList<net.minecraft.world.entity.Entity>();
+        var updated=branch.withTargets(targets).withDirection(new net.minecraft.world.phys.Vec3(0,1,0)).withCharge("stored").withFilters(7).withValue(5.0);
+        check(updated.block()==block && updated.value()==5.0 && updated.direction().y==1 && updated.charge().equals("stored") && updated.filters()==7,
+            "field updates preserve block and previous updates");
+        check(branch.value()==2.0 && branch.direction().equals(net.minecraft.world.phys.Vec3.ZERO) && branch.charge()==null && branch.filters()==0,
+            "field updates never mutate the source branch");
+        targets.add(null);
+        check(updated.targets().isEmpty(),"frame snapshots caller-owned target lists");
+        try {updated.targets().add(null);throw new AssertionError("mutable frame targets");}
+        catch(UnsupportedOperationException expected) {}
+        check(updated.withValue(null).value()==null && updated.withCharge(null).charge()==null,"nullable parameters can be explicitly cleared");
+        var flow=new PathNodeFlow();flow.block=true;
+        var copied=flow.copy();copied.block=false;
+        check(flow.block && !copied.block,"block availability is copied independently for each branch");
+        var type=new PathNodeType<>(ResourceLocation.parse("test:block"),PathNodeType.Role.REGISTRAR,Codec.BOOL,true,
+            List.of(new PathNodeType.Port("position",PathNodeType.ValueType.BLOCK,false)),
+            List.of(new PathNodeType.Port("block",PathNodeType.ValueType.BLOCK,false),new PathNodeType.Port("direction",PathNodeType.ValueType.VECTOR,false)));
+        check(type.accepts("position",type,"block") && !type.accepts("position",type,"direction"),"block ports do not accept direction vectors");
+    }
+
     private static void judgmentChecks() {
         for(var kind:PathAbilityRule.Condition.availableTypes())for(int preset=0;preset<kind.presets().size();preset++) {
             var condition=new PathAbilityRule.Condition(kind,preset);var node=condition.node();
@@ -124,6 +172,11 @@ public final class PathNodeRegistrationChecks {
         var codec=SrpsAbilityNodes.REGISTRY.codec();
         check(SrpsAbilityNodes.REGISTRY.types().size()==PathAbilityDesign.Kind.availableTypes().size(),"only enabled kinds registered");
         for(var kind:PathAbilityDesign.Kind.values()) {
+            if(!(kind.definition() instanceof net.luoshu.srps.neoforge.system.path.content.BuiltinGraphNode)) {
+                var node=new PathAbilityDesign.Node("roundtrip",kind,53,-19);
+                check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow()).getOrThrow().equals(node),"registered node uses independent parameters");
+                continue;
+            }
             var presets=new ArrayList<Integer>();presets.add(0);
             for(int i=1;i<kind.presets().size();i++)presets.add(i);
             if(kind==SrpsAbilityNodes.CONSTANT)for(int i=1;i<PathAbilityDesign.Node.MAX_CONSTANT;i++)presets.add(i);

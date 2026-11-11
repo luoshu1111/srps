@@ -31,7 +31,7 @@ public final class ContentExtensionChecks {
         }
         @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.value=true;}
         @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
-            return new PathAbilityExecution.Frame((input.value()==null?0:input.value())+parameters(node).value(),input.targets(),input.direction(),input.charge(),input.filters());
+            return input.withValue((input.value()==null?0:input.value())+parameters(node).value());
         }
         @Override public boolean judgment() {return type().role()==PathNodeType.Role.MODIFIER;}
         @Override public boolean matches(Player player,PathAbilityDesign.Node node) {return parameters(node).value()>3;}
@@ -79,8 +79,13 @@ public final class ContentExtensionChecks {
         var edited=control.update().apply(node,5f);
         check(definition.parameters(edited).value()==5 && definition.parameterText(edited).equals("参数 5"),"parameter UI consumes definition callbacks");
         check(node.relocated("copy",10,20).configuration().equals(node.configuration()),"layout and copy retain typed parameters");
-        var output=node.execute(null,new PathAbilityExecution.Frame(3.0,List.of(),Vec3.ZERO,null,0));
+        var block=new PathBlockParameter(new net.minecraft.core.BlockPos(4,65,-2));
+        var input=PathAbilityExecution.Frame.empty().withValue(3.0).withBlock(block).withDirection(new Vec3(1,0,0)).withCharge("stored").withFilters(3);
+        var output=node.execute(null,input);
         check(output.value()==10 && output.targets().isEmpty(),"shared runtime dispatch executes new node");
+        check(output.block()==block && output.direction().equals(input.direction()) && output.charge().equals("stored") && output.filters()==3,
+            "extension updates its own value without knowing other frame parameters");
+        check(input.value()==3.0,"extension leaves sibling input unchanged");
         roundtrip(PathAbilityDesign.Graph.CODEC,graph);roundtrip(PathAbilityRule.CODEC,rule);roundtrip(PathState.CODEC,state);
         check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"id\":\"bad\",\"kind\":\"extension:amount\",\"x\":0,\"y\":0,\"amount\":99}")).error().isPresent(),"invalid custom parameters fail decoding");
         rejects(() -> definition.configure(node,new Amount(99)));

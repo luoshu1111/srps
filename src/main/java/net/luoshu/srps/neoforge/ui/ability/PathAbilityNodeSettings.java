@@ -15,7 +15,7 @@ import java.util.function.ToDoubleFunction;
 // 用滑块预览节点参数与费用，确认后提交服务端校验。
 public final class PathAbilityNodeSettings {
     private PathAbilityNodeSettings() {}
-    private record Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change) {}
+    record Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change) {}
     public static UIElement create(PathAbilityDesign.Node node,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save) {
         var panel=new UIElement().addClass("graph-node-setting");panel.setId("graph-setting-"+node.id());
         var value=new Label();value.addClass("ability-node-note");
@@ -48,7 +48,7 @@ public final class PathAbilityNodeSettings {
         apply.setOnClick(e -> {if(e.button==0)save.accept(draft[0]);});
         panel.addChildren(cost,apply);panel.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);update.run();return panel;
     }
-    private static UIElement optionList(java.util.List<Choice> choices,Runnable update) {
+    static UIElement optionList(java.util.List<Choice> choices,Runnable update) {
         var buttons=new ArrayList<Button>();
         Runnable refresh=() -> {
             for(int i=0;i<buttons.size();i++) {
@@ -64,9 +64,7 @@ public final class PathAbilityNodeSettings {
         }
         refresh.run();
         var scroll=new ScrollerView();scroll.addClass("graph-setting-choices").addClass("tooltip-icon-list");
-        scroll.scrollerStyle(st -> st.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.AUTO).horizontalScrollDisplay(ScrollDisplay.NEVER).scrollerViewStyle(3).minScrollPixel(25).maxScrollPixel(25));
-        int rows=Math.min(2,(choices.size()+2)/3);
-        scroll.layout(l -> l.height(6+rows*22+Math.max(0,rows-1)*3));
+        scroll.scrollerStyle(st -> st.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.AUTO).horizontalScrollDisplay(ScrollDisplay.NEVER).adaptiveHeight(true).scrollerViewStyle(3).minScrollPixel(25).maxScrollPixel(25));
         scroll.viewContainer.addClass("graph-setting-grid");scroll.viewContainer.layout(l -> l.widthPercent(100));
         scroll.viewPort.layout(l -> l.paddingAll(3));scroll.viewContainer.addChildren(buttons.toArray(UIElement[]::new));
         scroll.addEventListener(UIEvents.MOUSE_WHEEL,UIEvent::stopPropagation);return scroll;

@@ -107,9 +107,9 @@ public final class PathProgressChecks {
         check(PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,malformed).error().isPresent(),"removed trigger rejected");
     }
     private static void trialContentChecks() {
-        check(PathAbilityRule.Trigger.availableTypes().equals(java.util.List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE)),"combat, movement and health change triggers are open");
+        check(PathAbilityRule.Trigger.availableTypes().equals(java.util.List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE,SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE)),"combat, movement, health and block triggers are open");
         check(PathAbilityRule.Condition.availableTypes().size()==3,"shared crouch, sprint and jump judgments");
-        check(net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind.availableTypes().size()==18,"judgments are available as graph nodes");
+        check(net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind.availableTypes().size()==20,"judgments are available as graph nodes");
     }
     public static void main(String[] args) {
         net.luoshu.srps.neoforge.registry.SrpsRegistries.bootstrapContent();

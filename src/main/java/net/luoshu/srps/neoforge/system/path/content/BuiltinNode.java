@@ -9,8 +9,8 @@ import net.minecraft.util.StringRepresentable;
 // 现有内置节点的参数约定，仅供内置内容定义使用。
 public enum BuiltinNode implements StringRepresentable {
         EVENT_VALUE("event_value","事件数值"), RATIO("ratio","取两成"), COUNT("count","每三次触发"), STORE("store","积攒"),
-        SELF("self","自身"), OTHER("other","事件实体"), HEAL("heal","治疗"), HARM("harm","伤害"),
-        READ("read","读取"), CONSTANT("constant","常数"), DIRECTION("direction","方向"), RANGE("range","范围实体选择"), FILTER("filter","筛选"),
+        SELF("self","自身"), OTHER("other","事件中的任何生物"), HEAL("heal","治疗"), HARM("harm","伤害"),
+        READ("read","读取"), CONSTANT("constant","常数"), DIRECTION("direction","方向"), RANGE("range","范围选择任何生物"), FILTER("filter","筛选"),
         MOTION("motion","施加运动"), SUPPORT("support","承托"),
         SNEAKING("sneaking","下蹲"), SPRINTING("sprinting","疾跑"), JUMPING("jumping","跳跃");
 

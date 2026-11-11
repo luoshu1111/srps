@@ -91,4 +91,5 @@ public abstract class PathGraphNode<P> {
     public List<String> provided(PathAbilityDesign.Node node) {return List.of("触发");}
     public boolean consumes(PathAbilityDesign.Node node,String parameter) {return parameter.equals("触发");}
     public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return false;}
+    public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {return false;}
 }

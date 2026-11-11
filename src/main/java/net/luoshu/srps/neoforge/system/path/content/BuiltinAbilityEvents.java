@@ -10,7 +10,37 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 // 将内置伤害、移动和血量事件送入通用触发入口。
 @EventBusSubscriber(modid="srps")
 public final class BuiltinAbilityEvents {
+    private record BlockInteraction(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event,
+        java.util.List<net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent> placements) {}
+    private static final java.util.List<BlockInteraction> INTERACTIONS=new java.util.ArrayList<>();
+    private static final java.util.List<net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent> PLACEMENTS=new java.util.ArrayList<>();
     private BuiltinAbilityEvents() {}
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void interactBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if(!PathAbilityEffects.isSecondary() && !event.isCanceled() && event.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND && event.getEntity() instanceof ServerPlayer)
+            INTERACTIONS.add(new BlockInteraction(event,new java.util.ArrayList<>()));
+    }
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST,receiveCanceled=true)
+    public static void placeBlock(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) {
+        if(PathAbilityEffects.isSecondary() || !(event.getEntity() instanceof ServerPlayer))return;
+        PLACEMENTS.add(event);
+        for(int i=INTERACTIONS.size()-1;i>=0;i--)if(INTERACTIONS.get(i).event().getEntity()==event.getEntity()) {
+            INTERACTIONS.get(i).placements().add(event);break;
+        }
+    }
+    @SubscribeEvent public static void finishBlockInteractions(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        var interactions=java.util.List.copyOf(INTERACTIONS);var placements=java.util.List.copyOf(PLACEMENTS);
+        INTERACTIONS.clear();PLACEMENTS.clear();
+        for(var placement:placements)if(!placement.isCanceled())
+            PathAbilityExecution.triggerBlock((ServerPlayer)placement.getEntity(),SrpsTriggers.BLOCK_PLACE,placement.getPos());
+        for(var interaction:interactions)if(!interaction.event().isCanceled() && interaction.placements().isEmpty())
+            PathAbilityExecution.triggerBlock((ServerPlayer)interaction.event().getEntity(),SrpsTriggers.BLOCK_INTERACT,interaction.event().getPos());
+    }
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void breakBlock(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
+        if(!event.isCanceled() && event.getPlayer() instanceof ServerPlayer player)
+            PathAbilityExecution.triggerBlock(player,SrpsTriggers.BLOCK_BREAK,event.getPos());
+    }
     @SubscribeEvent public static void damage(LivingDamageEvent.Post event) {
         if(PathAbilityEffects.isSecondary() || event.getNewDamage()<=0)return;
         if(event.getSource().getEntity() instanceof ServerPlayer player && player!=event.getEntity())

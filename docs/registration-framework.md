@@ -59,6 +59,18 @@ public static final PathAbilityDesign.Kind MOTION =
 
 ## 存储与边界
 
+方块参数使用 `ValueType.BLOCK` 声明端口，运行值为 `PathBlockParameter(BlockPos pos, Optional<Entity> owner)`。`pos` 保存不可变的方块坐标快照，`owner` 可为空，仅表示实体归属，不改变位置，也不授予操作世界的权限。位置属于本次执行所在维度，不随实体移动。
+
+执行入口用 `Frame.empty()` 创建初始上下文，节点通过输入帧的 `withValue`、`withTargets`、`withDirection`、`withCharge`、`withFilters`、`withBlock` 更新自己负责的字段。每次更新返回新帧并自动保留其余字段，构造器不对节点开放；新增参数时只需在 Frame 内维护复制逻辑，已有节点不必补传。目标列表保存不可修改的快照，分支间不共享可修改的列表。
+
+`POSITION` 端口使用 `PathPositionParameter(Vec3 pos, Optional<Entity> owner)` 传递精确位置。通过 `Frame.withPosition(...)` 更新、`Frame.position()` 读取，`null` 表示未提供。`withBlock(...)` 同时提供方块中心位置，`Frame.block()` 保留方块坐标；后续取生物位置只覆盖位置，不改写原方块事件数据。两类运行参数均不保存到节点配置或分享。
+
+`ENTITY_POSITION` 默认读取上游第一个任何生物的位置，没有目标时读取自己，也可设置为始终读取自己。保留上游目标。`ENTITY_TYPE_FILTER` 的三个选项分别保留玩家、非玩家活体生物、非活体实体；空结果停止分支。两类节点使用独立参数 Codec 和公共 Choice 控件。范围选择增加可选位置输入，有位置时覆盖原中心设置，并允许围绕已选目标重新选择范围；没有位置时仍使用自身或事件目标中心。
+
+`BLOCK_PLACE`、`BLOCK_INTERACT`、`BLOCK_BREAK` 为通用触发器，共用注册组 `block` 和一张图标；编辑器按注册组显示一个图标及三个文字选项。各选项保留独立稳定 ID，原有方块互动和破坏配置继续可读。组信息仅用于展示，不改变来源参数或服务端校验。
+
+主手右键先记录本次尝试，关联随后发生的放置事件，在服务端刻末判定：发生放置时只触发放置选项，取消放置不回退为互动；没有放置时才触发互动。手持方块使用箱子等未发生放置的操作仍算互动。多方块放置沿用 NeoForge 的单次集合事件。破坏仍接入破坏前事件，不承诺世界修改已经完成。三个选项均提供方块及其中心位置，忽略已取消操作。`PathNodeFlow.position` 与触发器的 `hasPosition()` 共同参与来源校验和参数反馈。
+
 图节点保存完整 `PathNodeType.Instance<?>`，移动、编辑、复制、历史及分享保留类型参数。内置节点继续编码为原来的 `kind/id/x/y/preset`，范围节点继续包含 `range`；新节点的参数字段由自身 MapCodec 定义。现行 SRPS2 分享保持可读，不恢复退役内容或更早版本分享格式。
 
 当前仍是无环图、单条流程边及隐式上下文，最多五个接口、每条路线八个节点。具名类型端口是注册契约，不等于已实现多数据边、任意输出绑定、循环调度或子图。新节点可以扩展当前执行框架，但新增这些运行模型仍属于独立功能。

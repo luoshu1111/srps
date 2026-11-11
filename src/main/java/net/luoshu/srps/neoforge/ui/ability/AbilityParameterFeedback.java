@@ -57,6 +57,27 @@ public final class AbilityParameterFeedback {
     public static boolean usesTrigger(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger) {
         return trigger!=SrpsTriggers.NONE && usedDownstream(graph,source,"触发",List.of(),trigger);
     }
+    public static List<Parameter> triggerParameters(PathAbilityDesign.Graph graph,String source,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule rule,boolean installed) {
+        var trigger=rule.trigger();var provided=new ArrayList<Parameter>();
+        provided.addAll(providedParameters(installed && trigger!=SrpsTriggers.NONE && (!rule.modifiers().isEmpty() || usesTrigger(graph,source,trigger)),"触发"));
+        for(var parameter:trigger.outputs())provided.addAll(providedParameters(installed && usesTriggerParameter(graph,source,trigger,parameter,List.of(),
+            new net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow()),parameter.label()));
+        return List.copyOf(provided);
+    }
+    private static boolean usesTriggerParameter(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger,Trigger.Parameter parameter,
+        List<PathAbilityDesign.Node> prefix,net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow flow) {
+        for(var edge:graph.edges())if(edge.from().equals(source)) {
+            var child=graph.nodes().stream().filter(node -> node.id().equals(edge.to())).findFirst().orElse(null);
+            if(child==null || prefix.size()>=8 || prefix.stream().anyMatch(node -> node.id().equals(child.id())))continue;
+            var steps=new ArrayList<>(prefix);steps.add(child);
+            if(!valid(steps,trigger))continue;
+            var definition=child.kind().definition();
+            if(definition.consumesTriggerParameter(child,flow,parameter))return true;
+            var next=flow.copy();definition.advance(child,next);
+            if(usesTriggerParameter(graph,child.id(),trigger,parameter,steps,next))return true;
+        }
+        return false;
+    }
     private static boolean usedDownstream(PathAbilityDesign.Graph graph,String source,String parameter,List<PathAbilityDesign.Node> prefix,Trigger<?> trigger) {
         for(var edge:graph.edges())if(edge.from().equals(source)) {
             var child=graph.nodes().stream().filter(node -> node.id().equals(edge.to())).findFirst().orElse(null);

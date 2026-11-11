@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 // 保存接口触发器与共用判定节点的参数。
 public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifiers) {
     public static final class Trigger<P> implements StringRepresentable {
+        public record Group(String id,String label) {}
         public record Instance<P>(Trigger<P> type,P parameters) {
             public Instance {type.parametersCodec.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,parameters).getOrThrow(IllegalArgumentException::new);}
             public void validateAvailable(PathType path) {
@@ -28,6 +29,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
             public Parameter {new PathNodeType.Port(id,type,false);Objects.requireNonNull(label);}
         }
         private final String id,name,summary;
+        private final Group group;
         private final List<Parameter> outputs;
         private final List<String> details;
         private final PathType owner;
@@ -42,6 +44,11 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         }
         public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
             com.mojang.serialization.MapCodec<P> fields,P defaults,java.util.function.Predicate<P> allowed,java.util.function.BiPredicate<P,Double> accepts) {
+            this(id,name,owner,outputs,summary,details,fields,defaults,allowed,accepts,new Group(id,name));
+        }
+        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
+            com.mojang.serialization.MapCodec<P> fields,P defaults,java.util.function.Predicate<P> allowed,java.util.function.BiPredicate<P,Double> accepts,Group group) {
+            this.group=Objects.requireNonNull(group);
             this.id=Objects.requireNonNull(id);this.name=Objects.requireNonNull(name);this.owner=owner;this.outputs=List.copyOf(outputs);this.summary=Objects.requireNonNull(summary);this.details=List.copyOf(details);
             if(outputs.stream().map(Parameter::id).distinct().count()!=outputs.size())throw new IllegalArgumentException("触发器输出参数重名");
             this.fields=Objects.requireNonNull(fields);this.parametersCodec=fields.codec();this.defaults=Objects.requireNonNull(defaults);
@@ -58,9 +65,11 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         @Override public String getSerializedName() {return id;}
         public String elementId() {return ContentRegistry.elementId(id);}
         public String displayName() {return name;}
+        public Group group() {return group;}
+        public List<Trigger<?>> groupChoices() {return availableTypes().stream().filter(t -> t.group.equals(group)).toList();}
         public PathType exclusivePath() {return owner;}
         public net.minecraft.resources.ResourceLocation icon() {
-            var location=net.minecraft.resources.ResourceLocation.parse(id.contains(":")?id:"srps:"+id);
+            var location=net.minecraft.resources.ResourceLocation.parse(group.id().contains(":")?group.id():"srps:"+group.id());
             return location.withPath("textures/ui/ability_rules/"+location.getPath()+".png");
         }
         public String summary() {return summary;}
@@ -68,9 +77,10 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         public List<Parameter> outputs() {return outputs;}
         private String label(String id,String fallback) {return outputs.stream().filter(p -> p.id().equals(id)).map(Parameter::label).findFirst().orElse(fallback);}
         public String valueLabel() {return label("event_value","事件数值");}
-        public String entityLabel() {return label("event_entity","事件实体");}
+        public String entityLabel() {return label("event_entity","事件中的任何生物");}
         public boolean hasEventValue() {return outputs.stream().anyMatch(p -> p.id().equals("event_value"));}
         public boolean hasEventEntity() {return outputs.stream().anyMatch(p -> p.id().equals("event_entity"));}
+        public boolean hasPosition() {return outputs.stream().anyMatch(p -> p.type()==PathNodeType.ValueType.POSITION);}
         public static Trigger<?>[] values() {return REGISTRY.values().toArray(Trigger<?>[]::new);}
         public boolean available(PathType path) {return !id.equals("none") && (owner==null || owner==path);}
         public int ordinal() {return REGISTRY.values().indexOf(this);}

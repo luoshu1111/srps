@@ -23,7 +23,35 @@ import net.minecraft.world.phys.Vec3;
 // 执行共享前缀与独立分支上下文，分别约束战斗和运动输出。
 public final class PathAbilityExecution {
     private static final ResourceKey<DamageType> DAMAGE=ResourceKey.create(Registries.DAMAGE_TYPE,ResourceLocation.parse("srps:ability_result"));
-    public record Frame(Double value,List<Entity> targets,Vec3 direction,String charge,int filters) {}
+    public static final class Frame {
+        private final Double value;
+        private final List<Entity> targets;
+        private final Vec3 direction;
+        private final String charge;
+        private final int filters;
+        private final PathBlockParameter block;
+        private final PathPositionParameter position;
+
+        private Frame(Double value,List<Entity> targets,Vec3 direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position) {
+            this.value=value;this.targets=List.copyOf(targets);this.direction=java.util.Objects.requireNonNull(direction);
+            this.charge=charge;this.filters=filters;this.block=block;this.position=position;
+        }
+        public static Frame empty() {return new Frame(null,List.of(),Vec3.ZERO,null,0,null,null);}
+        public Double value() {return value;}
+        public List<Entity> targets() {return targets;}
+        public Vec3 direction() {return direction;}
+        public String charge() {return charge;}
+        public int filters() {return filters;}
+        public PathBlockParameter block() {return block;}
+        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position);}
+        public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position);}
+        public Frame withDirection(Vec3 direction) {return new Frame(value,targets,direction,charge,filters,block,position);}
+        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position);}
+        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position);}
+        public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()));}
+        public PathPositionParameter position() {return position;}
+        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position);}
+    }
     private final ServerPlayer player;
     private final Entity other;
     private final double eventValue;
@@ -46,12 +74,19 @@ public final class PathAbilityExecution {
         trigger(player,trigger,other,value,PathAbilityMovement.Sample.EMPTY);
     }
     public static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement) {
+        trigger(player,trigger,other,value,movement,Frame.empty());
+    }
+    public static void triggerBlock(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,net.minecraft.core.BlockPos pos) {
+        if(!trigger.hasPosition())throw new IllegalArgumentException("触发器不提供位置");
+        trigger(player,trigger,null,1,PathAbilityMovement.Sample.EMPTY,Frame.empty().withBlock(new PathBlockParameter(pos)));
+    }
+    private static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial) {
         if(player.getServer()==null || !player.getServer().isSameThread() || PathAbilityEffects.isSecondary()
             || !PathAbilityRule.Trigger.availableTypes().contains(trigger) || !Double.isFinite(value))return;
         for(var path:PathType.values())if(trigger.available(path) && PathAbilitySources.eligible(player,path))
-            triggerPath(player,path,trigger,other,value,movement);
+            triggerPath(player,path,trigger,other,value,movement,initial);
     }
-    private static void triggerPath(ServerPlayer player,PathType path,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement) {
+    private static void triggerPath(ServerPlayer player,PathType path,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial) {
         var state=player.getData(SrpsPathData.CIRCUIT_STATE);state.activate(path);
         try {
             var graph=PathAbilityCircuits.graph(player,path);
@@ -67,7 +102,7 @@ public final class PathAbilityExecution {
             for(var node:graph.nodes())if(used.contains(node.id()))execution.nodes.put(node.id(),node);
             for(var edge:graph.edges())if(used.contains(edge.to()))execution.next.computeIfAbsent(edge.from(),key -> new ArrayList<>()).add(edge.to());
             state.status("已触发 · 等待条件或积攒");
-            for(int root:roots)execution.walk(PathAbilityDesign.rootId(root),new Frame(null,List.of(),Vec3.ZERO,null,0));
+            for(int root:roots)execution.walk(PathAbilityDesign.rootId(root),initial);
             execution.playerImpulses.forEach(PathMovementSync::sendImpulse);
             if(execution.spent>0) {
                 state.status("已生效 "+PathAbilityDesign.Node.number(execution.spent)+" · 虚数能消耗暂时停用");
@@ -142,6 +177,10 @@ public final class PathAbilityExecution {
     public static List<Entity> rangeTargets(ServerPlayer player,Entity center,double radius,boolean excludeSelf) {
         return player.level().getEntities((Entity)null,center.getBoundingBox().inflate(radius),
             target -> (!excludeSelf || target!=player) && target.distanceToSqr(center)<=radius*radius);
+    }
+    public static List<Entity> rangeTargets(ServerPlayer player,Vec3 center,double radius,boolean excludeSelf) {
+        return player.level().getEntities((Entity)null,new net.minecraft.world.phys.AABB(center,center).inflate(radius),
+            target -> (!excludeSelf || target!=player) && target.position().distanceToSqr(center)<=radius*radius);
     }
     private static boolean canHarmEntity(ServerPlayer player,Entity target) {
         if(target instanceof LivingEntity living)return canHarm(player,living);
