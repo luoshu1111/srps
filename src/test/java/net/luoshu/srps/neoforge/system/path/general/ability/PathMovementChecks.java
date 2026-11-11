@@ -13,6 +13,14 @@ import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 public final class PathMovementChecks {
     public static void run() {
         positionDirections();
+        var phase=node(IGNORE_COLLISION);
+        check(phase.kind().definition().category()==PathGraphNode.Category.ACTION,"ignore collision is an action");
+        check(phase.configuration().exclusivePath()==net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE,"ignore collision belongs to trailblaze");
+        PathAbilityDesign.Graph.validateRoute(List.of(phase));
+        check(phase.initialTarget()==SELF && phase.kind().definition().type().inputs().getFirst().optional(),"ignore collision accepts an optional entity and defaults to self");
+        PathAbilityDesign.Graph.validateRoute(List.of(node(SELF),phase,node(SUPPORT)));
+        check(PathAbilityDesign.Node.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,
+            PathAbilityDesign.Node.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,phase).getOrThrow()).getOrThrow().equals(phase),"ignore collision roundtrip");
         for(var kinds:List.of(List.of(SELF,FILTER,SUPPORT),List.of(SELF,SUPPORT),
             List.of(READ,RATIO,DIRECTION,SELF,FILTER,MOTION),List.of(READ,RATIO,DIRECTION,SELF,MOTION),
             List.of(READ,RATIO,RANGE,FILTER,HARM),List.of(READ,RATIO,DIRECTION,RANGE,MOTION))) {

@@ -21,6 +21,10 @@ public record PathMovementSync(double height,int ticks,int filters) implements C
     public Type<? extends CustomPacketPayload> type() {return TYPE;}
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar=event.registrar("1");
+        registrar.playToClient(Phase.TYPE,Phase.CODEC,(payload,context) -> {
+            var entity=context.player().level().getEntity(payload.entityId());
+            if(entity!=null)net.luoshu.srps.neoforge.system.path.content.PhasingEntities.client(entity,payload.ticks());
+        });
         registrar.playToClient(TYPE,CODEC,(payload,context) ->
             PathAbilityMovement.clientSupport(context.player(),payload.height(),payload.ticks(),payload.filters()));
         registrar.playToClient(Impulse.TYPE,Impulse.CODEC,(payload,context) -> {
@@ -34,6 +38,19 @@ public record PathMovementSync(double height,int ticks,int filters) implements C
     public static void sendImpulse(ServerPlayer player,Vec3 impulse) {
         if(player.connection!=null && impulse.lengthSqr()>1e-16)
             PacketDistributor.sendToPlayer(player,new Impulse(impulse.x,impulse.y,impulse.z));
+    }
+    public static void sendPhase(net.minecraft.world.entity.Entity target,long ticks) {
+        if(target instanceof ServerPlayer player && player.connection==null)return;
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,new Phase(target.getId(),ticks));
+    }
+    public static void sendPhaseTo(ServerPlayer player,net.minecraft.world.entity.Entity target,long ticks) {
+        if(player.connection!=null)PacketDistributor.sendToPlayer(player,new Phase(target.getId(),ticks));
+    }
+    public record Phase(int entityId,long ticks) implements CustomPacketPayload {
+        public static final Type<Phase> TYPE=new Type<>(ResourceLocation.parse("srps:ignore_collision"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,Phase> CODEC=StreamCodec.composite(
+            ByteBufCodecs.VAR_INT,Phase::entityId,ByteBufCodecs.VAR_LONG,Phase::ticks,Phase::new);
+        public Type<? extends CustomPacketPayload> type() {return TYPE;}
     }
     public record Impulse(double x,double y,double z) implements CustomPacketPayload {
         public static final Type<Impulse> TYPE=new Type<>(ResourceLocation.parse("srps:movement_impulse"));

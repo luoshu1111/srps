@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.mixin;
 
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityMovement;
+import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
@@ -24,8 +25,18 @@ public abstract class EntityMovementMixin {
     }
     @Inject(method="collide",at=@At("RETURN"),cancellable=true)
     private void srps$collide(Vec3 movement,CallbackInfoReturnable<Vec3> cir) {
-        srps$resolved=PathAbilityMovement.clipSupport((Entity)(Object)this,cir.getReturnValue());
+        var entity=(Entity)(Object)this;
+        srps$resolved=PathAbilityMovement.clipSupport(entity,PhasingEntities.active(entity)
+            ?PhasingEntities.clipProtectedBlocks(entity,entity.getBoundingBox(),movement):cir.getReturnValue());
         cir.setReturnValue(srps$resolved);
+    }
+    @Inject(method="push(Lnet/minecraft/world/entity/Entity;)V",at=@At("HEAD"),cancellable=true)
+    private void srps$push(Entity other,CallbackInfo ci) {
+        if(PhasingEntities.active((Entity)(Object)this) || PhasingEntities.active(other))ci.cancel();
+    }
+    @Inject(method="moveTowardsClosestSpace",at=@At("HEAD"),cancellable=true)
+    private void srps$escape(double x,double y,double z,CallbackInfo ci) {
+        if(PhasingEntities.active((Entity)(Object)this))ci.cancel();
     }
     @Inject(method="move",at=@At("RETURN"))
     private void srps$moved(MoverType type,Vec3 movement,CallbackInfo ci) {

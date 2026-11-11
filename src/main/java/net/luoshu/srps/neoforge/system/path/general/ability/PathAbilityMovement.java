@@ -189,6 +189,7 @@ public final class PathAbilityMovement {
             || support!=null && support.expires()>player.level().getGameTime() && environment(player,support.filters()) && !player.isShiftKeyDown();
     }
     public static void clearOwned(ServerPlayer player) {
+        net.luoshu.srps.neoforge.system.path.content.PhasingEntities.clear(player,false);
         PENDING.remove(player);
         if(!OWNERS.remove(player.getUUID()))return;
         FLIGHT.values().removeIf(flight -> flight.owner().equals(player.getUUID()));
@@ -202,6 +203,7 @@ public final class PathAbilityMovement {
         }
     }
     public static void clear(ServerPlayer player) {
+        net.luoshu.srps.neoforge.system.path.content.PhasingEntities.clear(player,true);
         clearOwned(player);FLIGHT.remove(player);JUMPS.remove(player);
         if(SUPPORTS.remove(player)!=null)PathMovementSync.send(player,0,0,0);
     }

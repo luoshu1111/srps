@@ -16,6 +16,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ServerMovementConnectionMixin {
     @Shadow public ServerPlayer player;
     @Shadow private boolean clientIsFloating;
+    @Inject(method="isPlayerCollidingWithAnythingNew",at=@At("HEAD"),cancellable=true)
+    private void srps$phase(net.minecraft.world.level.LevelReader level,net.minecraft.world.phys.AABB box,double x,double y,double z,
+        org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        if(net.luoshu.srps.neoforge.system.path.content.PhasingEntities.active(player)) {
+            var movement=new net.minecraft.world.phys.Vec3(x-(box.minX+box.maxX)/2,y-box.minY,z-(box.minZ+box.maxZ)/2);
+            var allowed=net.luoshu.srps.neoforge.system.path.content.PhasingEntities.clipProtectedBlocks(player,box,movement);
+            cir.setReturnValue(allowed.distanceToSqr(movement)>1e-10);
+        }
+    }
     @Inject(method="tick",at=@At("HEAD"))
     private void srps$flight(CallbackInfo ci) {
         if(PathAbilityMovement.authorizedFlight(player))clientIsFloating=false;

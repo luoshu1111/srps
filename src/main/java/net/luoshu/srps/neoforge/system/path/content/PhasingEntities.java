@@ -1,0 +1,92 @@
+package net.luoshu.srps.neoforge.system.path.content;
+
+import java.util.*;
+import net.luoshu.srps.neoforge.network.PathMovementSync;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockCollisions;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+
+// 维护短期穿透状态，并同步物理参与者而不改变视角和重力。
+@EventBusSubscriber(modid="srps")
+public final class PhasingEntities {
+    private record Phase(UUID owner,long until) {}
+    private static final Map<Entity,Phase> ACTIVE=Collections.synchronizedMap(new WeakHashMap<>());
+    private PhasingEntities() {}
+    public static boolean active(Entity entity) {
+        var phase=ACTIVE.get(entity);
+        return phase!=null && entity.isAlive() && phase.until()>entity.level().getGameTime();
+    }
+    public static Vec3 clipProtectedBlocks(Entity entity,AABB box,Vec3 movement) {
+        var level=entity.level();
+        var shapes=new ArrayList<VoxelShape>();
+        new BlockCollisions<VoxelShape>(level,entity,box.expandTowards(movement),false,
+            (pos,shape) -> level.getBlockState(pos).getDestroySpeed(level,pos)<0?shape:Shapes.empty())
+            .forEachRemaining(shape -> {if(!shape.isEmpty())shapes.add(shape);});
+        double x=movement.x,y=movement.y,z=movement.z;
+        y=Shapes.collide(Direction.Axis.Y,box,shapes,y);box=box.move(0,y,0);
+        boolean zFirst=Math.abs(x)<Math.abs(z);
+        if(zFirst) {z=Shapes.collide(Direction.Axis.Z,box,shapes,z);box=box.move(0,0,z);}
+        x=Shapes.collide(Direction.Axis.X,box,shapes,x);box=box.move(x,0,0);
+        if(!zFirst)z=Shapes.collide(Direction.Axis.Z,box,shapes,z);
+        return new Vec3(x,y,z);
+    }
+    public static List<Entity> apply(ServerPlayer owner,List<Entity> targets,double seconds) {
+        long ticks=TransfiguredBlocks.durationTicks(seconds),now=owner.level().getGameTime();
+        if(ticks==0 || ticks>Long.MAX_VALUE-now)return List.of();
+        var affected=new ArrayList<Entity>();
+        for(var target:targets) {
+            if(!target.isAlive() || target.isSpectator() || target.level()!=owner.level())continue;
+            if(target!=owner && (target instanceof LivingEntity living?!PathAbilityExecution.canHarm(owner,living):
+                target.isInvulnerable() || target.isAlliedTo(owner) || owner.isAlliedTo(target)))continue;
+            var old=ACTIVE.get(target);
+            long until=Math.max(now+ticks,old==null?0:old.until());
+            ACTIVE.put(target,new Phase(owner.getUUID(),until));
+            PathMovementSync.sendPhase(target,until-now);affected.add(target);
+        }
+        return List.copyOf(affected);
+    }
+    public static void client(Entity entity,long ticks) {
+        if(ticks<=0)ACTIVE.remove(entity);
+        else ACTIVE.put(entity,new Phase(entity.getUUID(),entity.level().getGameTime()+ticks));
+    }
+    public static void clear(ServerPlayer owner,boolean includeTarget) {
+        var removed=new ArrayList<Entity>();
+        synchronized(ACTIVE) {
+            ACTIVE.entrySet().removeIf(entry -> {
+                if(entry.getKey().level().isClientSide())return false;
+                if(includeTarget && entry.getKey()==owner || entry.getValue().owner().equals(owner.getUUID())) {removed.add(entry.getKey());return true;}
+                return false;
+            });
+        }
+        for(var target:removed)PathMovementSync.sendPhase(target,0);
+    }
+    @SubscribeEvent public static void tick(EntityTickEvent.Pre event) {
+        var entity=event.getEntity();
+        if(!ACTIVE.containsKey(entity))return;
+        if(!active(entity)) {
+            ACTIVE.remove(entity);
+            if(!entity.level().isClientSide())PathMovementSync.sendPhase(entity,0);
+        }
+    }
+    @SubscribeEvent public static void damage(LivingIncomingDamageEvent event) {
+        if(active(event.getEntity()) && (event.getSource().is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)
+            || event.getSource().is(net.minecraft.world.damagesource.DamageTypes.CRAMMING)))event.setCanceled(true);
+    }
+    @SubscribeEvent public static void tracking(PlayerEvent.StartTracking event) {
+        var target=event.getTarget();var phase=ACTIVE.get(target);
+        if(event.getEntity() instanceof ServerPlayer player && phase!=null && active(target))
+            PathMovementSync.sendPhaseTo(player,target,phase.until()-target.level().getGameTime());
+    }
+}
