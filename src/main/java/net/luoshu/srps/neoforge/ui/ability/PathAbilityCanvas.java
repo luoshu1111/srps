@@ -340,11 +340,12 @@ public final class PathAbilityCanvas extends GraphView {
                 int color=remaining<0?0xFF6464:remaining==0?0x72D69A:PathAbilityCircuits.skillBudgetExhausted(player,path,id)?0xFFD36B:0xD5E7EF;
                 String progress=PathAbilityDesign.Node.number(capacity-remaining)+"/"+capacity;
                 budget.setText(Component.literal(progress).withStyle(style -> style.withColor(color)));
-                port.style(st -> st.tooltips(Component.literal("接口 "+(slot+1)),Component.literal(progress)));
+                port.style(st -> st.tooltips(Component.literal("接口 "+(slot+1)),Component.literal(progress),Component.literal("右键两次断开一条线")));
             };
             updateBudget.run();budget.addEventListener(UIEvents.TICK,e -> updateBudget.run());row.addChild(budget);
             port.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(192).top(1).width(12).height(12));
             port.addEventListener(UIEvents.MOUSE_DOWN,e -> {
+                if(e.button==1) {graphEditor.disconnectPort(PathAbilityDesign.rootId(slot),true,e);return;}
                 if(e.button!=0 || slot>=visibleSlots)return;e.stopPropagation();graphEditor.closePalette();pendingSlot=slot;pendingNode=PathAbilityDesign.rootId(slot);selectedSource=pendingNode;wireMoved=false;
                 pointerX=detector.x+198;pointerY=detector.y+54+slot*28;port.startDrag(new Connection(pendingNode),null);
             });
@@ -471,6 +472,7 @@ public final class PathAbilityCanvas extends GraphView {
         super.onDragSourceUpdate(event);
     }
     public void collapseAll() {
+        cancelDisconnection();
         if(graphEditor!=null) {graphEditor.clearSelection();graphEditor.closeParameterPopup();graphEditor.cancelPlacement();graphEditor.closePalette();graphEditor.collapseNodes();}
         clearNodeWire();closeEditor();
     }
@@ -480,7 +482,9 @@ public final class PathAbilityCanvas extends GraphView {
         return null;
     }
     void historyRestored() {collapseAll();}
+    public boolean cancelDisconnection() {return graphEditor!=null && graphEditor.clearPendingDisconnect();}
     public boolean cancelOrCollapse() {
+        if(cancelDisconnection())return true;
         if(graphEditor!=null && graphEditor.clearSelection())return true;
         if(graphEditor!=null && graphEditor.closeParameterPopup())return true;
         if(graphEditor!=null && graphEditor.cancelPlacement())return true;

@@ -119,6 +119,13 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             if(nodes.size()>24 || edges.size()>32 || nodes.stream().map(Node::id).distinct().count()!=nodes.size() || new HashSet<>(edges).size()!=edges.size())
                 throw new IllegalArgumentException("节点或连线重复，或超过24节点/32连线限制");
         }
+        public Graph withoutConnections(String port,boolean output) {
+            return new Graph(nodes,edges.stream().filter(edge -> !(output?edge.from():edge.to()).equals(port)).toList());
+        }
+        public Graph withoutConnection(Edge edge) {
+            if(!edges.contains(edge))throw new IllegalArgumentException("连线已变化，请重新选择");
+            return new Graph(nodes,edges.stream().filter(current -> !current.equals(edge)).toList());
+        }
         public List<Route> compile(int slots) {
             var byId=new HashMap<String,Node>();for(var node:nodes)byId.put(node.id(),node);
             var next=new HashMap<String,List<String>>();var incoming=new HashSet<String>();
@@ -144,7 +151,6 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         private static void walk(int root,String id,Map<String,List<String>> next,Map<String,Node> nodes,List<Node> chain,List<Route> result) {
             for(String child:next.getOrDefault(id,List.of())) {
                 var copy=new ArrayList<>(chain);var node=nodes.get(child);copy.add(node);
-                if(copy.size()>8)throw new IllegalArgumentException("单路最多八个节点");
                 if(node.kind().terminal()) {validateRoute(copy);result.add(new Route(root,copy));}
                 walk(root,child,next,nodes,copy,result);
             }

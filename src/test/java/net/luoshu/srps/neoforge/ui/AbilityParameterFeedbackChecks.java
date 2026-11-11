@@ -12,7 +12,56 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trig
 // 验证悬浮参数的来源、合法性和三色状态。
 public final class AbilityParameterFeedbackChecks {
     public static void run() {
+        var longKinds=new Kind[24];java.util.Arrays.fill(longKinds,SrpsAbilityNodes.COUNT);
+        longKinds[0]=SrpsAbilityNodes.CONSTANT;longKinds[23]=SrpsAbilityNodes.HEAL;
+        var longRoute=chain(longKinds);
+        check(feedback(longRoute,0,SrpsTriggers.HIT).provided().getFirst().available(),"numeric use is traced past eight nodes");
+        check(longRoute.compile(1).getFirst().steps().size()==24,"a route can use the whole graph capacity");
+        check(feedback(longRoute,23,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("数字") && p.available()),"long route keeps its numeric input");
+        var snapshot=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.Snapshot(longRoute,
+            java.util.Collections.nCopies(5,new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.HIT,java.util.List.of())));
+        var sharePath=net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE;
+        check(net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.unshare(sharePath,
+            net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.share(sharePath,snapshot)).equals(snapshot),"long routes survive sharing");
+        longKinds[23]=SrpsAbilityNodes.COUNT;
+        check(chain(longKinds).compile(1).isEmpty(),"unfinished routes are valid without forcing another action");
+        var oversized=java.util.Arrays.copyOf(longKinds,25);oversized[24]=SrpsAbilityNodes.HEAL;
+        try {chain(oversized);throw new AssertionError("graph capacity must remain enforced");}
+        catch(IllegalArgumentException expected) {}
+        for(var kinds:java.util.List.of(
+            new Kind[]{SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL},
+            new Kind[]{SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL},
+            new Kind[]{SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.STORE,SrpsAbilityNodes.HEAL},
+            new Kind[]{SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.STORE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL})) {
+            var inherited=chain(kinds);
+            check(feedback(inherited,2,SrpsTriggers.HIT).required().getFirst().available(),"latest numeric output remains a valid input without redefining it");
+            check(!inherited.compile(1).isEmpty(),"numeric processing chains compile without a replacement provider");
+            check(feedback(inherited,3,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("数字") && p.available()),
+                "downstream actions inherit the processed number");
+        }
         var linked=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.HEAL);
+        for(var providerKind:java.util.List.of(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.READ,SrpsAbilityNodes.EVENT_VALUE)) {
+            var trigger=providerKind==SrpsAbilityNodes.READ?SrpsTriggers.MOVE:SrpsTriggers.HIT;
+            var replacement=chain(SrpsAbilityNodes.CONSTANT,providerKind,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL);
+            check(!feedback(replacement,0,trigger).provided().getFirst().available(),"overwritten number is not used downstream");
+            check(feedback(replacement,1,trigger).provided().getFirst().available(),"replacement number can be scaled downstream");
+            var actual=chain(SrpsAbilityNodes.HEAL,providerKind,SrpsAbilityNodes.HEAL);
+            check(!feedback(actual,0,trigger).provided().get(1).available(),"overwritten actual effect number is not used downstream");
+        }
+        for(var providerKind:java.util.List.of(SrpsAbilityNodes.SELF,SrpsAbilityNodes.OTHER,SrpsAbilityNodes.RANGE)) {
+            var replacement=chain(SrpsAbilityNodes.SELF,providerKind,SrpsAbilityNodes.HEAL);
+            check(!feedback(replacement,0,SrpsTriggers.HIT).provided().getFirst().available(),"overwritten targets are not used downstream");
+            check(feedback(replacement,1,SrpsTriggers.HIT).provided().getFirst().available(),"replacement targets are used downstream");
+        }
+        var positionReplacement=chain(SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL);
+        check(!feedback(positionReplacement,0,SrpsTriggers.HIT).provided().getFirst().available()
+            && feedback(positionReplacement,1,SrpsTriggers.HIT).provided().getFirst().available(),"range uses the latest position");
+        var blockReplacement=chain(SrpsAbilityNodes.ENTITY_BLOCK,SrpsAbilityNodes.ENTITY_BLOCK,SrpsAbilityNodes.TRANSFIGURE);
+        check(feedback(blockReplacement,0,SrpsTriggers.HIT).provided().stream().noneMatch(AbilityParameterFeedback.Parameter::available)
+            && feedback(blockReplacement,1,SrpsTriggers.HIT).provided().get(1).available(),"transfigure uses the latest block");
+        var timedReplacement=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.TRANSFIGURE,SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.IGNORE_COLLISION);
+        check(feedback(timedReplacement,0,SrpsTriggers.BLOCK_PLACE).provided().getFirst().available()
+            && feedback(timedReplacement,2,SrpsTriggers.BLOCK_PLACE).provided().getFirst().available(),"each action uses the number available at its own step");
         var provider=linked.nodes().getFirst();
         var reversedEdges=linked.edges().reversed();
         var disconnected=new PathAbilityDesign.Graph(linked.nodes(),java.util.List.of(reversedEdges.getFirst()));

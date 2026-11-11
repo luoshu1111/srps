@@ -29,6 +29,15 @@ public final class PathBackNavigation {
         boolean abilities = ui.select("#ability-shell").findAny().isPresent();
         if (!tree && !abilities && ui.select("#paths-shell").findAny().isEmpty()) return;
         event.setCanceled(true);
+        if(abilities) {
+            var target=ui.hitTestAtScreen((float)event.getMouseX(),(float)event.getMouseY());
+            for(var element=target;element!=null;element=element.getParent())if(element.hasClass("ability-port")) {
+                var mouse=new org.joml.Matrix4f(ui.getLastDrawPose()).invert().transformPosition(new org.joml.Vector3f((float)event.getMouseX(),(float)event.getMouseY(),0));
+                var click=UIEvent.create(UIEvents.MOUSE_DOWN);click.button=GLFW.GLFW_MOUSE_BUTTON_RIGHT;
+                click.x=mouse.x;click.y=mouse.y;click.target=target;UIEventDispatcher.dispatchEvent(click);return;
+            }
+        }
+        if(abilities && ui.select("#ability-canvas",PathAbilityCanvas.class).findFirst().map(PathAbilityCanvas::cancelDisconnection).orElse(false))return;
         if(abilities && ui.select("#ability-node-palette").anyMatch(element -> element.isDisplayed())) {
             var mouse=new org.joml.Matrix4f(ui.getLastDrawPose()).invert().transformPosition(new org.joml.Vector3f((float)event.getMouseX(),(float)event.getMouseY(),0));
             var search=ui.select("#graph-palette-search",TextField.class).filter(field -> {

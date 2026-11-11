@@ -13,6 +13,8 @@ import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 public final class PathMovementChecks {
     public static void run() {
         positionDirections();
+        parameterReplacement();
+        portDisconnection();
         var phase=node(IGNORE_COLLISION);
         check(phase.kind().definition().category()==PathGraphNode.Category.ACTION,"ignore collision is an action");
         check(phase.configuration().exclusivePath()==net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE,"ignore collision belongs to trailblaze");
@@ -34,7 +36,7 @@ public final class PathMovementChecks {
         rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(READ),node(RATIO),node(SELF),node(MOTION))));
         rejects(() -> node(FILTER).withPreset(1000));
         rejects(() -> node(CONSTANT).withPreset(-1));rejects(() -> node(CONSTANT).withPreset(20));rejects(() -> node(CONSTANT).withPreset(1100));
-        rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(CONSTANT),node(READ))));
+        PathAbilityDesign.Graph.validateRoute(List.of(node(CONSTANT),node(READ)));
         rejects(() -> node(RANGE).withPreset(1201));
         var motion=node(MOTION);
         check(motion.setting()==1 && motion.withPreset(1).setting()==1,"existing movement modes retain default strength");
@@ -189,6 +191,78 @@ public final class PathMovementChecks {
         var snapshot=new PathAbilityPresets.Snapshot(graph,Collections.nCopies(5,PathAbilityRule.DEFAULT));
         var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
         check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"position direction survives SRPS2 share");
+    }
+    private static void parameterReplacement() {
+        for(var provider:List.of(CONSTANT,READ,EVENT_VALUE)) {
+            var flow=new PathNodeFlow();
+            for(var step:List.of(node(CONSTANT),node(RATIO),node(STORE),node(SELF),node(provider)))step.kind().definition().advance(step,flow);
+            check(flow.value && flow.stores==0 && flow.target==SELF,"new numbers reset accumulation tracking and preserve targets");
+            RATIO.definition().advance(node(RATIO),flow);STORE.definition().advance(node(STORE),flow);
+        }
+        for(var provider:List.of(SELF,OTHER,RANGE)) {
+            var flow=new PathNodeFlow();
+            for(var step:List.of(node(CONSTANT),node(SELF),node(provider)))step.kind().definition().advance(step,flow);
+            check(flow.target==provider && flow.value,"new target selectors replace targets and preserve numbers");
+        }
+        rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(OTHER),node(SELF),node(HARM))));
+        PathAbilityDesign.Graph.validateRoute(List.of(node(SELF),node(OTHER),node(HARM)));
+        rejects(() -> EVENT_VALUE.definition().validateSource(node(EVENT_VALUE),new PathNodeFlow(),SrpsTriggers.MOVE));
+        rejects(() -> OTHER.definition().validateSource(node(OTHER),new PathNodeFlow(),SrpsTriggers.BLOCK_PLACE));
+        var nodes=List.of(node(CONSTANT).withPreset(19),node(TRANSFIGURE),node(IGNORE_COLLISION),node(DIRECTION).withPreset(1),
+            node(CONSTANT).withPreset(2).relocated("replacement",0,0),node(RATIO),node(MOTION));
+        var edges=new ArrayList<PathAbilityDesign.Edge>();
+        var flow=new PathNodeFlow();
+        for(int i=0;i<nodes.size();i++) {
+            var step=nodes.get(i);step.kind().definition().validateSource(step,flow,SrpsTriggers.BLOCK_PLACE);step.kind().definition().advance(step,flow);
+            edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),step.id()));
+        }
+        var graph=new PathAbilityDesign.Graph(nodes,edges);
+        check(graph.compile(1).size()==3,"transfigure and phasing can use an earlier constant while motion uses a later one");
+        var snapshot=new PathAbilityPresets.Snapshot(graph,Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_PLACE,List.of())));
+        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"replacement graph survives sharing");
+        var block=new PathBlockParameter(new net.minecraft.core.BlockPos(3,4,5));
+        var input=PathAbilityExecution.Frame.empty().withBlock(block).withDirection(new Vec3(0,1,0)).withFilters(2).withCharge("old_charge");
+        var earlier=node(CONSTANT).withPreset(19).execute(null,input).withCharge("old_charge");
+        var later=node(CONSTANT).withPreset(2).execute(null,earlier);
+        check(earlier.value()==20 && earlier.charge().equals("old_charge"),"replacement does not mutate upstream or sibling frames");
+        check(later.value()==3 && later.charge()==null,"new number replaces value without consuming an unrelated old accumulator");
+        check(later.block().equals(block) && later.position().equals(input.position()) && later.motionDirection().equals(input.motionDirection()) && later.filters()==2,
+            "number replacement preserves other parameters");
+        var scaled=node(RATIO).withPreset(1250).execute(null,later);
+        check(Math.abs(scaled.value()-1.5)<1e-8,"ratio uses the replacement number");
+        var rescaled=node(RATIO).withPreset(0).execute(null,scaled);
+        check(Math.abs(rescaled.value()-.3)<1e-8 && scaled.value()==1.5,"later ratios use the latest result without changing earlier frames");
+        PathAbilityDesign.Graph.validateRoute(List.of(node(CONSTANT),node(RATIO),node(RATIO),node(STORE),node(RATIO),node(HEAL)));
+        PathAbilityDesign.Graph.validateRoute(List.of(node(CONSTANT),node(HEAL),node(RATIO),node(HEAL)));
+        PathAbilityDesign.Graph.validateRoute(List.of(node(CONSTANT),node(STORE),node(HEAL)));
+        rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(RATIO))));
+        rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(STORE))));
+        rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(CONSTANT),node(STORE),node(RATIO),node(STORE))));
+        var down=node(DIRECTION).withPreset(4).execute(null,scaled);
+        check(down.direction().equals(new Vec3(0,-1,0)) && down.value().equals(scaled.value()),"direction replacement preserves the number");
+    }
+    private static void portDisconnection() {
+        var nodes=List.of(node(CONSTANT),node(COUNT),node(SELF),node(HEAL));
+        var edges=List.of(new PathAbilityDesign.Edge("root.0",nodes.get(0).id()),
+            new PathAbilityDesign.Edge(nodes.get(0).id(),nodes.get(1).id()),new PathAbilityDesign.Edge(nodes.get(0).id(),nodes.get(2).id()),
+            new PathAbilityDesign.Edge(nodes.get(1).id(),nodes.get(3).id()));
+        var graph=new PathAbilityDesign.Graph(nodes,edges);
+        var input=graph.withoutConnections(nodes.get(1).id(),false);
+        var single=graph.withoutConnection(edges.get(1));
+        check(single.equals(input),"confirming one highlighted edge preserves the other output branch");
+        rejects(() -> single.withoutConnection(edges.get(1)));
+        rejects(() -> graph.withoutConnection(new PathAbilityDesign.Edge("root.1",nodes.get(1).id())));
+        check(input.nodes().equals(nodes) && input.edges().equals(List.of(edges.get(0),edges.get(2),edges.get(3))),
+            "disconnecting an input preserves nodes, sibling wires and downstream wires");
+        var output=graph.withoutConnections(nodes.get(0).id(),true);
+        check(output.nodes().equals(nodes) && output.edges().equals(List.of(edges.get(0),edges.get(3))),
+            "disconnecting an output removes both branches at that port only");
+        var root=graph.withoutConnections("root.0",true);
+        check(root.nodes().equals(nodes) && root.edges().equals(edges.subList(1,4)),"disconnecting a root port preserves the detached subgraph");
+        check(graph.withoutConnections(nodes.get(3).id(),true).equals(graph),"an empty output does not change the graph");
+        check(graph.edges().equals(edges),"disconnecting ports preserves the original history snapshot");
+        for(var detached:List.of(input,output,root))detached.compile(1);
     }
     private static PathAbilityDesign.Node node(PathAbilityDesign.Kind kind) {return PathAbilityDesign.Node.module(kind.getSerializedName(),kind,0,0);}
     private static void check(boolean success,String message) {if(!success)throw new AssertionError(message);}

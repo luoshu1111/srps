@@ -106,6 +106,7 @@ button .__button_text__ { text-shadow: false; }
 .path-card, .level-node, .branch-node, .ability-interface, .ability-expand, .graph-choice-icon { base-background: empty; hover-background: empty; pressed-background: empty; }
 .ability-port { base-background: rect(#b6cad9); hover-background: rect(#f3f8fc); pressed-background: rect(#e9f1f7); }
 .ability-port.selected-source { base-background: rect(#d5b77b); hover-background: rect(#f1f6fa); pressed-background: rect(#9aaab8); }
+.ability-port.disconnect-pending { base-background: rect(#ff6464); hover-background: rect(#ff6464); pressed-background: rect(#ff6464); }
 button.__disabled__ { base-background: rect(#18222c); hover-background: rect(#18222c); pressed-background: rect(#18222c); }
 .path-card.__disabled__, .level-node.__disabled__, .branch-node.__disabled__, .ability-interface.__disabled__, .ability-expand.__disabled__, .graph-choice-icon.__disabled__ { base-background: empty; hover-background: empty; pressed-background: empty; }
 .path-selector-popup { background: rect(#ff0d151f); }

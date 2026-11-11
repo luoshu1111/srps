@@ -68,7 +68,7 @@ public final class AbilityParameterFeedback {
         List<PathAbilityDesign.Node> prefix,net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow flow) {
         for(var edge:graph.edges())if(edge.from().equals(source)) {
             var child=graph.nodes().stream().filter(node -> node.id().equals(edge.to())).findFirst().orElse(null);
-            if(child==null || prefix.size()>=8 || prefix.stream().anyMatch(node -> node.id().equals(child.id())))continue;
+            if(child==null || prefix.stream().anyMatch(node -> node.id().equals(child.id())))continue;
             var steps=new ArrayList<>(prefix);steps.add(child);
             if(!valid(steps,trigger))continue;
             var definition=child.kind().definition();
@@ -83,7 +83,7 @@ public final class AbilityParameterFeedback {
         for(var node:prefix)node.kind().definition().advance(node,flow);
         for(var edge:graph.edges())if(edge.from().equals(source)) {
             var child=graph.nodes().stream().filter(node -> node.id().equals(edge.to())).findFirst().orElse(null);
-            if(child==null || prefix.size()>=8 || prefix.stream().anyMatch(node -> node.id().equals(child.id())))continue;
+            if(child==null || prefix.stream().anyMatch(node -> node.id().equals(child.id())))continue;
             var steps=new ArrayList<>(prefix);steps.add(child);
             if(!valid(steps,trigger))continue;
             if(child.kind().definition().consumes(child,flow,parameter))return true;

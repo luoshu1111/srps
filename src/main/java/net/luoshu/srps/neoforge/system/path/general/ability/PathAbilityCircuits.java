@@ -79,10 +79,7 @@ public final class PathAbilityCircuits {
             }
             catch(IllegalArgumentException invalid) {return false;}
         }
-        if(!compatible(player,path,from,target))return false;
-        if(target.kind().terminal())return true;
-        try {return completion(player,path,append(graph(player,path),from,List.of(target)),target.id()).isPresent();}
-        catch(IllegalArgumentException exception) {return false;}
+        return compatible(player,path,from,target);
     }
     private static boolean compatible(Player player,PathType path,String from,PathAbilityDesign.Node target) {
         if(!PathAbilityDesign.Kind.availableTypes().contains(target.kind()))return false;
@@ -100,7 +97,7 @@ public final class PathAbilityCircuits {
                 if(current==null)return false;
             }
             int root=Integer.parseInt(current.substring(5));
-            if(root>=PathInterfaceGrowth.slotCount(player,path) || steps.size()>8)return false;
+            if(root>=PathInterfaceGrowth.slotCount(player,path))return false;
             PathAbilityDesign.Graph.validateRoute(steps);
             var rule=PathAbilitySources.rule(player,path,root);
 
@@ -208,7 +205,13 @@ public final class PathAbilityCircuits {
         return new PathAbilityDesign.Graph(nodes,edges);
     }
     public static void disconnect(ServerPlayer player,PathType path,String target) {
-        var before=graph(player,path);save(player,path,new PathAbilityDesign.Graph(before.nodes(),before.edges().stream().filter(edge -> !edge.to().equals(target)).toList()));
+        disconnect(player,path,target,false);
+    }
+    public static void disconnect(ServerPlayer player,PathType path,String target,boolean output) {
+        save(player,path,graph(player,path).withoutConnections(target,output));
+    }
+    public static void disconnect(ServerPlayer player,PathType path,PathAbilityDesign.Edge edge) {
+        save(player,path,graph(player,path).withoutConnection(edge));
     }
     public static void add(ServerPlayer player,PathType path,PathAbilityDesign.Node node) {
         var before=graph(player,path);var nodes=new ArrayList<>(before.nodes());nodes.add(node);save(player,path,new PathAbilityDesign.Graph(nodes,before.edges()));
@@ -345,11 +348,10 @@ public final class PathAbilityCircuits {
                 steps.addFirst(parent);
                 current=graph.edges().stream().filter(e -> e.to().equals(id)).map(PathAbilityDesign.Edge::from).findFirst().orElseThrow();
             }
-            if(steps.size()>8)return "每条连线最多8个节点";
             PathAbilityDesign.Graph.validateRoute(steps);
             var candidate=append(graph,from,List.of(node));candidate.compile(PathInterfaceGrowth.slotCount(player,path));validateRules(player,path,candidate,-1,null);
         }catch(IllegalArgumentException exception) {return exception.getMessage();}
         catch(NoSuchElementException exception) {return "这条线尚未接到来源";}
-        return "节点数量或参数不满足，无法完成有效路线";
+        return "节点数量或参数不满足，无法连接";
     }
 }

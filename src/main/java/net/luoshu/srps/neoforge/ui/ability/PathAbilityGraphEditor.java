@@ -71,6 +71,7 @@ public final class PathAbilityGraphEditor {
     private boolean paletteOpen;
     private final UIElement channel=new UIElement();
     private PathAbilityDesign.Graph rendered;
+    private PathAbilityDesign.Edge pendingDisconnect;
     private UIElement parameterPopup;
     private PathAbilitySelection selection;
     public PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,String[] message) {
@@ -86,6 +87,8 @@ public final class PathAbilityGraphEditor {
                     case "connect" -> PathAbilityCircuits.connectConfigured(server,path,tag.getString("from"),tag.getString("to"),PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("node")).getOrThrow(IllegalArgumentException::new));
                     case "remove" -> PathAbilityCircuits.remove(server,path,tag.getString("id"));
                     case "disconnect" -> PathAbilityCircuits.disconnect(server,path,tag.getString("id"));
+                    case "disconnect_output" -> PathAbilityCircuits.disconnect(server,path,tag.getString("id"),true);
+                    case "disconnect_edge" -> PathAbilityCircuits.disconnect(server,path,new PathAbilityDesign.Edge(tag.getString("from"),tag.getString("to")));
                     case "move" -> PathAbilityCircuits.move(server,path,tag.getString("id"),tag.getInt("x"),tag.getInt("y"));
                     case "paste" -> {
                         var addition=PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("graph")).getOrThrow(IllegalArgumentException::new);
@@ -103,7 +106,7 @@ public final class PathAbilityGraphEditor {
                     default -> throw new IllegalArgumentException("未知图操作");
                 }
                 });
-                message[0]=tag.getString("operation").equals("connect")?"已连好":tag.getString("operation").equals("move")?"位置已保存":"节点已更新";
+                message[0]=tag.getString("operation").startsWith("disconnect")?"连线已断开":tag.getString("operation").equals("connect")?"已连好":tag.getString("operation").equals("move")?"位置已保存":"节点已更新";
             } catch(IllegalArgumentException exception) {message[0]=exception.getMessage();}
         });
         buildPalette();
@@ -267,7 +270,7 @@ public final class PathAbilityGraphEditor {
         paletteScroll.verticalScroller.setValue(0f);
     }
     private void refresh() {
-        var graph=PathAbilityCircuits.graph(player,path);if(graph.equals(rendered))return;var previous=rendered;rendered=graph;
+        var graph=PathAbilityCircuits.graph(player,path);if(graph.equals(rendered))return;clearPendingDisconnect();var previous=rendered;rendered=graph;
         var source=canvas.selectedSource();
         if(source!=null && !source.startsWith("root.") && graph.nodes().stream().noneMatch(node -> node.id().equals(source))) {
             cancelPlacement();closePalette();canvas.clearNodeWire();
@@ -319,14 +322,15 @@ public final class PathAbilityGraphEditor {
         remove.setOnClick(e -> {if(e.button==0)operation("remove",node.id());});body.addChild(remove);
         var input=new Button().setText("");input.addClass("ability-port");input.setId("graph-in-"+node.id());
         input.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(-5).top(27).width(10).height(10));body.addChild(input);
-        input.style(st -> st.tooltips(Component.literal("把线拖到这里")));
+        input.style(st -> st.tooltips(Component.literal("拖入连线 · 右键两次断开")));
 
         input.setOnClick(e -> {if(e.button==0 && canvas.pendingSource()!=null)connect(canvas.pendingSource(),node.id());});
+        input.addEventListener(UIEvents.MOUSE_DOWN,e -> disconnectPort(node.id(),false,e));
         input.addEventListener(UIEvents.DRAG_PERFORM,e -> {if(e.dragHandler.draggingObject instanceof PathAbilityCanvas.Connection link) {connect(link.node(),node.id());e.stopPropagation();}});
         {
             var output=new Button().setText("");output.addClass("ability-port");output.setId("graph-out-"+node.id());
-            output.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).right(-5).top(27).width(10).height(10));output.style(st -> st.tooltips(Component.literal("点击看能接什么，或拖线连接")));
-            output.addEventListener(UIEvents.MOUSE_DOWN,e -> canvas.beginNodeWire(output,node.id(),e));
+            output.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).right(-5).top(27).width(10).height(10));output.style(st -> st.tooltips(Component.literal("左键添加或拖线 · 右键两次断开一条线")));
+            output.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==1)disconnectPort(node.id(),true,e);else canvas.beginNodeWire(output,node.id(),e);});
             output.addEventListener(UIEvents.MOUSE_UP,e -> {if(e.button==0)canvas.chooseNodeOutput(node.id());});
             output.addEventListener(UIEvents.TICK,e -> {if(node.id().equals(canvas.selectedSource()))output.addClass("selected-source");else output.removeClass("selected-source");});
             output.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,canvas::updateNodeWire);output.addEventListener(UIEvents.DRAG_END,e -> canvas.finishNodeWire());body.addChild(output);
@@ -382,6 +386,29 @@ public final class PathAbilityGraphEditor {
         return changed;
     }
     private void operation(String operation,String id) {var tag=new CompoundTag();tag.putString("operation",operation);tag.putString("id",id);channel.sendMessage("ability.graph",tag);}
+    void disconnectPort(String id,boolean output,UIEvent event) {
+        if(event.button!=1)return;
+        event.stopImmediatePropagation();cancelPlacement();closePalette();canvas.clearNodeWire();
+        var graph=PathAbilityCircuits.graph(player,path);
+        if(pendingDisconnect!=null && graph.edges().contains(pendingDisconnect) && (output?pendingDisconnect.from():pendingDisconnect.to()).equals(id)) {
+            var tag=new CompoundTag();tag.putString("operation","disconnect_edge");tag.putString("from",pendingDisconnect.from());tag.putString("to",pendingDisconnect.to());
+            clearPendingDisconnect();channel.sendMessage("ability.graph",tag);return;
+        }
+        clearPendingDisconnect();
+        pendingDisconnect=graph.edges().stream().filter(edge -> (output?edge.from():edge.to()).equals(id)).findFirst().orElse(null);
+        if(pendingDisconnect==null) {
+            canvas.placementHint("此端口未连接");return;
+        }
+        String from=pendingDisconnect.from();
+        canvas.selectId(from.startsWith("root.")?"ability-port-"+from.substring(5):"graph-out-"+from).forEach(port -> port.addClass("disconnect-pending"));
+        canvas.selectId("graph-in-"+pendingDisconnect.to()).forEach(port -> port.addClass("disconnect-pending"));
+        canvas.placementHint("再次右键红色连接点断开此线");
+    }
+    boolean clearPendingDisconnect() {
+        if(pendingDisconnect==null)return false;
+        pendingDisconnect=null;canvas.select(".ability-port").forEach(port -> port.removeClass("disconnect-pending"));
+        canvas.placementHint("");return true;
+    }
     public void drawWires(net.minecraft.client.gui.GuiGraphics graphics,float x,float y) {
         var graph=PathAbilityCircuits.graph(player,path);
         if(placing!=null) {
@@ -390,7 +417,7 @@ public final class PathAbilityGraphEditor {
         }
         for(var edge:graph.edges()) {
             var from=canvas.portPosition(edge.from(),true);var to=canvas.portPosition(edge.to(),false);if(from==null || to==null)continue;
-            PathVisuals.curve(graphics,x+from.x,y+from.y,x+to.x,y+to.y,progressColor(edge.from()));
+            PathVisuals.curve(graphics,x+from.x,y+from.y,x+to.x,y+to.y,edge.equals(pendingDisconnect)?0xFFFF6464:progressColor(edge.from()));
         }
     }
     public void togglePalette() {if(paletteOpen)closePalette();else showPalette();}
@@ -498,6 +525,7 @@ public final class PathAbilityGraphEditor {
         if(placing==null)return false;placing=null;placingSource=null;preview.setDisplay(false);canvas.placementHint("已取消放置");return true;
     }
     public void attachTooltips(UIElement root) {
+        root.addEventListener(UIEvents.MOUSE_DOWN,event -> {if(event.button!=1)clearPendingDisconnect();},true);
         if(player.level().isClientSide())selection.attachShortcuts(root);
         if(player.level().isClientSide())AbilityNodeTooltip.install(root,element -> {
             var rule=canvas.ruleTooltip(element);if(rule!=null)return rule;
