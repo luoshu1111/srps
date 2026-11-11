@@ -35,6 +35,8 @@ public final class PathConstellationTransition {
     public record Motion(float zoom,float detailAlpha,float starTextAlpha,float detailTextAlpha) {
         public float starAlpha() {return 1-detailAlpha;}
     }
+    private static final long DURATION_NANOS=500_000_000L;
+    private static final long TEXT_FADE_NANOS=100_000_000L;
     private static final List<UIElement> suppressed=new ArrayList<>();
     private static Screen source;
     private static UIElement sourceRoot;
@@ -49,7 +51,8 @@ public final class PathConstellationTransition {
     public static Motion motion(float progress,boolean reverse) {
         float phase=reverse?1-progress:progress;
         float fade=(phase-3f/7)/(4f/7);
-        return new Motion(ease(phase),ease(fade),1-ease(fade*2),ease(fade*2-1));
+        float textDuration=(float)TEXT_FADE_NANOS/DURATION_NANOS;
+        return new Motion(ease(phase),ease(fade),1-ease(phase/textDuration),ease((phase-1+textDuration)/textDuration));
     }
     public static Pose align(Bounds from,Bounds to,float progress) {
         float scale=1+(to.width()/from.width()-1)*progress;
@@ -113,7 +116,7 @@ public final class PathConstellationTransition {
                 if(icon==null || icon.getSizeWidth()<=0)return;
                 starIcon=returning?bounds(icon):sourceIcon;portrait=returning?sourceIcon:bounds(icon);started=System.nanoTime();
             }
-            float progress=Math.clamp((System.nanoTime()-started)/500_000_000f,0,1);
+            float progress=Math.clamp((System.nanoTime()-started)/(float)DURATION_NANOS,0,1);
             var motion=motion(progress,returning);
             var star=returning?root:sourceRoot;var detail=returning?sourceRoot:root;
             draw(graphics,star,returning?root.getLocalToWorldPose():sourcePose,align(starIcon,portrait,motion.zoom()),motion.starAlpha(),motion.starTextAlpha(),event.getPartialTick());
@@ -130,10 +133,13 @@ public final class PathConstellationTransition {
         root.select("#ability-node-tooltip").filter(UIElement::isVisible).forEach(element -> {element.setVisible(false);hidden.add(element);});
         var textColors=new HashMap<Label,Integer>();
         float textFactor=Math.clamp(textAlpha/alpha,0,1);
-        root.select("label",Label.class).forEach(label -> {
-            int color=label.getStyle().color();textColors.put(label,color);
-            int faded=(color&0xFFFFFF)|(Math.round((color>>>24)*textFactor)<<24);
-            label.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.COLOR,faded);
+        root.select("label",Label.class).filter(UIElement::isVisible).forEach(label -> {
+            int color=label.getTextStyle().textColor();
+            int textOpacity=Math.round((color>>>24)*textFactor);
+            if(textOpacity<4) {label.setVisible(false);hidden.add(label);return;}
+            textColors.put(label,color);
+            int faded=(color&0xFFFFFF)|(textOpacity<<24);
+            label.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.TEXT_COLOR,faded);
         });
         float opacity=root.getStyle().opacity();root.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.OPACITY,alpha);
         graphics.pose().pushPose();graphics.pose().setIdentity();
@@ -149,8 +155,8 @@ public final class PathConstellationTransition {
             root.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.OPACITY,opacity);
             root.getStyleBag().removeCandidates(PropertyRegistry.OPACITY,slot -> slot.origin()==StyleOrigin.ANIMATION);
             textColors.forEach((label,color) -> {
-                label.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.COLOR,color);
-                label.getStyleBag().removeCandidates(PropertyRegistry.COLOR,slot -> slot.origin()==StyleOrigin.ANIMATION);
+                label.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.TEXT_COLOR,color);
+                label.getStyleBag().removeCandidates(PropertyRegistry.TEXT_COLOR,slot -> slot.origin()==StyleOrigin.ANIMATION);
             });
             root.clearPoseCache();
             hidden.forEach(element -> element.setVisible(true));
@@ -164,7 +170,7 @@ public final class PathConstellationTransition {
     @SubscribeEvent
     public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         if(active() && (Minecraft.getInstance().screen==null || !validWindow()
-            || (started==0?System.nanoTime()-requested>2_000_000_000L:System.nanoTime()-started>600_000_000L)))clear();
+            || (started==0?System.nanoTime()-requested>2_000_000_000L:System.nanoTime()-started>DURATION_NANOS+100_000_000L)))clear();
     }
     private static void clear() {
         restore();source=null;sourceRoot=null;sourcePose=null;sourceIcon=null;starIcon=null;portrait=null;

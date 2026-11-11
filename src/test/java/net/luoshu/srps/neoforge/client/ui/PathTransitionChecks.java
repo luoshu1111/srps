@@ -38,9 +38,13 @@ public final class PathTransitionChecks {
         var fadeBack=PathConstellationTransition.motion(2f/7,true);
         close(fadeBack.starAlpha(),.5f);close(fadeBack.detailAlpha(),.5f);
         close(fadeBack.zoom(),fade.zoom());
-        close(PathConstellationTransition.motion(4f/7,false).starTextAlpha(),.5f);
+        close(PathConstellationTransition.motion(.05f/.5f,false).starTextAlpha(),.5f);
+        close(PathConstellationTransition.motion(.1f/.5f,false).starTextAlpha(),0);
+        close(PathConstellationTransition.motion(.05f/.5f,true).detailTextAlpha(),.5f);
+        close(PathConstellationTransition.motion(.1f/.5f,true).detailTextAlpha(),0);
         close(fade.starTextAlpha(),0);close(fade.detailTextAlpha(),0);
-        close(PathConstellationTransition.motion(6f/7,false).detailTextAlpha(),.5f);
+        close(PathConstellationTransition.motion(1-.1f/.5f,false).detailTextAlpha(),0);
+        close(PathConstellationTransition.motion(1-.05f/.5f,false).detailTextAlpha(),.5f);
         close(start.starTextAlpha(),1);close(end.detailTextAlpha(),1);
     }
     private static void close(float actual,float expected) {
