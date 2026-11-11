@@ -21,19 +21,30 @@ import net.minecraft.world.entity.player.Player;
 // 统一页面装配、状态绑定与服务端操作按钮。
 public final class PathUiSupport {
     private PathUiSupport() {}
+    public static void open(ServerPlayer player,ResourceLocation id) {
+        if(player.containerMenu instanceof com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu menu
+            && java.util.stream.Stream.of("#paths-shell","#skill-tree-shell","#ability-shell")
+                .anyMatch(selector -> menu.getModularUI().select(selector).findAny().isPresent()))player.doCloseContainer();
+        com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType.openUI(player,id);
+    }
+    public static String points(double value) {
+        return java.math.BigDecimal.valueOf(value).setScale(2,java.math.RoundingMode.DOWN).stripTrailingZeros().toPlainString();
+    }
+    public static void decorateButtons(UIElement root) {
+        root.select("button").forEach(button -> {
+            if (!button.getClasses().contains("path-card") && !button.getClasses().contains("level-node") && !button.getClasses().contains("branch-node")
+                && !button.getClasses().contains("path-preview")
+                && !button.getClasses().contains("ability-port")
+                && !button.getClasses().contains("ability-square")
+                && !button.getClasses().contains("graph-setting-choice")
+                && !button.getClasses().contains("ability-expand") && !button.getClasses().contains("__slider_handle__"))
+                PathVisuals.button(button);
+        });
+    }
     public static ModularUI finish(UIElement root, Player player) {
         if (player.level().isClientSide()) {
             PathVisuals.frame(root, true);
-            root.select("button").forEach(button -> {
-                if (!button.getClasses().contains("path-card") && !button.getClasses().contains("level-node") && !button.getClasses().contains("branch-node")
-                    && !button.getClasses().contains("ability-port")
-                    && !button.getClasses().contains("ability-square")
-                    && !button.getClasses().contains("graph-setting-choice")
-                    && !button.getClasses().contains("ability-expand") && !button.getClasses().contains("__slider_handle__"))
-                    PathVisuals.button(button);
-            });
-            java.util.List.of(".path-card", "#path-back", "#skill-tree-back", "#ability-back", ".primary-action", ".ability-navigation")
-                .stream().flatMap(root::select).distinct().forEach(net.luoshu.srps.neoforge.client.ui.PathCursor::navigation);
+            decorateButtons(root);
         }
         var viewport=new ScrollerView();viewport.setId("path-ui-viewport");
         viewport.scrollerStyle(s -> s.mode(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode.BOTH)
@@ -92,4 +103,5 @@ public final class PathUiSupport {
             try { operation.accept(target);message[0]=label+"完成"; }
             catch(IllegalArgumentException | ArithmeticException exception) {message[0]=exception.getMessage();}
         });
-    }}
+    }
+}

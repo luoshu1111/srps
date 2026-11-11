@@ -17,23 +17,27 @@ import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.List;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.nbt.CompoundTag;
 
 // 一百级属性主干与逐步接入的新版行迹天赋。
 public final class PathSkillTreeUI {
     public record Node(long level,String title,String description) {}
     private PathSkillTreeUI() {}
     public static UIElement create(Player player,PathType path,List<Node> nodes) {
+        return create(player,path,nodes,null);
+    }
+    public static UIElement create(Player player,PathType path,List<Node> nodes,CompoundTag snapshot) {
         var root=new UIElement().addClass("tree-workspace");
         var detail=new Label().setText("点击节点查看能力；拖动空白区域，滚轮缩放。");detail.addClass("node-inspector");
-        var canvas=new PathTreeCanvas();
-        var level=new BindableValue<Integer>((int)PathData.getLevel(player,path));level.setDisplay(false);
-        level.bind(DataBindingBuilder.intValS2C(() -> (int)PathData.getLevel(player,path)).build());
+        var canvas=new PathTreeCanvas(snapshot!=null);
+        var level=new BindableValue<Integer>(snapshot==null?(int)PathData.getLevel(player,path):snapshot.getInt("level"));level.setDisplay(false);
+        if(snapshot==null)level.bind(DataBindingBuilder.intValS2C(() -> (int)PathData.getLevel(player,path)).build());
         var active=new BindableValue<Boolean>(PathGrowth.isActive(PathData.get(player),path));active.setDisplay(false);
-        active.bind(DataBindingBuilder.boolS2C(() -> PathGrowth.isActive(PathData.get(player),path)).build());
-        int[] selected={Math.max(1,(int)PathData.getLevel(player,path))};
+        if(snapshot==null)active.bind(DataBindingBuilder.boolS2C(() -> PathGrowth.isActive(PathData.get(player),path)).build());
+        int[] selected={Math.max(1,level.getValue())};
         String[] lastDescription={describe(path,selected[0],(int)PathData.getLevel(player,path),PathGrowth.isActive(PathData.get(player),path),nodes)};
         detail.setText(lastDescription[0]);
-        if(player.level().isClientSide()) root.addEventListener(UIEvents.TICK,e -> {
+        if(snapshot==null && player.level().isClientSide()) root.addEventListener(UIEvents.TICK,e -> {
             String text=describe(path,selected[0],level.getValue(),Boolean.TRUE.equals(active.getValue()),nodes);
             if(!text.equals(lastDescription[0])) {detail.setText(text);lastDescription[0]=text;}
         });
@@ -44,12 +48,12 @@ public final class PathSkillTreeUI {
             decoration.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
                 PathVisuals.line(g,x+24,y+124,x+2400,y+124,.75f,0xFF46525D);
                 PathVisuals.line(g,x+24,y+124,x+24+24*Math.max(0,level.getValue()-1),y+124,1.1f,0xFFD9E4EE);
-                if(level.getValue()>0) {
+                if(snapshot==null && level.getValue()>0) {
                     float head=(float)(PathVisuals.time()*.23%1)*Math.min(2376,level.getValue()*24);
                     PathVisuals.line(g,x+24+Math.max(0,head-12),y+124,x+24+head,y+124,1.5f,0xFFFFFFFF);
                 }
             });
-            canvas.focusLevel(Math.max(1,(int)PathData.getLevel(player,path)));
+            canvas.focusLevel(Math.max(1,level.getValue()));
             PathVisuals.frame(canvas,false);
         }
         for(int i=1;i<=100;i++) {
@@ -62,6 +66,10 @@ public final class PathSkillTreeUI {
             var label=new Label().setText(major?"Lv."+n:Integer.toString(n));label.addClass(major?"milestone-label":"level-label");label.setAllowHitTest(false);
             label.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(24+24*(n-1)-16).top(141).width(36));canvas.addContentChild(label);
             if(player.level().isClientSide()) PathVisuals.node(button,level::getValue,n,major,() -> selected[0]==n);
+        }
+        if(snapshot!=null) {
+            if(PathAbilitySources.supported(path))PathInterfaceBranches.attach(root,canvas,player,path,snapshot);
+            freeze(canvas);return canvas;
         }
         var navigation=new UIElement().addClass("tree-navigation");
         var home=new Button().setText("定位当前等级").setOnClick(e -> {if(e.button==0)canvas.focusLevel(Math.max(1,level.getValue()));});home.setId("tree-focus");
@@ -77,6 +85,10 @@ public final class PathSkillTreeUI {
             root.addChild(PathInterfaceBranches.attach(root,canvas,player,path));
         }
         return root;
+    }
+    private static void freeze(UIElement element) {
+        element.setAllowHitTest(false);element.setFocusable(false);
+        for(var child:element.getChildren())freeze(child);
     }
     public static String describe(PathType path,int n,int current,boolean active,List<Node> nodes) {
         String reward=n%10==0?"":PathGrowth.smallNode(path,n).description();

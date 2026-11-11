@@ -88,6 +88,7 @@ public final class AbilityNodeTooltip {
     }
     public static void install(UIElement root,Function<UIElement,Content> source) {new AbilityNodeTooltip(root,source);}
     private void update(UIElement root,Function<UIElement,Content> source) {
+        if(PathConstellationTransition.active()) {display(panel,false);return;}
         var ui=root.getModularUI();if(ui==null)return;
         ui.setDrawTooltips(false);
         var parameterPanels=java.util.stream.Stream.concat(root.select("#graph-parameter-popup"),root.select("#ability-condition-settings")).filter(UIElement::isDisplayed).toList();
@@ -113,7 +114,11 @@ public final class AbilityNodeTooltip {
         }
         hoveredSource=nextSource;
         if(content==null) {display(panel,false);placeLeft=false;placeAbove=false;return;}
-        boolean shift=Screen.hasShiftDown();
+        if(nextSource!=null && nextSource.hasClass("danger-action"))panel.addClass("danger-tooltip");
+        else panel.removeClass("danger-tooltip");
+        boolean pathInfo=nextSource!=null && nextSource.hasClass("path-card");
+        if(pathInfo)panel.addClass("path-info-tooltip");else panel.removeClass("path-info-tooltip");
+        boolean shift=Screen.hasShiftDown() || pathInfo && Screen.hasControlDown();
         boolean changed=!Objects.equals(shown,content);
         boolean reposition=changed || expanded!=shift || !panel.isDisplayed();
         if(changed) {
@@ -139,7 +144,9 @@ public final class AbilityNodeTooltip {
             text(incompatibility,incompatible?"此节点为"+content.exclusivePath().displayName()+"专属":"");
             display(incompatibility,incompatible);
             display(footer,incompatible || !content.progress().isEmpty());
-            text(title,content.title());text(summary,content.summary());display(summary,!content.summary().isBlank());
+            title.setText(Component.literal(content.title()).withStyle(style -> style.withBold(pathInfo)));
+            summary.setText(Component.literal(content.summary()).withStyle(style -> style.withBold(pathInfo && !shift)));
+            display(summary,!content.summary().isBlank());
             if(shown==null || !shown.provided().equals(content.provided()))parameterLines(provided,"提供参数：",content.provided(),"ability-tooltip-provided");
             if(shown==null || !shown.required().equals(content.required()))parameterLines(required,"需求参数：",content.required(),"ability-tooltip-required");
             display(parameters,content.path()!=null || !content.provided().isEmpty() || !content.required().isEmpty() || !content.progress().isEmpty());
@@ -162,7 +169,7 @@ public final class AbilityNodeTooltip {
         var fallback=element.collectHoverTooltips();
         if(fallback==null || fallback.tooltipTexts().isEmpty())return null;
         var lines=fallback.tooltipTexts();
-        return new Content(lines.getFirst().getString(),String.join("；",lines.stream().skip(1).map(c -> c.getString()).toList()),List.of(),List.of(),List.of());
+        return new Content(lines.getFirst().getString(),String.join("\n",lines.stream().skip(1).map(c -> c.getString()).toList()),List.of(),List.of(),List.of());
     }
     private boolean retainsHover(UIElement root,UIElement hovered,float mouseX,float mouseY) {
         if(hoveredSource==null || hovered==null)return false;

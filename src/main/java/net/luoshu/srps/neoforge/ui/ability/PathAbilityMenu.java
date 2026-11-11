@@ -27,7 +27,7 @@ public final class PathAbilityMenu {
     public static void open(ServerPlayer player,PathType path) {
         path.requireEnabled();
         if(!PathData.get(player).selection().unlocked().contains(path))throw new IllegalArgumentException("请先开启此命途");
-        PlayerUIMenuType.openUI(player,id(path));
+        PathUiSupport.open(player,id(path));
     }
     public static ModularUI create(Player player,PathType path) {
         path.requireEnabled();
@@ -37,10 +37,14 @@ public final class PathAbilityMenu {
         var header=new UIElement().addClass("tree-header");
         header.addChild(new Label().setText(path.displayName()+" · 命途能力编辑").addClass("tree-heading"));
         var info=new Label();info.addClass("tree-summary");
-        info.bind(DataBindingBuilder.componentS2C(() -> Component.literal("等级 "+PathData.getLevel(player,path)+"/100    命途点数 "+PathData.getPathExp(player,path))).build());
+        info.bind(DataBindingBuilder.componentS2C(() -> Component.literal("等级 "+PathData.getLevel(player,path)+"/100    命途点数 "+PathUiSupport.points(PathData.getPathExp(player,path)))).build());
         header.addChild(info);
         var tools=new UIElement().addClass("ability-toolbar");
         var back=PathUiSupport.action(player,"返回命途",p -> PathMenu.open(p,path),message);back.setId("ability-back");tools.addChild(back);
+        if(player.level().isClientSide()) {
+            net.luoshu.srps.neoforge.client.ui.PathPageTransition.back(back,path,"graph");
+            net.luoshu.srps.neoforge.client.ui.PathPageTransition.destination(root,path,"graph");
+        }
         var skills=PathUiSupport.action(player,"升级和技能树解锁",p -> PathSkillTreeMenu.open(p,path),message);
         skills.setId("ability-skill-tree");tools.addChild(skills);
         PathUiSupport.enabled(tools,skills,() -> PathData.get(player).selection().unlocked().contains(path));

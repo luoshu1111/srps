@@ -5,6 +5,23 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .path-name { font-size: 8; }
 .stat-value { font-size: 11; }
 .muted { font-size: 8; text-color: #939faa; }
+.dossier-points { font-size: 8; text-color: #d7dee6; }
+.path-preview-heading { font-size: 8; text-color: #edf3f8; }
+.path-preview, .path-detail-tools { background: rect(#17212b); }
+.path-preview-view, .path-snapshot-canvas { background: rect(#101821); }
+.path-preview { base-background: empty; hover-background: empty; pressed-background: empty; }
+.path-preview.__disabled__ { base-background: empty; hover-background: empty; pressed-background: empty; }
+.path-upgrade-action { base-background: rect(#c5d0db); hover-background: rect(#f1f6fa); pressed-background: rect(#9aaab8); }
+.path-return-action { base-background: empty; hover-background: rect(#353e48); pressed-background: rect(#455462); }
+.path-action-divider { background: rect(#526474); }
+.ability-tooltip.path-info-tooltip .ability-tooltip-title { font-size: 8; }
+.path-icon-action.danger-action { base-background: rect(#35191f); hover-background: rect(#54232c); pressed-background: rect(#6a2c36); }
+.danger-action { hover-background: rect(#54232c); pressed-background: rect(#6a2c36); }
+.danger-tooltip, .danger-dialog .__dialog_overlay__, .danger-dialog .__dialog_title__,
+.danger-dialog .__dialog_content-container__, .danger-dialog .__dialog_button-container__ { background: rect(#ff29151c) !important; }
+.ability-tooltip.danger-tooltip label, .danger-dialog label { text-color: #e6b4b4; }
+.danger-dialog { background: rect(#a023090e); }
+.path-confirm-copy { font-size: 8; text-color: #e6b4b4; line-spacing: 3; }
 .micro { font-size: 7; text-color: #939faa; }
 .menu-status { font-size: 7; text-color: #939faa; }
 .node-inspector { font-size: 8; text-color: #d7dee6; }
@@ -35,10 +52,9 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 #ability-link-editor .ability-editor-choice .__button_text__ { font-size: 7; }
 .ability-interface .__button_text__ { font-size: 7; }
 .ability-local-hint { font-size: 6; text-color: #939faa; }
-.inline-branch-label { font-size: 7; text-color: #d7dee6; }
+.inline-branch-label { font-size: 8; text-color: #d7dee6; }
 .branch-feedback { font-size: 6; text-color: #d7dee6; }
 #skill-tree-shell .menu-status { font-size: 6; }
-#skill-tree-shell .inline-branch-label { font-size: 8; text-color: #d7dee6; }
 #skill-tree-shell .tree-sidebar .tree-summary { font-size: 8; }
 #skill-tree-shell .tree-sidebar .node-inspector { font-size: 7; }
 #skill-tree-shell .tree-sidebar .branch-feedback, #skill-tree-shell .tree-sidebar .menu-status { font-size: 6; }

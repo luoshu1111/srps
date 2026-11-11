@@ -29,6 +29,9 @@ public final class PathBackNavigation {
         boolean abilities = ui.select("#ability-shell").findAny().isPresent();
         if (!tree && !abilities && ui.select("#paths-shell").findAny().isEmpty()) return;
         event.setCanceled(true);
+        if(PathPageTransition.active())return;
+        var confirmation=ui.select("#path-switch-dialog",com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog.class).filter(dialog -> dialog.isDisplayed()).findFirst();
+        if(confirmation.isPresent()) {confirmation.get().close();return;}
         if(abilities) {
             var target=ui.hitTestAtScreen((float)event.getMouseX(),(float)event.getMouseY());
             for(var element=target;element!=null;element=element.getParent())if(element.hasClass("ability-port")) {

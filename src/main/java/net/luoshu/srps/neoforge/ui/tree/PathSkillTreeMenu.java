@@ -29,7 +29,7 @@ public final class PathSkillTreeMenu {
     public static void open(ServerPlayer player, PathType path) {
         path.requireEnabled();
         if (!PathData.get(player).selection().unlocked().contains(path)) throw new IllegalArgumentException("此命途尚未开启，无法打开技能树");
-        PlayerUIMenuType.openUI(player, id(path));
+        PathUiSupport.open(player, id(path));
     }
     public static ModularUI create(Player player, PathType path) {
         path.requireEnabled();
@@ -40,10 +40,14 @@ public final class PathSkillTreeMenu {
         var info = new Label();
         info.addClass("tree-summary");
         info.bind(DataBindingBuilder.componentS2C(() -> Component.literal("等级 " + PathData.getLevel(player, path)
-            + "/100\n命途点数 " + PathData.getPathExp(player, path))).build());
+            + "/100\n命途点数 " + PathUiSupport.points(PathData.getPathExp(player, path)))).build());
         var tools = new UIElement().addClass("tree-toolbar");
         var back = PathUiSupport.action(player, "返回命途菜单", target -> PathMenu.open(target, path), message);
         back.setId("skill-tree-back");
+        if(player.level().isClientSide()) {
+            net.luoshu.srps.neoforge.client.ui.PathPageTransition.back(back,path,"tree");
+            net.luoshu.srps.neoforge.client.ui.PathPageTransition.destination(root,path,"tree");
+        }
         var upgrade = PathUiSupport.action(player, "提升等级", target -> {
             if (!PathData.get(target).selection().unlocked().contains(path)) throw new IllegalArgumentException("此命途尚未开启");
             PathLeveling.upgrade(target, path);

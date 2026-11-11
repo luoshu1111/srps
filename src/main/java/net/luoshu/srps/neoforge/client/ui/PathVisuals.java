@@ -26,6 +26,30 @@ public final class PathVisuals {
     private static final int ICON_LOCKED=0xFF536B7D,ICON_NORMAL=0xFF9DB4C5,ICON_BRIGHT=0xFFE4EFF5,ICON_SELECTED=0xFFD5B77B;
     private PathVisuals() {}
     public static double time() { return Boolean.getBoolean("srps.ui.reducedMotion") ? 0 : System.nanoTime() / 1e9; }
+    public static void actionIcon(UIElement button,String action,java.util.function.DoubleSupplier progress) {
+        var icon=new UIElement().addClass("path-action-glyph");icon.setAllowHitTest(false);button.addChild(icon);
+        icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
+            float cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.34f;
+            int color=button.isActive()?(button.isSelfOrChildHover()?ICON_BRIGHT:ICON_NORMAL):ICON_LOCKED;
+            if(action.equals("abandon"))color=button.isActive()?(button.isSelfOrChildHover()?0xFFE6B4B4:0xFFC08B91):0xFF78545A;
+            if(action.equals("upgrade")) {
+                color=button.isActive()?0xFF141D26:ICON_LOCKED;
+                line(g,cx,cy+r,cx,cy-r,.9f,color);
+                line(g,cx-r*.65f,cy-r*.25f,cx,cy-r,.9f,color);
+                line(g,cx+r*.65f,cy-r*.25f,cx,cy-r,.9f,color);
+                line(g,cx-r*.65f,cy+r,cx+r*.65f,cy+r,.9f,color);
+            } else if(action.equals("back")) {
+                line(g,cx+r,cy,cx-r,cy,.9f,color);line(g,cx-r,cy,cx,cy-r,.9f,color);line(g,cx-r,cy,cx,cy+r,.9f,color);
+            } else if(action.equals("select")) {
+                arc(g,cx,cy,r,0,360,.8f,color);
+                line(g,cx-r*.5f,cy,cx-r*.1f,cy+r*.4f,.9f,color);line(g,cx-r*.1f,cy+r*.4f,cx+r*.65f,cy-r*.5f,.9f,color);
+            } else {
+                arc(g,cx,cy,r,45,270,.8f,color);line(g,cx-r*.2f,cy,cx+r*1.25f,cy,.9f,color);
+                line(g,cx+r*.7f,cy-r*.45f,cx+r*1.25f,cy,.9f,color);line(g,cx+r*.7f,cy+r*.45f,cx+r*1.25f,cy,.9f,color);
+                double held=progress.getAsDouble();if(held>0)arc(g,cx,cy,r+3,-90,(float)(held*360),1.3f,0xFFE6B4B4);
+            }
+        });
+    }
     public static IGuiTexture logo(PathType path) {
         var id = LOGOS.computeIfAbsent(path, key -> {
             var source = key.definition().icon();

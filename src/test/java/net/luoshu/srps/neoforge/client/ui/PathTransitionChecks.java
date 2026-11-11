@@ -1,0 +1,49 @@
+package net.luoshu.srps.neoforge.client.ui;
+
+// 验证任意星图方位与缩放下的图标对齐，以及往返动画的阶段连续性。
+public final class PathTransitionChecks {
+    public static void run() {
+        for(float scale:new float[]{.75f,1,1.6f})for(int position=0;position<12;position++) {
+            double angle=position*Math.PI/6;
+            var star=new PathConstellationTransition.Bounds((240+(float)Math.cos(angle)*140)*scale,(150+(float)Math.sin(angle)*90)*scale,21*scale,21*scale);
+            var portrait=new PathConstellationTransition.Bounds(62*scale,64*scale,39*scale,39*scale);
+            var first=PathConstellationTransition.align(star,portrait,0);
+            close(first.scale(),1);close(first.x(),0);close(first.y(),0);
+            var last=PathConstellationTransition.align(star,portrait,1);
+            close(star.x()*last.scale()+last.x(),portrait.x());
+            close(star.y()*last.scale()+last.y(),portrait.y());
+            close(star.width()*last.scale(),portrait.width());
+            float previousZoom=-1,previousAlpha=-1;
+            for(int frame=0;frame<=100;frame++) {
+                float progress=frame/100f;
+                var forward=PathConstellationTransition.motion(progress,false);
+                var reverse=PathConstellationTransition.motion(1-progress,true);
+                close(forward.zoom(),reverse.zoom());close(forward.detailAlpha(),reverse.detailAlpha());
+                close(forward.starAlpha()+forward.detailAlpha(),1);
+                close(forward.starTextAlpha(),reverse.starTextAlpha());close(forward.detailTextAlpha(),reverse.detailTextAlpha());
+                if(forward.starTextAlpha()<0 || forward.starTextAlpha()>forward.starAlpha()+.001f
+                    || forward.detailTextAlpha()<0 || forward.detailTextAlpha()>forward.detailAlpha()+.001f)
+                    throw new AssertionError("text opacity must fit inside the page opacity");
+                if(forward.zoom()<previousZoom || forward.detailAlpha()<previousAlpha)throw new AssertionError("transition must not reverse mid-flight");
+                previousZoom=forward.zoom();previousAlpha=forward.detailAlpha();
+            }
+        }
+        var start=PathConstellationTransition.motion(0,false);close(start.zoom(),0);close(start.detailAlpha(),0);
+        var end=PathConstellationTransition.motion(1,false);close(end.zoom(),1);close(end.detailAlpha(),1);
+        var boundary=PathConstellationTransition.motion(3f/7,false);close(boundary.detailAlpha(),0);
+        close(PathConstellationTransition.motion(.5f,false).zoom(),.5f);
+        var fade=PathConstellationTransition.motion(5f/7,false);
+        close(fade.starAlpha(),.5f);close(fade.detailAlpha(),.5f);
+        if(fade.zoom()<=boundary.zoom() || fade.zoom()>=1)throw new AssertionError("zoom must continue during the crossfade");
+        var fadeBack=PathConstellationTransition.motion(2f/7,true);
+        close(fadeBack.starAlpha(),.5f);close(fadeBack.detailAlpha(),.5f);
+        close(fadeBack.zoom(),fade.zoom());
+        close(PathConstellationTransition.motion(4f/7,false).starTextAlpha(),.5f);
+        close(fade.starTextAlpha(),0);close(fade.detailTextAlpha(),0);
+        close(PathConstellationTransition.motion(6f/7,false).detailTextAlpha(),.5f);
+        close(start.starTextAlpha(),1);close(end.detailTextAlpha(),1);
+    }
+    private static void close(float actual,float expected) {
+        if(Math.abs(actual-expected)>.001f)throw new AssertionError(actual+" != "+expected);
+    }
+}

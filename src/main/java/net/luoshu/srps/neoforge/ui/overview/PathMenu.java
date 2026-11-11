@@ -1,11 +1,9 @@
 package net.luoshu.srps.neoforge.ui.overview;
 
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
 
-import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
@@ -18,7 +16,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
-import net.luoshu.srps.neoforge.system.path.nihility.NihilityConversion;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,18 +33,22 @@ public final class PathMenu {
     }
     private static ResourceLocation detailId(PathType path) { return path.resourceId().withPath("path_"+path.resourceId().getPath()); }
     public static void open(ServerPlayer player, PathType path) {
-        path.requireEnabled(); PlayerUIMenuType.openUI(player, detailId(path)); }
-    public static void open(ServerPlayer player) { PlayerUIMenuType.openUI(player, ID); }
+        path.requireEnabled(); PathUiSupport.open(player, detailId(path)); }
+    public static void open(ServerPlayer player) { PathUiSupport.open(player, ID); }
     public static ModularUI create(Player player) { return create(player, null); }
     public static ModularUI create(Player player, PathType path) {
         if (path != null) path.requireEnabled();
         var root = new UIElement().setId("paths-shell");
-        String[] message = {path == null ? "" : "选择操作 · 升级消耗命途点数，保留已获等级"};
+        String[] message = {""};
         root.addChild(path == null ? overview(player, message) : page(player, path, message));
         var status=new Label(); status.addClass("menu-status");
         if (path == null) status.addClass("path-selection-summary");
         status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(path == null ? selectionSummary(player) : message[0])).build());
         root.addChild(status);
+        if(player.level().isClientSide()) {
+            net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip.install(root,PathMenu::pathTooltip);
+            if(path!=null)net.luoshu.srps.neoforge.client.ui.PathPageTransition.destination(root,path,"detail");
+        }
         return PathUiSupport.finish(root, player);
     }
     private static String selectionSummary(Player player) {
@@ -61,10 +62,25 @@ public final class PathMenu {
             + "\n已解锁命途：" + (unlocked.isEmpty() ? "无" : String.join(",", unlocked))
             + "\n未解锁命途：" + (locked.isEmpty() ? "无" : String.join(",", locked));
     }
+    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
+    private static net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip.Content pathTooltip(UIElement element) {
+        if(!element.hasClass("path-card"))return null;
+        var path=PathType.enabledValues().stream().filter(value -> element.getId().equals("path-card-"+value.elementId())).findFirst().orElse(null);
+        if(path==null)return null;
+        String title=path.displayName(),copy="按住 Shift 查看解锁条件\n按住 Ctrl 查看点数获取";
+        if(net.minecraft.client.gui.screens.Screen.hasControlDown()) {
+            title="命途点数获取";
+            copy=String.join("\n",PathPointSources.entries(path))+"\n"+PathPointSources.note(path);
+        } else if(net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
+            title="解锁条件";
+            copy="满足任意一项\n"+PathUnlocks.condition(path)+"\n达标自动开启，不消耗命途点数。";
+        }
+        return new net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip.Content(title,copy,java.util.List.of(),java.util.List.of(),java.util.List.of());
+    }
     private static UIElement overview(Player player, String[] message) {
         var overview = new UIElement().addClass("overview");
         overview.addChild(new Label().setText("命途星图  /  PATH CONSTELLATION").addClass("page-heading"));
-        var orbit = new UIElement().addClass("constellation");
+        var orbit = new UIElement().addClass("constellation").addClass("tooltip-icon-list");
         var center = new UIElement().addClass("constellation-center");
         center.addChild(new Label().setText("命途交汇").addClass("center-heading"));
         var primary=new Label(); primary.addClass("muted");
@@ -84,6 +100,7 @@ public final class PathMenu {
             card.addChildren(marker,label,state);
             orbit.addChild(card);
             if (player.level().isClientSide()) {
+                net.luoshu.srps.neoforge.client.ui.PathConstellationTransition.bind(card,path,false);
                 PathVisuals.emblem(marker, state::getValue);
                 logo.getStyle().backgroundTexture(PathVisuals.logo(path));
                 logo.getStyle().color(state.getValue()==0?0xFF626973:0xFFFFFFFF);
@@ -115,93 +132,52 @@ public final class PathMenu {
         var level=new Label(); level.addClass("stat-value");
         level.bind(DataBindingBuilder.componentS2C(() -> Component.literal("等级  "+PathData.getLevel(player,path)+" / 100")).build());
         var points=new Label();
-        points.bind(DataBindingBuilder.componentS2C(() -> Component.literal("命途点数  "+PathData.getPathExp(player,path))).build());
+        points.addClass("dossier-points");
+        points.bind(DataBindingBuilder.componentS2C(() -> Component.literal("命途点数  "+PathUiSupport.points(PathData.getPathExp(player,path)))).build());
         var cost=new Label(); cost.addClass("muted");
         cost.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathData.getLevel(player,path)<100?"下级消耗  "+PathLeveling.nextCost(PathData.getLevel(player,path)):"已达最高等级")).build());
         dossier.addChildren(portrait,stateLabel,level,points,cost);
-        var actions=new UIElement().addClass("path-actions");
-        var back=PathUiSupport.action(player,"01   返回命途星图",PathMenu::open,message); back.setId("path-back");
-        var select=PathUiSupport.action(player,"02   设为主命途",target -> MainPathManager.select(target,path),message);
-        var abandon=PathUiSupport.action(player,"03   背离此命途",target -> MainPathManager.abandon(target,path),message);
-        var skills=PathUiSupport.action(player,"04   升级和技能树解锁",target -> PathSkillTreeMenu.open(target,path),message);
-        skills.setId("open-skill-tree-"+path.elementId()); skills.addClass("primary-action");
-        var upgrade=PathUiSupport.action(player,"05   提升命途等级",target -> {
-            if(!PathData.get(target).selection().unlocked().contains(path)) throw new IllegalArgumentException("此命途尚未开启");
-            PathLeveling.upgrade(target,path);
-        },message);
-        var abilities=PathUiSupport.action(player,"06   命途能力编辑",target -> PathAbilityMenu.open(target,path),message);
-        abilities.setId("open-ability-editor-"+path.elementId());abilities.addClass("ability-navigation");
-        actions.addChildren(back,select,abandon,skills,upgrade,abilities);
-        PathUiSupport.enabled(actions,select,() -> PathData.get(player).selection().unlocked().contains(path));
-        PathUiSupport.enabled(actions,abandon,() -> PathData.get(player).selection().primary().filter(path::equals).isPresent());
-        PathUiSupport.enabled(actions,skills,() -> PathData.get(player).selection().unlocked().contains(path));
-        PathUiSupport.enabled(actions,upgrade,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)<100);
-        PathUiSupport.enabled(actions,abilities,() -> PathData.get(player).selection().unlocked().contains(path));
-        // String[] input={"100"};
-        // var conversion=new UIElement().addClass("conversion-row");
-        // var amount=new TextField().setText("100"); amount.addClass("conversion-input");
-        // amount.bind(DataBindingBuilder.string(() -> input[0],value -> input[0]=value.length()<=16?value:"100").build());
-        // var convert=PathUiSupport.action(player,"07   融入虚无",target -> NihilityConversion.convert(target,path,Double.parseDouble(input[0])),message);
-        // convert.setId("path-convert-nihility");
-        // conversion.addChildren(amount,convert,new Label().setText("100 的倍数").addClass("conversion-hint")); actions.addChild(conversion);
-        // PathUiSupport.enabled(actions,convert,() -> path!=SrpsPaths.NIHILITY && PathData.get(player).selection().unlocked().contains(SrpsPaths.NIHILITY));
-        var information=new UIElement().addClass("path-information");
-        var unlockScroll=informationScroller("unlock-scroll");
-        unlockScroll.viewContainer.addChild(informationLine("满足任意一项即可开启", "path-info-note"));
-        var conditions=PathUnlocks.specialConditions(path);
-        for(int i=0;i<conditions.size();i++)
-            unlockScroll.viewContainer.addChild(informationLine((i+1)+"，"+conditions.get(i),"unlock-description"));
-        if(PathUnlocks.hasFallback(path)) {
-            var fallback=informationLine("","unlock-description");
-            fallback.bind(DataBindingBuilder.componentS2C(() -> Component.literal((conditions.size()+1)+"，"+PathUnlocks.fallbackCondition())).build());
-            unlockScroll.viewContainer.addChild(fallback);
-        }
-        unlockScroll.viewContainer.addChild(informationLine("达标自动开启，不消耗命途点数；开启后永久保留。","unlock-note"));
-        var rewardScroll=informationScroller("point-sources-scroll");
-        var sources=PathPointSources.entries(path);
-        for(int i=0;i<sources.size();i++) rewardScroll.viewContainer.addChild(informationLine((i+1)+"，"+sources.get(i),"point-source"));
-        rewardScroll.viewContainer.addChild(informationLine(PathPointSources.note(path),"path-info-note"));
-        rewardScroll.setDisplay(false);
-        var tabs=new UIElement().addClass("path-info-tabs");
-        var unlockTab=new Button().setText("命途开启条件");unlockTab.setId("info-unlock");unlockTab.addClass("path-info-tab");unlockTab.addClass("selected-info-tab");
-        var sourcesTab=new Button().setText("命途点数获取方法");sourcesTab.setId("info-sources");sourcesTab.addClass("path-info-tab");
-        unlockTab.setOnClick(event -> {
-            if(event.button!=0) return;
-            unlockScroll.setDisplay(true);rewardScroll.setDisplay(false);
-            unlockTab.addClass("selected-info-tab");sourcesTab.removeClass("selected-info-tab");
-        });
-        sourcesTab.setOnClick(event -> {
-            if(event.button!=0) return;
-            unlockScroll.setDisplay(false);rewardScroll.setDisplay(true);
-            sourcesTab.addClass("selected-info-tab");unlockTab.removeClass("selected-info-tab");
-        });
-        tabs.addChildren(unlockTab,sourcesTab);
-        information.addChildren(tabs,unlockScroll,rewardScroll);
-        actions.addChild(information);
+        var actions=new UIElement().addClass("path-preview-workspace");
+        var top=new UIElement().addClass("path-preview-top");
+        var abilities=preview(player,path,false,message);
+        var skills=preview(player,path,true,message);
+        top.addChildren(abilities,PathDetailActions.create(player,path,page,message));
+        actions.addChildren(top,skills);
         body.addChildren(dossier,actions);page.addChild(body);
         if(player.level().isClientSide()) {
             logo.getStyle().backgroundTexture(PathVisuals.logo(path)); PathVisuals.emblem(portrait,state::getValue);
-            PathVisuals.frame(dossier,false); PathVisuals.frame(actions,false);
+            PathVisuals.frame(dossier,false);
         }
         return page;
     }
-    private static Label informationLine(String text,String className) {
-        var label=new Label();label.setText(text);
-        label.addClass("path-info-line");label.addClass(className);
-        label.textStyle(style -> style.adaptiveHeight(true));
-        return label;
-    }
-    private static ScrollerView informationScroller(String id) {
-        var scroller=new ScrollerView();scroller.setId(id);scroller.addClass("path-info-scroll");
-        scroller.scrollerStyle(style -> style.mode(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode.VERTICAL)
-            .verticalScrollDisplay(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.AUTO)
-            .horizontalScrollDisplay(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.NEVER).scrollerViewStyle(3));
-        scroller.viewPort.layout(layout -> layout.paddingAll(0));
-        if(net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
-            scroller.viewPort.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {});
-        scroller.viewContainer.layout(layout -> layout.widthPercent(100).gapAll(2));
-        scroller.verticalScroller.layout(layout -> layout.width(3));
-        return scroller;
+    private static UIElement preview(Player player,PathType path,boolean tree,String[] message) {
+        var button=PathUiSupport.action(player,"",target -> {
+            if(tree)PathSkillTreeMenu.open(target,path);else PathAbilityMenu.open(target,path);
+        },message);
+        button.setId((tree?"open-skill-tree-":"open-ability-editor-")+path.elementId());
+        button.addClass("path-preview");button.addClass(tree?"path-tree-preview":"path-graph-preview");button.removeChild(button.text);
+        var label=new Label().setText(tree?"技能树":"命途节点").addClass("path-preview-heading");label.setAllowHitTest(false);
+        var view=new UIElement().addClass("path-preview-view");view.setAllowHitTest(false);
+        button.addChildren(label,view);
+        int[] capturedLevel={(int)PathData.getLevel(player,path)};
+        var snapshot=new net.minecraft.nbt.CompoundTag[]{PathPreviewSnapshot.capture(player,path,tree)};
+        var value=new BindableValue<net.minecraft.nbt.Tag>(new net.minecraft.nbt.CompoundTag());value.setDisplay(false);
+        value.bind(DataBindingBuilder.tagS2C(() -> {
+            int level=(int)PathData.getLevel(player,path);
+            if(level!=capturedLevel[0]) {capturedLevel[0]=level;snapshot[0]=PathPreviewSnapshot.capture(player,path,tree);}
+            return snapshot[0];
+        }).onRemoteSyncReceived(tag -> {
+            if(player.level().isClientSide() && tag instanceof net.minecraft.nbt.CompoundTag data)
+                PathPreviewSnapshot.show(view,player,path,tree,data);
+        }).build());
+        button.addChild(value);
+        PathUiSupport.enabled(button,button,() -> PathData.get(player).selection().unlocked().contains(path));
+        button.style(style -> style.tooltips(Component.literal(tree?"升级和技能树解锁":"命途能力编辑")));
+        if(player.level().isClientSide()) {
+            PathVisuals.frame(button,false);
+            net.luoshu.srps.neoforge.client.ui.PathPageTransition.preview(button,path,tree?"tree":"graph");
+        }
+        return button;
     }
 
 }

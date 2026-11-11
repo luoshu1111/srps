@@ -9,15 +9,26 @@ public final class PathTreeCanvas extends GraphView {
     public static final float TREE_WIDTH=2620;
     private int focusedLevel=1;
     private float lastWidth=-1,lastHeight=-1;
-    public PathTreeCanvas() {
+    private final boolean preview;
+    public PathTreeCanvas() {this(false);}
+    public PathTreeCanvas(boolean preview) {
+        this.preview=preview;
         setId("path-tree-canvas");addClass("skill-tree");
         graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.4f).maxScale(1.6f).gridLineColor(0x082E3944).gridAccentColor(0x122E3944));
         contentRoot.setAllowHitTest(false);
         contentRoot.layout(l -> l.width(TREE_WIDTH).height(240));
         addEventListener(UIEvents.TICK,e -> constrain());
+        if(preview)graphViewStyle(s -> s.allowPan(false).allowZoom(false).minScale(.01f));
     }
+    @Override public void screenTick() {if(!preview)super.screenTick();}
     public void focusLevel(int level) {
         focusedLevel=level;
+        if(preview) {
+            setScale(Math.min(.7f,Math.max(1,getContentHeight())/48));
+            setOffsetX(Math.clamp(24+24*(level-1)-getContentWidth()/getScale()/2,-12,Math.max(-12,2424-getContentWidth()/getScale())));
+            setOffsetY(124-getContentHeight()/getScale()*.35f);
+            refreshContentTransform();return;
+        }
         setScale(1);
         setOffsetX(Math.max(0,24+24*(level-1)-getContentWidth()*.35f/getScale()));setOffsetY(124-getContentHeight()*.72f);
         constrain();refreshContentTransform();

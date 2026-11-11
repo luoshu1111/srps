@@ -123,5 +123,33 @@ button { height: 20; flex-shrink: 0; }
 .ability-rule-icon { width: 16; height: 16; flex-shrink: 0; }
 .ability-rule-socket { width: 18; height: 18; }
 .ability-rule-socket .ability-rule-icon { width: 14; height: 14; }
-#ability-shell .ability-interface { padding-all: 0; }
+.ability-interface { padding-all: 0; }
 .ability-interface-budget { horizontal-align: center; vertical-align: center; }
+.path-page { min-width: 0; min-height: 0; }
+.dossier-body { gap-all: 14; min-width: 0; }
+.dossier { flex-shrink: 0; }
+.dossier-points { text-wrap: wrap; adaptive-height: true; }
+.path-preview-workspace { flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 0; gap-all: 8; }
+.path-preview-top { flex-direction: row; height: 0; flex-grow: 2; flex-shrink: 1; min-height: 114; gap-all: 8; }
+.path-preview { flex-direction: column; padding-all: 6; gap-all: 4; min-width: 0; min-height: 0; flex-shrink: 1; align-items: stretch; }
+.path-graph-preview { width: 0; flex-grow: 1; height: 100%; }
+.path-tree-preview { height: 0; flex-grow: 1; width: 100%; }
+.path-preview-heading { height: 10; flex-shrink: 0; }
+.path-preview-view, .path-snapshot-canvas { flex-grow: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.path-preview-view { height: 0; padding-all: 0; }
+.path-snapshot-canvas { width: 100%; height: 100%; }
+.path-detail-tools { width: 48; flex-shrink: 0; min-height: 0; padding-all: 6; gap-all: 4; align-items: center; }
+.path-primary-slot { width: 30; height: 28; flex-shrink: 0; align-items: center; }
+.path-icon-action { width: 28; height: 28; padding-all: 4; justify-content: center; align-items: center; }
+.path-upgrade-action { width: 32; height: 32; }
+.path-return-action { width: 24; height: 24; }
+.path-action-glyph { width: 19; height: 19; flex-shrink: 0; }
+.path-return-action .path-action-glyph { width: 16; height: 16; }
+.path-action-divider { width: 22; height: 1; flex-shrink: 0; }
+.path-preview .ability-canvas, .path-preview .skill-tree { min-height: 0; height: 100%; width: 100%; }
+.path-detail-spacer { flex-grow: 1; min-height: 0; }
+.path-confirm-dialog { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.path-confirm-copy { width: 100%; text-wrap: wrap; adaptive-height: true; }
+.path-confirm-actions { flex-direction: row; width: 100%; gap-all: 5; padding-top: 5; }
+.path-confirm-actions button { flex-grow: 1; min-width: 0; height: 20; }
+.path-confirm-dialog .__dialog_content-container__ { padding-all: 8; gap-all: 5; }
