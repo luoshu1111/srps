@@ -51,6 +51,7 @@ public final class PathAbilityGraphEditor {
     private final Map<UIElement,String> choiceIssues=new WeakHashMap<>();
     private boolean showUnavailable,compatibleOnly;
     private final Map<Button,PathAbilityDesign.Node> choices=new LinkedHashMap<>();
+    private final Map<UIElement,java.util.function.Supplier<AbilityNodeTooltip.Content>> settingTooltips=new WeakHashMap<>();
     private final Map<UIElement,PathAbilityDesign.Node> tooltipNodes=new WeakHashMap<>();
     private final Map<Button,Category> choiceCategories=new HashMap<>();
     private final Map<Button,String> choiceNames=new HashMap<>();
@@ -334,7 +335,7 @@ public final class PathAbilityGraphEditor {
             var options=new UIElement().addClass("graph-node-options");options.setDisplay(false);
             options.addChild(PathAbilityNodeSettings.create(node,this::nodeCost,value -> {
                 var tag=new CompoundTag();tag.putString("operation","setting");tag.putString("id",node.id());tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,value).getOrThrow());channel.sendMessage("ability.graph",tag);
-            }));body.addChild(options);
+            },(button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),null))));body.addChild(options);
             var toggle=new Button().setText("");toggle.setId("graph-toggle-"+node.id());toggle.addClass("ability-expand");
             toggle.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.kind().terminal()?185:47).top(node.kind().terminal()?7:1).width(node.kind().terminal()?18:12).height(node.kind().terminal()?18:12));
             if(player.level().isClientSide())PathVisuals.abilityGlyph(toggle,3,() -> card.expanded);
@@ -360,7 +361,7 @@ public final class PathAbilityGraphEditor {
         java.util.function.Consumer<PathAbilityDesign.Node> submit=preset -> {
             var tag=new CompoundTag();tag.putString("operation","connect");tag.putString("from",from);tag.putString("to",to);tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,preset).getOrThrow());channel.sendMessage("ability.graph",tag);closePalette();canvas.clearNodeWire();
         };
-        if(!node.kind().configurable())submit.accept(node);else chooseParameters(node,submit,PathAbilityCircuits.interfaceJudgment(from,node));
+        if(!node.kind().configurable())submit.accept(node);else chooseParameters(node,submit,PathAbilityCircuits.interfaceJudgment(from,node),from);
 
     }
     private void expand(Card card,boolean show) {
@@ -431,7 +432,7 @@ public final class PathAbilityGraphEditor {
                 var tag=new CompoundTag();tag.putString("operation","place");tag.putString("from",source);
                 tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,value).getOrThrow());channel.sendMessage("ability.graph",tag);
                 canvas.placementHint("判定已接入接口条件槽");
-            },true);
+            },true,source);
             return;
         }
         placing=node;placingSource=source;closePalette();
@@ -466,19 +467,17 @@ public final class PathAbilityGraphEditor {
             var tag=new CompoundTag();tag.putString("operation","place");tag.putString("from",source);tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,configured).getOrThrow());channel.sendMessage("ability.graph",tag);
             canvas.clearNodeWire();canvas.placementHint("已放下并接好，点右边的圆点继续添加");
         };
-        if(!node.kind().configurable())submit.accept(node);else chooseParameters(node,submit);
+        if(!node.kind().configurable())submit.accept(node);else chooseParameters(node,submit,false,source);
     }
-    private void chooseParameters(PathAbilityDesign.Node node,java.util.function.Consumer<PathAbilityDesign.Node> submit) {
-        chooseParameters(node,submit,false);
-    }
-    private void chooseParameters(PathAbilityDesign.Node node,java.util.function.Consumer<PathAbilityDesign.Node> submit,boolean interfaceCondition) {
+    private void chooseParameters(PathAbilityDesign.Node node,java.util.function.Consumer<PathAbilityDesign.Node> submit,boolean interfaceCondition,String source) {
         closeParameterPopup();closePalette();canvas.clearNodeWire();canvas.placementHint("选择参数，确认后完成连接");
         parameterPopup=new UIElement().addClass("ability-link-editor");parameterPopup.setId("graph-parameter-popup");
         parameterPopup.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(220));
         parameterPopup.style(st -> st.zIndex(PathUiLayers.PARAMETERS));
         var title=new Label().setText(node.label()+(interfaceCondition?" · 接口条件":" · 连接参数")).addClass("ability-editor-title");parameterPopup.addChild(title);
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
-        var settings=PathAbilityNodeSettings.create(node,value -> interfaceCondition?0:nodeCost(value),value -> {submit.accept(value);closeParameterPopup();});
+        var settings=PathAbilityNodeSettings.create(node,value -> interfaceCondition?0:nodeCost(value),value -> {submit.accept(value);closeParameterPopup();},
+            (button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),source)));
         settings.setId("graph-connection-setting");
         settings.select(".ability-slider").forEach(slider -> slider.setId(slider.hasClass("motion-tier-slider")?"graph-connection-tier-slider":"graph-connection-slider"));
         settings.select("#graph-setting-confirm-"+node.id()).forEach(button -> button.setId("graph-connection-confirm"));
@@ -502,6 +501,7 @@ public final class PathAbilityGraphEditor {
         if(player.level().isClientSide())selection.attachShortcuts(root);
         if(player.level().isClientSide())AbilityNodeTooltip.install(root,element -> {
             var rule=canvas.ruleTooltip(element);if(rule!=null)return rule;
+            var setting=settingTooltips.get(element);if(setting!=null)return setting.get();
             if(root.getModularUI()!=null)for(var hovered=root.getModularUI().getLastHoveredElement();hovered!=null;hovered=hovered.getParent())
                 if(hovered.hasClass("graph-node-setting") || hovered.hasClass("ability-expand"))return null;
             var node=tooltipNodes.get(element);if(node==null)return null;
@@ -523,6 +523,15 @@ public final class PathAbilityGraphEditor {
             if(affinity.color()>=0)fee.withStyle(style -> style.withColor(affinity.color()));
             return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(interfaceCondition?" · 接入接口条件槽":"")+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity,node.configuration().exclusivePath());
         });
+    }
+    private AbilityNodeTooltip.Content settingTooltip(PathAbilityDesign.Node node,String source) {
+        var graph=PathAbilityCircuits.graph(player,path);
+        if(source==null)source=graph.edges().stream().filter(edge -> edge.to().equals(node.id())).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
+        int rootIndex=source==null?-1:PathAbilityCircuits.rootOf(graph,source);
+        var trigger=rootIndex<0?SrpsTriggers.NONE:net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources.rule(player,path,rootIndex).trigger();
+        var preview=new PathAbilityDesign.Graph(graph.nodes().stream().map(current -> current.id().equals(node.id())?node:current).toList(),graph.edges());
+        var parameters=AbilityParameterFeedback.evaluate(preview,source,trigger,node,true);
+        return new AbilityNodeTooltip.Content(node.label(),node.kind().definition().parameterText(node),parameters.provided(),parameters.required(),List.of());
     }
     private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node,AbilityParameterFeedback.Parameters parameters) {
         var kind=node.kind();var details=new ArrayList<String>();

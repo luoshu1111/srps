@@ -90,21 +90,25 @@ public final class AbilityNodeTooltip {
     private void update(UIElement root,Function<UIElement,Content> source) {
         var ui=root.getModularUI();if(ui==null)return;
         ui.setDrawTooltips(false);
-        boolean choosingParameter=root.select("#graph-parameter-popup").anyMatch(UIElement::isDisplayed)
-            || root.select("#ability-condition-settings").anyMatch(UIElement::isDisplayed);
-        if(choosingParameter) {hoveredSource=null;listGapTicks=0;display(panel,false);return;}
+        var parameterPanels=java.util.stream.Stream.concat(root.select("#graph-parameter-popup"),root.select("#ability-condition-settings")).filter(UIElement::isDisplayed).toList();
+        boolean choosingParameter=!parameterPanels.isEmpty();
+        boolean hoveringParameter=false;
+        for(var element=ui.getLastHoveredElement();element!=null;element=element.getParent())
+            if(parameterPanels.contains(element)) {hoveringParameter=true;break;}
+        if(choosingParameter && !hoveringParameter) {hoveredSource=null;listGapTicks=0;display(panel,false);return;}
         Content content=null;
         UIElement nextSource=null;
         if(!ui.getDragHandler().isDragging())for(var element=ui.getLastHoveredElement();element!=null;element=element.getParent()) {
             if(!element.isDisplayed() || !element.isVisible())break;
             if(element.hasClass("tooltip-icon-list"))break;
+            if(choosingParameter && !element.hasClass("graph-setting-state"))continue;
             content=contentFor(element,source);
             if(content!=null) {nextSource=element;break;}
         }
         if(content!=null)listGapTicks=0;
         if(content==null && !ui.getDragHandler().isDragging()
             && (retainsListHover(root,ui.getLastHoveredElement()) || retainsHover(root,ui.getLastHoveredElement(),ui.getLastMouseX(),ui.getLastMouseY()))) {
-            content=contentFor(hoveredSource,source);
+            content=choosingParameter && !hoveredSource.hasClass("graph-setting-state")?null:contentFor(hoveredSource,source);
             if(content!=null)nextSource=hoveredSource;
         }
         hoveredSource=nextSource;

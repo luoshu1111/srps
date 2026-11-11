@@ -15,8 +15,10 @@ import java.util.function.ToDoubleFunction;
 // 用滑块预览节点参数与费用，确认后提交服务端校验。
 public final class PathAbilityNodeSettings {
     private PathAbilityNodeSettings() {}
-    record Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change) {}
-    public static UIElement create(PathAbilityDesign.Node node,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save) {
+    record Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change,Consumer<Button> decorate) {
+        Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change) {this(id,label,selected,change,button -> {});}
+    }
+    public static UIElement create(PathAbilityDesign.Node node,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,java.util.function.BiConsumer<UIElement,java.util.function.Supplier<PathAbilityDesign.Node>> tooltip) {
         var panel=new UIElement().addClass("graph-node-setting");panel.setId("graph-setting-"+node.id());
         var value=new Label();value.addClass("ability-node-note");
         var cost=new Label();cost.addClass("ability-node-note");
@@ -35,7 +37,9 @@ public final class PathAbilityNodeSettings {
         for(var control:definition.controls(node)) {
             if(control instanceof net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.Choice choice) {
                 var choices=choice.options().stream().map(option -> new Choice(option.id(),option.label(),
-                    () -> option.selected().test(draft[0]),() -> draft[0]=option.update().apply(draft[0]))).toList();
+                    () -> option.selected().test(draft[0]),() -> draft[0]=option.update().apply(draft[0]),button -> {
+                        button.addClass("graph-setting-state");tooltip.accept(button,() -> option.update().apply(draft[0]));
+                    })).toList();
                 if(!choices.isEmpty())panel.addChild(optionList(choices,update));
             } else if(control instanceof net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.NumberControl number) {
                 panel.addChild(slider(number.id(),number.min(),number.max(),number.step(),(float)number.value().applyAsDouble(node),v -> {
@@ -60,7 +64,7 @@ public final class PathAbilityNodeSettings {
             var button=new Button().setText(choice.label());button.setId(choice.id());button.addClass("graph-setting-choice");
             if(net.neoforged.fml.loading.FMLEnvironment.dist.isClient())net.luoshu.srps.neoforge.client.ui.PathVisuals.button(button);
             button.setOnClick(e -> {if(e.button==0) {choice.change().run();refresh.run();update.run();}});
-            buttons.add(button);
+            choice.decorate().accept(button);buttons.add(button);
         }
         refresh.run();
         var scroll=new ScrollerView();scroll.addClass("graph-setting-choices").addClass("tooltip-icon-list");

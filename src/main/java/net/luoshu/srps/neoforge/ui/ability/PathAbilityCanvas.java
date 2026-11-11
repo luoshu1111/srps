@@ -194,7 +194,7 @@ public final class PathAbilityCanvas extends GraphView {
         conditionSettings.addChild(new Label().setText(kind.label()).addClass("ability-editor-caption"));
         conditionSettings.addChild(PathAbilityNodeSettings.create(condition.node(),node -> 0,node -> {
             draftModifiers.put(kind,new PathAbilityRule.Condition(node));closeConditionSettings();refreshRuleChoices();
-        }));
+        },(button,preview) -> ruleTooltips.put(button,() -> conditionTooltip(new PathAbilityRule.Condition(preview.get()),draftTrigger!=SrpsTriggers.NONE,false))));
         var actions=new UIElement().addClass("ability-editor-row");
         var remove=new Button().setText("移除判定");remove.addClass("ability-editor-choice");
         remove.setId("ability-condition-remove");remove.setDisplay(draftModifiers.containsKey(kind));
