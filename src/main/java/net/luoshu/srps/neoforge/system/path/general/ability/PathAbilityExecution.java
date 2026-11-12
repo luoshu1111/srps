@@ -59,7 +59,9 @@ public final class PathAbilityExecution {
     private final double eventValue;
     private final PathAbilityMovement.Sample movement;
     private final PathAbilityCircuitState state;
-    private final long now;
+    private long now;
+    private PathType path;
+    private int root;
     private final Map<String,PathAbilityDesign.Node> nodes=new HashMap<>();
     private final Map<String,List<String>> next=new HashMap<>();
     private double spent,motionEnergy;
@@ -99,15 +101,17 @@ public final class PathAbilityExecution {
             var roots=new LinkedHashSet<Integer>();var used=new LinkedHashSet<String>();
             for(var route:PathAbilityCircuits.activeRoutes(player,path)) {
                 var rule=PathAbilitySources.rule(player,path,route.root());
-                if(rule.trigger()!=trigger || !rule.matches(player) || !rule.source().accepts(value))continue;
+                if(rule.trigger()!=trigger || !rule.matches(player) || !rule.source().accepts(value)
+                    || !state.sourceReady(path,route.root(),PathRewards.time(player)))continue;
                 roots.add(route.root());route.steps().forEach(node -> used.add(node.id()));
             }
             if(roots.isEmpty())return;
             var execution=new PathAbilityExecution(player,other,value,movement);
+            execution.path=path;
             for(var node:graph.nodes())if(used.contains(node.id()))execution.nodes.put(node.id(),node);
             for(var edge:graph.edges())if(used.contains(edge.to()))execution.next.computeIfAbsent(edge.from(),key -> new ArrayList<>()).add(edge.to());
             state.status("已触发 · 等待条件或积攒");
-            for(int root:roots)execution.walk(PathAbilityDesign.rootId(root),initial);
+            for(int root:roots) {execution.root=root;execution.walk(PathAbilityDesign.rootId(root),initial);}
             execution.playerImpulses.forEach(PathMovementSync::sendImpulse);
             if(execution.spent>0) {
                 state.status("已生效 "+PathAbilityDesign.Node.number(execution.spent)+" · 虚数能消耗暂时停用");
@@ -124,6 +128,25 @@ public final class PathAbilityExecution {
     public long time() {return now;}
     public PathAbilityMovement.Sample movement() {return movement;}
     public boolean ready(String node) {return readyNodes.computeIfAbsent(node,id -> state.ready(id,now));}
+    public void defer(PathAbilityDesign.Node node,Frame input,int ticks) {
+        if(ticks<20 || ticks>100)throw new IllegalArgumentException("等待时间必须为1至5秒");
+        int source=root;var level=player.level();
+        var graph=PathAbilityCircuits.graph(player,path);
+        var sources=player.getData(SrpsPathData.ABILITY_SOURCES);
+        state.defer(path,source,now+ticks,() -> {
+            if(player.isRemoved() || !player.isAlive() || player.hasDisconnected() || player.level()!=level
+                || !PathAbilitySources.eligible(player,path) || !graph.equals(PathAbilityCircuits.graph(player,path))
+                || !sources.equals(player.getData(SrpsPathData.ABILITY_SOURCES)))return;
+            state.activate(path);now=PathRewards.time(player);root=source;
+            readyNodes.clear();appliedMotion.clear();playerImpulses.clear();
+            try {
+                state.validate(player,path,graph);
+                walk(node.id(),input);
+                playerImpulses.forEach(PathMovementSync::sendImpulse);
+                if(exhausted)state.status("本次执行达到步数上限，剩余目标已跳过");
+            } catch(IllegalArgumentException error) {state.status(error.getMessage());}
+        });
+    }
     private void walk(String from,Frame input) {
         var children=next.getOrDefault(from,List.of());
         for(String id:children) {

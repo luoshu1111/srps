@@ -28,6 +28,7 @@ public final class PathNodeRegistrationChecks {
     private PathNodeRegistrationChecks() {}
 
     public static void run() {
+        waitChecks();
         graphLimitChecks();
         blockChecks();
         var healthRule=new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE,List.of());
@@ -103,6 +104,39 @@ public final class PathNodeRegistrationChecks {
         graphChecks();
         judgmentChecks();
         System.out.println("Node registration checks passed: typed ports, defaults, bounds, frozen registry, JSON/NBT/network and current graph validation.");
+    }
+
+    private static void waitChecks() {
+        var kind=SrpsAbilityNodes.WAIT_TRIGGER;
+        var definition=(net.luoshu.srps.neoforge.system.path.content.WaitTriggerNode)kind.definition();
+        var node=new PathAbilityDesign.Node("wait",kind,0,0);
+        check(node.setting()==1,"wait defaults to one second");
+        for(int seconds=1;seconds<=5;seconds++) {
+            var configured=definition.configure(node,seconds);
+            var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,configured).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow().equals(configured),"wait duration roundtrip");
+        }
+        rejects(() -> definition.configure(node,0));rejects(() -> definition.configure(node,6));
+        check(definition.provided(node).equals(List.of("触发")),"wait provides trigger");
+        var state=new PathAbilityCircuitState();int[] calls={0};
+        state.defer(SrpsPaths.TRAILBLAZE,0,100,() -> {
+            check(!state.sourceReady(SrpsPaths.TRAILBLAZE,0,100),"source blocked before continuation executes");
+            calls[0]++;
+            state.defer(SrpsPaths.TRAILBLAZE,0,120,() -> calls[0]++);
+        });
+        state.resume(99);check(calls[0]==0,"wait never resumes early");
+        state.resume(100);check(calls[0]==1,"wait resumes once at deadline");
+        check(!state.sourceReady(SrpsPaths.TRAILBLAZE,0,119) && state.sourceReady(SrpsPaths.TRAILBLAZE,0,120),"source cooldown lasts exactly twenty ticks");
+        check(state.sourceReady(SrpsPaths.TRAILBLAZE,1,100) && state.sourceReady(SrpsPaths.ABUNDANCE,0,100),"cooldown isolates source and path");
+        state.resume(119);check(calls[0]==1,"chained wait preserves its own deadline");
+        state.resume(120);check(calls[0]==2 && !state.sourceReady(SrpsPaths.TRAILBLAZE,0,139),"chained wait extends cooldown");
+        state.defer(SrpsPaths.TRAILBLAZE,0,140,() -> calls[0]++);
+        state.defer(SrpsPaths.ABUNDANCE,0,140,() -> calls[0]++);
+        state.clearPath(SrpsPaths.TRAILBLAZE);state.resume(140);
+        check(calls[0]==3,"path cleanup cancels only its pending work");
+        for(int i=0;i<128;i++)check(state.defer(SrpsPaths.TRAILBLAZE,0,200,() -> calls[0]++),"bounded queue accepts capacity");
+        check(!state.defer(SrpsPaths.TRAILBLAZE,0,200,() -> calls[0]++),"bounded queue rejects overflow");
+        state.clear();state.resume(200);check(calls[0]==3,"runtime reset cancels all pending work");
     }
 
     private static void blockChecks() {

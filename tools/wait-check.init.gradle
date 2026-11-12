@@ -1,0 +1,10 @@
+gradle.beforeProject { project ->
+    project.plugins.withId('net.neoforged.moddev') {
+        project.neoForge.runs.create('waitCheck') {
+            type = 'gameTestServer'
+            sourceSet = project.sourceSets.maybeCreate('gameTest')
+            gameDirectory = project.layout.buildDirectory.dir('waitGameTestRun')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'srps_wait'
+        }
+    }
+}

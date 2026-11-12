@@ -57,6 +57,7 @@ public final class PathAbilitySources {
         if(event.getEntity() instanceof ServerPlayer player) {
             PathInterfaceGrowth.reconcile(player);
             for(var path:PathType.values())if(!eligible(player,path))clearRuntime(player,path);
+            player.getData(SrpsPathData.CIRCUIT_STATE).resume(net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards.time(player));
         }
     }
 }

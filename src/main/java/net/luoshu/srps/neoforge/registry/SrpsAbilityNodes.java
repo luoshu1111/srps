@@ -21,6 +21,7 @@ public final class SrpsAbilityNodes {
     public static final PathAbilityDesign.Kind READ=builtin(BuiltinNode.READ);
     public static final PathAbilityDesign.Kind CONSTANT=builtin(BuiltinNode.CONSTANT);
     public static final PathAbilityDesign.Kind DIRECTION=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.DirectionNode());
+    public static final PathAbilityDesign.Kind WAIT_TRIGGER=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.WaitTriggerNode());
     public static final PathAbilityDesign.Kind RANGE=builtin(BuiltinNode.RANGE);
     public static final PathAbilityDesign.Kind FILTER=builtin(BuiltinNode.FILTER);
     public static final PathAbilityDesign.Kind MOTION=builtin(BuiltinNode.MOTION,SrpsPaths.TRAILBLAZE);
