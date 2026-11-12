@@ -114,6 +114,7 @@ public final class PathProgressChecks {
     public static void main(String[] args) {
         net.luoshu.srps.neoforge.registry.SrpsRegistries.bootstrapContent();
         net.luoshu.srps.neoforge.ui.AbilityParameterFeedbackChecks.run();
+        net.luoshu.srps.neoforge.ui.AbilityGraphBudgetChecks.run();
         net.luoshu.srps.neoforge.ui.PathThemeChecks.run();
         net.luoshu.srps.neoforge.client.ui.PathGalaxyChecks.run();
         net.luoshu.srps.neoforge.ui.overview.PathDetailChecks.run();

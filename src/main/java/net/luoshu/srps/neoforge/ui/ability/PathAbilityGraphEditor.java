@@ -72,6 +72,9 @@ public final class PathAbilityGraphEditor {
     private boolean paletteOpen;
     private final UIElement channel=new UIElement();
     private PathAbilityDesign.Graph rendered;
+    private PathAbilityDesign.Graph budgetGraph;
+    private AbilityGraphBudget budget;
+    private final Map<PathAbilityDesign.Edge,PathVisuals.Curve> wireCurves=new HashMap<>();
     private PathAbilityDesign.Edge pendingDisconnect;
     private UIElement parameterPopup;
     private PathAbilitySelection selection;
@@ -154,8 +157,10 @@ public final class PathAbilityGraphEditor {
             return;
         }
         if(player.level().isClientSide())element.addEventListener(UIEvents.TICK,e -> {
-            if(PathAbilityCircuits.overBudget(player,path,id))element.addClass("ability-over-budget");
-            else element.removeClass("ability-over-budget");
+            boolean over=budget().remaining(id)<0;
+            if(over!=element.hasClass("ability-over-budget")) {
+                if(over)element.addClass("ability-over-budget");else element.removeClass("ability-over-budget");
+            }
         });
     }
     boolean beginSelection(UIEvent event) {return selection!=null && placing==null && !paletteOpen && parameterPopup==null && canvas.selectedSource()==null && selection.begin(event);}
@@ -178,8 +183,8 @@ public final class PathAbilityGraphEditor {
         return PathAbilityCircuits.canConnect(player,path,from,target) && !PathAbilityCircuits.wouldOverBudget(player,path,from,target)?progressColor(from):0xFFFF6464;
     }
     private int progressColor(String id) {
-        int root=PathAbilityCircuits.rootOf(snapshot==null?PathAbilityCircuits.graph(player,path):rendered,id);
-        double remaining=snapshot==null?PathAbilityCircuits.remaining(player,path,id):
+        int root=snapshot==null?budget().root(id):PathAbilityCircuits.rootOf(rendered,id);
+        double remaining=snapshot==null?budget().remaining(id):
             root<0?0:snapshot.getList("slots",Tag.TAG_COMPOUND).getCompound(root).getDouble("remaining");
         if(remaining<=0)return remaining==0 && root>=0?0xFF72D69A:0xFFFF6464;
         return remaining<4?0xFFFFD36B:0xFFD5E7EF;
@@ -288,7 +293,9 @@ public final class PathAbilityGraphEditor {
         paletteScroll.verticalScroller.setValue(0f);
     }
     private void refresh() {
+        budget=null;
         var graph=PathAbilityCircuits.graph(player,path);if(graph.equals(rendered))return;clearPendingDisconnect();var previous=rendered;rendered=graph;
+        wireCurves.keySet().retainAll(graph.edges());
         var source=canvas.selectedSource();
         if(source!=null && !source.startsWith("root.") && graph.nodes().stream().noneMatch(node -> node.id().equals(source))) {
             cancelPlacement();closePalette();canvas.clearNodeWire();
@@ -350,7 +357,12 @@ public final class PathAbilityGraphEditor {
             output.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).right(2).top(27).width(10).height(10));output.style(st -> st.tooltips(Component.literal("左键添加或拖线 · 右键两次断开一条线")));
             output.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==1)disconnectPort(node.id(),true,e);else canvas.beginNodeWire(output,node.id(),e);});
             output.addEventListener(UIEvents.MOUSE_UP,e -> {if(e.button==0)canvas.chooseNodeOutput(node.id());});
-            output.addEventListener(UIEvents.TICK,e -> {if(node.id().equals(canvas.selectedSource()))output.addClass("selected-source");else output.removeClass("selected-source");});
+            output.addEventListener(UIEvents.TICK,e -> {
+                boolean selected=node.id().equals(canvas.selectedSource());
+                if(selected!=output.hasClass("selected-source")) {
+                    if(selected)output.addClass("selected-source");else output.removeClass("selected-source");
+                }
+            });
             output.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,canvas::updateNodeWire);output.addEventListener(UIEvents.DRAG_END,e -> canvas.finishNodeWire());body.addChild(output);
         }
         if(node.kind().configurable()) {
@@ -437,8 +449,17 @@ public final class PathAbilityGraphEditor {
         }
         for(var edge:graph.edges()) {
             var from=canvas.portPosition(edge.from(),true);var to=canvas.portPosition(edge.to(),false);if(from==null || to==null)continue;
-            PathVisuals.curve(graphics,x+from.x,y+from.y,x+to.x,y+to.y,edge.equals(pendingDisconnect)?0xFFFF6464:progressColor(edge.from()));
+            wireCurves.computeIfAbsent(edge,key -> new PathVisuals.Curve()).draw(graphics,x+from.x,y+from.y,x+to.x,y+to.y,
+                edge.equals(pendingDisconnect)?0xFFFF6464:progressColor(edge.from()));
         }
+    }
+    private AbilityGraphBudget budget() {
+        var graph=PathAbilityCircuits.graph(player,path);
+        if(budget==null || budgetGraph!=graph) {
+            var growth=PathInterfaceGrowth.view(player,path);
+            budget=new AbilityGraphBudget(graph,path,growth::capacity);budgetGraph=graph;
+        }
+        return budget;
     }
     public void togglePalette() {if(paletteOpen)closePalette();else showPalette();}
     public void showPalette() {

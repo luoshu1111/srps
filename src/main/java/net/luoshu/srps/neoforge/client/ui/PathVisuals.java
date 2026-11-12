@@ -346,22 +346,36 @@ public final class PathVisuals {
         });
     }
     public static void curve(GuiGraphics g,float x1,float y1,float x2,float y2,int color) {
-        float bend=Math.max(45,Math.abs(x2-x1)*.45f),lastX=x1,lastY=y1;
-        var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
-        var pose=g.pose().last().pose();
-        for(int i=1;i<=28;i++) {
-            float t=i/28f,u=1-t;
-            float x=u*u*u*x1+3*u*u*t*(x1+bend)+3*u*t*t*(x2-bend)+t*t*t*x2;
-            float y=u*u*u*y1+3*u*u*t*y1+3*u*t*t*y2+t*t*t*y2;
-            float dx=x-lastX,dy=y-lastY,length=(float)Math.hypot(dx,dy);
-            if(length>0.0001f) {
-                float px=-dy/length,py=dx/length;
-                buffer.addVertex(pose,lastX+px,lastY+py,0).setColor(color);
-                buffer.addVertex(pose,x+px,y+py,0).setColor(color);
-                buffer.addVertex(pose,x-px,y-py,0).setColor(color);
-                buffer.addVertex(pose,lastX-px,lastY-py,0).setColor(color);
+        new Curve().draw(g,x1,y1,x2,y2,color);
+    }
+    public static final class Curve {
+        private float startX,startY,endX,endY;
+        private final float[] vertices=new float[28*8];
+        private int size;
+        private boolean initialized;
+        public void draw(GuiGraphics g,float x1,float y1,float x2,float y2,int color) {
+            if(!initialized || x1!=startX || y1!=startY || x2!=endX || y2!=endY)rebuild(x1,y1,x2,y2);
+            var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
+            var pose=g.pose().last().pose();
+            for(int i=0;i<size;i+=2)buffer.addVertex(pose,vertices[i],vertices[i+1],0).setColor(color);
+        }
+        private void rebuild(float x1,float y1,float x2,float y2) {
+            startX=x1;startY=y1;endX=x2;endY=y2;initialized=true;size=0;
+            float bend=Math.max(45,Math.abs(x2-x1)*.45f),lastX=x1,lastY=y1;
+            for(int i=1;i<=28;i++) {
+                float t=i/28f,u=1-t;
+                float x=u*u*u*x1+3*u*u*t*(x1+bend)+3*u*t*t*(x2-bend)+t*t*t*x2;
+                float y=u*u*u*y1+3*u*u*t*y1+3*u*t*t*y2+t*t*t*y2;
+                float dx=x-lastX,dy=y-lastY,length=(float)Math.hypot(dx,dy);
+                if(length>0.0001f) {
+                    float px=-dy/length,py=dx/length;
+                    vertices[size++]=lastX+px;vertices[size++]=lastY+py;
+                    vertices[size++]=x+px;vertices[size++]=y+py;
+                    vertices[size++]=x-px;vertices[size++]=y-py;
+                    vertices[size++]=lastX-px;vertices[size++]=lastY-py;
+                }
+                lastX=x;lastY=y;
             }
-            lastX=x;lastY=y;
         }
     }
 }
