@@ -30,7 +30,11 @@ public final class PathThemeSettings {
         selector.setCandidateUIProvider(id -> new Label().setText(id==null?"选择主题":choices.get(id).name()).addClass("path-selector-option"));
         selector.setSelected(choices.entrySet().stream().filter(entry -> entry.getValue().equals(PathUiSkin.current()))
             .map(java.util.Map.Entry::getKey).findFirst().orElse(net.luoshu.srps.neoforge.registry.SrpsUiThemes.DEFAULT),false);
-        selector.setOnValueChanged(id -> {if(id!=null){PathUiConfig.THEME.set(id.toString());PathUiConfig.SPEC.save();}});
+        selector.setOnValueChanged(id -> {
+            if(id!=null && !id.toString().equals(PathUiConfig.THEME.get()))PathPageTransition.theme(shell,() -> {
+                PathUiConfig.THEME.set(id.toString());PathUiConfig.SPEC.save();
+            });
+        });
         dialog.contentContainer.addChild(selector);
         if(!choices.containsKey(ResourceLocation.tryParse(PathUiConfig.THEME.get())) || !PathUiSkin.available(choices.getOrDefault(ResourceLocation.tryParse(PathUiConfig.THEME.get()),PathUiSkin.current())))
             dialog.contentContainer.addChild(new Label().setText("所选主题不可用，暂用星穹").addClass("muted"));

@@ -3,6 +3,11 @@ package net.luoshu.srps.neoforge.client.ui;
 // 验证任意星图方位与缩放下的图标对齐，以及往返动画的阶段连续性。
 public final class PathTransitionChecks {
     public static void run() {
+        for(float x:new float[]{-40,120,320,600})for(float y:new float[]{-30,80,240,500}) {
+            float radius=PathPageTransition.radius(x,y,120,80,520,340);
+            for(float cornerX:new float[]{120,520})for(float cornerY:new float[]{80,340})
+                if(radius<Math.hypot(x-cornerX,y-cornerY))throw new AssertionError("Circular reveal must reach every canvas corner");
+        }
         for(float scale:new float[]{.75f,1,1.6f})for(int position=0;position<12;position++) {
             double angle=position*Math.PI/6;
             var star=new PathConstellationTransition.Bounds((240+(float)Math.cos(angle)*140)*scale,(150+(float)Math.sin(angle)*90)*scale,21*scale,21*scale);

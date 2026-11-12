@@ -34,6 +34,8 @@ public final class ThemeUISmokeTest {
     private static Slider draft;
     private static Object menu;
     private static String originalTheme;
+    private static long transitionStart;
+    private static int transitionShot;
     private ThemeUISmokeTest() {}
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(!Boolean.getBoolean("srps.themeSmoke") || finished)return;
@@ -68,7 +70,16 @@ public final class ThemeUISmokeTest {
             }
             case 20 -> {
                 capture("dropdown");((Selector<?>)element(screen,"path-theme-selector")).hide();
-                stage=3;ticks=0;return;
+                switchTheme(screen,"srps:astral");stage=21;ticks=0;return;
+            }
+            case 21 -> {
+                if(transitionShot<4 || net.luoshu.srps.neoforge.client.ui.PathPageTransition.active())throw new IllegalStateException("Theme reveal did not complete");
+                if(screen.getMenu()!=menu)throw new IllegalStateException("Theme reveal replaced Menu");
+                capture("astral-revealed");switchTheme(screen,"srps:vanilla");stage=22;ticks=0;return;
+            }
+            case 22 -> {
+                if(transitionShot<4 || net.luoshu.srps.neoforge.client.ui.PathPageTransition.active())throw new IllegalStateException("Reverse theme reveal did not complete");
+                capture("vanilla-revealed");stage=3;ticks=0;return;
             }
             case 3 -> {
                 if(screen.getMenu()!=menu || screen.getMenu().getModularUI().select("#path-theme-background, #path-theme-motion").findAny().isPresent())
@@ -132,6 +143,20 @@ public final class ThemeUISmokeTest {
         if(options.isDisplayed() && options.getLayoutX()+options.getSizeWidth()>card.getSizeWidth())throw new IllegalStateException("Expanded options outside card");
     }
     private static void next() {stage++;ticks=0;}
+    private static void switchTheme(ModularUIContainerScreen screen,String id) {
+        @SuppressWarnings("unchecked") var selector=(Selector<ResourceLocation>)element(screen,"path-theme-selector");
+        transitionStart=0;transitionShot=0;selector.setSelected(ResourceLocation.parse(id),true);
+        if(!net.luoshu.srps.neoforge.client.ui.PathPageTransition.active())throw new IllegalStateException("Theme reveal did not start");
+    }
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void render(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post event) {
+        if(!Boolean.getBoolean("srps.themeSmoke") || (stage!=21 && stage!=22)
+            || !net.luoshu.srps.neoforge.client.ui.PathPageTransition.active())return;
+        if(transitionStart==0)transitionStart=System.nanoTime();
+        if(transitionShot<7 && System.nanoTime()-transitionStart>=transitionShot*100_000_000L) {
+            event.getGuiGraphics().flush();capture("reveal-"+stage+"-"+transitionShot++);
+        }
+    }
     private static void capture(String view) {
         var mc=Minecraft.getInstance();
         Screenshot.grab(mc.gameDirectory,"theme-vanilla-"+view+".png",mc.getMainRenderTarget(),message -> {});

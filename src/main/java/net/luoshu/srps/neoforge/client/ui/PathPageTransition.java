@@ -19,7 +19,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.lwjgl.opengl.GL30;
 
-// 复用原生帧缓冲保存来源页面，以圆形边界衔接服务端菜单切换。
+// 复用原生帧缓冲，以圆形边界衔接菜单与画布内的主题切换。
 @EventBusSubscriber(modid=SrpsNeoForge.MOD_ID,value=Dist.CLIENT)
 public final class PathPageTransition {
     private static TextureTarget snapshot;
@@ -28,8 +28,23 @@ public final class PathPageTransition {
     private static boolean returning;
     private static float centerX,centerY;
     private static long requested,started;
+    private static UIElement themeShell;
+    private static Runnable themeChange;
+    private static boolean themeReady;
     private PathPageTransition() {}
-    public static boolean active() {return snapshot!=null && started!=0 || PathConstellationTransition.active();}
+    public static boolean active() {return themeShell!=null || snapshot!=null && started!=0 || PathConstellationTransition.active();}
+    public static void theme(UIElement shell,Runnable change) {
+        if(active())return;
+        if(PathUiSkin.reducedMotion()) {change.run();return;}
+        clear();
+        var minecraft=Minecraft.getInstance();
+        source=minecraft.screen;themeShell=shell;themeChange=change;requested=System.nanoTime();
+        centerX=(float)(minecraft.mouseHandler.xpos()*source.width/minecraft.getWindow().getScreenWidth());
+        centerY=(float)(minecraft.mouseHandler.ypos()*source.height/minecraft.getWindow().getScreenHeight());
+    }
+    public static void themeReady(UIElement shell) {
+        if(themeShell==shell && themeChange==null)themeReady=true;
+    }
     public static void destination(UIElement root,PathType path,String page) {root.addClass(marker(path,page));}
     public static void preview(Button button,PathType path,String page) {
         button.setOnClick(e -> {if(e.button==0)begin(path,page,false,e.x,e.y);});
@@ -41,7 +56,14 @@ public final class PathPageTransition {
     private static void begin(PathType path,String page,boolean reverse,float x,float y) {
         clear();
         if(PathUiSkin.reducedMotion())return;
-        var minecraft=Minecraft.getInstance();var target=minecraft.getMainRenderTarget();
+        capture();
+        if(snapshot==null)return;
+        source=Minecraft.getInstance().screen;destination=marker(path,reverse?"detail":page);
+        previewId=(page.equals("tree")?"open-skill-tree-":"open-ability-editor-")+path.elementId();
+        returning=reverse;centerX=x;centerY=y;requested=System.nanoTime();started=0;
+    }
+    private static void capture() {
+        var target=Minecraft.getInstance().getMainRenderTarget();
         if(target.width<=0 || target.height<=0)return;
         int previousRead=GL30.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING),previousDraw=GL30.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         snapshot=new TextureTarget(target.width,target.height,false,Minecraft.ON_OSX);
@@ -49,21 +71,25 @@ public final class PathPageTransition {
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,snapshot.frameBufferId);
         GL30.glBlitFramebuffer(0,0,target.width,target.height,0,0,target.width,target.height,GL30.GL_COLOR_BUFFER_BIT,GL30.GL_NEAREST);
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,previousRead);GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,previousDraw);
-        source=minecraft.screen;destination=marker(path,reverse?"detail":page);
-        previewId=(page.equals("tree")?"open-skill-tree-":"open-ability-editor-")+path.elementId();
-        returning=reverse;centerX=x;centerY=y;requested=System.nanoTime();started=0;
     }
     @SubscribeEvent
     public static void render(ScreenEvent.Render.Post event) {
+        if(themeShell!=null && event.getScreen()!=source) {clear();return;}
+        if(themeChange!=null) {
+            event.getGuiGraphics().flush();capture();
+            var change=themeChange;themeChange=null;change.run();
+            if(snapshot==null)clear();
+            return;
+        }
         if(snapshot==null)return;
         var minecraft=Minecraft.getInstance();long now=System.nanoTime();
         if(snapshot.width!=minecraft.getMainRenderTarget().width || snapshot.height!=minecraft.getMainRenderTarget().height
             || now-requested>2_000_000_000L) {clear();return;}
-        if(event.getScreen()==source)return;
+        if(themeShell==null && event.getScreen()==source)return;
         if(!(event.getScreen() instanceof ModularUIContainerScreen screen)) {clear();return;}
         var ui=screen.getMenu().getModularUI();
-        if(ui.select("."+destination).findAny().isEmpty()) {clear();return;}
-        if(started==0) {
+        if(themeShell==null && ui.select("."+destination).findAny().isEmpty()) {clear();return;}
+        if(started==0 && (themeShell==null || themeReady)) {
             if(returning) {
                 var preview=ui.select("#"+previewId).findFirst().orElse(null);
                 if(preview==null || preview.getSizeWidth()<=0)return;
@@ -72,13 +98,20 @@ public final class PathPageTransition {
             }
             started=now;
         }
-        float progress=Math.clamp((now-started)/550_000_000f,0,1);
+        float progress=started==0?0:Math.clamp((now-started)/(themeShell==null?550_000_000f:600_000_000f),0,1);
         if(progress>=1) {clear();return;}
         float eased=progress*progress*(3-2*progress);
         float width=screen.width,height=screen.height;
-        float radius=(float)Math.hypot(Math.max(centerX,width-centerX),Math.max(centerY,height-centerY))+2;
+        float left=0,top=0,right=width,bottom=height;
+        if(themeShell!=null) {
+            var first=themeShell.localToWorld(new Vector2f(themeShell.getPositionX(),themeShell.getPositionY()));
+            var last=themeShell.localToWorld(new Vector2f(themeShell.getPositionX()+themeShell.getSizeWidth(),themeShell.getPositionY()+themeShell.getSizeHeight()));
+            left=first.x;top=first.y;right=last.x;bottom=last.y;
+        }
+        float radius=radius(centerX,centerY,left,top,right,bottom);
         float inner=returning?0:radius*eased,outer=returning?radius*(1-eased):radius*2;
         var graphics=event.getGuiGraphics();graphics.flush();
+        if(themeShell!=null)graphics.enableScissor((int)Math.floor(left),(int)Math.floor(top),(int)Math.ceil(right),(int)Math.ceil(bottom));
         graphics.pose().pushPose();graphics.pose().translate(0,0,1500);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);RenderSystem.setShaderTexture(0,snapshot.getColorTextureId());
         RenderSystem.setShaderColor(1,1,1,1);RenderSystem.disableDepthTest();RenderSystem.disableCull();RenderSystem.disableBlend();
@@ -93,17 +126,22 @@ public final class PathPageTransition {
         }
         BufferUploader.drawWithShader(buffer.buildOrThrow());
         RenderSystem.enableCull();RenderSystem.enableDepthTest();RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();graphics.pose().popPose();
+        if(themeShell!=null)graphics.disableScissor();
+    }
+    public static float radius(float x,float y,float left,float top,float right,float bottom) {
+        return (float)Math.hypot(Math.max(Math.abs(x-left),Math.abs(right-x)),Math.max(Math.abs(y-top),Math.abs(bottom-y)))+2;
     }
     private static void vertex(BufferBuilder buffer,Matrix4f pose,float x,float y,float width,float height) {
         buffer.addVertex(pose,x,y,0).setUv(x/width,1-y/height);
     }
     @SubscribeEvent
     public static void opening(ScreenEvent.Opening event) {
+        if(themeShell!=null && event.getNewScreen()!=source) {clear();return;}
         if(snapshot!=null && (event.getNewScreen()==null?started!=0:!(event.getNewScreen() instanceof ModularUIContainerScreen)))clear();
     }
     @SubscribeEvent
     public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
-        if(snapshot!=null && System.nanoTime()-requested>2_000_000_000L)clear();
+        if((snapshot!=null || themeShell!=null) && System.nanoTime()-requested>2_000_000_000L)clear();
     }
     @SubscribeEvent
     public static void mouse(ScreenEvent.MouseButtonPressed.Pre event) {
@@ -121,5 +159,6 @@ public final class PathPageTransition {
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,draw==id?0:draw);
         }
         snapshot=null;source=null;destination=null;previewId=null;requested=0;started=0;
+        themeShell=null;themeChange=null;themeReady=false;returning=false;
     }
 }

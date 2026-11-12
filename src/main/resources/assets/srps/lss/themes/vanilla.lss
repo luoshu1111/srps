@@ -68,7 +68,7 @@
 .path-themed .ability-tooltip-divider, .path-themed .path-action-divider { background: rect(#949596); }
 .path-themed .ability-tooltip .ability-tooltip-required { text-color: #545657; }
 .path-themed .ability-tooltip .ability-tooltip-affinities label { text-color: #363738; }
-.path-themed .ability-tooltip .parameter-valid { text-color: #515653; }
+.path-themed .ability-tooltip .parameter-valid { text-color: #26733c; }
 .path-themed .ability-tooltip .parameter-missing, .path-themed .ability-tooltip .ability-tooltip-incompatibility, .path-themed .graph-node.ability-over-budget .graph-node-title { text-color: #963d47; }
 .path-themed .ability-tooltip .parameter-optional { text-color: #696a6b; }
 .path-themed .graph-search, .path-themed .conversion-input, .path-themed .path-selector, .path-themed #ability-preset-name, .path-themed .preset-selector { background: group(rect(#a9a9a9, 0, 2, #8a8a8a), border(-1, #707172)); text-color: #2c2d2e; }

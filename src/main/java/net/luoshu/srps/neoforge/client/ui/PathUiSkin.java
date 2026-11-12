@@ -127,6 +127,7 @@ public final class PathUiSkin {
                 decoration.clearAllChildren();RENDERERS.get(theme.renderer()).mount(decoration);previous[0]=theme;
             }
             if(theme.solidBackground())shell.addClass("path-solid");else shell.removeClass("path-solid");
+            PathPageTransition.themeReady(shell);
         };
         refresh.run();ui.ui.rootElement.addEventListener(UIEvents.TICK,event -> refresh.run());
         PathThemeSettings.install(shell);
