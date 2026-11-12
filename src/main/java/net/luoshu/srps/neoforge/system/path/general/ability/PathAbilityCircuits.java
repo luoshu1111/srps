@@ -161,6 +161,7 @@ public final class PathAbilityCircuits {
         validateRules(player,path,graph,root -> root==overrideRoot?overrideRule:PathAbilitySources.rule(player,path,root));
     }
     private static void validateRules(Player player,PathType path,PathAbilityDesign.Graph graph,java.util.function.IntFunction<PathAbilityRule> rules) {
+        graph.validateSize(graph(player,path),PathAbilityConfig.nodeLimit(),PathAbilityConfig.edgeLimit());
         graph.compile(PathInterfaceGrowth.slotCount(player,path));
         for(var node:graph.nodes())node.configuration().validateAvailable(path);
         for(int root=0;root<5;root++)rules.apply(root).validateAvailable(path);

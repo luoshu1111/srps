@@ -1,10 +1,18 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import java.util.List;
+import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -25,6 +33,8 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 @EventBusSubscriber(modid="srps")
 public final class TransfiguredBlocks {
     private static final String DATA="srps:transfigure";
+    private static final String FOLLOWER="srps:transfigure_part";
+    private static final int STAGED=Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private TransfiguredBlocks() {}
     public static long durationTicks(double seconds) {
         if(!Double.isFinite(seconds) || seconds<=0 || seconds>Long.MAX_VALUE/20.0)return 0;
@@ -36,33 +46,65 @@ public final class TransfiguredBlocks {
             && level.getWorldBorder().isWithinBounds(pos) && level.mayInteract(player,pos);
     }
     public static boolean legal(BlockState state,ServerLevel level,BlockPos pos) {
-        return !state.isAir() && !state.hasBlockEntity() && state.getDestroySpeed(level,pos)>=0
-            && state.getPistonPushReaction()!=PushReaction.BLOCK && !state.getCollisionShape(level,pos).isEmpty()
-            && !state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF);
+        return !state.isAir() && !state.liquid() && state.getDestroySpeed(level,pos)>=0
+            && (state.hasBlockEntity() || state.getPistonPushReaction()!=PushReaction.BLOCK);
+    }
+    private static BlockPos partner(BlockState state,BlockPos pos) {
+        if(state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF))
+            return state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)==DoubleBlockHalf.LOWER?pos.above():pos.below();
+        if(state.getBlock() instanceof BedBlock)
+            return pos.relative(state.getValue(BedBlock.PART)==BedPart.FOOT?state.getValue(BedBlock.FACING):state.getValue(BedBlock.FACING).getOpposite());
+        if(state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE)
+            return pos.relative(ChestBlock.getConnectedDirection(state));
+        return null;
     }
     public static FallingBlockEntity create(ServerPlayer player,BlockPos pos,double seconds) {
         long ticks=durationTicks(seconds);
         if(ticks==0 || !accessible(player,pos))return null;
         var level=player.serverLevel();var state=level.getBlockState(pos);
         if(!legal(state,level,pos))return null;
+        var other=partner(state,pos);
+        if(other!=null)return other.getY()<pos.getY()?createPair(player,other,pos,seconds):createPair(player,pos,other,seconds);
         var broken=new BlockEvent.BreakEvent(level,pos,state,player);
         PathAbilityEffects.secondary(() -> NeoForge.EVENT_BUS.post(broken));
         if(broken.isCanceled() || !level.getBlockState(pos).equals(state) || !accessible(player,pos))return null;
-        var entity=new FallingBlockEntity(EntityType.FALLING_BLOCK,level);
+        var blockEntity=level.getBlockEntity(pos);
+        if(state.hasBlockEntity() && blockEntity==null)return null;
+        var entity=new TransfiguredBlockEntity(net.luoshu.srps.neoforge.registry.SrpsEntities.TRANSFIGURED_BLOCK.get(),level);
         var carried=state.hasProperty(BlockStateProperties.WATERLOGGED)?state.setValue(BlockStateProperties.WATERLOGGED,false):state;
         var tag=new CompoundTag();tag.put("BlockState",NbtUtils.writeBlockState(carried));tag.putBoolean("DropItem",false);tag.putBoolean("HurtEntities",false);
         entity.load(tag);entity.blocksBuilding=true;entity.setPos(pos.getX()+.5,pos.getY(),pos.getZ()+.5);entity.setStartPos(pos);
+        if(blockEntity!=null)entity.blockData=blockEntity.saveWithoutMetadata(level.registryAccess());
+        var appearance=new CompoundTag();
+        if(blockEntity!=null)appearance.put("blockEntity",blockEntity.getUpdateTag(level.registryAccess()));
+        entity.appearance(appearance);
         var data=new CompoundTag();data.putLong("remaining",ticks);data.putUUID("owner",player.getUUID());data.putString("ownerName",player.getGameProfile().getName());
         entity.getPersistentData().put(DATA,data);
         var replacement=state.getFluidState().createLegacyBlock();
-        if(!level.setBlock(pos,replacement,3))return null;
+        if(blockEntity!=null)level.removeBlockEntity(pos);
+        if(!level.setBlock(pos,replacement,3)) {
+            if(blockEntity!=null)level.setBlockEntity(blockEntity);
+            return null;
+        }
         if(!level.addFreshEntity(entity)) {
-            if(level.getBlockState(pos).equals(replacement))level.setBlock(pos,state,3);
+            if(level.getBlockState(pos).equals(replacement) && level.setBlock(pos,state,3))restoreData(level,pos,entity);
             return null;
         }
         return entity;
     }
     @SubscribeEvent public static void tick(EntityTickEvent.Pre event) {
+        if(event.getEntity() instanceof FallingBlockEntity part && part.level() instanceof ServerLevel world
+            && part.getPersistentData().contains(FOLLOWER)) {
+            event.setCanceled(true);part.dropItem=false;part.blocksBuilding=false;
+            var link=part.getPersistentData().getCompound(FOLLOWER);
+            if(world.getEntity(link.getUUID("parent")) instanceof FallingBlockEntity parent) {
+                part.time=0;
+                var offset=BlockPos.of(link.getLong("offset"));
+                part.setPos(parent.getX()+offset.getX(),parent.getY()+offset.getY(),parent.getZ()+offset.getZ());
+                part.setDeltaMovement(parent.getDeltaMovement());
+            } else if(++part.time>100 && world.hasChunkAt(BlockPos.of(link.getLong("parentPos"))))part.discard();
+            return;
+        }
         if(!(event.getEntity() instanceof FallingBlockEntity entity) || !(entity.level() instanceof ServerLevel level)
             || !entity.getPersistentData().contains(DATA))return;
         event.setCanceled(true);entity.dropItem=false;entity.blocksBuilding=true;
@@ -73,16 +115,23 @@ public final class TransfiguredBlocks {
             if(data.hasUUID("owner") && (player==null || player.level()!=level))
                 player=net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(data.getUUID("owner"),data.getString("ownerName")));
             if(player!=null && player.level()==level)restore(player,entity);
-            entity.discard();return;
+            discardPartner(level,entity);entity.discard();return;
         }
         data.putLong("remaining",remaining-1);
         if(!entity.isNoGravity())entity.setDeltaMovement(entity.getDeltaMovement().add(0,-.04,0));
         entity.move(MoverType.SELF,entity.getDeltaMovement());
         entity.setDeltaMovement(entity.getDeltaMovement().multiply(.98,entity.onGround()?0:.98,.98));
-        if(entity.getY()<level.getMinBuildHeight()-64)entity.discard();
+        var pair=data.getCompound("pair");
+        if(pair.hasUUID("entity") && level.getEntity(pair.getUUID("entity")) instanceof FallingBlockEntity part) {
+            var offset=BlockPos.of(pair.getLong("offset"));
+            part.setPos(entity.getX()+offset.getX(),entity.getY()+offset.getY(),entity.getZ()+offset.getZ());
+            part.getPersistentData().getCompound(FOLLOWER).putLong("parentPos",entity.blockPosition().asLong());
+        }
+        if(entity.getY()<level.getMinBuildHeight()-64) {discardPartner(level,entity);entity.discard();}
     }
     public static boolean restore(ServerPlayer player,FallingBlockEntity entity) {
         if(player.level()!=entity.level())return false;
+        if(entity.getPersistentData().getCompound(DATA).contains("pair"))return restorePair(player,entity);
         var level=player.serverLevel();var origin=entity.blockPosition();var state=entity.getBlockState();
         for(var pos:List.of(origin,origin.above(),origin.north(),origin.south(),origin.west(),origin.east(),origin.below())) {
             if(!accessible(player,pos))continue;
@@ -94,7 +143,117 @@ public final class TransfiguredBlocks {
                 @Override public BlockState getState() {return state;}
             };
             PathAbilityEffects.secondary(() -> NeoForge.EVENT_BUS.post(placement));
-            if(!placement.isCanceled() && level.getBlockState(pos).equals(before) && level.setBlock(pos,state,3))return true;
+            if(!placement.isCanceled() && level.getBlockState(pos).equals(before) && level.setBlock(pos,state,3)) {
+                restoreData(level,pos,entity);
+                return true;
+            }
+        }
+        return false;
+    }
+    private static void restoreData(ServerLevel level,BlockPos pos,FallingBlockEntity entity) {
+        var blockEntity=level.getBlockEntity(pos);
+        if(blockEntity==null || entity.blockData==null)return;
+        blockEntity.loadWithComponents(entity.blockData.copy(),level.registryAccess());
+        blockEntity.setChanged();
+        var state=level.getBlockState(pos);
+        level.sendBlockUpdated(pos,state,state,3);
+    }
+    private static TransfiguredBlockEntity captured(ServerLevel level,BlockPos pos) {
+        var entity=new TransfiguredBlockEntity(net.luoshu.srps.neoforge.registry.SrpsEntities.TRANSFIGURED_BLOCK.get(),level);
+        var tag=new CompoundTag();tag.put("BlockState",NbtUtils.writeBlockState(level.getBlockState(pos)));
+        tag.putBoolean("DropItem",false);tag.putBoolean("HurtEntities",false);
+        entity.load(tag);entity.setPos(pos.getX()+.5,pos.getY(),pos.getZ()+.5);entity.setStartPos(pos);
+        var blockEntity=level.getBlockEntity(pos);
+        if(blockEntity!=null)entity.blockData=blockEntity.saveWithoutMetadata(level.registryAccess());
+        var appearance=new CompoundTag();
+        if(blockEntity!=null)appearance.put("blockEntity",blockEntity.getUpdateTag(level.registryAccess()));
+        entity.appearance(appearance);
+        return entity;
+    }
+    private static void notifyPair(ServerLevel level,List<BlockPos> positions) {
+        for(var pos:positions) {
+            var state=level.getBlockState(pos);
+            level.blockUpdated(pos,state.getBlock());
+            state.updateNeighbourShapes(level,pos,Block.UPDATE_ALL);
+        }
+    }
+    private static boolean setPair(ServerLevel level,List<BlockPos> positions,List<BlockState> states) {
+        boolean success=true;
+        for(int i=0;i<positions.size();i++) {
+            level.removeBlockEntity(positions.get(i));
+            success&=level.setBlock(positions.get(i),states.get(i),STAGED);
+        }
+        return success;
+    }
+    private static FallingBlockEntity createPair(ServerPlayer player,BlockPos pos,BlockPos other,double seconds) {
+        var level=player.serverLevel();var positions=List.of(pos,other);
+        if(!accessible(player,other))return null;
+        var states=positions.stream().map(level::getBlockState).toList();
+        if(!states.get(0).is(states.get(1).getBlock()) || !pos.equals(partner(states.get(1),other)))return null;
+        for(int i=0;i<2;i++) {
+            var at=positions.get(i);var state=states.get(i);
+            if(!legal(state,level,at) || state.hasBlockEntity() && level.getBlockEntity(at)==null)return null;
+            var broken=new BlockEvent.BreakEvent(level,at,state,player);
+            PathAbilityEffects.secondary(() -> NeoForge.EVENT_BUS.post(broken));
+            if(broken.isCanceled())return null;
+        }
+        for(int i=0;i<2;i++)if(!accessible(player,positions.get(i)) || !level.getBlockState(positions.get(i)).equals(states.get(i)))return null;
+        var root=captured(level,pos);var part=captured(level,other);var entities=List.of(root,part);
+        var data=new CompoundTag();data.putLong("remaining",durationTicks(seconds));data.putUUID("owner",player.getUUID());
+        data.putString("ownerName",player.getGameProfile().getName());
+        var pair=new CompoundTag();pair.putLong("offset",other.subtract(pos).asLong());
+        pair.put("state",NbtUtils.writeBlockState(states.get(1)));pair.putUUID("entity",part.getUUID());
+        if(part.blockData!=null)pair.put("blockData",part.blockData.copy());
+        data.put("pair",pair);root.getPersistentData().put(DATA,data);root.blocksBuilding=true;
+        var link=new CompoundTag();link.putUUID("parent",root.getUUID());link.putLong("offset",other.subtract(pos).asLong());
+        link.putLong("parentPos",pos.asLong());part.getPersistentData().put(FOLLOWER,link);part.blocksBuilding=false;
+        var appearance=root.appearance().copy();
+        appearance.put("state",NbtUtils.writeBlockState(states.get(1)));appearance.putLong("offset",other.subtract(pos).asLong());
+        appearance.put("partnerBlockEntity",part.appearance().getCompound("blockEntity").copy());root.appearance(appearance);
+        var hidden=part.appearance().copy();hidden.putBoolean("follower",true);part.appearance(hidden);
+        var replacements=states.stream().map(s -> s.getFluidState().createLegacyBlock()).toList();
+        if(!setPair(level,positions,replacements) || !level.addFreshEntity(root) || !level.addFreshEntity(part)) {
+            root.discard();part.discard();setPair(level,positions,states);
+            for(int i=0;i<2;i++)restoreData(level,positions.get(i),entities.get(i));
+            notifyPair(level,positions);return null;
+        }
+        notifyPair(level,positions);return root;
+    }
+    private static void discardPartner(ServerLevel level,FallingBlockEntity entity) {
+        var pair=entity.getPersistentData().getCompound(DATA).getCompound("pair");
+        if(pair.hasUUID("entity") && level.getEntity(pair.getUUID("entity")) instanceof FallingBlockEntity part)part.discard();
+    }
+    private static boolean restorePair(ServerPlayer player,FallingBlockEntity entity) {
+        var level=player.serverLevel();var origin=entity.blockPosition();
+        var pair=entity.getPersistentData().getCompound(DATA).getCompound("pair");
+        var offset=BlockPos.of(pair.getLong("offset"));
+        var states=List.of(entity.getBlockState(),NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK),pair.getCompound("state")));
+        var part=new FallingBlockEntity(EntityType.FALLING_BLOCK,level);
+        if(pair.contains("blockData"))part.blockData=pair.getCompound("blockData");
+        var entities=List.of(entity,part);
+        for(var pos:List.of(origin,origin.above(),origin.north(),origin.south(),origin.west(),origin.east(),origin.below())) {
+            var positions=List.of(pos,pos.offset(offset));
+            if(positions.stream().anyMatch(p -> !accessible(player,p)))continue;
+            var before=positions.stream().map(level::getBlockState).toList();
+            boolean allowed=true;
+            for(int i=0;i<2;i++) {
+                var at=positions.get(i);var state=states.get(i);
+                if(!(before.get(i).isAir() || before.get(i).liquid())
+                    || !level.isUnobstructed(entity,state.getCollisionShape(level,at,CollisionContext.of(entity)).move(at.getX(),at.getY(),at.getZ()))) {allowed=false;break;}
+                var placement=new BlockEvent.EntityPlaceEvent(BlockSnapshot.create(level.dimension(),level,at),level.getBlockState(at.below()),player) {
+                    @Override public BlockState getPlacedBlock() {return state;}
+                    @Override public BlockState getState() {return state;}
+                };
+                PathAbilityEffects.secondary(() -> NeoForge.EVENT_BUS.post(placement));
+                if(placement.isCanceled()) {allowed=false;break;}
+            }
+            for(int i=0;i<2;i++)allowed&=accessible(player,positions.get(i)) && level.getBlockState(positions.get(i)).equals(before.get(i));
+            if(!allowed)continue;
+            boolean placed=setPair(level,positions,states);
+            for(int i=0;i<2;i++)placed&=states.get(i).canSurvive(level,positions.get(i));
+            if(!placed) {setPair(level,positions,before);continue;}
+            for(int i=0;i<2;i++)restoreData(level,positions.get(i),entities.get(i));
+            notifyPair(level,positions);discardPartner(level,entity);return true;
         }
         return false;
     }

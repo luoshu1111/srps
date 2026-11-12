@@ -22,6 +22,7 @@ srps 使用 LDLib2，注释与 Mixin 约定按本地 AGENTS.md 执行。结构�
 - registry 按注册对象类别集中注册，由 SrpsRegistries 装配并保留主类统一入口；沿用现有 Srps 类名和注册字段。network 放网络协议与处理器，由主类显式注册，数据注册不隐式装配网络。
 - config 集中放 ModConfigSpec 配置定义，由主类通过 ModContainer.registerConfig 显式注册；保持配置作用域、文件名、键名和默认值。配置界面仍在 client/ui，来源规则等存档模型仍归所属系统。
 - client 放客户端行为，client/hud 放 HUD，client/ui 放客户端视觉辅助。带服务端状态的 Menu 与共享 UI 继续位于 ui，不因名称含 UI 就搬到 client。
+- 自定义实体按职责放 entity/misc、entity/mob；实体渲染器放 render/entity，模型按需放 render/entity/model。实体类型由 registry/SrpsEntities 注册，渲染器在客户端事件入口注册。事件监听随所属模块维护，不能仅因使用事件总线就放入统一 event 包；system/event 仅在存在独立事件玩法系统时使用。
 - system/path/<命途英文名> 放命途专属实现；system/path/general 根目录保留 PathType、PathDefinition 和内容目录契约。共享状态放 data，成长、命途点数、升级与开启放 progression，玩法事件与奖励放 gameplay，命令放 command，当前节点契约、图编辑与执行放 ability；不保留退役系统的解码包。
 - 正式资源在 src/main/resources，元数据模板在 src/main/templates；数据生成产物在 src/generated/resources，由生成器维护。build、run、logs、.gradle 是产物或运行状态，不作为源码整理。
 - src/test 保留轻量检查，src/gameTest 保留依赖游戏环境的检查，tools 放仓库开发工具；不将这些类混入主源码。

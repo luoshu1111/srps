@@ -28,6 +28,7 @@ public final class PathNodeRegistrationChecks {
     private PathNodeRegistrationChecks() {}
 
     public static void run() {
+        graphLimitChecks();
         blockChecks();
         var healthRule=new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE,List.of());
         healthRule.validateAvailable(SrpsPaths.ABUNDANCE);
@@ -263,6 +264,32 @@ public final class PathNodeRegistrationChecks {
         rejects(() -> new PathAbilityDesign.Graph(List.of(nodes.getFirst()),List.of(new PathAbilityDesign.Edge("n0","n0"))).compile(1));
     }
 
+    private static void graphLimitChecks() {
+        var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
+        for(int i=0;i<73;i++) {
+            nodes.add(new PathAbilityDesign.Node("limit."+i,SrpsAbilityNodes.CONSTANT,0,0));
+            edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"limit."+(i-1),"limit."+i));
+        }
+        var empty=PathAbilityDesign.Graph.EMPTY;
+        var doubled=new PathAbilityDesign.Graph(nodes.subList(0,48),edges.subList(0,48));
+        int nodeLimit=net.luoshu.srps.neoforge.config.PathAbilityConfig.nodeLimit();
+        int edgeLimit=net.luoshu.srps.neoforge.config.PathAbilityConfig.edgeLimit();
+        check(nodeLimit==48 && edgeLimit==64,"default graph limits double to 48 nodes and 64 edges");
+        doubled.validateSize(empty,nodeLimit,edgeLimit);
+        rejects(() -> new PathAbilityDesign.Graph(nodes.subList(0,49),List.of()).validateSize(empty,nodeLimit,edgeLimit));
+        var expanded=new PathAbilityDesign.Graph(nodes.subList(0,72),edges.subList(0,64));
+        expanded.validateSize(empty,72,64);
+        rejects(() -> new PathAbilityDesign.Graph(nodes.subList(0,72),edges.subList(0,65)).validateSize(empty,72,64));
+        var encoded=PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,expanded).getOrThrow();
+        var decoded=PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow();
+        check(decoded.equals(expanded),"larger saved graph loads independently of current configured limit");
+        decoded.validateSize(expanded,24,32);
+        doubled.validateSize(expanded,24,32);
+        rejects(() -> new PathAbilityDesign.Graph(nodes,edges).validateSize(expanded,24,32));
+        var codec=ByteBufCodecs.fromCodec(PathAbilityDesign.Graph.CODEC);var buffer=Unpooled.buffer();
+        try {codec.encode(buffer,expanded);check(codec.decode(buffer).equals(expanded),"expanded graph network round trip");}
+        finally {buffer.release();}
+    }
     private static void check(boolean passed,String message) {if(!passed)throw new AssertionError(message);}
     private static void rejects(Runnable action) {
         try {action.run();}catch(IllegalArgumentException | IllegalStateException expected) {return;}

@@ -2,6 +2,7 @@ package net.luoshu.srps.neoforge.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.luoshu.srps.neoforge.SrpsNeoForge;
+import net.luoshu.srps.neoforge.render.entity.TransfiguredBlockRenderer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -21,6 +22,10 @@ public final class PathClient {
             net.neoforged.fml.ModList.get().getModContainerById(SrpsNeoForge.MOD_ID).orElseThrow()
                 .registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
                     (container,parent) -> net.luoshu.srps.neoforge.client.ui.PathConfigScreen.create(parent));
+    }
+    @SubscribeEvent
+    public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(net.luoshu.srps.neoforge.registry.SrpsEntities.TRANSFIGURED_BLOCK.get(),TransfiguredBlockRenderer::new);
     }
     @SubscribeEvent
     public static void keys(RegisterKeyMappingsEvent event) { event.register(OPEN); }

@@ -7,6 +7,8 @@
   "srps.paths": "Paths",
   "srps.config.title": "Path Simulation Settings",
   "srps.config.abilityNodes": "Ability Nodes",
+  "srps.config.nodeLimit": "Node Limit per Graph",
+  "srps.config.edgeLimit": "Connection Limit per Graph",
   "srps.config.skillTierExtraCost": "First Amplified Action Tier Fee",
   "srps.config.affinityConflictPercent": "Conflicting-affinity node extra fee (%)",
   "srps.config.affinityMismatchPercent": "Poor-affinity node extra fee (%)"

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
+import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
@@ -15,10 +16,18 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.core.Direction;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -89,9 +98,194 @@ public final class TransfigureGameTests {
         h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class,trapped.getBoundingBox().inflate(3)).isEmpty(),"Failed placement never drops items");h.succeed();
     }
     @GameTest(template="empty")
+    public static void preservesBlockEntityDataAcrossSaveAndExpiry(GameTestHelper h) {
+        var player=player(h);var level=h.getLevel();
+        for(var block:List.of(Blocks.CHEST,Blocks.FURNACE,Blocks.SHULKER_BOX)) {
+            var pos=h.absolutePos(new BlockPos(2,3,2));
+            level.setBlock(pos,block.defaultBlockState(),3);
+            var original=(net.minecraft.world.level.block.entity.BaseContainerBlockEntity)level.getBlockEntity(pos);
+            original.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND,7));
+            var named=original.saveWithoutMetadata(level.registryAccess());
+            named.putString("CustomName","\"Saved container\"");
+            original.loadWithComponents(named,level.registryAccess());
+            original.getPersistentData().putString("srps:test","preserved");
+            var expected=original.saveWithoutMetadata(level.registryAccess());
+            var entity=TransfiguredBlocks.create(player,pos,.05);
+            h.assertTrue(entity!=null && level.getBlockState(pos).isAir(),"Container transforms");
+            h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(pos).inflate(2)).isEmpty(),"Removing container does not spill inventory");
+            var saved=new CompoundTag();entity.save(saved);entity.discard();
+            var loaded=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);loaded.load(saved);
+            level.setBlock(pos,Blocks.STONE.defaultBlockState(),3);
+            TransfiguredBlocks.tick(new EntityTickEvent.Pre(loaded));
+            var restored=level.getBlockEntity(pos.above());
+            h.assertTrue(loaded.isRemoved() && restored!=null && restored.getBlockState().is(block),"Expiry restores container at nearby free position");
+            h.assertTrue(expected.equals(restored.saveWithoutMetadata(level.registryAccess())),"Inventory, name and persistent data survive entity save/load and relocation");
+            level.removeBlockEntity(pos.above());level.setBlock(pos.above(),Blocks.AIR.defaultBlockState(),3);
+        }
+        h.succeed();
+    }
+    @GameTest(template="empty")
+    public static void pairedBlocksRoundTripFromEitherHalf(GameTestHelper h) {
+        var level=h.getLevel();var player=player(h);var base=h.absolutePos(new BlockPos(2,3,2));
+        for(var block:List.of(Blocks.OAK_DOOR,Blocks.IRON_DOOR,Blocks.RED_BED,Blocks.LILAC,Blocks.CHEST)) {
+            for(var direction:Direction.Plane.HORIZONTAL)for(boolean second:List.of(false,true)) {
+                var states=pairStates(block,direction);
+                var offset=block instanceof BedBlock?direction.getNormal():block instanceof ChestBlock?ChestBlock.getConnectedDirection(states.getFirst()).getNormal():Direction.UP.getNormal();
+                var positions=List.of(base,base.offset(offset));
+                for(var at:positions)level.setBlock(at.below(),Blocks.GRASS_BLOCK.defaultBlockState(),18);
+                for(int i=0;i<2;i++)level.setBlock(positions.get(i),states.get(i),18);
+                var expected=new java.util.ArrayList<CompoundTag>();
+                for(int i=0;i<2;i++) {
+                    var be=level.getBlockEntity(positions.get(i));
+                    if(be!=null) {
+                        be.getPersistentData().putInt("half",i);
+                        if(be instanceof net.minecraft.world.Container container)container.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND,i+2));
+                    }
+                    expected.add(be==null?null:be.saveWithoutMetadata(level.registryAccess()));
+                }
+                var root=TransfiguredBlocks.create(player,positions.get(second?1:0),.1);
+                h.assertTrue(root!=null,"Pair transforms from either half: "+block);
+                for(var at:positions)h.assertTrue(level.getBlockState(at).isAir(),"Both halves removed without neighbour destruction");
+                var follower=(FallingBlockEntity)level.getEntity(root.getPersistentData().getCompound("srps:transfigure").getCompound("pair").getUUID("entity"));
+                h.assertTrue(follower!=null,"Second half has a visible entity");
+                var rootSave=new CompoundTag();root.save(rootSave);var partSave=new CompoundTag();follower.save(partSave);
+                root.discard();follower.discard();
+                root=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);root.load(rootSave);root.setNoGravity(true);
+                follower=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);follower.load(partSave);
+                level.addFreshEntity(root);level.addFreshEntity(follower);
+                TransfiguredBlocks.tick(new EntityTickEvent.Pre(root));
+                TransfiguredBlocks.tick(new EntityTickEvent.Pre(follower));
+                var relative=BlockPos.of(root.getPersistentData().getCompound("srps:transfigure").getCompound("pair").getLong("offset"));
+                h.assertTrue(follower.position().subtract(root.position()).distanceTo(net.minecraft.world.phys.Vec3.atLowerCornerOf(relative))<.001,"Pair keeps relative position");
+                TransfiguredBlocks.tick(new EntityTickEvent.Pre(root));
+                h.assertTrue(root.isRemoved() && follower.isRemoved(),"Expiry removes both entities");
+                for(int i=0;i<2;i++) {
+                    h.assertTrue(level.getBlockState(positions.get(i)).equals(states.get(i)),"Both states restored: "+block);
+                    if(expected.get(i)!=null)h.assertTrue(expected.get(i).equals(level.getBlockEntity(positions.get(i)).saveWithoutMetadata(level.registryAccess())),"Each half preserves its own data");
+                    level.removeBlockEntity(positions.get(i));level.setBlock(positions.get(i),Blocks.AIR.defaultBlockState(),18);
+                }
+                h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(base).inflate(4)).isEmpty(),"Pair never drops items");
+            }
+        }
+        h.succeed();
+    }
+    private static List<BlockState> pairStates(Block block,Direction direction) {
+        var state=block.defaultBlockState();
+        if(block instanceof BedBlock) {
+            state=state.setValue(BedBlock.FACING,direction);
+            return List.of(state.setValue(BedBlock.PART,BedPart.FOOT),state.setValue(BedBlock.PART,BedPart.HEAD));
+        }
+        if(block instanceof ChestBlock) {
+            state=state.setValue(ChestBlock.FACING,direction);
+            return List.of(state.setValue(ChestBlock.TYPE,ChestType.LEFT),state.setValue(ChestBlock.TYPE,ChestType.RIGHT));
+        }
+        if(state.hasProperty(BlockStateProperties.HORIZONTAL_FACING))state=state.setValue(BlockStateProperties.HORIZONTAL_FACING,direction);
+        return List.of(state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF,DoubleBlockHalf.LOWER),state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF,DoubleBlockHalf.UPPER));
+    }
+    @GameTest(template="empty")
+    public static void pairedProtectionAndSpawnRollback(GameTestHelper h) {
+        var level=h.getLevel();var player=player(h);var pos=h.absolutePos(new BlockPos(2,3,2));
+        var states=pairStates(Blocks.OAK_DOOR,Direction.NORTH);
+        level.setBlock(pos.below(),Blocks.STONE.defaultBlockState(),3);
+        level.setBlock(pos,states.get(0),18);level.setBlock(pos.above(),states.get(1),18);
+        Consumer<BlockEvent.BreakEvent> denyBreak=e -> {if(e.getPos().equals(pos.above()))e.setCanceled(true);};
+        NeoForge.EVENT_BUS.addListener(denyBreak);
+        try {h.assertTrue(TransfiguredBlocks.create(player,pos,1)==null,"Protecting second half rejects whole pair");}
+        finally {NeoForge.EVENT_BUS.unregister(denyBreak);}
+        Consumer<net.neoforged.neoforge.event.entity.EntityJoinLevelEvent> denySpawn=e -> {if(e.getEntity().getPersistentData().contains("srps:transfigure_part"))e.setCanceled(true);};
+        NeoForge.EVENT_BUS.addListener(denySpawn);
+        try {h.assertTrue(TransfiguredBlocks.create(player,pos,1)==null,"Rejected follower rolls back whole operation");}
+        finally {NeoForge.EVENT_BUS.unregister(denySpawn);}
+        h.assertTrue(level.getBlockState(pos).equals(states.get(0)) && level.getBlockState(pos.above()).equals(states.get(1)),"Failed creation leaves both halves intact");
+        var root=TransfiguredBlocks.create(player,pos,1);
+        Consumer<BlockEvent.EntityPlaceEvent> denyPlace=e -> {if(e.getPlacedBlock().hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && e.getPlacedBlock().getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)==DoubleBlockHalf.UPPER)e.setCanceled(true);};
+        NeoForge.EVENT_BUS.addListener(denyPlace);
+        try {h.assertTrue(!TransfiguredBlocks.restore(player,root),"Protecting upper placement rejects every whole-pair candidate");}
+        finally {NeoForge.EVENT_BUS.unregister(denyPlace);}
+        h.assertTrue(level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir(),"Rejected placement leaves no partial door");
+        h.assertTrue(TransfiguredBlocks.restore(player,root),"Pair can restore after protection is removed");root.discard();
+        h.succeed();
+    }
+    @GameTest(template="empty",timeoutTicks=50)
+    public static void upperDoorFallsAndRestoresAsWhole(GameTestHelper h) {
+        var level=h.getLevel();var pos=h.absolutePos(new BlockPos(2,3,2));
+        var states=pairStates(Blocks.OAK_DOOR,Direction.NORTH);
+        level.setBlock(pos.below(),Blocks.STONE.defaultBlockState(),3);
+        level.setBlock(pos,states.get(0),18);level.setBlock(pos.above(),states.get(1),18);
+        var root=TransfiguredBlocks.create(player(h),pos.above(),1);
+        h.assertTrue(root!=null && root.blockPosition().equals(pos),"Upper-half trigger anchors physics at lower half");
+        h.runAtTickTime(22,() -> {
+            h.assertTrue(root.isRemoved() && level.getBlockState(pos).equals(states.get(0)) && level.getBlockState(pos.above()).equals(states.get(1)),"Gravity and expiry preserve the whole door");
+            h.assertTrue(level.getEntitiesOfClass(FallingBlockEntity.class,new net.minecraft.world.phys.AABB(pos).inflate(2)).isEmpty(),"No follower remains after expiry");
+            h.succeed();
+        });
+    }
+    @GameTest(template="empty")
+    public static void wholeAssemblyCollidesAndPersistsAppearance(GameTestHelper h) {
+        var level=h.getLevel();var player=player(h);var pos=h.absolutePos(new BlockPos(2,3,2));
+        for(var block:List.of(Blocks.OAK_DOOR,Blocks.RED_BED,Blocks.CHEST)) {
+            var states=pairStates(block,Direction.NORTH);
+            var offset=block instanceof BedBlock?Direction.NORTH.getNormal():block instanceof ChestBlock?ChestBlock.getConnectedDirection(states.getFirst()).getNormal():Direction.UP.getNormal();
+            var other=pos.offset(offset);
+            level.setBlock(pos.below(),Blocks.STONE.defaultBlockState(),18);
+            level.setBlock(pos,states.getFirst(),18);level.setBlock(other,states.getLast(),18);
+            var root=(TransfiguredBlockEntity)TransfiguredBlocks.create(player,pos,5);
+            h.assertTrue(root!=null && root.canBeCollidedWith(),"Assembly has physical collision");
+            h.assertTrue(root.appearance().contains("state") && root.partnerState().equals(states.getLast()),"Renderer receives the second block state");
+            var partnerBounds=states.getLast().getCollisionShape(level,other).bounds().move(other);
+            h.assertTrue(root.getBoundingBox().minmax(partnerBounds).equals(root.getBoundingBox()),"Collision bounds include partner half");
+            var follower=level.getEntity(root.getPersistentData().getCompound("srps:transfigure").getCompound("pair").getUUID("entity"));
+            h.assertTrue(follower instanceof TransfiguredBlockEntity part && part.follower() && !part.canBeCollidedWith(),"Follower neither renders nor collides separately");
+            var saved=new CompoundTag();root.save(saved);
+            var reloaded=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);reloaded.load(saved);
+            h.assertTrue(root.appearance().equals(reloaded.appearance()) && root.getBoundingBox().equals(reloaded.getBoundingBox()),"Save/load retains appearance and full collision bounds");
+            root.setNoGravity(true);
+            var obstacle=other.east(2);level.setBlock(obstacle,Blocks.STONE.defaultBlockState(),18);
+            double before=root.getX();root.setDeltaMovement(4,0,0);
+            TransfiguredBlocks.tick(new EntityTickEvent.Pre(root));
+            h.assertTrue(root.getX()>before && root.getBoundingBox().maxX<=obstacle.getX()+.00001,"Obstacle touching only partner half stops entire assembly");
+            h.assertTrue(root.getBoundingBox().getYsize()==reloaded.getBoundingBox().getYsize(),"Movement preserves combined bounds");
+            root.discard();follower.discard();level.setBlock(obstacle,Blocks.AIR.defaultBlockState(),18);
+            level.setBlock(pos.below(),Blocks.AIR.defaultBlockState(),18);
+        }
+        h.succeed();
+    }
+    @GameTest(template="empty")
+    public static void nonSolidBlocksRestoreWithSupportAndFacing(GameTestHelper h) {
+        var level=h.getLevel();var player=player(h);var pos=h.absolutePos(new BlockPos(2,3,2));
+        var states=new java.util.ArrayList<BlockState>();
+        for(var block:List.of(Blocks.TORCH,Blocks.SHORT_GRASS,Blocks.FERN,Blocks.DANDELION,Blocks.RAIL,Blocks.GLASS))states.add(block.defaultBlockState());
+        for(var direction:Direction.Plane.HORIZONTAL)states.add(Blocks.WALL_TORCH.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,direction));
+        for(var state:states) {
+            level.setBlock(pos.below(),Blocks.GRASS_BLOCK.defaultBlockState(),3);
+            if(state.is(Blocks.WALL_TORCH))level.setBlock(pos.relative(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite()),Blocks.STONE.defaultBlockState(),3);
+            level.setBlock(pos,state,3);
+            h.assertTrue(level.getBlockState(pos).equals(state),"Fixture has valid support");
+            var entity=TransfiguredBlocks.create(player,pos,.05);
+            h.assertTrue(entity!=null && level.getBlockState(pos).isAir(),"Non-solid or transparent block transforms: "+state);
+            var saved=new CompoundTag();entity.save(saved);entity.discard();
+            var loaded=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);loaded.load(saved);
+            TransfiguredBlocks.tick(new EntityTickEvent.Pre(loaded));
+            h.assertTrue(loaded.isRemoved() && level.getBlockState(pos).equals(state),"Expiry restores exact state and facing: "+state);
+            level.setBlock(pos,Blocks.AIR.defaultBlockState(),3);
+            if(state.is(Blocks.WALL_TORCH))level.setBlock(pos.relative(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite()),Blocks.AIR.defaultBlockState(),3);
+        }
+        for(var block:List.of(Blocks.TORCH,Blocks.SHORT_GRASS,Blocks.WALL_TORCH)) {
+            level.setBlock(pos.south(),Blocks.STONE.defaultBlockState(),3);
+            level.setBlock(pos,block.defaultBlockState(),3);
+            var entity=TransfiguredBlocks.create(player,pos,.05);
+            h.assertTrue(entity!=null,"Supported block transforms before moving");
+            entity.setPos(pos.getX()+.5,pos.getY()+8,pos.getZ()+.5);
+            h.assertTrue(!TransfiguredBlocks.restore(player,entity),"Restoration still requires ground or wall support");
+            entity.discard();level.setBlock(pos.south(),Blocks.AIR.defaultBlockState(),3);
+        }
+        h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(pos).inflate(3)).isEmpty(),"Transform and restore never drop items");
+        h.succeed();
+    }
+    @GameTest(template="empty")
     public static void rejectsIllegalAndProtectedBlocksAndPersistsDuration(GameTestHelper h) {
         var player=player(h);var pos=h.absolutePos(new BlockPos(2,3,2));
-        for(var block:List.of(Blocks.AIR,Blocks.WATER,Blocks.BEDROCK,Blocks.BARRIER,Blocks.CHEST,Blocks.COMMAND_BLOCK,Blocks.OAK_DOOR)) {
+        for(var block:List.of(Blocks.AIR,Blocks.WATER,Blocks.LAVA,Blocks.BEDROCK,Blocks.BARRIER,Blocks.COMMAND_BLOCK,Blocks.OAK_DOOR)) {
             h.getLevel().setBlock(pos,block.defaultBlockState(),3);
             h.assertTrue(TransfiguredBlocks.create(player,pos,1)==null,"Reject illegal block "+block);
         }
@@ -102,7 +296,7 @@ public final class TransfigureGameTests {
         finally {NeoForge.EVENT_BUS.unregister(deny);}
         var entity=TransfiguredBlocks.create(player,pos,2.5);
         var saved=new CompoundTag();entity.save(saved);entity.discard();
-        var loaded=new FallingBlockEntity(EntityType.FALLING_BLOCK,h.getLevel());loaded.load(saved);
+        var loaded=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),h.getLevel());loaded.load(saved);
         h.assertTrue(!loaded.dropItem && loaded.getPersistentData().getCompound("srps:transfigure").getLong("remaining")==50,"Duration and no-drop survive save/load");
         Consumer<BlockEvent.EntityPlaceEvent> denyPlace=event -> {if(event.getEntity()==player)event.setCanceled(true);};
         NeoForge.EVENT_BUS.addListener(denyPlace);

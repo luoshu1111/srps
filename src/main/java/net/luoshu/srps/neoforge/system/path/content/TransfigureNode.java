@@ -41,6 +41,6 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
     }
     @Override public boolean configurable() {return false;}
     @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("数字为持续秒数，默认1秒","传递生成的下落方块实体，不掉落物品","到期尝试原地及相邻6格放置，失败则消失","不可破坏、含方块实体或受保护的方块无法幻化");
+        return List.of("数字为持续秒数，默认1秒","传递生成的下落方块实体，不掉落物品","保留方块实体数据，还原时恢复","到期尝试原地及相邻6格放置，失败则消失","不可破坏或受保护的方块无法幻化");
     }
 }

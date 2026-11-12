@@ -23,6 +23,8 @@ Java 根包为 `net.luoshu.srps.neoforge`。当前节点、游戏进度、界面
 | `client/ui/PathUiSkin`、`PathThemeSettings` | 整套皮肤加载、Java 渲染器与原生 LDLib2 外观面板 |
 | `ui/common` | 页面公共装配、状态绑定、操作按钮、下拉框与层级 |
 | `client` | 客户端显示与输入，client/ui 为公共视觉组件 |
+| `entity/misc`、`registry/SrpsEntities` | 幻化实体的同步、碰撞、存档及实体类型注册 |
+| `render/entity` | 实体渲染器，由客户端事件入口 PathClient 注册；幻化的生命周期和还原逻辑仍在 system/path/content |
 
 ## 节点依赖
 
@@ -45,12 +47,12 @@ PathAbilitySources 管理来源规则、使用资格和状态清理；PathAbilit
 
 来源规则独立保存于 PathAbilitySourceConfig，对应 path_ability_sources 附件。图节点保存类型实例和布局，内置节点仍编码为 id、kind、x、y、preset；范围节点保留 range 参数；触发器未配置状态为 NONE。分享格式为 SRPS2，旧分享码不再接受。
 
-旧词条、档位、购买时长、移动和吞噬空协议、长按购买、巡猎标记空链、攀援权限扩展、虫卵遗传附件与 Mixin、空风化效果已删除。项目自定义生物和物品已全部删除，不再保留实体/物品注册器、模型、动画、贴图和 GeckoLib 依赖。命途奖励事件由 PathDefinition 的开放状态和事件函数控制装配，目前开放开拓与丰饶；正常动物繁殖、原版物品奖励规则与通用实体交互仍属于命途玩法。
+旧词条、档位、购买时长、移动和吞噬空协议、长按购买、巡猎标记空链、攀援权限扩展、虫卵遗传附件与 Mixin、空风化效果已删除。旧自定义生物和物品及其模型、动画、贴图和 GeckoLib 依赖已删除；幻化功能使用独立的 TransfiguredBlockEntity、SrpsEntities 和 TransfiguredBlockRenderer，复用原版方块模型与方块实体渲染器。命途奖励事件由 PathDefinition 的开放状态和事件函数控制装配，目前开放开拓与丰饶；正常动物繁殖、原版物品奖励规则与通用实体交互仍属于命途玩法。
 
 ## 当前装配与调用链
 
 - `SrpsNeoForge` 通过 `ModContainer.registerConfig` 注册 `config` 包中的客户端/服务端配置，调用 `SrpsRegistries`，注册 Menu、命令、战斗、奖励和能量恢复事件。`PathUiConfig` 使用 CLIENT 作用域及默认文件名 `srps-client.toml`；`PathAbilityConfig` 使用 SERVER 作用域及 `srps-abilities-server.toml`，保留按存档加载和服务端同步。
-- `SrpsRegistries` 装配内容目录、玩家附件、声音和属性；主类单独注册 `network/PathMovementSync`，数据注册不隐式装配网络。
+- `SrpsRegistries` 装配内容目录、玩家附件、声音、实体和属性；主类单独注册 `network/PathMovementSync`，数据注册不隐式装配网络。
 - `BuiltinAbilityPresets` 定义试玩组合，通过 `PathAbilityPresets.storeMissing` 一次性补入缺失项；预设存档服务不依赖具体命途、触发器或样例内容。
 - `PathGameplay` 按开放命途装配奖励。开拓登录记录当前维度，换维度给予首次奖励，玩家 tick 检查新群系；不再读取背包或计算每日持票奖励。
 - Menu 和命令调用 progression/ability 服务，服务端检查资格、余额与图结构，再写入附件。客户端快捷键、HUD、配置页、剪贴板和视觉辅助位于 client。

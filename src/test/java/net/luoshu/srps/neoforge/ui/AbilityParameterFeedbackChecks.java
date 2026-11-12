@@ -12,21 +12,22 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trig
 // 验证悬浮参数的来源、合法性和三色状态。
 public final class AbilityParameterFeedbackChecks {
     public static void run() {
-        var longKinds=new Kind[24];java.util.Arrays.fill(longKinds,SrpsAbilityNodes.COUNT);
-        longKinds[0]=SrpsAbilityNodes.CONSTANT;longKinds[23]=SrpsAbilityNodes.HEAL;
+        int limit=net.luoshu.srps.neoforge.config.PathAbilityConfig.nodeLimit();
+        var longKinds=new Kind[limit];java.util.Arrays.fill(longKinds,SrpsAbilityNodes.COUNT);
+        longKinds[0]=SrpsAbilityNodes.CONSTANT;longKinds[limit-1]=SrpsAbilityNodes.HEAL;
         var longRoute=chain(longKinds);
         check(feedback(longRoute,0,SrpsTriggers.HIT).provided().getFirst().available(),"numeric use is traced past eight nodes");
-        check(longRoute.compile(1).getFirst().steps().size()==24,"a route can use the whole graph capacity");
-        check(feedback(longRoute,23,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("数字") && p.available()),"long route keeps its numeric input");
+        check(longRoute.compile(1).getFirst().steps().size()==limit,"a route can use the whole graph capacity");
+        check(feedback(longRoute,limit-1,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("数字") && p.available()),"long route keeps its numeric input");
         var snapshot=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.Snapshot(longRoute,
             java.util.Collections.nCopies(5,new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.HIT,java.util.List.of())));
         var sharePath=net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE;
         check(net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.unshare(sharePath,
             net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.share(sharePath,snapshot)).equals(snapshot),"long routes survive sharing");
-        longKinds[23]=SrpsAbilityNodes.COUNT;
+        longKinds[limit-1]=SrpsAbilityNodes.COUNT;
         check(chain(longKinds).compile(1).isEmpty(),"unfinished routes are valid without forcing another action");
-        var oversized=java.util.Arrays.copyOf(longKinds,25);oversized[24]=SrpsAbilityNodes.HEAL;
-        try {chain(oversized);throw new AssertionError("graph capacity must remain enforced");}
+        var oversized=java.util.Arrays.copyOf(longKinds,limit+1);oversized[limit]=SrpsAbilityNodes.HEAL;
+        try {chain(oversized).validateSize(PathAbilityDesign.Graph.EMPTY,limit,net.luoshu.srps.neoforge.config.PathAbilityConfig.edgeLimit());throw new AssertionError("graph capacity must remain enforced");}
         catch(IllegalArgumentException expected) {}
         for(var kinds:java.util.List.of(
             new Kind[]{SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL},

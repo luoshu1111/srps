@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.system.path.general.ContentRegistry;
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
@@ -112,12 +113,18 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
     }
     public record Graph(List<Node> nodes,List<Edge> edges) {
         public static final Graph EMPTY=new Graph(List.of(),List.of());
-        public static final Codec<Graph> CODEC=RecordCodecBuilder.create(i -> i.group(Node.CODEC.sizeLimitedListOf(24).fieldOf("nodes").forGetter(Graph::nodes),
-            Edge.CODEC.sizeLimitedListOf(32).fieldOf("edges").forGetter(Graph::edges)).apply(i,Graph::new));
+        public static final Codec<Graph> CODEC=RecordCodecBuilder.create(i -> i.group(Node.CODEC.sizeLimitedListOf(PathAbilityConfig.MAX_NODE_LIMIT).fieldOf("nodes").forGetter(Graph::nodes),
+            Edge.CODEC.sizeLimitedListOf(PathAbilityConfig.MAX_EDGE_LIMIT).fieldOf("edges").forGetter(Graph::edges)).apply(i,Graph::new));
         public Graph {
             nodes=List.copyOf(nodes);edges=List.copyOf(edges);
-            if(nodes.size()>24 || edges.size()>32 || nodes.stream().map(Node::id).distinct().count()!=nodes.size() || new HashSet<>(edges).size()!=edges.size())
-                throw new IllegalArgumentException("节点或连线重复，或超过24节点/32连线限制");
+            if(nodes.size()>PathAbilityConfig.MAX_NODE_LIMIT || edges.size()>PathAbilityConfig.MAX_EDGE_LIMIT)
+                throw new IllegalArgumentException("节点图超过数据容量上限");
+            if(nodes.stream().map(Node::id).distinct().count()!=nodes.size() || new HashSet<>(edges).size()!=edges.size())
+                throw new IllegalArgumentException("节点或连线重复");
+        }
+        public void validateSize(Graph previous,int nodeLimit,int edgeLimit) {
+            if(nodes.size()>Math.max(nodeLimit,previous.nodes().size()))throw new IllegalArgumentException("节点数量上限为"+nodeLimit);
+            if(edges.size()>Math.max(edgeLimit,previous.edges().size()))throw new IllegalArgumentException("连线数量上限为"+edgeLimit);
         }
         public Graph withoutConnections(String port,boolean output) {
             return new Graph(nodes,edges.stream().filter(edge -> !(output?edge.from():edge.to()).equals(port)).toList());
