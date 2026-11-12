@@ -24,6 +24,7 @@ public final class TransitionUISmokeTest {
     private static long since;
     private static Object previous;
     private static volatile Throwable failure;
+    private static boolean fadedControl;
     private TransitionUISmokeTest() {}
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(!Boolean.getBoolean("srps.transitionSmoke"))return;
@@ -45,7 +46,30 @@ public final class TransitionUISmokeTest {
         if(!(mc.screen instanceof ModularUIContainerScreen screen) || PathConstellationTransition.active()) {wait=0;return;}
         if(++wait<24)return;
         capture("transition-stable-"+stage);
-        if(stage==4) {stage=5;System.out.println("TRANSITION CHECK: both paths entered and returned; screenshots saved");mc.stop();return;}
+        if(stage==4) {
+            if(!fadedControl)throw new IllegalStateException("Galaxy control never faded during the text transition");
+            stage=5;System.out.println("TRANSITION CHECK: both paths entered and returned; square control toggled and faded; screenshots saved");mc.stop();return;
+        }
+        if(stage==0) {
+            var control=UiTestInteractions.element(screen,"galaxy-rotation");
+            if(control.getSizeWidth()!=control.getSizeHeight() || control.getChildren().stream().anyMatch(child -> child instanceof com.lowdragmc.lowdraglib2.gui.ui.elements.Label))
+                throw new IllegalStateException("Galaxy control must be a square icon without text");
+            boolean previousRotation=net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get();
+            UiTestInteractions.click(screen,"galaxy-rotation");
+            if(net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get()==previousRotation)throw new IllegalStateException("Square control did not toggle");
+            UiTestInteractions.click(screen,"galaxy-rotation");
+            if(net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get()!=previousRotation)throw new IllegalStateException("Square control did not restore rotation");
+            var overlay=control.getStyle().overlayTexture();
+            control.getStyle().overlayTexture((graphics,mx,my,x,y,w,h,pt) -> {
+                int opacity=control.getStyle().color()>>>24;
+                if(PathConstellationTransition.active() && opacity>0 && opacity<255) {
+                    var glyph=control.getChildren().stream().filter(child -> child.hasClass("path-action-glyph")).findFirst().orElseThrow();
+                    if((glyph.getStyle().color()>>>24)!=opacity)throw new IllegalStateException("Control border and glyph faded separately");
+                    fadedControl=true;
+                }
+                overlay.draw(graphics,mx,my,x,y,w,h,pt);
+            });
+        }
         previous=screen;stage++;shot=0;since=0;wait=0;
         UiTestInteractions.click(screen,stage%2==0?"path-back":"path-card-"+(stage==1?SrpsPaths.TRAILBLAZE:SrpsPaths.ABUNDANCE).elementId());
         if(!PathConstellationTransition.active())throw new IllegalStateException("Transition did not start at "+stage);
@@ -54,7 +78,7 @@ public final class TransitionUISmokeTest {
         if(!Boolean.getBoolean("srps.transitionSmoke") || stage<1 || stage>4 || event.getScreen()==previous || !PathConstellationTransition.active())return;
         if(since==0)since=System.nanoTime();
         long elapsed=(System.nanoTime()-since)/1_000_000;
-        if(shot<7 && elapsed>=shot*100) {
+        if(shot<11 && elapsed>=shot*50) {
             event.getGuiGraphics().flush();capture("transition-"+stage+"-"+shot+"-"+elapsed);shot++;
         }
     }

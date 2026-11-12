@@ -38,6 +38,15 @@ public final class PathVisuals {
                 line(g,cx-r*.65f,cy-r*.25f,cx,cy-r,.9f,color);
                 line(g,cx+r*.65f,cy-r*.25f,cx,cy-r,.9f,color);
                 line(g,cx-r*.65f,cy+r,cx+r*.65f,cy+r,.9f,color);
+            } else if(action.equals("rotation")) {
+                if(progress.getAsDouble()>0) {
+                    arc(g,cx,cy,r,-55,290,.9f,color);
+                    float tx=cx+(float)Math.cos(Math.toRadians(235))*r,ty=cy+(float)Math.sin(Math.toRadians(235))*r;
+                    line(g,tx,ty,tx-.6f,ty+3,.9f,color);line(g,tx,ty,tx+3,ty+.4f,.9f,color);
+                } else {
+                    line(g,cx-r*.45f,cy-r*.75f,cx-r*.45f,cy+r*.75f,1.2f,color);
+                    line(g,cx+r*.45f,cy-r*.75f,cx+r*.45f,cy+r*.75f,1.2f,color);
+                }
             } else if(action.equals("back")) {
                 line(g,cx+r,cy,cx-r,cy,.9f,color);line(g,cx-r,cy,cx,cy-r,.9f,color);line(g,cx-r,cy,cx,cy+r,.9f,color);
             } else if(action.equals("select")) {
@@ -244,15 +253,11 @@ public final class PathVisuals {
             }
         });
     }
-    public static void orbit(UIElement element) {
-        element.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
-            float cx=x+w/2,cy=y+h/2,rx=Math.min(w*.34f,h*.68f),ry=h*.38f;
-            for(float scale:new float[]{1,.88f}) {
-                var points=new ArrayList<Vector2f>();
-                for(int i=0;i<=96;i++) {double a=i*Math.PI/48;points.add(new Vector2f(cx+(float)Math.cos(a)*rx*scale,cy+(float)Math.sin(a)*ry*scale));}
-                DrawerHelper.drawLines(g,points,0xFF2F3B47,0xFF2F3B47,.4f);
-            }
-        });
+    public static void orbit(UIElement element,com.lowdragmc.lowdraglib2.gui.ui.elements.Button rotation) {
+        new PathGalaxy(element,rotation);
+    }
+    public static void galaxySpace(UIElement root) {
+        PathGalaxy.addSpace(root);
     }
     public static void node(UIElement element, IntSupplier level, int required, boolean major, java.util.function.BooleanSupplier selected) {
         element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {

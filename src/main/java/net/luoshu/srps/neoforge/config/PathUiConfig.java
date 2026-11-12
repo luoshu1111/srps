@@ -7,10 +7,12 @@ public final class PathUiConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.DoubleValue SCALE;
     public static final ModConfigSpec.DoubleValue SUB_UI_SCALE;
+    public static final ModConfigSpec.BooleanValue GALAXY_ROTATION;
     static {
         var builder=new ModConfigSpec.Builder();
         SCALE=builder.defineInRange("pathUiScale",1.0,0.5,2.0);
         SUB_UI_SCALE=builder.defineInRange("subUiScale",1.0,0.25,2.0);
+        GALAXY_ROTATION=builder.define("galaxyRotation",true);
         SPEC=builder.build();
     }
     private PathUiConfig() {}

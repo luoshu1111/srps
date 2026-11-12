@@ -105,10 +105,11 @@ public final class PathConstellationTransition {
         var graphics=event.getGuiGraphics();graphics.flush();
         var clipStart=root.localToWorld(new Vector2f(root.getContentX(),root.getContentY()));
         var clipEnd=root.localToWorld(new Vector2f(root.getContentX()+root.getContentWidth(),root.getContentY()+root.getContentHeight()));
+        var viewport=new Bounds(clipStart.x,clipStart.y,clipEnd.x-clipStart.x,clipEnd.y-clipStart.y);
         graphics.enableScissor((int)Math.ceil(clipStart.x),(int)Math.ceil(clipStart.y),(int)Math.floor(clipEnd.x),(int)Math.floor(clipEnd.y));
         try {
             if(event.getScreen()==source) {
-                draw(graphics,sourceRoot,sourcePose,new Pose(1,0,0),1,1,event.getPartialTick());return;
+                draw(graphics,sourceRoot,sourcePose,new Pose(1,0,0),1,1,event.getPartialTick(),viewport);return;
             }
             if(ui.select(destination).findAny().isEmpty()) {clear();return;}
             if(started==0) {
@@ -119,20 +120,25 @@ public final class PathConstellationTransition {
             float progress=Math.clamp((System.nanoTime()-started)/(float)DURATION_NANOS,0,1);
             var motion=motion(progress,returning);
             var star=returning?root:sourceRoot;var detail=returning?sourceRoot:root;
-            draw(graphics,star,returning?root.getLocalToWorldPose():sourcePose,align(starIcon,portrait,motion.zoom()),motion.starAlpha(),motion.starTextAlpha(),event.getPartialTick());
-            draw(graphics,detail,returning?sourcePose:root.getLocalToWorldPose(),new Pose(1,0,0),motion.detailAlpha(),motion.detailTextAlpha(),event.getPartialTick());
+            draw(graphics,star,returning?root.getLocalToWorldPose():sourcePose,align(starIcon,portrait,motion.zoom()),motion.starAlpha(),motion.starTextAlpha(),event.getPartialTick(),viewport);
+            draw(graphics,detail,returning?sourcePose:root.getLocalToWorldPose(),new Pose(1,0,0),motion.detailAlpha(),motion.detailTextAlpha(),event.getPartialTick(),viewport);
             if(progress>=1)clear();
         } finally {
             graphics.flush();graphics.disableScissor();RenderSystem.setShaderColor(1,1,1,1);
             RenderSystem.depthMask(true);RenderSystem.enableDepthTest();RenderSystem.defaultBlendFunc();
         }
     }
-    private static void draw(GuiGraphics graphics,UIElement root,Matrix4f originalPose,Pose transform,float alpha,float textAlpha,float partialTick) {
+    private static void draw(GuiGraphics graphics,UIElement root,Matrix4f originalPose,Pose transform,float alpha,float textAlpha,float partialTick,Bounds viewport) {
         if(alpha<=0)return;
         var hidden=new ArrayList<UIElement>();
         root.select("#ability-node-tooltip").filter(UIElement::isVisible).forEach(element -> {element.setVisible(false);hidden.add(element);});
         var textColors=new HashMap<Label,Integer>();
+        var controlColors=new HashMap<UIElement,Integer>();
         float textFactor=Math.clamp(textAlpha/alpha,0,1);
+        root.select(".transition-with-text").filter(UIElement::isVisible).forEach(element -> {
+            if(textFactor==0) {element.setVisible(false);hidden.add(element);return;}
+            fadeControl(element,textFactor,controlColors);
+        });
         root.select("label",Label.class).filter(UIElement::isVisible).forEach(label -> {
             int color=label.getTextStyle().textColor();
             int textOpacity=Math.round((color>>>24)*textFactor);
@@ -145,6 +151,21 @@ public final class PathConstellationTransition {
         graphics.pose().pushPose();graphics.pose().setIdentity();
         graphics.pose().translate(transform.x(),transform.y(),1500);graphics.pose().scale(transform.scale(),transform.scale(),1);graphics.pose().mulPose(originalPose);
         var context=GUIContext.of(root.getModularUI(),graphics,-10000,-10000,partialTick);
+        var space=root.select(".galaxy-space").filter(UIElement::isVisible).findFirst().orElse(null);
+        if(space!=null) {
+            space.setVisible(false);hidden.add(space);
+            var inverse=new Matrix4f(graphics.pose().last().pose()).invert();
+            var first=inverse.transformPosition(new org.joml.Vector3f(viewport.x(),viewport.y(),0));
+            var last=inverse.transformPosition(new org.joml.Vector3f(viewport.x()+viewport.width(),viewport.y()+viewport.height(),0));
+            var spaceLayer=new UIVisualLayer(root);context.pushVisualLayer(spaceLayer);
+            try {PathGalaxy.drawSpace(graphics,first.x,first.y,last.x,last.y,1);}
+            finally {
+                graphics.flush();graphics.pose().pushPose();graphics.pose().setIdentity();
+                graphics.pose().translate(0,0,1500);graphics.pose().mulPose(originalPose);
+                com.lowdragmc.lowdraglib2.client.shader.LDLibShaders.getVisualLayerShader().setSampler("DiffuseSampler",spaceLayer.textureId());
+                context.popVisualLayer();graphics.pose().popPose();
+            }
+        }
         var layer=new UIVisualLayer(root);
         context.pushVisualLayer(layer);
         try {
@@ -158,9 +179,19 @@ public final class PathConstellationTransition {
                 label.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.TEXT_COLOR,color);
                 label.getStyleBag().removeCandidates(PropertyRegistry.TEXT_COLOR,slot -> slot.origin()==StyleOrigin.ANIMATION);
             });
+            controlColors.forEach((element,value) -> {
+                element.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.COLOR,value);
+                element.getStyleBag().removeCandidates(PropertyRegistry.COLOR,slot -> slot.origin()==StyleOrigin.ANIMATION);
+            });
             root.clearPoseCache();
             hidden.forEach(element -> element.setVisible(true));
         }
+    }
+    private static void fadeControl(UIElement element,float factor,java.util.Map<UIElement,Integer> originals) {
+        int color=element.getStyle().color();originals.put(element,color);
+        int faded=(color&0xFFFFFF)|(Math.round((color>>>24)*factor)<<24);
+        element.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.COLOR,faded);
+        element.getChildren().forEach(child -> fadeControl(child,factor,originals));
     }
     private static boolean validWindow() {
         var window=Minecraft.getInstance().getWindow();

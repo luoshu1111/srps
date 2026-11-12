@@ -13,15 +13,13 @@ import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.*;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
-// 环形命途星图与独立档案页，所有资源操作由服务端校验。
+// 命途星系与独立档案页，所有资源操作由服务端校验。
 public final class PathMenu {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("srps", "paths");
     private PathMenu() {}
@@ -40,12 +38,13 @@ public final class PathMenu {
         if (path != null) path.requireEnabled();
         var root = new UIElement().setId("paths-shell");
         String[] message = {""};
-        root.addChild(path == null ? overview(player, message) : page(player, path, message));
+        root.addChild(path == null ? overview(player, message, root) : page(player, path, message));
         var status=new Label(); status.addClass("menu-status");
         if (path == null) status.addClass("path-selection-summary");
         status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(path == null ? selectionSummary(player) : message[0])).build());
         root.addChild(status);
         if(player.level().isClientSide()) {
+            if(path==null)PathVisuals.galaxySpace(root);
             net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip.install(root,PathMenu::pathTooltip);
             if(path!=null)net.luoshu.srps.neoforge.client.ui.PathPageTransition.destination(root,path,"detail");
         }
@@ -77,9 +76,9 @@ public final class PathMenu {
         }
         return new net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip.Content(title,copy,java.util.List.of(),java.util.List.of(),java.util.List.of());
     }
-    private static UIElement overview(Player player, String[] message) {
+    private static UIElement overview(Player player, String[] message, UIElement root) {
         var overview = new UIElement().addClass("overview");
-        overview.addChild(new Label().setText("命途星图  /  PATH CONSTELLATION").addClass("page-heading"));
+        overview.addChild(new Label().setText("命途星系  /  PATH GALAXY").addClass("page-heading"));
         var orbit = new UIElement().addClass("constellation").addClass("tooltip-icon-list");
         var center = new UIElement().addClass("constellation-center");
         center.addChild(new Label().setText("命途交汇").addClass("center-heading"));
@@ -105,17 +104,13 @@ public final class PathMenu {
                 logo.getStyle().backgroundTexture(PathVisuals.logo(path));
                 logo.getStyle().color(state.getValue()==0?0xFF626973:0xFFFFFFFF);
                 state.registerValueListener(value -> logo.getStyle().color(value==0?0xFF626973:0xFFFFFFFF));
-                orbit.addEventListener(UIEvents.LAYOUT_CHANGED,e -> {
-                    float w=orbit.getContentWidth(),h=orbit.getContentHeight();
-                    float radiusX=Math.min(w*.34f,h*.68f), radiusY=h*.38f;
-                    double angle=Math.toRadians(-90+path.ordinal()*360.0/PathType.values().length);
-                    card.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(w/2+(float)Math.cos(angle)*radiusX-27).top(h/2+(float)Math.sin(angle)*radiusY-23));
-                    center.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(w/2-56).top(h/2-20).width(112));
-                });
             }
         }
+        var rotation = new Button();rotation.removeChild(rotation.text);
+        rotation.setId("galaxy-rotation");rotation.addClass("galaxy-rotation").addClass("path-icon-action").addClass("path-return-action").addClass("transition-with-text");
         overview.addChild(orbit);
-        if(player.level().isClientSide()) PathVisuals.orbit(orbit);
+        root.addChild(rotation);
+        if(player.level().isClientSide()) PathVisuals.orbit(orbit,rotation);
         return overview;
     }
     private static UIElement page(Player player, PathType path, String[] message) {
