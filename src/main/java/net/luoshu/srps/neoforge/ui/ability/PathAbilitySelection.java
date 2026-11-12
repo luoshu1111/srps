@@ -155,10 +155,7 @@ public final class PathAbilitySelection {
         return false;
     }
     private UIElement element(String id) {
-        var node=PathAbilityCircuits.graph(player,path).nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElse(null);
-        if(node==null)return null;
-        String selector="graph-node-"+id;
-        return canvas.selectId(selector).findFirst().orElse(null);
+        return editor.nodeElement(id);
     }
     private void start(UIEvent e,int mode) {
         canvas.focus();

@@ -390,6 +390,7 @@ public final class PathAbilityGraphEditor {
         body.addChildren(summary,state);
     }
     public Vector2f position(String id,boolean output) {var card=cards.get(id);return card==null?null:new Vector2f(card.x+(output?card.width-7:7),card.y+32);}
+    UIElement nodeElement(String id) {var card=cards.get(id);return card==null?null:card.element;}
     public void connect(String from,String to) {
         var node=PathAbilityCircuits.graph(player,path).nodes().stream().filter(n -> n.id().equals(to)).findFirst().orElse(null);
         if(node==null)return;

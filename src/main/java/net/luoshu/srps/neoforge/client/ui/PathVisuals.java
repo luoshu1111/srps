@@ -166,12 +166,12 @@ public final class PathVisuals {
                 for(int part=0;part<16;part++) {
                     float a=part/16f,b=(part+1)/16f;
                     int ca=lightAlpha(alpha,a,0,light)<<24|rgb,cb=lightAlpha(alpha,b,0,light)<<24|rgb;
-                    DrawerHelper.drawLines(g,List.of(new Vector2f(x+1+(w-2)*a,bottom),new Vector2f(x+1+(w-2)*b,bottom)),ca,cb,width);
+                    line(g,x+1+(w-2)*a,bottom,x+1+(w-2)*b,bottom,width,ca,cb);
                 }
                 for(int side=0;side<2;side++)for(int part=0;part<6;part++) {
                     float a=part/6f,b=(part+1)/6f,sx=side==0?x+1:x+w-1;
                     int ca=lightAlpha(alpha,side,a,light)<<24|rgb,cb=lightAlpha(alpha,side,b,light)<<24|rgb;
-                    DrawerHelper.drawLines(g,List.of(new Vector2f(sx,bottom-(bottom-top)*a),new Vector2f(sx,bottom-(bottom-top)*b)),ca,cb,width);
+                    line(g,sx,bottom-(bottom-top)*a,sx,bottom-(bottom-top)*b,width,ca,cb);
                 }
             }
         };
@@ -311,7 +311,22 @@ public final class PathVisuals {
         line(g,x+dx*inner,y+dy*inner,x+dx*outer,y+dy*outer,width,color);
     }
     public static void line(GuiGraphics g,float x,float y,float ex,float ey,float width,int color) {
-        DrawerHelper.drawLines(g,List.of(new Vector2f(x,y),new Vector2f(ex,ey)),color,color,width);
+        line(g,x,y,ex,ey,width,color,color);
+    }
+    private static void line(GuiGraphics g,float x,float y,float ex,float ey,float width,int startColor,int endColor) {
+        var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.guiOverlay());
+        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        lineVertices(buffer,g.pose().last().pose(),x,y,ex,ey,width,startColor,endColor);
+    }
+    static void lineVertices(com.mojang.blaze3d.vertex.VertexConsumer buffer,org.joml.Matrix4f pose,
+                             float x,float y,float ex,float ey,float width,int startColor,int endColor) {
+        float dx=ex-x,dy=ey-y,lengthSquared=dx*dx+dy*dy;
+        if(lengthSquared<1.0e-12f)return;
+        float factor=(float)(1.0/Math.sqrt(lengthSquared))*width,px=-dy*factor,py=dx*factor;
+        buffer.addVertex(pose,x+px,y+py,0).setColor(startColor);
+        buffer.addVertex(pose,ex+px,ey+py,0).setColor(endColor);
+        buffer.addVertex(pose,ex-px,ey-py,0).setColor(endColor);
+        buffer.addVertex(pose,x-px,y-py,0).setColor(startColor);
     }
     public static void rect(GuiGraphics g,float x,float y,float w,float h,int color) { DrawerHelper.drawSolidRect(g,x,y,w,h,color); }
     public static void abilityRuleIcon(UIElement button,PathAbilityRule.Trigger<?> trigger) {
