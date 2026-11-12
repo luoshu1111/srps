@@ -31,6 +31,7 @@ public final class PathNodeRegistrationChecks {
         waitChecks();
         graphLimitChecks();
         blockChecks();
+        blockRangeChecks();
         var healthRule=new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE,List.of());
         healthRule.validateAvailable(SrpsPaths.ABUNDANCE);
         for(var path:PathType.values())if(path!=SrpsPaths.ABUNDANCE)rejects(() -> healthRule.validateAvailable(path));
@@ -213,6 +214,62 @@ public final class PathNodeRegistrationChecks {
             List.of(new PathNodeType.Port("position",PathNodeType.ValueType.BLOCK,false)),
             List.of(new PathNodeType.Port("block",PathNodeType.ValueType.BLOCK,false),new PathNodeType.Port("direction",PathNodeType.ValueType.VECTOR,false)));
         check(type.accepts("position",type,"block") && !type.accepts("position",type,"direction"),"block ports do not accept direction vectors");
+    }
+
+    private static void blockRangeChecks() {
+        var definition=(net.luoshu.srps.neoforge.system.path.content.BlockRangeNode)SrpsAbilityNodes.BLOCK_RANGE.definition();
+        var node=new PathAbilityDesign.Node("block_range",SrpsAbilityNodes.BLOCK_RANGE,0,0);
+        check(node.setting()==3 && node.cost()==3,"block range defaults to three blocks and three cost");
+        for(double radius:new double[]{.01,1,3,7.5,8}) {
+            var configured=definition.configure(node,radius);
+            var encoded=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,configured).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().equals(configured),"block range radius survives NBT");
+            var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(configured),List.of()),java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+            check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,snapshot)).equals(snapshot),"block range radius survives sharing");
+        }
+        for(double invalid:new double[]{0,-1,8.01,Double.NaN,Double.POSITIVE_INFINITY}) {
+            rejects(() -> definition.configure(node,invalid));
+            var json=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow().getAsJsonObject();json.addProperty("radius",invalid);
+            check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,json).error().isPresent(),"invalid saved block radius rejected");
+        }
+        check(definition.configure(node,.01).cost()==1.5 && definition.configure(node,8.0).cost()==8,"block range uses bounded parameter cost");
+        var flow=new PathNodeFlow();
+        rejects(() -> definition.validateSource(node,flow,SrpsTriggers.HIT));
+        definition.validateSource(node,flow,SrpsTriggers.BLOCK_INTERACT);
+        check(definition.requirements(node,flow,SrpsTriggers.BLOCK_INTERACT,true,true).get(1).available(),"block event supplies required position");
+        check(!definition.requirements(node,flow,SrpsTriggers.HIT,true,true).get(1).available(),"missing position is visible");
+        flow.position=true;definition.validateSource(node,flow,SrpsTriggers.HIT);definition.advance(node,flow);
+        check(flow.block && flow.position && !definition.overwrites(node,"位置") && definition.overwrites(node,"方块") && definition.consumes(node,"位置"),"block range reads and preserves center while replacing blocks");
+        SrpsAbilityNodes.TRANSFIGURE.definition().validateSource(new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0),flow,SrpsTriggers.HIT);
+        var center=new net.minecraft.core.BlockPos(-3,64,9);
+        var input=PathAbilityExecution.Frame.empty().withBlock(new PathBlockParameter(center)).withValue(2.0).withFilters(7).withCharge("stored");
+        var frames=new ArrayList<PathAbilityExecution.Frame>();
+        net.luoshu.srps.neoforge.system.path.content.BlockRangeNode.select(input,8,pos -> true).forEach(frames::add);
+        var positions=frames.stream().map(frame -> frame.block().pos()).collect(java.util.stream.Collectors.toSet());
+        check(frames.size()==2109 && positions.size()==2109,"maximum radius outputs the entire sphere without duplicate mutable positions");
+        check(positions.contains(center.offset(8,0,0)) && !positions.contains(center.offset(8,1,0)),"sphere includes boundary and excludes outside corners");
+        var direction=new PathAbilityDesign.Node("toward_center",SrpsAbilityNodes.DIRECTION,0,0).withPreset(6);
+        for(var frame:frames) {
+            check(frame.position()==input.position(),"every output retains the same range center and owner");
+            var origin=net.minecraft.world.phys.Vec3.atCenterOf(frame.block().pos());
+            check(direction.execute(null,frame).motionDirection().resolve(origin).equals(input.position().pos().subtract(origin)),"downstream direction points from each block toward the range center");
+            check(frame.value()==2 && frame.filters()==7 && frame.charge().equals("stored") && frame.block().owner().isEmpty(),"output preserves upstream context");
+        }
+        check(input.block().pos().equals(center),"selection does not mutate the source frame");
+        var filtered=new ArrayList<PathAbilityExecution.Frame>();
+        net.luoshu.srps.neoforge.system.path.content.BlockRangeNode.select(input,1,pos -> !pos.equals(center)).forEach(filtered::add);
+        check(filtered.size()==6,"unavailable blocks are skipped without dropping neighbors");
+        check(!net.luoshu.srps.neoforge.system.path.content.BlockRangeNode.select(PathAbilityExecution.Frame.empty(),8,pos -> true).iterator().hasNext(),"missing position produces no blocks");
+        var precise=input.withPosition(new PathPositionParameter(new net.minecraft.world.phys.Vec3(-2,64.5,9.5),java.util.Optional.empty()));
+        var fractional=new ArrayList<PathAbilityExecution.Frame>();
+        net.luoshu.srps.neoforge.system.path.content.BlockRangeNode.select(precise,.5,pos -> true).forEach(fractional::add);
+        check(fractional.size()==2,"selection respects precise input position and fractional radius");
+        check(fractional.stream().allMatch(frame -> frame.position()==precise.position()),"fractional input center survives every iteration without snapping to blocks");
+        var buffer=Unpooled.buffer();
+        try {
+            var codec=ByteBufCodecs.fromCodec(PathAbilityDesign.Node.CODEC);var configured=definition.configure(node,7.5);
+            codec.encode(buffer,configured);check(codec.decode(buffer).equals(configured) && !buffer.isReadable(),"block range network roundtrip");
+        } finally {buffer.release();}
     }
 
     private static void judgmentChecks() {

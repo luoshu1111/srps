@@ -20,6 +20,7 @@ public final class GenerateNodeIcons {
         add("ignore_collision","无视碰撞",".....hms...../.....hms...../..hh.hms...../..mm.hms..a../.....hms..aa./.aaaaaaaaaaa./.....hms..aa./..hm.hms..a../..ms.hms...../..m..hms...../.hs..hms...../.....hms.....");
         add("transfigure","幻化",".........a.../..hhhhhhaha../..hmmmmmsa.../..hmmmmms..../..hmmmmms..../..sssssss..../............./...a...a...../...a...a...../..aaa.aaa..../...a...a...../............./..sssssss....");
         add("entity_block","生物方块","...hhh......./...hms......./....s......../..hhmhh....../..hmmms....../...hms......./...h.h......./..hs.hs....../.....a......./....aaa....../..hhhhhhh..../..hmmmmms..../..sssssss....");
+        add("block_range","范围方块","....aaaaa..../..aa.....aa../.a.........a./a..hhh.hhh..a/a..hms.hms..a/a..sss.sss..a/a...........a/a..hhh.hhh..a/a..hms.hms..a/.a.sss.sss.a./..aa.....aa../....aaaaa....");
         add("entity_position","生物位置","...hhh......./...hms......./....s......../..hhmhh....../..hmmms....../...hms......./...h.h......./..hs.hs....../.......aaa.../......ahmha../......ahmha../.......aaa.../........a....");
         add("entity_type_filter","筛选生物","..hh...hh..../..ms...ms..../.hmms.hmms.../............./.hhhhhhhhhhh./..hmmmmmmms../...hmmmmms.../....hmmms..../.....hms...../.....hms...../.....aaa...../......a......");
         add("block","方块","..hhhhhhh..../..hmmmmas..../..hmmmamas.../..hmmaaamas../..hmmmamas.../..hmmmmms..../..sssssss..../......a....../.....aha...../......a......");
@@ -51,7 +52,7 @@ public final class GenerateNodeIcons {
         var pattern=java.util.regex.Pattern.compile("[A-Z_]+\\(\"([a-z_]+)\",\"");
         var matches=pattern.matcher(Files.readString(definitions.resolve("../content/BuiltinNode.java")));
         while(matches.find())if(!matches.group(1).equals("harm"))expected.add(matches.group(1));
-        expected.addAll(java.util.Set.of("move","health_change","entity_position","entity_type_filter","entity_block","block","transfigure","ignore_collision","direction","wait_trigger"));
+        expected.addAll(java.util.Set.of("move","health_change","entity_position","entity_type_filter","entity_block","block_range","block","transfigure","ignore_collision","direction","wait_trigger"));
         if(!expected.equals(ART.keySet()))throw new IllegalArgumentException("Builtin node/source coverage differs: expected "+expected+", actual "+ART.keySet());
         var target=root.resolve("src/main/resources/assets/srps/textures/ui/ability_nodes");
         var previews=root.resolve("assets-source/node-icons");

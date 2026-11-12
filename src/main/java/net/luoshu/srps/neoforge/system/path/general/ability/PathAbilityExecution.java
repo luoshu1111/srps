@@ -66,7 +66,7 @@ public final class PathAbilityExecution {
     private final Map<String,PathAbilityDesign.Node> nodes=new HashMap<>();
     private final Map<String,List<String>> next=new HashMap<>();
     private double spent,motionEnergy;
-    private int remainingSteps=1024;
+    private int remainingSteps=32768;
     private boolean exhausted;
     private final Map<String,Boolean> readyNodes=new HashMap<>();
     private final Map<Entity,Vec3> appliedMotion=new HashMap<>();
