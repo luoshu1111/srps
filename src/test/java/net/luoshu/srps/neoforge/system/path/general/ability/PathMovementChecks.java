@@ -156,12 +156,25 @@ public final class PathMovementChecks {
         check(flow.positionalDirection,"horizontal and reverse preserve positional direction");
         definition.advance(node(DIRECTION).withPreset(1),flow);
         check(!flow.positionalDirection,"explicit look direction replaces positional direction");
-        rejects(() -> definition.validateSource(reverse,flow,SrpsTriggers.HIT));
+        definition.validateSource(reverse,flow,SrpsTriggers.HIT);
+        definition.advance(reverse,flow);
+        check(flow.direction && !flow.positionalDirection,"reversing fixed direction does not make it positional");
+        rejects(() -> definition.validateSource(reverse,new PathNodeFlow(),SrpsTriggers.HIT));
+        definition.validateSource(reverse,new PathNodeFlow(),SrpsTriggers.MOVE);
         rejects(() -> definition.validateSource(horizontal,flow,SrpsTriggers.HIT));
         var center=new Vec3(10,6,10);
         var input=PathAbilityExecution.Frame.empty().withPosition(new PathPositionParameter(center,Optional.empty()));
         check(destination.execute(null,PathAbilityExecution.Frame.empty())==null,"missing position does not invent a direction");
         var toward=destination.execute(null,input);
+        var radialReverse=reverse.execute(null,toward);
+        check(radialReverse.motionDirection().resolve(new Vec3(8,4,10)).distanceTo(new Vec3(-2,-2,0))<1e-10,"reverse stacks directly on target position direction");
+        check(radialReverse.position().equals(input.position()),"reverse preserves the upstream position parameter");
+        var fixed=input.withDirection(new Vec3(0,1,0)).withValue(3.0);
+        var fixedReverse=reverse.execute(null,fixed);
+        check(fixedReverse.direction().distanceTo(new Vec3(0,-1,0))<1e-10 && fixedReverse.value()==3.0,"reverse stacks on fixed direction and preserves other parameters");
+        check(reverse.execute(null,fixedReverse).direction().equals(fixed.direction()) && fixed.direction().y==1,"two fixed reversals cancel without mutating sibling frames");
+        check(!input.hasDirection() && !node(CONSTANT).execute(null,input).hasDirection(),"ordinary nodes preserve missing direction for movement fallback");
+        check(reverse.execute(null,input.withDirection(Vec3.ZERO)).hasDirection(),"explicit zero direction remains provided rather than using movement fallback");
         check(toward.motionDirection().resolve(new Vec3(8,4,10)).equals(new Vec3(2,2,0)),"west target moves east and up");
         check(toward.motionDirection().resolve(new Vec3(12,4,10)).equals(new Vec3(-2,2,0)),"east target moves west and up");
         check(toward.motionDirection().resolve(center).lengthSqr()==0,"coincident target has no direction");
@@ -181,6 +194,7 @@ public final class PathMovementChecks {
             var encoded=PathAbilityDesign.Node.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,configured).getOrThrow();
             check(encoded.equals(json),"direction writes the existing fields without migration");
             check(configured.cost()==1,"direction modes preserve base cost");
+            check(definition.stacks(configured,"方向")== (preset==5) && !definition.stacks(configured,"位置"),"only reverse registers direction stacking");
         }
         rejects(() -> destination.withPreset(7));
         var nodes=List.of(node(ENTITY_POSITION),node(RANGE),destination,horizontal.relocated("horizontal",0,0),reverse.relocated("reverse",0,0),node(MOTION));

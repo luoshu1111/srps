@@ -30,6 +30,8 @@ public final class ContentExtensionChecks {
                 Amount.FIELDS,"测试节点","类型参数贯通",role==PathNodeType.Role.RESULT?Category.ACTION:Category.JUDGMENT);
         }
         @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.value=true;}
+        @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("数字");}
+        @Override public boolean stacks(PathAbilityDesign.Node node,String parameter) {return parameter.equals("数字");}
         @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
             return input.withValue((input.value()==null?0:input.value())+parameters(node).value());
         }
@@ -73,6 +75,9 @@ public final class ContentExtensionChecks {
         check(rule.matches(null) && PathAbilityRule.Condition.availableTypes().contains(conditionKind),"typed judgments use the shared catalog");
         var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0",node.id())));
         check(graph.compile(1).getFirst().output().equals(node) && PathAbilityCircuits.descendantsCost(graph,path,"root.0")==7,"registered output compiles and contributes its cost");
+        check(definition.consumes(node,new PathNodeFlow(),"数字"),"extension stacking declaration consumes upstream without changing consumers");
+        check(net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(graph,"root.0",trigger,node,true).provided().getFirst().stacked(),
+            "extension stacking declaration reaches shared tooltip feedback without a node-specific branch");
         check(PathAbilityCircuits.descendantsCost(graph,"root.0")==7,"generic graph cost needs no selected path");
         node.configuration().validateAvailable(path);rejects(() -> node.configuration().validateAvailable(SrpsPaths.ABUNDANCE));
         var control=(PathGraphNode.NumberControl)definition.controls(node).getFirst();

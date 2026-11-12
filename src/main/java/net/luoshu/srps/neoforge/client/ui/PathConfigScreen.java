@@ -21,6 +21,18 @@ public final class PathConfigScreen {
                 .setDefaultValue(100).setTextGetter(value -> Component.literal(value+"%"))
                 .setSaveConsumer(value -> PathUiConfig.SUB_UI_SCALE.set(value/100.0)).build());
         boolean editable=net.minecraft.client.Minecraft.getInstance().hasSingleplayerServer() && PathAbilityConfig.SPEC.isLoaded();
+        var nodeLimitEntry=builder.entryBuilder().startIntField(Component.translatable("srps.config.nodeLimit"),PathAbilityConfig.nodeLimit())
+            .setDefaultValue(PathAbilityConfig.NODE_LIMIT.getDefault()).setMin(1).setMax(PathAbilityConfig.MAX_NODE_LIMIT)
+            .setTooltip(Component.literal("单人世界内可编辑。降低上限保留已有节点，超限时不能继续增加。"))
+            .setSaveConsumer(value -> {if(editable)PathAbilityConfig.NODE_LIMIT.set(value);}).build();
+        nodeLimitEntry.setEditable(editable);
+        builder.getOrCreateCategory(Component.translatable("srps.config.abilityNodes")).addEntry(nodeLimitEntry);
+        var edgeLimitEntry=builder.entryBuilder().startIntField(Component.translatable("srps.config.edgeLimit"),PathAbilityConfig.edgeLimit())
+            .setDefaultValue(PathAbilityConfig.EDGE_LIMIT.getDefault()).setMin(1).setMax(PathAbilityConfig.MAX_EDGE_LIMIT)
+            .setTooltip(Component.literal("单人世界内可编辑。降低上限保留已有连线，超限时不能继续增加。"))
+            .setSaveConsumer(value -> {if(editable)PathAbilityConfig.EDGE_LIMIT.set(value);}).build();
+        edgeLimitEntry.setEditable(editable);
+        builder.getOrCreateCategory(Component.translatable("srps.config.abilityNodes")).addEntry(edgeLimitEntry);
         var affinityEntry=builder.entryBuilder().startDoubleField(Component.translatable("srps.config.affinityMismatchPercent"),PathAbilityConfig.mismatchPercent())
                 .setDefaultValue(30.0).setMin(0).setMax(1000)
                 .setTooltip(Component.literal("不良相性节点费用增加百分比。由服务端决定；单人世界内可编辑。"))

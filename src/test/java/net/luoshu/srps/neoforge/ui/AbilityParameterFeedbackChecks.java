@@ -137,6 +137,7 @@ public final class AbilityParameterFeedbackChecks {
         for(int i=0;i<radialNodes.size();i++)radialEdges.add(new PathAbilityDesign.Edge(i==0?"root.0":radialNodes.get(i-1).id(),radialNodes.get(i).id()));
         var radial=new PathAbilityDesign.Graph(radialNodes,radialEdges);
         for(int i=0;i<4;i++)check(feedback(radial,i,SrpsTriggers.HIT).provided().getFirst().available(),"position and direction transforms show actual downstream consumption");
+        for(int i=0;i<4;i++)check(feedback(radial,i,SrpsTriggers.HIT).provided().getFirst().stacked()==(i==3),"only reverse shows the stacking arrow");
         var directPosition=new PathAbilityDesign.Graph(java.util.List.of(positionDirection,motion),java.util.List.of(
             new PathAbilityDesign.Edge("root.0",positionDirection.id()),new PathAbilityDesign.Edge(positionDirection.id(),motion.id())));
         var positionRule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,java.util.List.of());
@@ -144,7 +145,13 @@ public final class AbilityParameterFeedbackChecks {
         var oldReverseNodes=java.util.List.of(direction.withPreset(1),direction.withPreset(5).relocated("reverse",0,0),motion);
         var oldReverse=new PathAbilityDesign.Graph(oldReverseNodes,java.util.List.of(new PathAbilityDesign.Edge("root.0","direction"),
             new PathAbilityDesign.Edge("direction","reverse"),new PathAbilityDesign.Edge("reverse","result")));
-        check(!feedback(oldReverse,0,SrpsTriggers.MOVE).provided().getFirst().available(),"legacy reverse still reads motion instead of an upstream fixed direction");
+        check(feedback(oldReverse,0,SrpsTriggers.HIT).provided().getFirst().available(),"reverse consumes upstream fixed direction without a movement trigger");
+        check(feedback(oldReverse,1,SrpsTriggers.HIT).required().stream().allMatch(AbilityParameterFeedback.Parameter::available),"reverse requires the available upstream direction");
+        var reversePreview=AbilityParameterFeedback.evaluate(empty,null,SrpsTriggers.MOVE,direction.withPreset(5),true);
+        check(reversePreview.provided().getFirst().stacked() && !reversePreview.provided().getFirst().available(),"stacking marker describes registration even for an unused palette preview");
+        check(!AbilityParameterFeedback.evaluate(empty,null,SrpsTriggers.MOVE,direction,true).provided().getFirst().stacked(),"changing back to replacement removes stacking marker");
+        var moveRule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.MOVE,java.util.List.of());
+        check(AbilityParameterFeedback.triggerParameters(oldReverse,"root.0",moveRule,true).stream().noneMatch(p -> p.label().equals("运动方向") && p.available()),"stacked reverse no longer reads trigger motion");
         check(!AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,direction,true).required().getFirst().available(),"movement direction needs movement trigger");
         check(AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,direction.withPreset(1),true).required().getFirst().available(),"look direction accepts damage trigger");
         var invalid=AbilityParameterFeedback.evaluate(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO),"n1",SrpsTriggers.MOVE,heal,true);

@@ -232,7 +232,8 @@ public final class AbilityNodeTooltip {
                 row=new UIElement().addClass("ability-tooltip-parameter-entry");row.setAllowHitTest(false);
                 var dot=new Label().setText("●").addClass("ability-parameter-dot");dot.setAllowHitTest(false);
                 var label=new Label();label.addClass(style);label.addClass("ability-parameter-text");label.setAllowHitTest(false);
-                label.textStyle(s -> s.adaptiveHeight(true));row.addChildren(dot,label);group.addChild(row);
+                var stack=new Label().setText("←").addClass("ability-parameter-stack").addClass("parameter-valid");stack.setAllowHitTest(false);
+                label.textStyle(s -> s.adaptiveHeight(true));row.addChildren(dot,label,stack);group.addChild(row);
             }
             boolean visible=i<values.size();display(row,visible);if(!visible)continue;
             var value=values.get(i);
@@ -241,6 +242,7 @@ public final class AbilityNodeTooltip {
                 if(status.equals(value.status()))dot.addClass("parameter-"+status);else dot.removeClass("parameter-"+status);
             }
             text((Label)row.getChildren().get(1),(i+1)+"、"+value.label()+(value.optional()?"（可选）":""));
+            display(row.getChildren().get(2),value.stacked());
         }
     }
     private void lines(UIElement group,List<String> values,String style) {

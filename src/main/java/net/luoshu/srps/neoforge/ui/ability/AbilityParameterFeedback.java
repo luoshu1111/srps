@@ -9,7 +9,8 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trig
 
 // 根据当前连线的合法输入生成悬浮参数状态。
 public final class AbilityParameterFeedback {
-    public record Parameter(String label,boolean available,boolean optional,boolean provided) {
+    public record Parameter(String label,boolean available,boolean optional,boolean provided,boolean stacked) {
+        public Parameter(String label,boolean available,boolean optional,boolean provided) {this(label,available,optional,provided,false);}
         public Parameter(String label,boolean available,boolean optional) {this(label,available,optional,false);}
         public String status() {return available?"valid":optional || provided?"optional":"missing";}
     }
@@ -52,7 +53,8 @@ public final class AbilityParameterFeedback {
         boolean installed=graph.nodes().stream().anyMatch(currentNode -> currentNode.id().equals(node.id()) && currentNode.kind().equals(node.kind()) && currentNode.configuration().equals(node.configuration()))
             && graph.edges().stream().anyMatch(edge -> edge.to().equals(node.id()) && edge.from().equals(source));
         return new Parameters(provided.stream().map(parameter -> new Parameter(parameter.label(),
-            available && installed && usedDownstream(graph,node.id(),parameter.label(),prefix,trigger),false,true)).toList(),List.copyOf(required));
+            available && installed && usedDownstream(graph,node.id(),parameter.label(),prefix,trigger),false,true,
+            node.kind().definition().stacks(node,parameter.label()))).toList(),List.copyOf(required));
     }
     public static boolean usesTrigger(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger) {
         return trigger!=SrpsTriggers.NONE && usedDownstream(graph,source,"触发",List.of(),trigger);

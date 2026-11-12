@@ -163,7 +163,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         }
         if(builtin==BuiltinNode.EVENT_VALUE || builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT)charge=null;
         if(builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE)filters=0;
-        return input.withValue(value).withTargets(targets).withMotionDirection(direction).withCharge(charge).withFilters(filters);
+        return input.withValue(value).withTargets(targets).withCharge(charge).withFilters(filters);
     }
     private static String description(BuiltinNode kind) {
         return switch(kind) {

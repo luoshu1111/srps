@@ -22,8 +22,11 @@ public final class DirectionNode extends PathGraphNode<Integer> {
             List.of(new PathNodeType.Port("next",PathNodeType.ValueType.FLOW,false))),FIELDS,
             "方向","提供运动、视线或目标位置方向",Category.OPERATOR);
     }
-    private boolean transforms(PathAbilityDesign.Node node) {return node.preset()==2 || node.preset()==5;}
-    private boolean transforms(PathAbilityDesign.Node node,PathNodeFlow flow) {return flow.positionalDirection && transforms(node);}
+    private boolean transforms(PathAbilityDesign.Node node) {return node.preset()==2 || stacks(node,"方向");}
+    private boolean transforms(PathAbilityDesign.Node node,PathNodeFlow flow) {return transforms(node,flow.direction,flow.positionalDirection);}
+    private boolean transforms(PathAbilityDesign.Node node,boolean direction,boolean positional) {
+        return stacks(node,"方向") && direction || node.preset()==2 && positional;
+    }
     private boolean needsMovement(PathAbilityDesign.Node node,PathNodeFlow flow) {
         return node.preset()==0 || transforms(node) && !transforms(node,flow);
     }
@@ -32,11 +35,11 @@ public final class DirectionNode extends PathGraphNode<Integer> {
         if(needsMovement(node,flow) && trigger!=SrpsTriggers.MOVE)throw new IllegalArgumentException("此参数需要移动触发");
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
-        flow.positionalDirection=node.preset()==6 || transforms(node,flow);flow.direction=true;
+        flow.positionalDirection=node.preset()==6 || flow.positionalDirection && transforms(node,flow);flow.direction=true;
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         if(node.preset()==6)return input.position()==null?null:input.withMotionDirection(PathDirectionParameter.toward(input.position().pos()));
-        if(input.motionDirection().positional() && transforms(node))return input.withMotionDirection(node.preset()==2
+        if(transforms(node,input.hasDirection(),input.motionDirection().positional()))return input.withMotionDirection(node.preset()==2
             ?input.motionDirection().horizontally():input.motionDirection().reverse());
         return input.withDirection(switch(node.preset()) {
             case 0 -> context.movement().movement().normalize();case 1 -> context.player().getLookAngle();
@@ -52,9 +55,10 @@ public final class DirectionNode extends PathGraphNode<Integer> {
         return List.of(new Requirement(movement?"运动方向":"触发",connected && (!movement || trigger==SrpsTriggers.MOVE),false));
     }
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("方向");}
+    @Override public boolean stacks(PathAbilityDesign.Node node,String parameter) {return node.preset()==5 && parameter.equals("方向");}
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("位置") && node.preset()==6;}
-    @Override public boolean consumes(PathAbilityDesign.Node node,PathNodeFlow flow,String parameter) {return consumes(node,parameter) || parameter.equals("方向") && transforms(node,flow);}
-    @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("方向");}
+    @Override public boolean consumes(PathAbilityDesign.Node node,PathNodeFlow flow,String parameter) {return super.consumes(node,flow,parameter) || parameter.equals("方向") && transforms(node,flow);}
+    @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("方向") && !stacks(node,parameter);}
     @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
         return parameter.id().equals("position") && node.preset()==6 && !flow.position
             || parameter.id().equals("motion_direction") && needsMovement(node,flow);
@@ -62,7 +66,7 @@ public final class DirectionNode extends PathGraphNode<Integer> {
     @Override public String summary(PathAbilityDesign.Node node) {return switch(node.preset()) {
         case 6 -> "让每个目标朝给定位置运动";
         case 2 -> "取目标位置方向的水平分量，缺省取水平运动";
-        case 5 -> "反转目标位置方向，缺省反转自身运动";
+        case 5 -> "反转上游方向，缺省反转自身运动";
         default -> description();
     };}
     @Override public List<String> details(PathAbilityDesign.Node node) {return node.preset()==6?List.of("后接反向可向外排斥，后接水平运动可去掉竖直分量"):List.of();}

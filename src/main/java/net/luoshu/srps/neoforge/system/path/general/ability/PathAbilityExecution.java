@@ -33,21 +33,22 @@ public final class PathAbilityExecution {
         private final PathPositionParameter position;
 
         private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position) {
-            this.value=value;this.targets=List.copyOf(targets);this.direction=java.util.Objects.requireNonNull(direction);
+            this.value=value;this.targets=List.copyOf(targets);this.direction=direction;
             this.charge=charge;this.filters=filters;this.block=block;this.position=position;
         }
-        public static Frame empty() {return new Frame(null,List.of(),PathDirectionParameter.fixed(Vec3.ZERO),null,0,null,null);}
+        public static Frame empty() {return new Frame(null,List.of(),null,null,0,null,null);}
         public Double value() {return value;}
         public List<Entity> targets() {return targets;}
-        public Vec3 direction() {return direction.positional()?Vec3.ZERO:direction.resolve(Vec3.ZERO);}
-        public PathDirectionParameter motionDirection() {return direction;}
+        public boolean hasDirection() {return direction!=null;}
+        public Vec3 direction() {return direction==null || direction.positional()?Vec3.ZERO:direction.resolve(Vec3.ZERO);}
+        public PathDirectionParameter motionDirection() {return direction==null?PathDirectionParameter.fixed(Vec3.ZERO):direction;}
         public String charge() {return charge;}
         public int filters() {return filters;}
         public PathBlockParameter block() {return block;}
         public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position);}
         public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position);}
         public Frame withDirection(Vec3 direction) {return withMotionDirection(PathDirectionParameter.fixed(direction));}
-        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,direction,charge,filters,block,position);}
+        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,java.util.Objects.requireNonNull(direction),charge,filters,block,position);}
         public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position);}
         public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position);}
         public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()));}
