@@ -74,6 +74,7 @@ assets/example/textures/gui/steel_panel.png
 | 用途 | 可配置键 |
 | --- | --- |
 | 连接点 | `port`、`port_hover`、`port_pressed`、`port_selected`、`port_disconnect` |
+| 普通连线 | `wire_normal`，统一技能树主干、分支与能力节点图的普通连线及连线预览，保留预算与连接状态色 |
 | 滑块 | `slider_track`、`slider_fill`、`slider_handle`、`slider_hover`、`slider_pressed`、`slider_tick` |
 | 展开箭头 | `expand_normal`、`expand_hover`、`expand_selected`、`expand_disabled` |
 | 单色图案 | `path_logo` 档案/相性命途标志、`watermark` 描述框水印、`emblem` 普通徽记、`action_icon` 操作线条、`galaxy_logo` 星图标志、`galaxy_emblem` 星图徽记 |

@@ -85,8 +85,11 @@
 .path-themed .primary-action .__button_text__, .path-themed .preset-primary .__button_text__, .path-themed .selected-info-tab .__button_text__, .path-themed .graph-category.selected-category .__button_text__, .path-themed .graph-show-compatible.selected-category .__button_text__ { text-color: #f0f2e9; }
 .path-themed button.__disabled__ { base-background: rect(#b2b2b2, 0, 1, #9c9d9d); hover-background: rect(#b2b2b2); pressed-background: rect(#b2b2b2); }
 .path-themed button.__disabled__ .__button_text__ { text-color: #808182; }
-.path-themed .ability-square, .path-themed .ability-rule-choice { base-background: group(rect(#8f9090, 0, 2, #767778), border(-1, #c3c3c3)); hover-background: group(rect(#aaabac, 0, 2, #858788), border(-1, #dbdcdc)); pressed-background: group(rect(#828485, 0, 2, #696b6c), border(-1, #b2b3b4)); }
-.path-themed .ability-rule-choice.selected-rule, .path-themed .graph-setting-choice.selected-rule { base-background: group(rect(#b1b2b3, 0, 2, #e6e6e6), border(-1, #67696b)); }
+.path-themed .ability-square, .path-themed .ability-rule-choice { base-background: rect(#909090, 0, 1, #767676); hover-background: rect(#ababab, 0, 1, #858585); pressed-background: rect(#848484, 0, 1, #696969); }
+.path-themed .ability-square.__disabled__, .path-themed .ability-rule-choice.__disabled__ { base-background: rect(#a0a0a0, 0, 1, #858585); hover-background: rect(#a0a0a0, 0, 1, #858585); pressed-background: rect(#a0a0a0, 0, 1, #858585); }
+.path-themed .graph-choice.__disabled__ { color: #b0b0b0; }
+.path-themed .ability-rule-choice.selected-rule { base-background: rect(#b2b2b2, 0, 1, #676767); }
+.path-themed .graph-setting-choice.selected-rule { base-background: group(rect(#b1b2b3, 0, 2, #e6e6e6), border(-1, #67696b)); }
 .path-themed .graph-setting-choice { base-background: group(rect(#babbbb, 0, 2, #d8d8d8), border(-1, #696a6b)); }
 .path-themed .ability-port { base-background: rect(#747677); hover-background: rect(#b6b8ba); pressed-background: rect(#505254); }
 .path-themed .ability-port.selected-source { base-background: rect(#d9dadb); hover-background: rect(#d9dadb); pressed-background: rect(#d9dadb); }

@@ -3,6 +3,7 @@
   "stylesheet": "srps:lss/themes/vanilla.lss",
   "renderer": "srps:plain",
   "colors": {
+    "wire_normal": "FFFFFF",
     "path_logo": "303030",
     "watermark": "535353",
     "expand_normal": "626466",

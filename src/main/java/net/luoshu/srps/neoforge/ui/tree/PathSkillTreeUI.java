@@ -16,6 +16,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.List;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
+import net.luoshu.srps.neoforge.client.ui.PathUiSkin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.nbt.CompoundTag;
 
@@ -46,11 +47,11 @@ public final class PathSkillTreeUI {
         canvas.addContentChild(decoration);
         if(player.level().isClientSide()) {
             decoration.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
-                PathVisuals.line(g,x+24,y+124,x+2400,y+124,.75f,0xFF46525D);
-                PathVisuals.line(g,x+24,y+124,x+24+24*Math.max(0,level.getValue()-1),y+124,1.1f,0xFFD9E4EE);
+                PathVisuals.line(g,x+24,y+124,x+2400,y+124,.75f,PathUiSkin.color("wire_normal",0xFF46525D));
+                PathVisuals.line(g,x+24,y+124,x+24+24*Math.max(0,level.getValue()-1),y+124,1.1f,PathUiSkin.color("wire_normal",0xFFD9E4EE));
                 if(snapshot==null && level.getValue()>0) {
                     float head=(float)(PathVisuals.time()*.23%1)*Math.min(2376,level.getValue()*24);
-                    PathVisuals.line(g,x+24+Math.max(0,head-12),y+124,x+24+head,y+124,1.5f,0xFFFFFFFF);
+                    PathVisuals.line(g,x+24+Math.max(0,head-12),y+124,x+24+head,y+124,1.5f,PathUiSkin.color("wire_normal",0xFFFFFFFF));
                 }
             });
             canvas.focusLevel(Math.max(1,level.getValue()));

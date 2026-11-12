@@ -13,6 +13,7 @@ import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
+import net.luoshu.srps.neoforge.client.ui.PathUiSkin;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.network.chat.Component;
@@ -34,7 +35,7 @@ public final class PathInterfaceBranches extends UIElement {
         wire.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(-1000).width(PathTreeCanvas.TREE_WIDTH).height(1240));
         canvas.addContentChild(wire);
         if(player.level().isClientSide())wire.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
-            for(var link:links)PathVisuals.branchElbow(g,x+link.x1(),y+1000+link.y1(),x+link.x2(),y+1000+link.y2(),1,0xFF718D9E);
+            for(var link:links)PathVisuals.branchElbow(g,x+link.x1(),y+1000+link.y1(),x+link.x2(),y+1000+link.y2(),1,PathUiSkin.color("wire_normal",0xFF718D9E));
         });
         int index=0;
         for(var branch:PathInterfaceGrowthPlan.forPath(path).branches()) {

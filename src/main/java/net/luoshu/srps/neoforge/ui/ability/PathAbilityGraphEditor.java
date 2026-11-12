@@ -180,7 +180,7 @@ public final class PathAbilityGraphEditor {
         card.x=node.x()+dx;card.y=node.y()+dy;card.element.layout(l -> l.left(card.x).top(card.y));
     }
     private int connectionColor(String from,PathAbilityDesign.Node target) {
-        return PathAbilityCircuits.canConnect(player,path,from,target) && !PathAbilityCircuits.wouldOverBudget(player,path,from,target)?progressColor(from):0xFFFF6464;
+        return PathAbilityCircuits.canConnect(player,path,from,target) && !PathAbilityCircuits.wouldOverBudget(player,path,from,target)?wireColor(from):0xFFFF6464;
     }
     private int progressColor(String id) {
         int root=snapshot==null?budget().root(id):PathAbilityCircuits.rootOf(rendered,id);
@@ -189,6 +189,10 @@ public final class PathAbilityGraphEditor {
         if(remaining<=0)return remaining==0 && root>=0?0xFF72D69A:0xFFFF6464;
         return remaining<4?0xFFFFD36B:0xFFD5E7EF;
     }
+    private int wireColor(String from) {
+        int color=progressColor(from);
+        return color==0xFFD5E7EF?PathUiSkin.color("wire_normal",color):color;
+    }
     public int wireColor(String from,float px,float py) {
         for(var node:PathAbilityCircuits.graph(player,path).nodes()) {
             var position=canvas.portPosition(node.id(),false);if(position==null)continue;
@@ -196,7 +200,7 @@ public final class PathAbilityGraphEditor {
             if(px>=position.x-10 && px<=position.x+width && Math.abs(py-position.y)<34)
                 return connectionColor(from,node);
         }
-        return progressColor(from);
+        return wireColor(from);
     }
     private void buildPalette() {
         palette.setId("ability-node-palette");palette.addClass("graph-palette");palette.setDisplay(false);
@@ -283,7 +287,6 @@ public final class PathAbilityGraphEditor {
             var group=choiceCategories.get(entry.getKey());
             shown&=(category==Category.ALL || category==group) && (query.isBlank() || (choiceNames.get(entry.getKey())+" "+description(node.kind())).toLowerCase(Locale.ROOT).contains(query));
             entry.getKey().setDisplay(shown);entry.getKey().setActive(available);
-            entry.getKey().style(s -> s.color(available?0xFFFFFFFF:0xFF637586));
             choiceIssues.put(entry.getKey(),available || !shown?"":PathAbilityCircuits.unavailable(player,path,source,node));
             if(shown)count++;
         }
@@ -451,7 +454,7 @@ public final class PathAbilityGraphEditor {
         for(var edge:graph.edges()) {
             var from=canvas.portPosition(edge.from(),true);var to=canvas.portPosition(edge.to(),false);if(from==null || to==null)continue;
             wireCurves.computeIfAbsent(edge,key -> new PathVisuals.Curve()).draw(graphics,x+from.x,y+from.y,x+to.x,y+to.y,
-                edge.equals(pendingDisconnect)?0xFFFF6464:progressColor(edge.from()));
+                edge.equals(pendingDisconnect)?0xFFFF6464:wireColor(edge.from()));
         }
     }
     private AbilityGraphBudget budget() {

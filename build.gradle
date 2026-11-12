@@ -205,7 +205,7 @@ def verifyUiTheme = tasks.register('verifyUiTheme') {
         }
         themes.each { theme ->
             def allowed = ['background', 'base-background', 'hover-background', 'pressed-background',
-                'overlay', 'focus-overlay', 'text-color', 'text-shadow', 'font-size', 'line-spacing', 'slider-track-size', 'slider-handle-size']
+                'overlay', 'focus-overlay', 'color', 'text-color', 'text-shadow', 'font-size', 'line-spacing', 'slider-track-size', 'slider-handle-size']
             def declarations = theme.getText('UTF-8') =~ /(?:^|[;{])\s*([\w-]+)\s*:/
             declarations.each { match ->
                 if (!allowed.contains(match[1])) throw new GradleException("${theme.name}: theme skins must not change page layout: ${match[1]}")

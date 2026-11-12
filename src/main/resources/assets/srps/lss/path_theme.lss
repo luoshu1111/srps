@@ -119,6 +119,8 @@ button .__button_text__ { text-shadow: false; }
 .preset-danger, .graph-remove, .graph-disconnect { hover-background: rect(#62404b); pressed-background: rect(#402127); }
 .ability-square, .ability-rule-choice { base-background: rect(#18222c); hover-background: rect(#455462); pressed-background: rect(#586977); }
 .ability-rule-choice.selected-rule { base-background: rect(#353e48); }
+.graph-choice { color: #ffffff; }
+.graph-choice.__disabled__ { color: #637586; }
 .path-card, .level-node, .branch-node, .ability-interface, .ability-expand, .graph-choice-icon { base-background: empty; hover-background: empty; pressed-background: empty; }
 .ability-port { base-background: rect(#b6cad9); hover-background: rect(#f3f8fc); pressed-background: rect(#e9f1f7); }
 .ability-port.selected-source { base-background: rect(#d5b77b); hover-background: rect(#f1f6fa); pressed-background: rect(#9aaab8); }
