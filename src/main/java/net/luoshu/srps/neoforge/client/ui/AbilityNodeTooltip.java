@@ -138,7 +138,9 @@ public final class AbilityNodeTooltip {
             }
             cost.setText(content.cost());display(cost,!content.cost().getString().isEmpty());
             int budgetColor=content.budgetColor()&0xFFFFFF;
-            progress.setText(net.minecraft.network.chat.Component.literal(content.progress()).withStyle(style -> style.withColor(budgetColor)));
+            var budgetText=Component.literal(content.progress());
+            if(budgetColor!=0xD5E7EF)budgetText.withStyle(style -> style.withColor(budgetColor));
+            progress.setText(budgetText);
             display(progress,!content.progress().isEmpty());
             boolean incompatible=content.path()!=null && content.exclusivePath()!=null && content.path()!=content.exclusivePath();
             text(incompatibility,incompatible?"此节点为"+content.exclusivePath().displayName()+"专属":"");

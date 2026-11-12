@@ -72,7 +72,7 @@ public final class PathAbilityCanvas extends GraphView {
         this(player,path,message,null);
     }
     public PathAbilityCanvas(Player player,PathType path,String[] message,CompoundTag snapshot) {
-        this.player=player;this.path=path;this.message=message;this.snapshot=snapshot;
+        this.player=player;this.path=path;this.message=message;this.snapshot=snapshot;localHint.setText("");
         setId("ability-canvas");addClass("ability-canvas");
         graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.35f).maxScale(1.5f)
             .gridLineColor(0x162C3B47).gridAccentColor(0x24455665));
@@ -122,9 +122,10 @@ public final class PathAbilityCanvas extends GraphView {
         graphEditor=new PathAbilityGraphEditor(this,player,path,message);
         localHint.setId("ability-local-hint");localHint.addClass("ability-local-hint");
         localHint.setText("长按0.35秒框选 · Ctrl多选 · 拖动卡片移动 · 拖动空白平移");localHint.setAllowHitTest(false);
-        localHint.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(6).bottom(3).height(12).widthPercent(95));addChild(localHint);
+
         if(player.level().isClientSide())PathVisuals.frame(this,false);
     }
+    public UIElement hint() {return localHint;}
     private static void freeze(UIElement element) {
         element.setAllowHitTest(false);element.setFocusable(false);
         for(var child:element.getChildren())freeze(child);
@@ -286,7 +287,7 @@ public final class PathAbilityCanvas extends GraphView {
                     new AbilityNodeTooltip.Content("空条件","点击选择生效条件",AbilityParameterFeedback.providedParameters(false,"触发"),AbilityParameterFeedback.parameters(active,"触发"),List.of());
             });
             if(!player.level().isClientSide())continue;
-            socket.style(st -> st.overlayTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF596B79)));
+            socket.style(st -> st.overlayTexture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.texture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.Surface.PANEL_FRAME,socket,new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF596B79))));
             var icons=new ArrayList<UIElement>();
             int count=trigger?PathAbilityRule.Trigger.values().length:PathAbilityRule.Condition.availableTypes().size();
             for(int value=0;value<count;value++) {
@@ -347,7 +348,7 @@ public final class PathAbilityCanvas extends GraphView {
         else next.setText(snapshot.getString("next"));
         for(int i=0;i<5;i++) {
             final int slot=i;var row=new UIElement().addClass("tooltip-icon-list");row.setId("ability-interface-row-"+slot);row.setDisplay(false);socketRows.add(row);
-            row.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(47+slot*28).width(204).height(22));
+            row.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(47+slot*28).width(198).height(22));
             var button=new Button();button.setId("ability-interface-"+slot);button.addClass("ability-interface");
             button.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(0).width(18).height(18));
             button.setText("");button.style(st -> st.tooltips(Component.literal("设置触发时机")));button.setOnClick(e -> {if(e.button==0) {toggleRuleEditor(slot,button,true);}});fixedText(button);row.addChild(button);
@@ -367,13 +368,15 @@ public final class PathAbilityCanvas extends GraphView {
                 double remaining=saved==null?PathAbilityCircuits.remaining(player,path,id):saved.getDouble("remaining");
                 int color=remaining<0?0xFF6464:remaining==0?0x72D69A:remaining<4?0xFFD36B:0xD5E7EF;
                 String progress=PathAbilityDesign.Node.number(capacity-remaining)+"/"+capacity;
-                budget.setText(Component.literal(progress).withStyle(style -> style.withColor(color)));
+                var text=Component.literal(progress);
+                if(remaining<4)text.withStyle(style -> style.withColor(color));
+                budget.setText(text);
                 port.style(st -> st.tooltips(Component.literal("接口 "+(slot+1)),Component.literal(progress),Component.literal("右键两次断开一条线")));
             };
             updateBudget.run();
             if(snapshot==null)budget.addEventListener(UIEvents.TICK,e -> updateBudget.run());
             row.addChild(budget);
-            port.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(192).top(1).width(12).height(12));
+            port.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(184).top(2).width(10).height(10));
             port.addEventListener(UIEvents.MOUSE_DOWN,e -> {
                 if(e.button==1) {graphEditor.disconnectPort(PathAbilityDesign.rootId(slot),true,e);return;}
                 if(e.button!=0 || slot>=visibleSlots)return;e.stopPropagation();graphEditor.closePalette();pendingSlot=slot;pendingNode=PathAbilityDesign.rootId(slot);selectedSource=pendingNode;wireMoved=false;
@@ -402,7 +405,7 @@ public final class PathAbilityCanvas extends GraphView {
         if(player.level().isClientSide())PathVisuals.frame(box,false);
     }
     Vector2f portPosition(String id,boolean output) {
-        if(id.startsWith("root."))return new Vector2f(detector.x+198,detector.y+54+Integer.parseInt(id.substring(5))*28);
+        if(id.startsWith("root."))return new Vector2f(detector.x+189,detector.y+54+Integer.parseInt(id.substring(5))*28);
         return graphEditor==null?null:graphEditor.position(id,output);
     }
     void rejectWire(String from,String to) {rejectedFrom=from;rejectedTo=to;rejectedUntil=System.currentTimeMillis()+800;}

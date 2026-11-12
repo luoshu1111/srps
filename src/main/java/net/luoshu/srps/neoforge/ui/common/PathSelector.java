@@ -6,6 +6,8 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
 public final class PathSelector<T> extends Selector<T> {
     public PathSelector() {
         addClass("path-selector");
+        getStyle().backgroundTexture(null);
+        buttonIcon.addClass("path-selector-arrow");buttonIcon.getStyle().backgroundTexture(null);
         display.addClass("path-selector-display");
         display.layout(l -> l.paddingAll(0).paddingLeft(4).paddingRight(4));
         dialog.addClass("path-selector-popup");

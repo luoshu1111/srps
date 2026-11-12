@@ -25,6 +25,8 @@ public final class TransitionUISmokeTest {
     private static Object previous;
     private static volatile Throwable failure;
     private static boolean fadedControl;
+    private static String originalTheme;
+    private static int headerPixel;
     private TransitionUISmokeTest() {}
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(!Boolean.getBoolean("srps.transitionSmoke"))return;
@@ -34,6 +36,8 @@ public final class TransitionUISmokeTest {
         if(++ticks>1800)throw new IllegalStateException("Transition check timed out at "+stage);
         if(mc.player==null || mc.getSingleplayerServer()==null || ticks<100)return;
         if(stage<0) {
+            originalTheme=net.luoshu.srps.neoforge.config.PathUiConfig.THEME.get();
+            net.luoshu.srps.neoforge.config.PathUiConfig.THEME.set(System.getProperty("srps.transitionTheme","srps:astral"));
             stage=0;mc.options.pauseOnLostFocus=false;mc.options.guiScale().set(2);mc.resizeDisplay();
             mc.getSingleplayerServer().execute(() -> {try {
                 var player=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
@@ -44,10 +48,21 @@ public final class TransitionUISmokeTest {
             }catch(Throwable error) {failure=error;}});return;
         }
         if(!(mc.screen instanceof ModularUIContainerScreen screen) || PathConstellationTransition.active()) {wait=0;return;}
-        if(++wait<24)return;
+        ++wait;
+        if(stage==0 && wait==8)UiTestInteractions.hover(screen,UiTestInteractions.center(screen,UiTestInteractions.element(screen,"path-card-"+SrpsPaths.TRAILBLAZE.elementId())));
+        if(stage==0 && wait==20) {
+            var tooltip=UiTestInteractions.element(screen,"ability-node-tooltip");
+            if(!tooltip.isDisplayed())throw new IllegalStateException("Star tooltip did not appear");
+            var title=UiTestInteractions.element(screen,"ability-tooltip-title");var header=title.getParent();
+            if(title.getPositionY()<header.getPositionY()+2 || title.getPositionY()+title.getSizeHeight()>header.getPositionY()+header.getSizeHeight()-2)
+                throw new IllegalStateException("Tooltip title has no vertical inset");
+            capture("transition-tooltip");
+        }
+        if(wait<24)return;
         capture("transition-stable-"+stage);
         if(stage==4) {
             if(!fadedControl)throw new IllegalStateException("Galaxy control never faded during the text transition");
+            net.luoshu.srps.neoforge.config.PathUiConfig.THEME.set(originalTheme);
             stage=5;System.out.println("TRANSITION CHECK: both paths entered and returned; square control toggled and faded; screenshots saved");mc.stop();return;
         }
         if(stage==0) {
@@ -75,6 +90,10 @@ public final class TransitionUISmokeTest {
         if(!PathConstellationTransition.active())throw new IllegalStateException("Transition did not start at "+stage);
     }
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void render(ScreenEvent.Render.Post event) {
+        if(Boolean.getBoolean("srps.transitionSmoke") && stage==0 && wait>=8 && wait<24 && event.getScreen() instanceof ModularUIContainerScreen screen) {
+            UiTestInteractions.hover(screen,UiTestInteractions.center(screen,UiTestInteractions.element(screen,"path-card-"+SrpsPaths.TRAILBLAZE.elementId())));
+            screen.getMenu().getModularUI().ui.rootElement.screenTick();
+        }
         if(!Boolean.getBoolean("srps.transitionSmoke") || stage<1 || stage>4 || event.getScreen()==previous || !PathConstellationTransition.active())return;
         if(since==0)since=System.nanoTime();
         long elapsed=(System.nanoTime()-since)/1_000_000;
@@ -84,6 +103,17 @@ public final class TransitionUISmokeTest {
     }
     private static void capture(String name) {
         var mc=Minecraft.getInstance();
+        if(System.getProperty("srps.transitionTheme","").equals("srps:vanilla") && mc.screen instanceof ModularUIContainerScreen screen
+            && (name.equals("transition-stable-0") || (stage==1 || stage==3) && shot==3 && System.nanoTime()-since<200_000_000L)) {
+            var header=screen.getMenu().getModularUI().select(".page-heading-row").findFirst().orElseThrow();
+            var point=header.localToWorld(new org.joml.Vector2f(header.getPositionX()+header.getSizeWidth()*.8f,header.getPositionY()+header.getSizeHeight()*.5f));
+            try(var pixels=Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                int color=pixels.getPixelRGBA((int)(point.x*mc.getWindow().getGuiScale()),(int)(point.y*mc.getWindow().getGuiScale()));
+                if(name.equals("transition-stable-0"))headerPixel=color;
+                else for(int shift:new int[]{0,8,16})if(Math.abs(((color>>>shift)&255)-((headerPixel>>>shift)&255))>3)
+                    throw new IllegalStateException("Header background moved or disappeared while zooming: "+name+" "+Integer.toHexString(color)+" != "+Integer.toHexString(headerPixel));
+            }
+        }
         if(PathConstellationTransition.active() && mc.screen instanceof ModularUIContainerScreen screen) {
             var root=screen.getMenu().getModularUI().select("#paths-shell").findFirst().orElseThrow();
             var first=root.localToWorld(new org.joml.Vector2f(root.getContentX(),root.getContentY()));

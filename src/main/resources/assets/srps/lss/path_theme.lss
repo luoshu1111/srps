@@ -58,7 +58,7 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 #skill-tree-shell .tree-sidebar .tree-summary { font-size: 8; }
 #skill-tree-shell .tree-sidebar .node-inspector { font-size: 7; }
 #skill-tree-shell .tree-sidebar .branch-feedback, #skill-tree-shell .tree-sidebar .menu-status { font-size: 6; }
-.ability-interface-budget { font-size: 8; text-color: #edf3f8; }
+.ability-interface-budget { font-size: 8; text-color: #d5e7ef; }
 #ability-preset-dialog .__dialog_title__ label { font-size: 9; text-color: #edf3f8; }
 .preset-heading { font-size: 7; text-color: #939faa; }
 #ability-preset-name { font-size: 8; text-color: #d7dee6; }
@@ -89,7 +89,7 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .ability-tooltip-details .ability-tooltip-copy { font-size: 7; }
 .ability-tooltip .ability-tooltip-hint { font-size: 7; text-color: #939faa; }
 .ability-tooltip-header .ability-tooltip-cost { font-size: 8; text-color: #edf3f8; }
-.ability-tooltip .ability-tooltip-budget { font-size: 8; text-color: #edf3f8; }
+.ability-tooltip .ability-tooltip-budget { font-size: 8; text-color: #d5e7ef; }
 .ability-tooltip .ability-tooltip-incompatibility { font-size: 7; text-color: #ff6464; }
 .ability-over-budget .graph-node-title { text-color: #ff6464; }
 .graph-node-setting .ability-node-note { font-size: 7; }
@@ -154,3 +154,11 @@ button.__disabled__ .__button_text__ { text-color: #6d7680; }
     right: 0;
     bottom: 0;
 }
+
+#paths-shell.path-solid, #skill-tree-shell.path-solid, #ability-shell.path-solid { background: rect(#ff080d13); }
+.path-theme-settings .__button_text__ { font-size: 7; }
+#path-theme-dialog .__dialog_overlay__, #path-theme-dialog .__dialog_title__,
+#path-theme-dialog .__dialog_content-container__, #path-theme-dialog .__dialog_button-container__ { background: rect(#ff0d151f) !important; }
+#path-theme-dialog label { font-size: 8; text-color: #d7dee6; }
+
+.path-selector-arrow { background: sprite(ldlib2:textures/gui/down.png); }

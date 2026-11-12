@@ -25,13 +25,14 @@ public final class PathVisuals {
     private static final java.util.Map<PathType, ResourceLocation> LOGOS = new java.util.LinkedHashMap<>();
     private static final int ICON_LOCKED=0xFF536B7D,ICON_NORMAL=0xFF9DB4C5,ICON_BRIGHT=0xFFE4EFF5,ICON_SELECTED=0xFFD5B77B;
     private PathVisuals() {}
-    public static double time() { return Boolean.getBoolean("srps.ui.reducedMotion") ? 0 : System.nanoTime() / 1e9; }
+    public static double time() { return PathUiSkin.reducedMotion() ? 0 : System.nanoTime() / 1e9; }
     public static void actionIcon(UIElement button,String action,java.util.function.DoubleSupplier progress) {
         var icon=new UIElement().addClass("path-action-glyph");icon.setAllowHitTest(false);button.addChild(icon);
         icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             float cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.34f;
             int color=button.isActive()?(button.isSelfOrChildHover()?ICON_BRIGHT:ICON_NORMAL):ICON_LOCKED;
             if(action.equals("abandon"))color=button.isActive()?(button.isSelfOrChildHover()?0xFFE6B4B4:0xFFC08B91):0xFF78545A;
+            color=PathUiSkin.patternColor("action_icon",color);
             if(action.equals("upgrade")) {
                 color=button.isActive()?0xFF141D26:ICON_LOCKED;
                 line(g,cx,cy+r,cx,cy-r,.9f,color);
@@ -59,7 +60,8 @@ public final class PathVisuals {
             }
         });
     }
-    public static IGuiTexture logo(PathType path) {
+    public static IGuiTexture logo(PathType path) {return logo(path,"path_logo");}
+    public static IGuiTexture logo(PathType path,String pattern) {
         var id = LOGOS.computeIfAbsent(path, key -> {
             var source = key.definition().icon();
             try (var stream = Minecraft.getInstance().getResourceManager().open(source)) {
@@ -69,14 +71,22 @@ public final class PathVisuals {
                 return Minecraft.getInstance().getTextureManager().register("srps_path_" + key.elementId(), new DynamicTexture(pixels));
             } catch (java.io.IOException e) { throw new IllegalStateException("Cannot load path icon " + source, e); }
         });
-        return SpriteTexture.of(id);
+        var texture=SpriteTexture.of(id);
+        return new IGuiTexture() {
+            private int tint=0xFFFFFFFF;
+            @Override public IGuiTexture setColor(int color) {tint=color;return this;}
+            @Override public void draw(GuiGraphics g,float mx,float my,float x,float y,float w,float h,float pt) {
+                texture.setColor(PathUiSkin.patternColor(pattern,tint)).draw(g,mx,my,x,y,w,h,pt);
+            }
+        };
     }
     public static void emblem(UIElement element, IntSupplier state) {
         element.getStyle().backgroundTexture((g, mx, my, x, y, w, h, pt) -> {
             int mode = state.getAsInt();
+            String pattern=element.hasClass("path-marker")?"galaxy_emblem":"emblem";
             float r = Math.min(w, h) * .44f, cx = x + w / 2, cy = y + h / 2;
             double phase = time();
-            int color = mode == 0 ? 0xFF535A63 : 0xFFDCE1E7;
+            int color = mode == 0 ? PathUiSkin.patternColor(pattern,0xFF535A63) : PathUiSkin.patternColor(pattern,0xFFDCE1E7);
             arc(g, cx, cy, r, -90, 360, .55f, color);
             if (mode == 0) {
                 arc(g, cx, cy, r * .84f, 30, 70, .6f, color);
@@ -85,14 +95,14 @@ public final class PathVisuals {
                 arc(g, cx, cy, r * .74f, 0, 360, .65f, color);
                 for (int i = 0; i < 4; i++) {
                     float angle = i * 90;
-                    radial(g, cx, cy, r * .75f, r * 1.11f, angle, .55f, 0xFF747E88);
-                    arc(g, cx, cy, r, angle + (float)(phase * 25), 27, 1.6f, 0xFFF5F7FA);
+                    radial(g, cx, cy, r * .75f, r * 1.11f, angle, .55f, PathUiSkin.patternColor(pattern,0xFF747E88));
+                    arc(g, cx, cy, r, angle + (float)(phase * 25), 27, 1.6f, PathUiSkin.patternColor(pattern,0xFFF5F7FA));
                     arc(g, cx, cy, r * .74f, angle - (float)(phase * 19), 24, 1.15f, color);
                 }
             } else {
                 arc(g, cx, cy, r * .84f, 0, 360, 1.3f, color);
                 arc(g, cx, cy, r * .65f, 0, 360, .55f, color);
-                arc(g, cx, cy, r * .69f, 0, 360, .4f, 0xFF8D97A2);
+                arc(g, cx, cy, r * .69f, 0, 360, .4f, PathUiSkin.patternColor(pattern,0xFF8D97A2));
                 for (int i = 0; i < 4; i++) {
                     double a = Math.toRadians(i * 90 + phase * 22);
                     arc(g, cx + (float)Math.cos(a)*r, cy + (float)Math.sin(a)*r, r*.065f, 0, 360, .65f, color);
@@ -110,7 +120,7 @@ public final class PathVisuals {
             mark=new UIElement().addClass("path-exclusive-watermark");mark.setAllowHitTest(false);
             element.addChildAt(mark,0);
         }
-        var texture=logo(path).setColor(0x24FFFFFF);
+        var texture=logo(path,"watermark").setColor(0x24FFFFFF);
         mark.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             float size=Math.max(0,Math.min(w,h)-8);
             texture.draw(g,mx,my,x+(w-size)/2,y+(h-size)/2,size,size,pt);
@@ -201,7 +211,7 @@ public final class PathVisuals {
         }
     }
     public static void frame(UIElement element, boolean scan) {
-        element.getStyle().overlayTexture((g, mx, my, x, y, w, h, pt) -> {
+        element.getStyle().overlayTexture(PathUiSkin.texture(scan?PathUiSkin.Surface.PAGE_FRAME:PathUiSkin.Surface.PANEL_FRAME,element,(g, mx, my, x, y, w, h, pt) -> {
             boolean dossier = element.hasClass("dossier"), actions = element.hasClass("path-actions");
             boolean canvas = element.hasClass("skill-tree");
             float topBreak = dossier ? .57f : actions ? .44f : canvas ? .39f : .68f;
@@ -227,17 +237,17 @@ public final class PathVisuals {
                 line(g,px,y+12,px,y+12+Math.max(0,h-24),.45f,0xFF394550);
                 line(g,px,y+h*mark,px,y+h*mark+(side==0?8:5),.9f,0xFF8797A4);
             }
-        });
+        }));
     }
     private static void rail(GuiGraphics g,float x,float y,float width,boolean scan,double phase) {
         line(g,x,y,x+width,y,.5f,0xFF52616F);
-        if (!scan || Boolean.getBoolean("srps.ui.reducedMotion")) return;
+        if (!scan || PathUiSkin.reducedMotion()) return;
         float head=(float)(phase%1)*(width+24),from=Math.max(0,head-24),to=Math.min(width,head);
         if(to>from) line(g,x+from,y,x+to,y,.9f,0xFFBDCEDA);
     }
     public static void button(UIElement element) {
         double[] hoverStart={-1};
-        element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
+        element.getStyle().overlayTexture(PathUiSkin.texture(PathUiSkin.Surface.BUTTON_FRAME,element,(g,mx,my,x,y,w,h,pt) -> {
             boolean hover=element.isActive() && element.isSelfOrChildHover();
             if(hover && hoverStart[0]<0) hoverStart[0]=time();
             if(!hover) hoverStart[0]=-1;
@@ -246,12 +256,12 @@ public final class PathVisuals {
             line(g,x+1,y+5,x+1,y+1,.6f,color);line(g,x+1,y+1,x+5,y+1,.6f,color);
             line(g,x+w-5,y+h-1,x+w-1,y+h-1,.6f,color);line(g,x+w-1,y+h-1,x+w-1,y+h-5,.6f,color);
             line(g,x+7,y+h-1,x+w-7,y+h-1,.4f,0xFF526474);
-            if(hover && !Boolean.getBoolean("srps.ui.reducedMotion")) {
+            if(hover && !PathUiSkin.reducedMotion()) {
                 float progress=(float)Math.min(1,(time()-hoverStart[0])/.45);
                 float head=progress*Math.max(0,w-14),tail=Math.max(0,head-12);
                 line(g,x+7+tail,y+h-1,x+7+head,y+h-1,.5f+strength*.35f,color);
             }
-        });
+        }));
     }
     public static void orbit(UIElement element,com.lowdragmc.lowdraglib2.gui.ui.elements.Button rotation) {
         new PathGalaxy(element,rotation);
@@ -277,7 +287,7 @@ public final class PathVisuals {
             float cx=x+w/2,cy=y+h/2;
             int color=selected.getAsBoolean()?ICON_SELECTED:owned.getAsBoolean()?ICON_BRIGHT:available.getAsBoolean()?ICON_NORMAL:ICON_LOCKED;
             boolean highlight=element.isSelfOrChildHover() || selected.getAsBoolean();
-            float phase=highlight && !Boolean.getBoolean("srps.ui.reducedMotion")?(float)(time()*22%360):0;
+            float phase=highlight && !PathUiSkin.reducedMotion()?(float)(time()*22%360):0;
             arc(g,cx,cy,4.7f,0,360,.65f,color);
             for(int quadrant=0;quadrant<4;quadrant++)arc(g,cx,cy,7,phase+quadrant*90+8,64,highlight?1:.7f,color);
             arc(g,cx,cy,9,phase+22,58,.4f,highlight?0xFFDAEDF7:0xFF425766);
@@ -327,16 +337,13 @@ public final class PathVisuals {
         });
         button.addChild(icon);
     }
-    public static void abilityGlyph(UIElement element,int rank,java.util.function.BooleanSupplier selected) {
-        frame(element,false);
-        IGuiTexture glyph=(g,mx,my,x,y,w,h,pt) -> {
-            int color=!element.isActive()?ICON_LOCKED:selected.getAsBoolean()?ICON_SELECTED:element.isSelfOrChildHover()?ICON_BRIGHT:ICON_NORMAL;
-            float cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.26f;
-            arc(g,cx,cy,r,-90,360,.65f,color);
-            for(int i=0;i<=rank;i++)radial(g,cx,cy,r*.45f,r*.85f,-90+i*360f/(rank+1),.8f,color);
-            rect(g,cx-1,cy-1,2,2,color);
-        };
-        ((com.lowdragmc.lowdraglib2.gui.ui.elements.Button)element).buttonStyle(st -> st.baseTexture(glyph).hoverTexture(glyph).pressedTexture(glyph));
+    public static void expandIcon(UIElement element,java.util.function.BooleanSupplier selected) {
+        element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
+            String state=!element.isActive()?"disabled":selected.getAsBoolean()?"selected":element.isSelfOrChildHover()?"hover":"normal";
+            int color=PathUiSkin.color("expand_"+state,!element.isActive()?ICON_LOCKED:selected.getAsBoolean()?ICON_SELECTED:element.isSelfOrChildHover()?ICON_BRIGHT:ICON_NORMAL);
+            float cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.23f,dy=selected.getAsBoolean()?-r*.5f:r*.5f;
+            line(g,cx-r,cy-dy,cx,cy+dy,1,color);line(g,cx,cy+dy,cx+r,cy-dy,1,color);
+        });
     }
     public static void curve(GuiGraphics g,float x1,float y1,float x2,float y2,int color) {
         float bend=Math.max(45,Math.abs(x2-x1)*.45f),lastX=x1,lastY=y1;

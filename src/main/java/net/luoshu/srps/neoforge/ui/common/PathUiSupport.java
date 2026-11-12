@@ -60,7 +60,7 @@ public final class PathUiSupport {
         root.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
         scaledBounds.addChild(root);viewport.addScrollViewChild(scaledBounds);
         if(player.level().isClientSide())net.luoshu.srps.neoforge.client.ui.UiSounds.attach(viewport);
-        return ModularUI.of(UI.of(viewport, java.util.List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
+        var ui=ModularUI.of(UI.of(viewport, player.level().isClientSide()?net.luoshu.srps.neoforge.client.ui.PathUiSkin.stylesheets():java.util.List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
             StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/paths.lss")),
             StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/ability_graph.lss")),
             StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/path_theme.lss"))),
@@ -86,6 +86,8 @@ public final class PathUiSupport {
                 viewport.viewContainer.layout(l -> l.width(width).height(height));
                 return com.lowdragmc.lowdraglib2.math.Size.of(Math.round(Math.min(availableWidth,width)),Math.round(Math.min(availableHeight,height)));
             }), player);
+        if(player.level().isClientSide())net.luoshu.srps.neoforge.client.ui.PathUiSkin.attach(ui,root);
+        return ui;
     }
     public static BindableValue<Integer> state(Player player, PathType path) {
         var state=new BindableValue<Integer>(0);state.setDisplay(false);

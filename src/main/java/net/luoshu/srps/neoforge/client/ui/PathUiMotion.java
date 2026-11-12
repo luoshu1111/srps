@@ -14,14 +14,15 @@ public final class PathUiMotion {
         {0.731, 0.65}, {0.807, 0.921}, {0.879, 0.921}, {0.905, 0.737}, {0.998, 0.737}};
     private PathUiMotion() {}
     public static void reveal(UIElement element) {
-        if(Boolean.getBoolean("srps.ui.reducedMotion"))return;
+        if(PathUiSkin.reducedMotion())return;
         element.getStyle().color(0x33FFFFFF);
         element.animation().duration(.22f).ease(Eases.QUAD_OUT).style(PropertyRegistry.COLOR,0xFFFFFFFF).start();
     }
     public static void trace(UIElement element) {
-        if (Boolean.getBoolean("srps.ui.reducedMotion")) return;
+        if (PathUiSkin.reducedMotion()) return;
         long start = System.nanoTime();
         element.getStyle().overlayTexture((graphics, mouseX, mouseY, x, y, width, height, partialTick) -> {
+            if(PathUiSkin.reducedMotion())return;
             double total = 0;
             for (int i = 1; i < ROUTE.length; i++) total += length(i, width, height);
             double head = ((System.nanoTime() - start) / 2400000000.0 % 1) * total;

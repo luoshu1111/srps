@@ -1,0 +1,124 @@
+.path-themed label { text-color: #323232; }
+.path-themed .page-heading, .path-themed .tree-heading { text-color: #272728; }
+.path-themed .center-heading { text-color: #323232; }
+.path-themed .muted { text-color: #525253; }
+.path-themed .dossier-points { text-color: #323232; }
+.path-themed .path-preview-heading { text-color: #272728; }
+.path-themed .micro { text-color: #525253; }
+.path-themed .menu-status { text-color: #525253; }
+.path-themed .node-inspector { text-color: #323232; }
+.path-themed .level-label { text-color: #525253; }
+.path-themed .milestone-label { text-color: #323232; }
+.path-themed .conversion-hint { text-color: #525253; }
+.path-themed .unlock-heading { text-color: #323232; }
+.path-themed .unlock-note { text-color: #525253; }
+.path-themed .path-info-note, .path-themed .unlock-note { text-color: #525253; }
+.path-themed .ability-status { text-color: #323232; }
+.path-themed .ability-node-heading { text-color: #323232; }
+.path-themed .ability-node-note { text-color: #525253; }
+.path-themed .ability-socket-label { text-color: #323232; }
+.path-themed #ability-link-editor label { text-color: #323232; }
+.path-themed #ability-link-editor .ability-editor-title { text-color: #272728; }
+.path-themed .ability-local-hint { text-color: #525253; }
+.path-themed .inline-branch-label { text-color: #323232; }
+.path-themed .branch-feedback { text-color: #323232; }
+.path-themed .ability-interface-budget { text-color: #272728; }
+.path-themed #ability-preset-dialog .__dialog_title__ label { text-color: #272728; }
+.path-themed .preset-heading { text-color: #525253; }
+.path-themed #ability-preset-name { text-color: #323232; }
+.path-themed .preset-hint { text-color: #323232; }
+.path-themed #ability-preset-feedback { text-color: #323232; }
+.path-themed .graph-node-title { text-color: #323232; }
+.path-themed .graph-action-node .graph-node-title, .path-themed .graph-action-node .graph-preview-title { text-color: #272728; }
+.path-themed .graph-palette-title { text-color: #323232; }
+.path-themed .graph-finish-preview { text-color: #4a4a4a; }
+.path-themed .path-selector-option { text-color: #323232; }
+.path-themed .graph-palette-empty { text-color: #323232; }
+.path-themed .graph-preview-title { text-color: #4a4a4a; }
+.path-themed .ability-tooltip label { text-color: #323232; }
+.path-themed .ability-tooltip .ability-tooltip-title { text-color: #272728; }
+.path-themed .ability-tooltip .ability-tooltip-provided { text-color: #323232; }
+.path-themed .ability-tooltip .ability-tooltip-required { text-color: #4a4a4a; }
+.path-themed .ability-tooltip .parameter-optional { text-color: #525253; }
+.path-themed .ability-tooltip .ability-tooltip-hint { text-color: #525253; }
+.path-themed .ability-tooltip-header .ability-tooltip-cost { text-color: #272728; }
+.path-themed .ability-tooltip .ability-tooltip-budget { text-color: #272728; }
+.path-themed .graph-node.expanded-node .graph-node-title { text-color: #323232; }
+.path-themed .ability-slider-tick-label { text-color: #525253; }
+.path-themed button .__button_text__ { text-color: #323232; }
+.path-themed .page-heading, .path-themed .tree-heading, .path-themed .center-heading, .path-themed .ability-node-heading, .path-themed .graph-node.expanded-node .graph-node-title, .path-themed .milestone-label { text-color: #272728; }
+.path-themed #path-theme-dialog label { text-color: #323232; }
+.path-themed .ability-tooltip .parameter-optional { text-color: #525253; }
+.path-themed #paths-shell, .path-themed #skill-tree-shell, .path-themed #ability-shell { background: group(rect(#f5bebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }
+.path-themed #paths-shell.path-solid, .path-themed #skill-tree-shell.path-solid, .path-themed #ability-shell.path-solid { background: group(rect(#ffbebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }
+.path-themed .page-heading-row, .path-themed .tree-header { background: group(rect(#58595a, 0, 2, #6e6f70), border(-1, #464748)); }
+.path-themed .page-heading, .path-themed .tree-header label { text-color: #edf0e9; }
+.path-themed .overview { background: group(rect(#222222, 0, 2, #292a2b), border(-1, #5c5d5e)); }
+.path-themed .constellation-center label, .path-themed .path-card .path-name { text-color: #f2f2f3; }
+.path-themed .dossier, .path-themed .path-actions, .path-themed .path-preview, .path-themed .path-detail-tools { background: group(rect(#c9cac7, 0, 2, #dadbd7), border(-1, #898989)); }
+.path-themed .path-preview-view, .path-themed .path-snapshot-canvas, .path-themed .skill-tree { background: group(rect(#303030, 0, 2, #212223), border(-1, #7b7c7d)); }
+.path-themed .ability-canvas { background: group(rect(#383838, 0, 2, #2b2c2d), border(-1, #7b7c7d)); }
+.path-themed .ability-detector-card, .path-themed .graph-node { background: rect(#c4c4c4, 0, 1, #848586); }
+.path-themed .graph-placement-preview { background: rect(#d8c4c4c4, 0, 1, #848586); }
+.path-themed .graph-node.expanded-node { background: rect(#cfcfcf, 0, 1, #717273); }
+.path-themed .graph-node.ability-over-budget { background: rect(#d2b9b6, 0, 1, #9e6561); }
+.path-themed .ability-tooltip, .path-themed .graph-palette, .path-themed #ability-link-editor, .path-themed #graph-parameter-popup, .path-themed .path-selector-popup { background: group(rect(#c9cac7, 0, 2, #e3e4de), border(-1, #585858)); }
+.path-themed .ability-tooltip-header, .path-themed .graph-palette-header { background: rect(#dadeda); }
+.path-themed .ability-tooltip-parameter-copy, .path-themed .ability-tooltip-affinities, .path-themed .ability-tooltip-footer { background: rect(#bcbcbc, 0, 1, #9b9c9c); }
+.path-themed .ability-tooltip-divider, .path-themed .path-action-divider { background: rect(#949596); }
+.path-themed .ability-tooltip .ability-tooltip-required { text-color: #545657; }
+.path-themed .ability-tooltip .ability-tooltip-affinities label { text-color: #363738; }
+.path-themed .ability-tooltip .parameter-valid { text-color: #515653; }
+.path-themed .ability-tooltip .parameter-missing, .path-themed .ability-tooltip .ability-tooltip-incompatibility, .path-themed .graph-node.ability-over-budget .graph-node-title { text-color: #963d47; }
+.path-themed .ability-tooltip .parameter-optional { text-color: #696a6b; }
+.path-themed .graph-search, .path-themed .conversion-input, .path-themed .path-selector, .path-themed #ability-preset-name, .path-themed .preset-selector { background: group(rect(#a9a9a9, 0, 2, #8a8a8a), border(-1, #707172)); text-color: #2c2d2e; }
+.path-themed #ability-preset-name, .path-themed .preset-selector { background: group(rect(#a9a9a9, 0, 2, #8a8a8a), border(-1, #707172)) !important; }
+.path-themed .path-selector-option, .path-themed #path-theme-dialog .path-selector-option { text-color: #313233; }
+.path-themed .path-selector-arrow { background: sprite(ldlib2:textures/gui/down.png) color(#ff434445) scale(0.7); }
+.path-themed .path-selector-popup .__selector_list-view__, .path-themed .path-selector-popup .__scroller_view_view-port__, .path-themed .graph-palette-scroll .__scroller_view_view-port__ { background: empty; }
+.path-themed .path-selector-option-overlay { base-background: empty; hover-background: rect(#70939495); pressed-background: rect(#90abacad); }
+.path-themed .path-selector-option-overlay.selected-option { base-background: rect(#509d9e9f, 0, 1, #7e8081); }
+.path-themed .ability-rule-socket, .path-themed .graph-setting-choices .__scroller_view_view-port__ { background: group(rect(#8f9090, 0, 2, #767778), border(-1, #c3c3c3)); }
+.path-themed button { base-background: group(rect(#babbbb, 0, 2, #d8d8d8), border(-1, #696a6b)); hover-background: group(rect(#d4d5d5, 0, 2, #eef0e9), border(-1, #4b4c4d)); pressed-background: group(rect(#a4a5a6, 0, 2, #868788), border(-1, #5f6061)); }
+.path-themed button .__button_text__ { text-color: #333435; }
+.path-themed .primary-action, .path-themed .preset-primary, .path-themed .selected-info-tab, .path-themed .graph-category.selected-category, .path-themed .graph-show-compatible.selected-category { base-background: group(rect(#636465, 0, 2, #848586), border(-1, #404142)); hover-background: group(rect(#767778, 0, 2, #acadae), border(-1, #404142)); pressed-background: group(rect(#535455, 0, 2, #434445), border(-1, #333435)); }
+.path-themed .primary-action .__button_text__, .path-themed .preset-primary .__button_text__, .path-themed .selected-info-tab .__button_text__, .path-themed .graph-category.selected-category .__button_text__, .path-themed .graph-show-compatible.selected-category .__button_text__ { text-color: #f0f2e9; }
+.path-themed button.__disabled__ { base-background: rect(#b2b2b2, 0, 1, #9c9d9d); hover-background: rect(#b2b2b2); pressed-background: rect(#b2b2b2); }
+.path-themed button.__disabled__ .__button_text__ { text-color: #808182; }
+.path-themed .ability-square, .path-themed .ability-rule-choice { base-background: group(rect(#8f9090, 0, 2, #767778), border(-1, #c3c3c3)); hover-background: group(rect(#aaabac, 0, 2, #858788), border(-1, #dbdcdc)); pressed-background: group(rect(#828485, 0, 2, #696b6c), border(-1, #b2b3b4)); }
+.path-themed .ability-rule-choice.selected-rule, .path-themed .graph-setting-choice.selected-rule { base-background: group(rect(#b1b2b3, 0, 2, #e6e6e6), border(-1, #67696b)); }
+.path-themed .graph-setting-choice { base-background: group(rect(#babbbb, 0, 2, #d8d8d8), border(-1, #696a6b)); }
+.path-themed .ability-port { base-background: rect(#747677); hover-background: rect(#b6b8ba); pressed-background: rect(#505254); }
+.path-themed .ability-port.selected-source { base-background: rect(#d9dadb); hover-background: rect(#d9dadb); pressed-background: rect(#d9dadb); }
+.path-themed .ability-port.disconnect-pending { base-background: rect(#b65f69); hover-background: rect(#b65f69); pressed-background: rect(#b65f69); }
+.path-themed .ability-expand { base-background: empty; hover-background: rect(#70a0a1a2, 0, 1, #949697); pressed-background: rect(#90909192); }
+.path-themed .graph-remove { base-background: empty; }
+.path-themed .graph-remove .__button_text__ { text-color: #747576; }
+.path-themed .path-card, .path-themed .level-node, .path-themed .branch-node, .path-themed .ability-interface, .path-themed .graph-choice-icon, .path-themed .path-preview { base-background: empty; hover-background: empty; pressed-background: empty; }
+.path-themed .path-card.__disabled__, .path-themed .level-node.__disabled__, .path-themed .branch-node.__disabled__, .path-themed .ability-interface.__disabled__, .path-themed .graph-choice-icon.__disabled__, .path-themed .path-preview.__disabled__, .path-themed .ability-expand.__disabled__ { base-background: empty; hover-background: empty; pressed-background: empty; }
+.path-themed .path-upgrade-action { base-background: group(rect(#d4d5d5, 0, 2, #eef0e9), border(-1, #4b4c4d)); hover-background: group(rect(#e2e7dc, 0, 2, #f6f7eb), border(-1, #767879)); pressed-background: group(rect(#a4a5a6, 0, 2, #868788), border(-1, #5f6061)); }
+.path-themed .path-return-action { base-background: group(rect(#babbbb, 0, 2, #d8d8d8), border(-1, #696a6b)); hover-background: group(rect(#d4d5d5, 0, 2, #eef0e9), border(-1, #4b4c4d)); pressed-background: group(rect(#a4a5a6, 0, 2, #868788), border(-1, #5f6061)); }
+.path-themed .preset-danger, .path-themed .graph-remove, .path-themed .graph-disconnect, .path-themed .danger-action { hover-background: rect(#c39291, 0, 1, #9a686b); pressed-background: rect(#ab7478, 0, 1, #84565d); }
+.path-themed .path-icon-action.danger-action { base-background: group(rect(#b38e8e, 0, 2, #d3b2ae), border(-1, #8e686b)); hover-background: group(rect(#caa09e, 0, 2, #e8c8bf), border(-1, #8e686b)); pressed-background: rect(#995e69); }
+.path-themed .danger-tooltip, .path-themed .danger-dialog .__dialog_overlay__, .path-themed .danger-dialog .__dialog_title__, .path-themed .danger-dialog .__dialog_content-container__, .path-themed .danger-dialog .__dialog_button-container__ { background: rect(#d3bab7, 0, 1, #965c66) !important; }
+.path-themed .ability-tooltip.danger-tooltip label, .path-themed .danger-dialog label { text-color: #622c36; }
+.path-themed .__scroller_scroll_container__ { background: rect(#7a7b7c) !important; }
+.path-themed scroller-horizontal .__scroller_scroll_bar__, .path-themed scroller-vertical .__scroller_scroll_bar__ { base-background: group(rect(#babbbb, 0, 2, #d8d8d8), border(-1, #696a6b)) !important; hover-background: group(rect(#d4d5d5, 0, 2, #eef0e9), border(-1, #4b4c4d)) !important; pressed-background: group(rect(#a4a5a6, 0, 2, #868788), border(-1, #5f6061)) !important; }
+.path-themed .ability-slider .__slider_track__ { background: rect(#939495); }
+.path-themed .ability-slider .__slider_fill__ { background: rect(#787a7c); }
+.path-themed .ability-slider .__slider_handle__ { base-background: rect(#555859); hover-background: rect(#979a9b); pressed-background: rect(#404244); }
+.path-themed .ability-slider-tick { background: rect(#8a8b8c); }
+.path-themed .ability-slider-tick-label { text-color: #656667; }
+.path-themed .ability-local-hint { background: empty; text-color: #5f6061; font-size: 7; }
+.path-themed .ability-interface-budget, .path-themed .ability-tooltip-budget { background: rect(#575859, 0, 1, #848586); }
+.path-themed .level-label { text-color: #babbbc; }
+.path-themed .milestone-label, .path-themed .inline-branch-label { text-color: #e8e9ea; }
+.path-themed #path-theme-dialog .__dialog_overlay__, .path-themed #ability-preset-dialog .__dialog_overlay__ { background: group(rect(#c9cac7, 0, 2, #e3e4de), border(-1, #585858)) !important; }
+.path-themed #path-theme-dialog .__dialog_title__, .path-themed #ability-preset-dialog .__dialog_title__ { background: group(rect(#58595a, 0, 2, #6e6f70), border(-1, #464748)) !important; }
+.path-themed #path-theme-dialog .__dialog_content-container__, .path-themed #path-theme-dialog .__dialog_button-container__, .path-themed #ability-preset-dialog .__dialog_content-container__, .path-themed #ability-preset-dialog .__dialog_button-container__ { background: rect(#c9cac7) !important; }
+.path-themed #ability-preset-controls .__scroller_view_view-port__ { background: empty; }
+.path-themed #path-theme-dialog .__dialog_title__ label, .path-themed #ability-preset-dialog .__dialog_title__ label { text-color: #edf0e9; }
+.path-themed .graph-search, .path-themed .conversion-input, .path-themed #ability-preset-name { background: group(rect(#58595a, 0, 2, #454647), border(-1, #848586)); text-color: #edf2ed; focus-overlay: border(-1, #bec0c2); }
+.path-themed #ability-preset-name { background: group(rect(#58595a, 0, 2, #454647), border(-1, #848586)) !important; }
+
+.path-themed .ability-interface-budget, .path-themed .ability-tooltip .ability-tooltip-budget { text-color: #eeeeee; }

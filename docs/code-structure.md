@@ -19,6 +19,8 @@ Java 根包为 `net.luoshu.srps.neoforge`。当前节点、游戏进度、界面
 | `ui/overview` | 命途总览、详情页与点数来源说明 |
 | `ui/tree` | 技能树菜单、等级节点、技能树画布与接口成长分支 |
 | `ui/ability` | 能力编辑菜单、画布、节点编辑、框选、参数与预设 |
+| `ui/theme`、`registry/SrpsUiThemes` | 与客户端无关的主题 Codec、NeoForge 同步数据包注册表 |
+| `client/ui/PathUiSkin`、`PathThemeSettings` | 整套皮肤加载、Java 渲染器与原生 LDLib2 外观面板 |
 | `ui/common` | 页面公共装配、状态绑定、操作按钮、下拉框与层级 |
 | `client` | 客户端显示与输入，client/ui 为公共视觉组件 |
 

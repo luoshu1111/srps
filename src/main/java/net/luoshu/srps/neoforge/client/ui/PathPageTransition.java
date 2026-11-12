@@ -40,7 +40,7 @@ public final class PathPageTransition {
     private static String marker(PathType path,String page) {return "path-destination-"+path.elementId()+"-"+page;}
     private static void begin(PathType path,String page,boolean reverse,float x,float y) {
         clear();
-        if(Boolean.getBoolean("srps.ui.reducedMotion"))return;
+        if(PathUiSkin.reducedMotion())return;
         var minecraft=Minecraft.getInstance();var target=minecraft.getMainRenderTarget();
         if(target.width<=0 || target.height<=0)return;
         int previousRead=GL30.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING),previousDraw=GL30.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);

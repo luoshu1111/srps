@@ -1,0 +1,7 @@
+{
+  "name": "星穹",
+  "stylesheet": "srps:lss/path_theme.lss",
+  "renderer": "srps:astral",
+  "solid_background": false,
+  "animated": true
+}

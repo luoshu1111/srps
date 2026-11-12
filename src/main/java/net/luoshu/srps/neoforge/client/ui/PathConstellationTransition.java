@@ -70,7 +70,7 @@ public final class PathConstellationTransition {
     }
     private static void begin(PathType path,boolean reverse) {
         var minecraft=Minecraft.getInstance();
-        if(Boolean.getBoolean("srps.ui.reducedMotion") || active()
+        if(PathUiSkin.reducedMotion() || active()
             || !(minecraft.screen instanceof ModularUIContainerScreen screen))return;
         var ui=screen.getMenu().getModularUI();
         iconSelector="#path-card-"+path.elementId()+" .path-logo";
@@ -103,8 +103,8 @@ public final class PathConstellationTransition {
         var root=ui.select("#paths-shell").findFirst().orElse(null);
         if(root==null) {clear();return;}
         var graphics=event.getGuiGraphics();graphics.flush();
-        var clipStart=root.localToWorld(new Vector2f(root.getContentX(),root.getContentY()));
-        var clipEnd=root.localToWorld(new Vector2f(root.getContentX()+root.getContentWidth(),root.getContentY()+root.getContentHeight()));
+        var clipStart=root.localToWorld(new Vector2f(root.getPositionX()+1,root.getPositionY()+1));
+        var clipEnd=root.localToWorld(new Vector2f(root.getPositionX()+root.getSizeWidth()-1,root.getPositionY()+root.getSizeHeight()-1));
         var viewport=new Bounds(clipStart.x,clipStart.y,clipEnd.x-clipStart.x,clipEnd.y-clipStart.y);
         graphics.enableScissor((int)Math.ceil(clipStart.x),(int)Math.ceil(clipStart.y),(int)Math.floor(clipEnd.x),(int)Math.floor(clipEnd.y));
         try {
@@ -149,27 +149,34 @@ public final class PathConstellationTransition {
         });
         float opacity=root.getStyle().opacity();root.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.OPACITY,alpha);
         graphics.pose().pushPose();graphics.pose().setIdentity();
-        graphics.pose().translate(transform.x(),transform.y(),1500);graphics.pose().scale(transform.scale(),transform.scale(),1);graphics.pose().mulPose(originalPose);
+        graphics.pose().translate(0,0,1500);graphics.pose().mulPose(originalPose);
         var context=GUIContext.of(root.getModularUI(),graphics,-10000,-10000,partialTick);
         var space=root.select(".galaxy-space").filter(UIElement::isVisible).findFirst().orElse(null);
-        if(space!=null) {
-            space.setVisible(false);hidden.add(space);
-            var inverse=new Matrix4f(graphics.pose().last().pose()).invert();
-            var first=inverse.transformPosition(new org.joml.Vector3f(viewport.x(),viewport.y(),0));
-            var last=inverse.transformPosition(new org.joml.Vector3f(viewport.x()+viewport.width(),viewport.y()+viewport.height(),0));
-            var spaceLayer=new UIVisualLayer(root);context.pushVisualLayer(spaceLayer);
-            try {PathGalaxy.drawSpace(graphics,first.x,first.y,last.x,last.y,1);}
-            finally {
-                graphics.flush();graphics.pose().pushPose();graphics.pose().setIdentity();
-                graphics.pose().translate(0,0,1500);graphics.pose().mulPose(originalPose);
-                com.lowdragmc.lowdraglib2.client.shader.LDLibShaders.getVisualLayerShader().setSampler("DiffuseSampler",spaceLayer.textureId());
-                context.popVisualLayer();graphics.pose().popPose();
-            }
-        }
-        var layer=new UIVisualLayer(root);
-        context.pushVisualLayer(layer);
+        var orbit=root.select(".constellation").filter(UIElement::isVisible).findFirst().orElse(null);
+        if(space!=null) {space.setVisible(false);hidden.add(space);}
+        var layer=new UIVisualLayer(root);context.pushVisualLayer(layer);
         try {
-            root.drawContents(context);context.callPostRendering();
+            if(space!=null) {
+                graphics.pose().pushPose();graphics.pose().setIdentity();
+                graphics.pose().translate(transform.x(),transform.y(),1500);graphics.pose().scale(transform.scale(),transform.scale(),1);graphics.pose().mulPose(originalPose);
+                var inverse=new Matrix4f(graphics.pose().last().pose()).invert();
+                var first=inverse.transformPosition(new org.joml.Vector3f(viewport.x(),viewport.y(),0));
+                var last=inverse.transformPosition(new org.joml.Vector3f(viewport.x()+viewport.width(),viewport.y()+viewport.height(),0));
+                try {PathGalaxy.drawSpace(graphics,first.x,first.y,last.x,last.y,1);}
+                finally {graphics.flush();graphics.pose().popPose();}
+            }
+            if(orbit!=null)orbit.setVisible(false);
+            try {
+                root.drawContents(context);
+            } finally {if(orbit!=null)orbit.setVisible(true);}
+            if(orbit!=null) {
+                graphics.flush();
+                graphics.pose().pushPose();graphics.pose().setIdentity();
+                graphics.pose().translate(transform.x(),transform.y(),1500);graphics.pose().scale(transform.scale(),transform.scale(),1);graphics.pose().mulPose(originalPose);
+                try {orbit.drawInBackground(context);}
+                finally {graphics.flush();graphics.pose().popPose();}
+            }
+            context.callPostRendering();
         } finally {
             com.lowdragmc.lowdraglib2.client.shader.LDLibShaders.getVisualLayerShader().setSampler("DiffuseSampler",layer.textureId());
             context.popVisualLayer();graphics.pose().popPose();

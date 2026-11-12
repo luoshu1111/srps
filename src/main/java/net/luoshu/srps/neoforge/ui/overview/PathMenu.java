@@ -78,7 +78,7 @@ public final class PathMenu {
     }
     private static UIElement overview(Player player, String[] message, UIElement root) {
         var overview = new UIElement().addClass("overview");
-        overview.addChild(new Label().setText("命途星系  /  PATH GALAXY").addClass("page-heading"));
+        overview.addChild(new UIElement().addClass("page-heading-row").addChild(new Label().setText("命途星系  /  PATH GALAXY").addClass("page-heading")));
         var orbit = new UIElement().addClass("constellation").addClass("tooltip-icon-list");
         var center = new UIElement().addClass("constellation-center");
         center.addChild(new Label().setText("命途交汇").addClass("center-heading"));
@@ -101,7 +101,7 @@ public final class PathMenu {
             if (player.level().isClientSide()) {
                 net.luoshu.srps.neoforge.client.ui.PathConstellationTransition.bind(card,path,false);
                 PathVisuals.emblem(marker, state::getValue);
-                logo.getStyle().backgroundTexture(PathVisuals.logo(path));
+                logo.getStyle().backgroundTexture(PathVisuals.logo(path,"galaxy_logo"));
                 logo.getStyle().color(state.getValue()==0?0xFF626973:0xFFFFFFFF);
                 state.registerValueListener(value -> logo.getStyle().color(value==0?0xFF626973:0xFFFFFFFF));
             }
@@ -115,7 +115,7 @@ public final class PathMenu {
     }
     private static UIElement page(Player player, PathType path, String[] message) {
         var page=new UIElement().addClass("path-page").setId("path-page-"+path.elementId());
-        page.addChild(new Label().setText(path.displayName()+"  /  "+path.getSerializedName().toUpperCase(java.util.Locale.ROOT)).addClass("page-heading"));
+        page.addChild(new UIElement().addClass("page-heading-row").addChild(new Label().setText(path.displayName()+"  /  "+path.getSerializedName().toUpperCase(java.util.Locale.ROOT)).addClass("page-heading")));
         var body=new UIElement().addClass("dossier-body");
         var dossier=new UIElement().addClass("dossier");
         var portrait=new UIElement().addClass("path-portrait");

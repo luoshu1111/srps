@@ -1,0 +1,33 @@
+{
+  "name": "原版",
+  "stylesheet": "srps:lss/themes/vanilla.lss",
+  "renderer": "srps:plain",
+  "colors": {
+    "path_logo": "303030",
+    "watermark": "535353",
+    "expand_normal": "626466",
+    "expand_hover": "393B3D",
+    "expand_selected": "555859",
+    "expand_disabled": "858585",
+    "port": "747677",
+    "port_hover": "B6B8BA",
+    "port_pressed": "505254",
+    "port_selected": "D9DADB",
+    "port_disconnect": "B65F69",
+    "slider_track": "939495",
+    "slider_fill": "787A7C",
+    "slider_handle": "555859",
+    "slider_hover": "979A9B",
+    "slider_pressed": "404244",
+    "slider_tick": "8A8B8C",
+    "action_icon": "3C3C3C"
+  },
+  "inverted_patterns": [
+    "path_logo",
+    "emblem",
+    "action_icon",
+    "watermark"
+  ],
+  "solid_background": false,
+  "animated": true
+}

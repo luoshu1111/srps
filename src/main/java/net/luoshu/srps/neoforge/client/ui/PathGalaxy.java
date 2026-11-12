@@ -43,7 +43,7 @@ public final class PathGalaxy {
         });
         PathVisuals.actionIcon(rotation,"rotation",() -> rotating() ? 1 : 0);
         rotation.style(style -> style.tooltips(net.minecraft.network.chat.Component.literal(rotating() ? "固定星系" : "旋转星系")));
-        rotation.setActive(!Boolean.getBoolean("srps.ui.reducedMotion"));
+        rotation.setActive(!PathUiSkin.reducedMotion());
         rotation.setOnClick(event -> {
             if (event.button != 0) return;
             PathUiConfig.GALAXY_ROTATION.set(!PathUiConfig.GALAXY_ROTATION.get());
@@ -53,6 +53,7 @@ public final class PathGalaxy {
         });
         canvas.addEventListener(UIEvents.LAYOUT_CHANGED, event -> positionCards());
         canvas.getStyle().backgroundTexture((g, mx, my, x, y, w, h, partialTick) -> {
+            rotation.setActive(!PathUiSkin.reducedMotion());
             long now = System.nanoTime();
             boolean holding = PathConstellationTransition.active() || cards.stream().anyMatch(UIElement::isSelfOrChildHover);
             elapsed += advance((now - lastFrame) / 1e9, rotating() && !holding);
@@ -63,7 +64,7 @@ public final class PathGalaxy {
     }
 
     private static boolean rotating() {
-        return PathUiConfig.GALAXY_ROTATION.get() && !Boolean.getBoolean("srps.ui.reducedMotion");
+        return PathUiConfig.GALAXY_ROTATION.get() && !PathUiSkin.reducedMotion();
     }
 
     static double advance(double seconds, boolean moving) {

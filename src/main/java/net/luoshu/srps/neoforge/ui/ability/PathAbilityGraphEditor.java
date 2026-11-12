@@ -243,7 +243,7 @@ public final class PathAbilityGraphEditor {
         var button=new Button().setText("");button.setId(id);button.addClass("graph-choice");button.addClass("ability-square");
         var icon=new Button().setText("");icon.addClass("ability-square");icon.addClass("graph-choice-icon");icon.setAllowHitTest(false);button.addChild(icon);
         button.style(st -> st.tooltips(Component.literal(name),Component.literal(hint)));
-        if(player.level().isClientSide())button.style(st -> st.overlayTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF3A4D5D)));
+        if(player.level().isClientSide())button.style(st -> st.overlayTexture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.texture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.Surface.PANEL_FRAME,button,new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF3A4D5D))));
         paletteScroll.addScrollViewChild(button);choiceCategories.put(button,group);choiceNames.put(button,name+" "+hint);return button;
     }
     private void addChoice(Category row,PathAbilityDesign.Kind kind) {
@@ -336,10 +336,10 @@ public final class PathAbilityGraphEditor {
         }
         var remove=new Button().setText("×");remove.addClass("graph-remove");remove.setId("graph-remove-"+node.id());
         if(player.level().isClientSide())PathVisuals.button(remove);
-        remove.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.kind().terminal()?-22:64).top(node.kind().terminal()?5:1).width(12).height(12));remove.style(st -> st.tooltips(Component.literal("删除节点及相连的线")));
+        remove.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.kind().terminal()?204:64).top(node.kind().terminal()?5:1).width(12).height(12));remove.style(st -> st.tooltips(Component.literal("删除节点及相连的线")));
         remove.setOnClick(e -> {if(e.button==0)operation("remove",node.id());});body.addChild(remove);
         var input=new Button().setText("");input.addClass("ability-port");input.setId("graph-in-"+node.id());
-        input.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(-5).top(27).width(10).height(10));body.addChild(input);
+        input.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(2).top(27).width(10).height(10));body.addChild(input);
         input.style(st -> st.tooltips(Component.literal("拖入连线 · 右键两次断开")));
 
         input.setOnClick(e -> {if(e.button==0 && canvas.pendingSource()!=null)connect(canvas.pendingSource(),node.id());});
@@ -347,7 +347,7 @@ public final class PathAbilityGraphEditor {
         input.addEventListener(UIEvents.DRAG_PERFORM,e -> {if(e.dragHandler.draggingObject instanceof PathAbilityCanvas.Connection link) {connect(link.node(),node.id());e.stopPropagation();}});
         {
             var output=new Button().setText("");output.addClass("ability-port");output.setId("graph-out-"+node.id());
-            output.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).right(-5).top(27).width(10).height(10));output.style(st -> st.tooltips(Component.literal("左键添加或拖线 · 右键两次断开一条线")));
+            output.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).right(2).top(27).width(10).height(10));output.style(st -> st.tooltips(Component.literal("左键添加或拖线 · 右键两次断开一条线")));
             output.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==1)disconnectPort(node.id(),true,e);else canvas.beginNodeWire(output,node.id(),e);});
             output.addEventListener(UIEvents.MOUSE_UP,e -> {if(e.button==0)canvas.chooseNodeOutput(node.id());});
             output.addEventListener(UIEvents.TICK,e -> {if(node.id().equals(canvas.selectedSource()))output.addClass("selected-source");else output.removeClass("selected-source");});
@@ -362,7 +362,7 @@ public final class PathAbilityGraphEditor {
             }
             var toggle=new Button().setText("");toggle.setId("graph-toggle-"+node.id());toggle.addClass("ability-expand");
             toggle.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.kind().terminal()?185:47).top(node.kind().terminal()?7:1).width(node.kind().terminal()?18:12).height(node.kind().terminal()?18:12));
-            if(player.level().isClientSide())PathVisuals.abilityGlyph(toggle,3,() -> card.expanded);
+            if(player.level().isClientSide())PathVisuals.expandIcon(toggle,() -> card.expanded);
             toggle.setOnClick(e -> {if(e.button==0)expand(card,!card.expanded);});body.addChild(toggle);
         }
         bindBudgetState(body,node.id());
@@ -377,7 +377,7 @@ public final class PathAbilityGraphEditor {
         var state=new Label().setText((setting.isEmpty()?"":setting+" · ")+"占用费用 "+PathAbilityDesign.Node.number(nodeCost(node))).addClass("ability-node-note").addClass("graph-action-details");state.setAllowHitTest(false);
         body.addChildren(summary,state);
     }
-    public Vector2f position(String id,boolean output) {var card=cards.get(id);return card==null?null:new Vector2f(card.x+(output?card.width:0),card.y+32);}
+    public Vector2f position(String id,boolean output) {var card=cards.get(id);return card==null?null:new Vector2f(card.x+(output?card.width-7:7),card.y+32);}
     public void connect(String from,String to) {
         var node=PathAbilityCircuits.graph(player,path).nodes().stream().filter(n -> n.id().equals(to)).findFirst().orElse(null);
         if(node==null)return;
@@ -398,7 +398,7 @@ public final class PathAbilityGraphEditor {
         card.element.select(".graph-node-icon").forEach(icon -> icon.layout(l -> l.left(show?7:27).top(show?7:22).width(show?22:24).height(show?22:24)));
         boolean wide=show || card.element.hasClass("graph-action-node");
         card.element.select(".ability-expand").forEach(toggle -> toggle.layout(l -> l.left(wide?185:47).top(wide?7:1).width(wide?18:12).height(wide?18:12)));
-        card.element.select(".graph-remove").forEach(remove -> remove.layout(l -> l.left(wide?-22:64).top(wide?5:1)));
+        card.element.select(".graph-remove").forEach(remove -> remove.layout(l -> l.left(wide?204:64).top(wide?5:1)));
     }
     public boolean collapseNodes() {
         boolean changed=false;

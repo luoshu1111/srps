@@ -17,6 +17,7 @@ public final class SrpsRegistries {
         PathAbilityRule.Trigger.REGISTRY.freeze();
         PathAbilityDesign.Kind.REGISTRY.freeze();
         SrpsAbilityNodes.REGISTRY.freeze();
+        bus.addListener(SrpsUiThemes::register);
         SrpsPathData.register(bus);
         SrpsSounds.SOUNDS.register(bus);
         SrpsAttributes.ATTRIBUTES.register(bus);
