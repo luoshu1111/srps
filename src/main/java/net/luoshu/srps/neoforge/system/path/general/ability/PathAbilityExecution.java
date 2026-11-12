@@ -70,7 +70,7 @@ public final class PathAbilityExecution {
     private boolean exhausted;
     private final Map<String,Boolean> readyNodes=new HashMap<>();
     private final Map<Entity,Vec3> appliedMotion=new HashMap<>();
-    private final Map<ServerPlayer,Vec3> playerImpulses=new HashMap<>();
+    private final Map<ServerPlayer,PathMovementSync.Impulse> playerImpulses=new HashMap<>();
     private record MotionChange(Entity target,Vec3 after,Vec3 impulse) {}
 
     private PathAbilityExecution(ServerPlayer player,Entity other,double eventValue,PathAbilityMovement.Sample movement) {
@@ -102,7 +102,8 @@ public final class PathAbilityExecution {
             var roots=new LinkedHashSet<Integer>();var used=new LinkedHashSet<String>();
             for(var route:PathAbilityCircuits.activeRoutes(player,path)) {
                 var rule=PathAbilitySources.rule(player,path,route.root());
-                if(rule.trigger()!=trigger || !rule.matches(player) || !rule.source().accepts(value)
+                boolean matches=rule.trigger()==trigger && rule.matches(player);
+                if(!matches || !rule.source().accepts(value)
                     || !state.sourceReady(path,route.root(),PathRewards.time(player)))continue;
                 roots.add(route.root());route.steps().forEach(node -> used.add(node.id()));
             }
@@ -172,7 +173,7 @@ public final class PathAbilityExecution {
             var vector=direction.resolve(target.position());
             if(!PathAbilityMovement.finite(vector) || vector.lengthSqr()<1e-10)continue;
             Vec3 requested=vector.normalize().scale(amount);
-            Vec3 before=appliedMotion.getOrDefault(target,target==player && movement.distance()>0?movement.movement():target.getKnownMovement());
+            Vec3 before=appliedMotion.getOrDefault(target,target.getKnownMovement());
             Vec3 change=replace?requested.subtract(before):requested;
             Vec3 after=before.add(change);
             double actual=after.subtract(before).length();
@@ -183,7 +184,8 @@ public final class PathAbilityExecution {
         for(var change:changes) {
             var target=change.target();appliedMotion.put(target,change.after());
             if(target instanceof ServerPlayer receiver) {
-                playerImpulses.merge(receiver,change.impulse(),Vec3::add);
+                Vec3 value=replace?change.after():change.impulse();
+                playerImpulses.merge(receiver,new PathMovementSync.Impulse(value.x,value.y,value.z,replace),PathMovementSync.Impulse::then);
                 PathAbilityMovement.flight(player,receiver);
             } else {target.setDeltaMovement(change.after());target.hurtMarked=true;}
         }

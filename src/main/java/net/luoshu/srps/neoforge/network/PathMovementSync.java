@@ -20,7 +20,7 @@ public record PathMovementSync(double height,int ticks,int filters) implements C
         ByteBufCodecs.VAR_INT,PathMovementSync::filters,PathMovementSync::new);
     public Type<? extends CustomPacketPayload> type() {return TYPE;}
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar=event.registrar("1");
+        var registrar=event.registrar("2");
         registrar.playToClient(Phase.TYPE,Phase.CODEC,(payload,context) -> {
             var entity=context.player().level().getEntity(payload.entityId());
             if(entity!=null)net.luoshu.srps.neoforge.system.path.content.PhasingEntities.client(entity,payload.ticks());
@@ -36,8 +36,11 @@ public record PathMovementSync(double height,int ticks,int filters) implements C
         if(player.connection!=null)PacketDistributor.sendToPlayer(player,new PathMovementSync(height,ticks,filters));
     }
     public static void sendImpulse(ServerPlayer player,Vec3 impulse) {
-        if(player.connection!=null && impulse.lengthSqr()>1e-16)
-            PacketDistributor.sendToPlayer(player,new Impulse(impulse.x,impulse.y,impulse.z));
+        sendImpulse(player,new Impulse(impulse.x,impulse.y,impulse.z));
+    }
+    public static void sendImpulse(ServerPlayer player,Impulse impulse) {
+        if(player.connection!=null && (impulse.replace() || new Vec3(impulse.x(),impulse.y(),impulse.z()).lengthSqr()>1e-16))
+            PacketDistributor.sendToPlayer(player,impulse);
     }
     public static void sendPhase(net.minecraft.world.entity.Entity target,long ticks) {
         if(target instanceof ServerPlayer player && player.connection==null)return;
@@ -52,17 +55,22 @@ public record PathMovementSync(double height,int ticks,int filters) implements C
             ByteBufCodecs.VAR_INT,Phase::entityId,ByteBufCodecs.VAR_LONG,Phase::ticks,Phase::new);
         public Type<? extends CustomPacketPayload> type() {return TYPE;}
     }
-    public record Impulse(double x,double y,double z) implements CustomPacketPayload {
+    public record Impulse(double x,double y,double z,boolean replace) implements CustomPacketPayload {
         public static final Type<Impulse> TYPE=new Type<>(ResourceLocation.parse("srps:movement_impulse"));
         public static final StreamCodec<RegistryFriendlyByteBuf,Impulse> CODEC=StreamCodec.composite(
-            ByteBufCodecs.DOUBLE,Impulse::x,ByteBufCodecs.DOUBLE,Impulse::y,ByteBufCodecs.DOUBLE,Impulse::z,Impulse::new);
+            ByteBufCodecs.DOUBLE,Impulse::x,ByteBufCodecs.DOUBLE,Impulse::y,ByteBufCodecs.DOUBLE,Impulse::z,
+            ByteBufCodecs.BOOL,Impulse::replace,Impulse::new);
+        public Impulse(double x,double y,double z) {this(x,y,z,false);}
         public Impulse {
             if(!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
                 throw new IllegalArgumentException("运动增量无效");
         }
         public Type<? extends CustomPacketPayload> type() {return TYPE;}
         public Vec3 apply(Vec3 current) {
-            return current.add(x,y,z);
+            return replace?new Vec3(x,y,z):current.add(x,y,z);
+        }
+        public Impulse then(Impulse next) {
+            return next.replace()?next:new Impulse(x+next.x(),y+next.y(),z+next.z(),replace);
         }
     }
 }
