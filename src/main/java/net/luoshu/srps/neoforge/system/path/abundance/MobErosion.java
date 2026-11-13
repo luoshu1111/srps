@@ -2,6 +2,7 @@ package net.luoshu.srps.neoforge.system.path.abundance;
 
 import java.util.Comparator;
 import java.util.EnumSet;
+import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -44,6 +45,11 @@ public final class MobErosion {
             return AbundanceErosion.stage(state.points(),state.terminal());
         }
         return ErosionPossession.isRemnant(entity)?4:stage(points(entity));
+    }
+    public static void syncVisualStage(LivingEntity entity) {
+        int stage=stage(entity);
+        int previous=entity.hasData(SrpsPathData.EROSION_STAGE)?entity.getData(SrpsPathData.EROSION_STAGE):0;
+        if(previous!=stage)entity.setData(SrpsPathData.EROSION_STAGE,stage);
     }
     public static boolean canAttack(LivingEntity attacker,LivingEntity target) {
         if(attacker instanceof Player && target instanceof Player)return attacker!=target;
@@ -89,6 +95,7 @@ public final class MobErosion {
         return 0;
     }
     public static void refresh(LivingEntity entity) {
+        syncVisualStage(entity);
         double points=points(entity);var curve=AbundanceErosion.curve(points);
         modifier(entity,Attributes.MAX_HEALTH,curve.attackBonus());
         modifier(entity,Attributes.ATTACK_DAMAGE,curve.attackBonus());
@@ -137,7 +144,10 @@ public final class MobErosion {
         if(amount!=0)attribute.addTransientModifier(new AttributeModifier(MODIFIER,amount,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
     }
     @SubscribeEvent public static void joined(EntityJoinLevelEvent event) {
-        if(!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living && !(living instanceof Player) && points(living)>0)refresh(living);
+        if(!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living && !(living instanceof Player)) {
+            syncVisualStage(living);
+            if(points(living)>0)refresh(living);
+        }
     }
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void death(LivingDeathEvent event) {
         var entity=event.getEntity();

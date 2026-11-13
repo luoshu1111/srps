@@ -37,6 +37,9 @@ public final class SrpsPathData {
             .serialize(net.luoshu.srps.neoforge.system.path.abundance.ErosionState.CODEC).copyOnDeath()
             .sync((holder,player) -> holder==player,net.minecraft.network.codec.ByteBufCodecs.fromCodec(net.luoshu.srps.neoforge.system.path.abundance.ErosionState.CODEC)).build());
 
+    public static final Supplier<AttachmentType<Integer>> EROSION_STAGE = TYPES.register("erosion_stage",
+        () -> AttachmentType.builder(() -> 0).sync(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+
     public static final Supplier<AttachmentType<PathAbilitySourceConfig>> ABILITY_SOURCES = TYPES.register("path_ability_sources",
         () -> AttachmentType.builder(() -> PathAbilitySourceConfig.EMPTY).serialize(PathAbilitySourceConfig.CODEC)
             .copyOnDeath().sync(PathAbilitySourceConfig.STREAM_CODEC).build());

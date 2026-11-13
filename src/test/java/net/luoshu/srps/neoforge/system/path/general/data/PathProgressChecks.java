@@ -123,6 +123,7 @@ public final class PathProgressChecks {
         net.luoshu.srps.neoforge.system.path.general.ability.AbilityBalanceChecks.run();
         net.luoshu.srps.neoforge.system.path.general.ability.PathMovementChecks.run();
         net.luoshu.srps.neoforge.system.path.abundance.ErosionChecks.run();
+        net.luoshu.srps.neoforge.render.entity.ErosionCrackChecks.run();
         for (var path : PathType.values()) {
             String[] conditions=PathUnlocks.condition(path).split("\n");
             check(conditions.length==PathUnlocks.specialConditions(path).size()+(PathUnlocks.hasFallback(path)?1:0),"numbered conditions include applicable fallback");

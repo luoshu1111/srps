@@ -28,6 +28,11 @@ public final class PathClient {
         event.registerEntityRenderer(net.luoshu.srps.neoforge.registry.SrpsEntities.TRANSFIGURED_BLOCK.get(),TransfiguredBlockRenderer::new);
     }
     @SubscribeEvent
+    public static void layers(EntityRenderersEvent.AddLayers event) {
+        for(var type:event.getEntityTypes())net.luoshu.srps.neoforge.render.entity.ErosionCrackLayer.attach(event.getRenderer(type));
+        for(var skin:event.getSkins())net.luoshu.srps.neoforge.render.entity.ErosionCrackLayer.attach(event.getSkin(skin));
+    }
+    @SubscribeEvent
     public static void particles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(net.luoshu.srps.neoforge.registry.SrpsParticles.TEMPORARY_MARA.get(),TemporaryMaraParticle::provider);
     }

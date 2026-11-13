@@ -125,6 +125,7 @@ public final class AbundanceErosion {
         return healthAfter(player.getHealth(),requested,player.getMaxHealth(),activePoints(player));
     }
     private static void refresh(ServerPlayer player,ErosionState state) {
+        MobErosion.syncVisualStage(player);
         var curve=curve(player.isAlive()?state.activePoints(PathRewards.time(player)):0);
         boolean terminal=terminal(player);
         modifier(player,Attributes.ATTACK_DAMAGE,terminal?3:curve.attackBonus());
