@@ -3,6 +3,7 @@ package net.luoshu.srps.neoforge.system.path.content;
 import java.util.*;
 import net.luoshu.srps.neoforge.network.PathMovementSync;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,7 +22,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 // 维护短期穿透状态，并同步物理参与者而不改变视角和重力。
 @EventBusSubscriber(modid="srps")
 public final class PhasingEntities {
-    private record Phase(UUID owner,long until) {}
+    private record Phase(UUID owner,PathType path,long until) {}
     private static final Map<Entity,Phase> ACTIVE=Collections.synchronizedMap(new WeakHashMap<>());
     private PhasingEntities() {}
     public static boolean active(Entity entity) {
@@ -43,6 +44,9 @@ public final class PhasingEntities {
         return new Vec3(x,y,z);
     }
     public static List<Entity> apply(ServerPlayer owner,List<Entity> targets,double seconds) {
+        return apply(owner,targets,seconds,net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE);
+    }
+    public static List<Entity> apply(ServerPlayer owner,List<Entity> targets,double seconds,PathType path) {
         long ticks=TransfiguredBlocks.durationTicks(seconds),now=owner.level().getGameTime();
         if(ticks==0 || ticks>Long.MAX_VALUE-now)return List.of();
         var affected=new ArrayList<Entity>();
@@ -52,21 +56,24 @@ public final class PhasingEntities {
                 target.isInvulnerable() || target.isAlliedTo(owner) || owner.isAlliedTo(target)))continue;
             var old=ACTIVE.get(target);
             long until=Math.max(now+ticks,old==null?0:old.until());
-            ACTIVE.put(target,new Phase(owner.getUUID(),until));
+            ACTIVE.put(target,new Phase(owner.getUUID(),path,until));
             PathMovementSync.sendPhase(target,until-now);affected.add(target);
         }
         return List.copyOf(affected);
     }
     public static void client(Entity entity,long ticks) {
         if(ticks<=0)ACTIVE.remove(entity);
-        else ACTIVE.put(entity,new Phase(entity.getUUID(),entity.level().getGameTime()+ticks));
+        else ACTIVE.put(entity,new Phase(entity.getUUID(),null,entity.level().getGameTime()+ticks));
     }
     public static void clear(ServerPlayer owner,boolean includeTarget) {
+        clear(owner,includeTarget,null);
+    }
+    public static void clear(ServerPlayer owner,boolean includeTarget,PathType path) {
         var removed=new ArrayList<Entity>();
         synchronized(ACTIVE) {
             ACTIVE.entrySet().removeIf(entry -> {
                 if(entry.getKey().level().isClientSide())return false;
-                if(includeTarget && entry.getKey()==owner || entry.getValue().owner().equals(owner.getUUID())) {removed.add(entry.getKey());return true;}
+                if(includeTarget && entry.getKey()==owner || entry.getValue().owner().equals(owner.getUUID()) && (path==null || entry.getValue().path()==path)) {removed.add(entry.getKey());return true;}
                 return false;
             });
         }

@@ -22,7 +22,7 @@ public final class IgnoreCollisionNode extends PathGraphNode<Unit> {
         flow.target=node.kind();
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
-        var targets=PhasingEntities.apply(context.player(),input.targets().isEmpty()?List.of(context.player()):input.targets(),input.value()==null?1:input.value());
+        var targets=PhasingEntities.apply(context.player(),input.targets().isEmpty()?List.of(context.player()):input.targets(),input.value()==null?1:input.value(),context.path());
         return targets.isEmpty()?null:input.withTargets(targets);
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {

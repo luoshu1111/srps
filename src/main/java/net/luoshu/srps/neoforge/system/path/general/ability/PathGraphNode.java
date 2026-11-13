@@ -88,6 +88,14 @@ public abstract class PathGraphNode<P> {
     public String parameterText(PathAbilityDesign.Node node) {return presetLabel(node);}
     public PathAbilityDesign.Node reset(PathAbilityDesign.Node node) {return new PathAbilityDesign.Node(node.id(),node.kind(),node.x(),node.y());}
     public PathType exclusivePath(PathAbilityDesign.Node node) {return node.configuration().exclusivePath();}
+    public List<PathDefinition.Parameter> requiredPathParameters(PathAbilityDesign.Node node) {
+        var owner=exclusivePath(node);return owner==null?List.of():owner.definition().parameters();
+    }
+    public List<PathDefinition.Parameter> providedPathParameters(PathAbilityDesign.Node node) {return List.of();}
+    public final void validateParameters(PathAbilityDesign.Node node,List<PathDefinition.Parameter> parameters) {
+        for(var required:requiredPathParameters(node))if(parameters.stream().noneMatch(parameter -> parameter.id().equals(required.id())))
+            throw new IllegalArgumentException(node.label()+"需要"+required.label());
+    }
     public void validateSource(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger) {}
     public abstract void advance(PathAbilityDesign.Node node,PathNodeFlow flow);
     public abstract PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input);

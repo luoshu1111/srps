@@ -11,7 +11,58 @@ import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 
 // 检查通用组合、扫掠接触和跨编辑的运动预算。
 public final class PathMovementChecks {
+    private static void erudition() {
+        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION;
+        check(PathAbilitySources.supported(path) && path.definition().growthWeights().equals(List.of(18,18,18,18,18)),"erudition opens with balanced growth");
+        for(var kind:PathAbilityDesign.Kind.availableTypes())for(var candidate:kind.definition().paletteVariants(node(kind))) {
+            candidate.configuration().validateAvailable(path);
+            var expected=candidate.configuration().exclusivePath()!=null && candidate.configuration().exclusivePath()!=path?PathNodeAffinities.Status.CONFLICT:switch(kind.definition().category()) {
+                case NUMBER,OPERATOR,JUDGMENT -> PathNodeAffinities.Status.GOOD;
+                default -> PathNodeAffinities.Status.POOR;
+            };
+            check(candidate.affinity(path)==expected,"erudition category and exclusive priority: "+kind);
+            double extra=candidate.parameterExtraCost(),adjusted=candidate.cost()-extra;
+            double expectedCost=Math.round((adjusted+Math.max(candidate.defaultCost(),adjusted)*expected.extraPercent()/100+extra)*100)/100.0;
+            check(candidate.cost(path)==expectedCost,"erudition uses shared affinity cost");
+        }
+        for(var trigger:PathAbilityRule.Trigger.availableTypes()) {
+            var rule=new PathAbilityRule(trigger,List.of());rule.validateAvailable(path);
+            check(trigger.pathParameters(path).isEmpty(),"borrowed trigger does not inherit erosion");
+        }
+        check(!net.luoshu.srps.neoforge.registry.SrpsTriggers.NONE.available(path),"empty source remains unavailable");
+        rejects(() -> new PathAbilityRule(net.luoshu.srps.neoforge.registry.SrpsTriggers.HEALTH_CHANGE.instantiate(PathAbilityRule.ChangeDirection.NEGATIVE),List.of()).validateAvailable(path));
+        var state=net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks.apply(
+            net.luoshu.srps.neoforge.system.path.general.data.PathState.EMPTY.withProgress(path,new net.luoshu.srps.neoforge.system.path.general.data.PathProgress(625,20)));
+        check(!PathAbilitySources.eligible(state,path),"secondary erudition cannot trigger");
+        var active=state.withSelection(state.selection().select(path));
+        check(PathAbilitySources.eligible(active,path),"primary erudition can trigger");
+        check(!PathAbilitySources.eligible(active.withProgress(path,new net.luoshu.srps.neoforge.system.path.general.data.PathProgress(625,19)),path),"primary still needs level twenty");
+        var codec=net.luoshu.srps.neoforge.system.path.general.data.PathState.CODEC;
+        check(codec.parse(net.minecraft.nbt.NbtOps.INSTANCE,codec.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,active).getOrThrow()).getOrThrow().equals(active),"erudition state roundtrip");
+        var target=node(SELF);var heal=node(HEAL);
+        var graph=new PathAbilityDesign.Graph(List.of(target,heal),List.of(new PathAbilityDesign.Edge("root.0",target.id()),new PathAbilityDesign.Edge(target.id(),heal.id())));
+        var feedback=net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,heal,true,path);
+        check(feedback.required().stream().anyMatch(p -> p.label().equals("侵蚀") && !p.available() && !p.optional()),"borrowed heal requires erosion");
+        var generator=node(EX_NIHILO);
+        var generatedFlow=new PathNodeFlow();generatedFlow.stores=2;generatedFlow.advance(generator);
+        check(generatedFlow.value && generatedFlow.stores==0,"ex nihilo provides a fresh number");
+        PathAbilityDesign.Graph.validateRoute(List.of(generator,node(RATIO),node(STORE)));
+        check(generator.kind().definition().type().outputs().stream().anyMatch(port -> port.type()==PathNodeType.ValueType.NUMBER),"ex nihilo declares its numerical erosion output");
+        graph=new PathAbilityDesign.Graph(List.of(generator,target,heal),List.of(new PathAbilityDesign.Edge("root.0",generator.id()),new PathAbilityDesign.Edge(generator.id(),target.id()),new PathAbilityDesign.Edge(target.id(),heal.id())));
+        feedback=net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,heal,true,path);
+        check(feedback.required().stream().allMatch(p -> p.available() || p.optional()),"generated erosion satisfies foreign heal");
+        var generated=net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(graph,"root.0",SrpsTriggers.HEALTH_CHANGE,generator,true,path);
+        check(generated.provided().stream().anyMatch(p -> p.label().equals("侵蚀") && p.available()),"erosion output is used by downstream nodes");
+        check(generator.configuration().exclusivePath()==path && generator.affinity(path)==PathNodeAffinities.Status.GOOD,"own processing node remains good");
+        var empty=PathAbilityExecution.Frame.empty();var supplied=empty.provideParameters(List.of(net.luoshu.srps.neoforge.registry.SrpsPaths.EROSION));
+        check(empty.pathParameters().isEmpty() && supplied.withValue(3.0).withTargets(List.of()).withFilters(1).withCharge("x").withDirection(Vec3.ZERO).withPosition(null).withBlock(null).pathParameters().equals(supplied.pathParameters()),"parameters survive frame transformations without leaking to siblings");
+        var totals=new ArrayList<Double>();var settlement=new PathParameterSettlement(List.of(),(parameter,amount) -> totals.add(amount));
+        settlement.passed(target,List.of());settlement.passed(generator,List.of());settlement.passed(target,supplied.pathParameters());
+        settlement.passed(heal,supplied.provideParameters(supplied.pathParameters()).pathParameters());settlement.passed(target,List.of());settlement.release();
+        check(totals.equals(List.of(2.0)),"only nodes after generation count, with no sibling leak or duplicate parameter");
+    }
     public static void run() {
+        erudition();
         positionDirections();
         parameterReplacement();
         portDisconnection();
@@ -47,9 +98,9 @@ public final class PathMovementChecks {
             for(var candidatePath:net.luoshu.srps.neoforge.system.path.general.PathType.values()) {
                 var heal=node(HEAL).withActionTier(tier);
                 check(heal.configuration().exclusivePath()==net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE,"healing belongs to abundance at every tier");
-                if(candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE)heal.configuration().validateAvailable(candidatePath);
+                if(candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE || candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION)heal.configuration().validateAvailable(candidatePath);
                 else rejects(() -> heal.configuration().validateAvailable(candidatePath));
-                if(candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE) {
+                if(candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE || candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION) {
                     configured.configuration().validateAvailable(candidatePath);
                     node(SUPPORT).withActionTier(tier).configuration().validateAvailable(candidatePath);
                 } else {

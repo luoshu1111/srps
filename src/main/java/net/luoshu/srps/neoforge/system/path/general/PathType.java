@@ -13,6 +13,7 @@ public final class PathType implements StringRepresentable {
     public static PathType register(String id,PathDefinition definition) {return REGISTRY.register(new PathType(id,java.util.Objects.requireNonNull(definition)));}
     public PathDefinition definition() {return definition;}
     public boolean enabled() {return definition.enabled();}
+    public boolean acceptsNodesFrom(PathType owner) {return owner==null || owner==this || definition.abilityAccess().foreignExclusiveNodes();}
     public void requireEnabled() {if(!enabled())throw new IllegalArgumentException("此命途暂时停用，正在重构");}
     @Override public String getSerializedName() {return id;}
     public String elementId() {return ContentRegistry.elementId(id);}

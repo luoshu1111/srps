@@ -39,8 +39,13 @@ public final class SrpsAbilityNodes {
     public static final PathAbilityDesign.Kind BLOCK_RANGE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.BlockRangeNode());
 
     public static final PathAbilityDesign.Kind TRANSFIGURE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.TransfigureNode());
+    public static final PathAbilityDesign.Kind EX_NIHILO=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.ExNihiloNode());
 
     static {
+        PathNodeAffinities.register(SrpsPaths.ERUDITION,"reasoning",node -> switch(node.kind().definition().category()) {
+            case NUMBER,OPERATOR,JUDGMENT -> true;
+            default -> false;
+        });
         PathNodeAffinities.register(SrpsPaths.ABUNDANCE,"movement",PathNodeAffinities.Status.POOR,
             node -> node.kind().definition().affinityPaths(node).contains(SrpsPaths.TRAILBLAZE));
         PathNodeAffinities.register(SrpsPaths.ABUNDANCE,"mathematics",PathNodeAffinities.Status.POOR,

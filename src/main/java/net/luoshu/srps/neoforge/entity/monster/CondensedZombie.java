@@ -35,6 +35,7 @@ public final class CondensedZombie extends Zombie {
     private static final EntityDataAccessor<Integer> EMERGING=SynchedEntityData.defineId(CondensedZombie.class,EntityDataSerializers.INT);
     private UUID ownerId;
     private long expiresAt;
+    private boolean returnsErosion=true;
     public CondensedZombie(EntityType<? extends Zombie> type,Level level) {
         super(type,level);setPersistenceRequired();setCanPickUpLoot(false);
         if(level instanceof ServerLevel server)expiresAt=server.getServer().overworld().getGameTime()+LIFETIME_TICKS;
@@ -70,7 +71,7 @@ public final class CondensedZombie extends Zombie {
         if(!level().isClientSide()) {
             var server=(ServerLevel)level();
             if(server.getServer().overworld().getGameTime()>=expiresAt) {
-                if(ownerId!=null && isAlive())net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion.queueSummonReturn(server,ownerId,
+                if(returnsErosion && ownerId!=null && isAlive())net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion.queueSummonReturn(server,ownerId,
                     Math.max(0,MobErosion.points(this)-INITIAL_EROSION));
                 discard();return;
             }
@@ -98,9 +99,11 @@ public final class CondensedZombie extends Zombie {
     }
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);if(ownerId!=null)tag.putUUID("Summoner",ownerId);tag.putInt("Emerging",emergingTicks());tag.putLong("ExpiresAt",expiresAt);
+        tag.putBoolean("ReturnsErosion",returnsErosion);
     }
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);ownerId=tag.hasUUID("Summoner")?tag.getUUID("Summoner"):null;
+        returnsErosion=!tag.contains("ReturnsErosion") || tag.getBoolean("ReturnsErosion");
         entityData.set(EMERGING,Math.clamp(tag.getInt("Emerging"),0,EMERGE_TICKS));
         if(tag.contains("ExpiresAt",net.minecraft.nbt.Tag.TAG_LONG))expiresAt=Math.max(0,tag.getLong("ExpiresAt"));
     }
@@ -108,6 +111,9 @@ public final class CondensedZombie extends Zombie {
         return summon(owner,count,null);
     }
     public static List<Entity> summon(ServerPlayer owner,int count,Vec3 position) {
+        return summon(owner,count,position,true);
+    }
+    public static List<Entity> summon(ServerPlayer owner,int count,Vec3 position,boolean returnsErosion) {
         if(count<1 || count>5)throw new IllegalArgumentException("凝结档位无效");
         var center=position==null?owner.position():position;
         if(!net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityMovement.finite(center))throw new IllegalArgumentException("召唤位置无效");
@@ -125,7 +131,7 @@ public final class CondensedZombie extends Zombie {
                 zombie.moveTo(feet.getX()+.5,feet.getY(),feet.getZ()+.5,owner.getYRot(),0);
                 if(!level.noCollision(zombie) || level.containsAnyLiquid(zombie.getBoundingBox())
                     || result.stream().anyMatch(other -> other.getBoundingBox().intersects(zombie.getBoundingBox())))continue;
-                zombie.ownerId=owner.getUUID();zombie.entityData.set(EMERGING,EMERGE_TICKS);zombie.setNoAi(true);
+                zombie.ownerId=owner.getUUID();zombie.returnsErosion=returnsErosion;zombie.entityData.set(EMERGING,EMERGE_TICKS);zombie.setNoAi(true);
                 MobErosion.replace(zombie,INITIAL_EROSION);zombie.setHealth(zombie.getMaxHealth());
                 if(level.addFreshEntity(zombie)) {
                     level.playSound(null,zombie.blockPosition(),SoundEvents.WARDEN_EMERGE,zombie.getSoundSource(),.1F,1);

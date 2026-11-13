@@ -247,9 +247,9 @@ public final class AbilityParameterFeedbackChecks {
         check(condition.available() && !condition.optional(),"interface conditions share mandatory path inputs");
         var legacy=AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.HEALTH_CHANGE,node,true);
         check(ready.provided().equals(legacy.provided()) && ready.required().subList(0,legacy.required().size()).equals(legacy.required()),"path input does not change existing parameter feedback");
-        var constant=graph.nodes().getFirst();
-        check(AbilityParameterFeedback.evaluate(graph,"root.0",SrpsTriggers.MOVE,constant,true,SrpsPaths.TRAILBLAZE)
-            .equals(AbilityParameterFeedback.evaluate(graph,"root.0",SrpsTriggers.MOVE,constant,true)),"paths without parameters preserve feedback exactly");
+        var commonGraph=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.RATIO);var constant=commonGraph.nodes().getFirst();
+        check(AbilityParameterFeedback.evaluate(commonGraph,"root.0",SrpsTriggers.MOVE,constant,true,SrpsPaths.TRAILBLAZE)
+            .equals(AbilityParameterFeedback.evaluate(commonGraph,"root.0",SrpsTriggers.MOVE,constant,true)),"legal common nodes without parameters preserve feedback exactly");
         var disconnected=new PathAbilityDesign.Graph(graph.nodes(),java.util.List.of(new PathAbilityDesign.Edge("n0",node.id())));
         check(!AbilityParameterFeedback.evaluate(disconnected,"n0",SrpsTriggers.HIT,node,true,SrpsPaths.ABUNDANCE).required().getLast().available(),"disconnected chains cannot supply path parameters");
         check(AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.MOVE,node,true,SrpsPaths.ABUNDANCE).required().getLast().status().equals("missing"),"incompatible source cannot supply a required path input");

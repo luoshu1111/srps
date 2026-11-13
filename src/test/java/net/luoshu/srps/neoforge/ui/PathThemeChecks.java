@@ -8,16 +8,34 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 public final class PathThemeChecks {
     public static void run() {
         uiThemes();
+        logoContrast();
         var trailblaze=PathThemes.forPath(SrpsPaths.TRAILBLAZE);
         if(!trailblaze.equals(new net.luoshu.srps.neoforge.system.path.general.PathDefinition.Palette(0xFEC860,0xAA672D,0x40403E)))throw new AssertionError("Trailblaze palette changed");
+        if(!PathThemes.forPath(SrpsPaths.ERUDITION).equals(new net.luoshu.srps.neoforge.system.path.general.PathDefinition.Palette(0xFF0036,0x354354,0x668AA0,java.util.List.of(2,1,1,0,0,1,1,2))))throw new AssertionError("Erudition must use narrow red center lights with wider dark blue sides");
         for(var path:PathType.values()) {
             var icon="/assets/srps/textures/path_logo/"+path.getSerializedName()+".png";
             if(PathThemeChecks.class.getResource(icon)==null)throw new AssertionError("Missing path icon: "+icon);
-            if(path==SrpsPaths.TRAILBLAZE || path==SrpsPaths.ABUNDANCE)continue;
+            if(path==SrpsPaths.TRAILBLAZE || path==SrpsPaths.ABUNDANCE || path==SrpsPaths.ERUDITION)continue;
             try {PathThemes.forPath(path);}
             catch(IllegalArgumentException expected) {continue;}
             throw new AssertionError("Unconfigured path must not inherit a palette: "+path);
         }
+    }
+    private static void logoContrast() {
+        if(net.luoshu.srps.neoforge.client.ui.PathVisuals.logoPixel(0xFF282830,true)>>>24!=0
+            || net.luoshu.srps.neoforge.client.ui.PathVisuals.logoPixel(0xFFFFFFFF,true)!=0xFFFFFFFF
+            || net.luoshu.srps.neoforge.client.ui.PathVisuals.logoPixel(0x80000000,false)!=0x80FFFFFF)
+            throw new AssertionError("Logo mask must preserve white art gaps and legacy black silhouettes");
+        try(var stream=PathThemeChecks.class.getResourceAsStream("/assets/srps/textures/path_logo/erudition.png")) {
+            var source=javax.imageio.ImageIO.read(stream);
+            int transparent=0,kept=0;
+            for(int y=0;y<source.getHeight();y++)for(int x=0;x<source.getWidth();x++) {
+                int pixel=source.getRGB(x,y),masked=net.luoshu.srps.neoforge.client.ui.PathVisuals.logoPixel(pixel,true);
+                if((pixel>>>24)==0)transparent++;
+                if((masked>>>24)>200)kept++;
+            }
+            if(transparent<100 || kept<100)throw new AssertionError("Erudition must retain transparent gaps and visible art");
+        } catch(java.io.IOException error) {throw new AssertionError(error);}
     }
     private static void uiThemes() {
         for(var id:java.util.List.of("astral","vanilla")) {

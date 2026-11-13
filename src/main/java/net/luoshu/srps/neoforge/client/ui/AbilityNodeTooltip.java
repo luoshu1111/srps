@@ -142,7 +142,7 @@ public final class AbilityNodeTooltip {
             if(budgetColor!=0xD5E7EF)budgetText.withStyle(style -> style.withColor(budgetColor));
             progress.setText(budgetText);
             display(progress,!content.progress().isEmpty());
-            boolean incompatible=content.path()!=null && content.exclusivePath()!=null && content.path()!=content.exclusivePath();
+            boolean incompatible=content.path()!=null && content.affinity()==PathNodeAffinities.Status.INCOMPATIBLE;
             text(incompatibility,incompatible?"此节点为"+content.exclusivePath().displayName()+"专属":"");
             display(incompatibility,incompatible);
             display(footer,incompatible || !content.progress().isEmpty());

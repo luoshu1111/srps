@@ -109,7 +109,7 @@ public final class PathProgressChecks {
     private static void trialContentChecks() {
         check(PathAbilityRule.Trigger.availableTypes().equals(java.util.List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE,SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE)),"combat, movement, health and block triggers are open");
         check(PathAbilityRule.Condition.availableTypes().size()==3,"shared crouch, sprint and jump judgments");
-        check(net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind.availableTypes().size()==28,"built-in and registered extension nodes are available as graph nodes");
+        check(net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind.availableTypes().size()==29,"built-in and registered extension nodes are available as graph nodes");
     }
     public static void main(String[] args) {
         net.luoshu.srps.neoforge.registry.SrpsRegistries.bootstrapContent();
@@ -237,7 +237,7 @@ public final class PathProgressChecks {
         int[][] expected = {
             {60,1800,1500,0,0}, {30,2400,0,0,45}, {90,0,0,0,135},
             {0,0,0,2250,45}, {20,0,6000,600,0}, {0,0,0,450,225},
-            {90,1200,0,450,0}, {100,0,2000,600,0}, {60,800,2000,0,60}
+            {90,1200,0,450,0}, {100,0,2000,600,0}, {60,800,2000,0,60}, {36,720,1800,540,54}
         };
         for (var path : PathType.values()) {
             var wanted = expected[path.ordinal()];

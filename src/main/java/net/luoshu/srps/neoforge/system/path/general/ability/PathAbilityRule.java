@@ -86,7 +86,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         public boolean hasEventEntity() {return outputs.stream().anyMatch(p -> p.id().equals("event_entity"));}
         public boolean hasPosition() {return outputs.stream().anyMatch(p -> p.type()==PathNodeType.ValueType.POSITION);}
         public static Trigger<?>[] values() {return REGISTRY.values().toArray(Trigger<?>[]::new);}
-        public boolean available(PathType path) {return !id.equals("none") && (owner==null || owner==path);}
+        public boolean available(PathType path) {return !id.equals("none") && (owner==null || owner==path || path!=null && path.definition().abilityAccess().allTriggers());}
         public int ordinal() {return REGISTRY.values().indexOf(this);}
     }
     public enum ChangeDirection implements StringRepresentable {
@@ -148,7 +148,10 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
     public void validateAvailable(PathType path) {
         validateAvailable();
         if(trigger()!=SrpsTriggers.NONE)source.validateAvailable(path);
-        modifiers.forEach(condition -> condition.configuration().validateAvailable(path));
+        modifiers.forEach(condition -> {
+            condition.configuration().validateAvailable(path);
+            condition.kind().definition().validateParameters(condition.node(),trigger().pathParameters(path));
+        });
     }
     public void validateAvailable() {
         if(!source.allowed() || trigger()!=SrpsTriggers.NONE && !Trigger.availableTypes().contains(trigger()) || modifiers.stream().anyMatch(c -> !Condition.availableTypes().contains(c.kind())))

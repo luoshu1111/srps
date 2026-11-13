@@ -83,6 +83,10 @@ public final class ContentExtensionChecks {
         var conditionDefinition=(ExampleNode)conditionKind.definition();
         var condition=new PathAbilityRule.Condition(conditionDefinition.configure(new PathAbilityDesign.Node("gate",conditionKind,0,0),new Amount(6)));
         var rule=baseRule.withCondition(condition);rule.validateAvailable(path);
+        baseRule.validateAvailable(SrpsPaths.ERUDITION);node.configuration().validateAvailable(SrpsPaths.ERUDITION);
+        rejects(() -> rule.validateAvailable(SrpsPaths.ERUDITION));
+        check(node.affinity(SrpsPaths.ERUDITION)==PathNodeAffinities.Status.CONFLICT && condition.node().affinity(SrpsPaths.ERUDITION)==PathNodeAffinities.Status.CONFLICT,
+            "erudition accepts future exclusive nodes and triggers without overriding conflict with category affinity");
         check(rule.matches(null) && PathAbilityRule.Condition.availableTypes().contains(conditionKind),"typed judgments use the shared catalog");
         check(rule.matches(null,path) && !rule.matches(null,SrpsPaths.ABUNDANCE),"interface judgments receive only the legal source path parameters");
         var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0",node.id())));

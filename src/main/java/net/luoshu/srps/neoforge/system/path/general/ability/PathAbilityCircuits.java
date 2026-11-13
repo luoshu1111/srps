@@ -106,7 +106,7 @@ public final class PathAbilityCircuits {
             var candidate=new PathAbilityDesign.Graph(nodes,edges);
             candidate.compile(PathInterfaceGrowth.slotCount(player,path));
             validateRules(player,path,candidate,-1,null);
-            validateRulePrefix(candidate,PathAbilityDesign.rootId(root),rule,new HashSet<>());
+            validateRulePrefix(candidate,PathAbilityDesign.rootId(root),rule,new HashSet<>(),new PathNodeFlow(rule.trigger().pathParameters(path)));
             return true;
         } catch(IllegalArgumentException exception) {return false;}
     }
@@ -142,18 +142,16 @@ public final class PathAbilityCircuits {
     public static boolean canConfigureRule(Player player,PathType path,int root,PathAbilityRule rule) {
         try {
             var graph=graph(player,path);validateRules(player,path,graph,root,rule);
-            validateRulePrefix(graph,PathAbilityDesign.rootId(root),rule,new HashSet<>());return true;
+            validateRulePrefix(graph,PathAbilityDesign.rootId(root),rule,new HashSet<>(),new PathNodeFlow(rule.trigger().pathParameters(path)));return true;
         }
         catch(IllegalArgumentException exception) {return false;}
-    }
-    private static void validateRulePrefix(PathAbilityDesign.Graph graph,String from,PathAbilityRule rule,Set<String> visited) {
-        validateRulePrefix(graph,from,rule,visited,new PathNodeFlow());
     }
     private static void validateRulePrefix(PathAbilityDesign.Graph graph,String from,PathAbilityRule rule,Set<String> visited,PathNodeFlow flow) {
         if(!visited.add(from))throw new IllegalArgumentException("不能连成环");
         for(var edge:graph.edges())if(edge.from().equals(from)) {
             var node=graph.nodes().stream().filter(n -> n.id().equals(edge.to())).findFirst().orElseThrow();
-            var next=flow.copy();node.kind().definition().validateSource(node,next,rule.trigger());node.kind().definition().advance(node,next);
+            var next=flow.copy();node.kind().definition().validateParameters(node,next.parameters);
+            node.kind().definition().validateSource(node,next,rule.trigger());next.advance(node);
             validateRulePrefix(graph,node.id(),rule,new HashSet<>(visited),next);
         }
     }
@@ -166,7 +164,7 @@ public final class PathAbilityCircuits {
         for(var node:graph.nodes())node.configuration().validateAvailable(path);
         for(int root=0;root<5;root++)rules.apply(root).validateAvailable(path);
         for(int root=0;root<PathInterfaceGrowth.slotCount(player,path);root++)
-            validateRulePrefix(graph,PathAbilityDesign.rootId(root),rules.apply(root),new HashSet<>());
+            validateRulePrefix(graph,PathAbilityDesign.rootId(root),rules.apply(root),new HashSet<>(),new PathNodeFlow(rules.apply(root).trigger().pathParameters(path)));
     }
     public static void save(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {
         validate(player,path,graph);commit(player,path,graph);

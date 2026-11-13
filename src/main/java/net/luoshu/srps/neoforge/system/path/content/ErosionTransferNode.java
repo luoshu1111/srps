@@ -26,10 +26,6 @@ public final class ErosionTransferNode extends PathGraphNode<Integer> {
         if(flow.target==null)throw new IllegalArgumentException("侵蚀转移需要实体");
         flow.value=true;flow.position=true;flow.target=node.kind();
     }
-    @Override public void validateSource(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger) {
-        if(trigger.pathParameters(SrpsPaths.ABUNDANCE).stream().noneMatch(parameter -> parameter.id().equals(SrpsPaths.EROSION.id())))
-            throw new IllegalArgumentException("当前接口不产生侵蚀");
-    }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         var targets=input.targets().stream().filter(target -> ErosionTransfer.accepts(context.player(),target)).distinct().toList();
         if(targets.isEmpty())return null;

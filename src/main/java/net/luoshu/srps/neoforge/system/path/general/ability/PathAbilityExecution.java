@@ -34,12 +34,19 @@ public final class PathAbilityExecution {
         private final int filters;
         private final PathBlockParameter block;
         private final PathPositionParameter position;
+        private final List<PathDefinition.Parameter> pathParameters;
 
-        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position) {
+        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters) {
             this.value=value;this.targets=List.copyOf(targets);this.direction=direction;
             this.charge=charge;this.filters=filters;this.block=block;this.position=position;
+            this.pathParameters=List.copyOf(pathParameters);
         }
-        public static Frame empty() {return new Frame(null,List.of(),null,null,0,null,null);}
+        public static Frame empty() {return new Frame(null,List.of(),null,null,0,null,null,List.of());}
+        public List<PathDefinition.Parameter> pathParameters() {return pathParameters;}
+        public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
+        public Frame provideParameters(List<PathDefinition.Parameter> parameters) {
+            return new Frame(value,targets,direction,charge,filters,block,position,java.util.stream.Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList());
+        }
         public Double value() {return value;}
         public List<Entity> targets() {return targets;}
         public boolean hasDirection() {return direction!=null;}
@@ -48,15 +55,15 @@ public final class PathAbilityExecution {
         public String charge() {return charge;}
         public int filters() {return filters;}
         public PathBlockParameter block() {return block;}
-        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position);}
-        public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position);}
+        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters);}
+        public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters);}
         public Frame withDirection(Vec3 direction) {return withMotionDirection(PathDirectionParameter.fixed(direction));}
-        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,java.util.Objects.requireNonNull(direction),charge,filters,block,position);}
-        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position);}
-        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position);}
-        public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()));}
+        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,java.util.Objects.requireNonNull(direction),charge,filters,block,position,pathParameters);}
+        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters);}
+        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters);}
+        public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()),pathParameters);}
         public PathPositionParameter position() {return position;}
-        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position);}
+        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters);}
     }
     private final ServerPlayer player;
     private final Entity other;
@@ -125,7 +132,7 @@ public final class PathAbilityExecution {
                 });
                 try {
                     for(var condition:PathAbilitySources.rule(player,path,root).modifiers())execution.settlement.passed(condition.node());
-                    execution.walk(PathAbilityDesign.rootId(root),initial);
+                    execution.walk(PathAbilityDesign.rootId(root),initial.provideParameters(execution.pathParameters));
                 } finally {execution.settlement.release();}
             }
             execution.playerImpulses.forEach(PathMovementSync::sendImpulse);
@@ -138,6 +145,7 @@ public final class PathAbilityExecution {
 
     public void recordMotion(double energy) {motionEnergy+=energy;}
     public ServerPlayer player() {return player;}
+    public PathType path() {return path;}
     public List<PathDefinition.Parameter> pathParameters() {return pathParameters;}
     public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
     public PathParameterSettlement settlement() {return settlement;}
@@ -167,18 +175,20 @@ public final class PathAbilityExecution {
             } catch(IllegalArgumentException error) {state.status(error.getMessage());}
             finally {deferredSettlement.release();}
         },deferredSettlement::release);
-        if(scheduled)deferredSettlement.passed(node);else deferredSettlement.release();
+        if(scheduled)deferredSettlement.passed(node,input.pathParameters());else deferredSettlement.release();
     }
     private void walk(String from,Frame input) {
         var children=next.getOrDefault(from,List.of());
         for(String id:children) {
             if(!allowStep())return;
             var node=nodes.get(id);
+            node.kind().definition().validateParameters(node,input.pathParameters());
+            settlement.ensureParameters(input.pathParameters());
             boolean passed=false;
             for(var frame:node.kind().definition().executeFrames(this,node,input)) {
-                if(!passed) {settlement.passed(node);passed=true;}
+                if(!passed) {settlement.passed(node,input.pathParameters());passed=true;}
                 if(!allowStep())return;
-                walk(id,frame);
+                walk(id,frame.provideParameters(node.kind().definition().providedPathParameters(node)));
             }
         }
     }
@@ -208,7 +218,7 @@ public final class PathAbilityExecution {
             if(target instanceof ServerPlayer receiver) {
                 Vec3 value=replace?change.after():change.impulse();
                 playerImpulses.merge(receiver,new PathMovementSync.Impulse(value.x,value.y,value.z,replace),PathMovementSync.Impulse::then);
-                PathAbilityMovement.flight(player,receiver);
+                PathAbilityMovement.flight(player,receiver,path);
             } else {target.setDeltaMovement(change.after());target.hurtMarked=true;}
         }
         motionEnergy+=total*2;return total;

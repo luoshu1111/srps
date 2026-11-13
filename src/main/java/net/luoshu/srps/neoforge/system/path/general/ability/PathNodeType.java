@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 // 定义节点职责、具名端口和独立于画布的类型化参数。
 public final class PathNodeType<P> {
     public enum Role { TRIGGER, REGISTRAR, MODIFIER, RESULT }
-    public enum ValueType { FLOW, BOOLEAN, NUMBER, ENTITY, ENTITIES, VECTOR, BLOCK, POSITION }
+    public enum ValueType { FLOW, BOOLEAN, NUMBER, ENTITY, ENTITIES, VECTOR, BLOCK, POSITION, PATH_PARAMETER }
 
     public record Port(String name,ValueType type,boolean optional) {
         public Port {
@@ -23,9 +23,10 @@ public final class PathNodeType<P> {
 
     public record Instance<P>(PathNodeType<P> type,P parameters) {
         public PathType exclusivePath() {return type.exclusivePath();}
+        public boolean available(PathType path) {return exclusivePath()==null || path!=null && path.acceptsNodesFrom(exclusivePath());}
         public void validateAvailable(PathType path) {
             var owner=exclusivePath();
-            if(owner!=null && owner!=path)throw new IllegalArgumentException("此节点为"+owner.displayName()+"专属");
+            if(!available(path))throw new IllegalArgumentException("此节点为"+owner.displayName()+"专属");
         }
         public Instance {
             Objects.requireNonNull(type);Objects.requireNonNull(parameters);

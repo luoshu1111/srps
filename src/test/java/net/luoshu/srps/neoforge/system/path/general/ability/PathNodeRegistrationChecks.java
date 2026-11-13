@@ -34,7 +34,8 @@ public final class PathNodeRegistrationChecks {
         blockRangeChecks();
         var healthRule=new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE,List.of());
         healthRule.validateAvailable(SrpsPaths.ABUNDANCE);
-        for(var path:PathType.values())if(path!=SrpsPaths.ABUNDANCE)rejects(() -> healthRule.validateAvailable(path));
+        healthRule.validateAvailable(SrpsPaths.ERUDITION);
+        for(var path:PathType.values())if(path!=SrpsPaths.ABUNDANCE && path!=SrpsPaths.ERUDITION)rejects(() -> healthRule.validateAvailable(path));
         check(PathAbilityRule.CODEC.parse(JsonOps.INSTANCE,PathAbilityRule.CODEC.encodeStart(JsonOps.INSTANCE,healthRule).getOrThrow()).getOrThrow().equals(healthRule),"health direction roundtrip");
         var negative=new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE.instantiate(PathAbilityRule.ChangeDirection.NEGATIVE),List.of());
         rejects(() -> negative.validateAvailable(SrpsPaths.ABUNDANCE));
@@ -53,7 +54,7 @@ public final class PathNodeRegistrationChecks {
                 var decoded=ownershipRegistry.codec().parse(JsonOps.INSTANCE,encoded).getOrThrow();
                 check(decoded.exclusivePath()==owner,"every parameter preserves its type's registered ownership");
                 for(var candidate:PathType.values()) {
-                    if(candidate==owner)decoded.validateAvailable(candidate);
+                    if(candidate==owner || candidate==SrpsPaths.ERUDITION)decoded.validateAvailable(candidate);
                     else rejects(() -> decoded.validateAvailable(candidate));
                 }
             }

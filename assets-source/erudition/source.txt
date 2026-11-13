@@ -1,0 +1,9 @@
+来源：用户于2026-11-14提供的智识图标截图。
+原文件：codex-clipboard-ceb9295f-7aea-449a-a524-22a49bbf68e3.jpg
+源稿：source.png，仅保留截图中央白底图案区域。
+资源：src/main/resources/assets/srps/textures/path_logo/erudition.png
+规格：600×600方形画布，主体600×533，横向铺满，上下透明留白居中，防止方形控件拉伸原图比例。
+显示：PathVisuals.logo 对智识居中等比放大1.35倍，保留完整尖角；预览同步该比例。
+透明度：原图黑色眼形转为不透明白色，灰色书卷按反相灰度保留约31%不透明度，白底和镂空透明。
+生成：py -3 assets-source/erudition/extract.py
+预览：preview.png，按公共染色规则对比128与32像素显示。

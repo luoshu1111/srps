@@ -164,7 +164,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         }
         public static void validateRoute(List<Node> steps) {
             var flow=new PathNodeFlow();
-            for(var node:steps)node.kind().definition().advance(node,flow);
+            for(var node:steps)flow.advance(node);
         }
     }
 

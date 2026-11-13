@@ -30,6 +30,16 @@ public final class SrpsPaths {
     public static final PathType VORACITY=voracity();
     public static final PathType PROPAGATION=propagation();
     public static final PathType TRAILBLAZE=trailblaze();
+    public static final PathType ERUDITION=erudition();
+
+    private static PathType erudition() {
+        return PathType.register("erudition",new PathDefinition("智识",net.minecraft.resources.ResourceLocation.parse("srps:textures/path_logo/erudition.png"),true,true,
+            List.of(18,18,18,18,18),true,List.of(),List.of("暂未配置专属点数来源"),List.of(
+                new PathDefinition.Milestone(20,"博采众长","仅主命途触发接口；可用全部触发器，外命途专属节点相性为冲突"),
+                new PathDefinition.Milestone(20,"理性推演","处理、数字、判定节点相性良好，其余通用节点相性不良"),
+                new PathDefinition.Milestone(20,"无中生有","提供侵蚀，后续节点正常累加；丰饶专属节点必须持有侵蚀")),
+            bus -> {},java.util.Optional.of(new PathDefinition.Palette(0xFF0036,0x354354,0x668AA0,List.of(2,1,1,0,0,1,1,2))),PathNodeAffinities.Status.POOR,List.of(),new PathDefinition.AbilityAccess(true,true,true)));
+    }
 
     private static PathType destruction() {
         return PathType.register("destruction",new PathDefinition("毁灭",net.minecraft.resources.ResourceLocation.parse("srps:textures/path_logo/destruction.png"),false,false,

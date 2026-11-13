@@ -21,8 +21,11 @@ public final class PathAbilitySources {
     }
     public static boolean supported(PathType path) {return path.enabled() && path.definition().abilities();}
     public static boolean eligible(ServerPlayer player,PathType path) {
-        return supported(path) && player.isAlive() && !player.isSpectator() && PathData.getLevel(player,path)>=20
-            && PathData.get(player).selection().unlocked().contains(path);
+        return player.isAlive() && !player.isSpectator() && eligible(PathData.get(player),path);
+    }
+    public static boolean eligible(net.luoshu.srps.neoforge.system.path.general.data.PathState state,PathType path) {
+        return supported(path) && state.progress(path).level()>=20 && state.selection().unlocked().contains(path)
+            && (!path.definition().abilityAccess().primaryOnly() || state.selection().primary().orElse(null)==path);
     }
     private static void validate(ServerPlayer player,PathType path) {
         if(player.getServer()==null || !player.getServer().isSameThread())throw new IllegalArgumentException("请在服务端操作");
@@ -49,7 +52,7 @@ public final class PathAbilitySources {
     private static void validateSlot(Player player,PathType path,int index) {
         if(index<0 || index>=PathInterfaceGrowth.slotCount(player,path))throw new IllegalArgumentException("此接口尚未开放");
     }
-    public static void clearRuntime(ServerPlayer player,PathType path) {player.getData(SrpsPathData.CIRCUIT_STATE).clearPath(path);if(path==SrpsPaths.TRAILBLAZE)PathAbilityMovement.clearOwned(player);}
+    public static void clearRuntime(ServerPlayer player,PathType path) {player.getData(SrpsPathData.CIRCUIT_STATE).clearPath(path);PathAbilityMovement.clearOwned(player,path);}
     public static void refresh(ServerPlayer player) {
         for(var path:PathType.values())if(!eligible(player,path))clearRuntime(player,path);
     }

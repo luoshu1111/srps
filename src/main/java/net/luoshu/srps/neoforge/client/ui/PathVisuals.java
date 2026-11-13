@@ -21,7 +21,6 @@ import org.joml.Vector2f;
 // 按圆环04、圆环06与文字容器22重建独立描线、轨道与列表动效。
 @OnlyIn(Dist.CLIENT)
 public final class PathVisuals {
-    private static final int[] THEME_LIGHT_ORDER={2,1,0,0,0,0,1,2};
     private static final java.util.Map<PathType, ResourceLocation> LOGOS = new java.util.LinkedHashMap<>();
     private static final int ICON_LOCKED=0xFF536B7D,ICON_NORMAL=0xFF9DB4C5,ICON_BRIGHT=0xFFE4EFF5,ICON_SELECTED=0xFFD5B77B;
     private PathVisuals() {}
@@ -61,22 +60,33 @@ public final class PathVisuals {
         });
     }
     public static IGuiTexture logo(PathType path) {return logo(path,"path_logo");}
+    public static int logoPixel(int pixel,boolean lightForeground) {
+        int brightness=((pixel&255)+(pixel>>8&255)+(pixel>>16&255))/3;
+        int alpha=lightForeground?(pixel>>>24)*Math.max(0,brightness-64)/191:pixel>>>24;
+        return alpha<<24|0xFFFFFF;
+    }
     public static IGuiTexture logo(PathType path,String pattern) {
         var id = LOGOS.computeIfAbsent(path, key -> {
             var source = key.definition().icon();
             try (var stream = Minecraft.getInstance().getResourceManager().open(source)) {
                 var pixels = NativeImage.read(stream);
+                boolean lightForeground=false;
+                for(int y=0;y<pixels.getHeight() && !lightForeground;y++)for(int x=0;x<pixels.getWidth();x++) {
+                    int pixel=pixels.getPixelRGBA(x,y);
+                    if((pixel>>>24)>128 && (pixel&255)>192 && (pixel>>8&255)>192 && (pixel>>16&255)>192) {lightForeground=true;break;}
+                }
                 for (int y = 0; y < pixels.getHeight(); y++) for (int x = 0; x < pixels.getWidth(); x++)
-                    pixels.setPixelRGBA(x, y, pixels.getPixelRGBA(x, y) | 0x00FFFFFF);
+                    pixels.setPixelRGBA(x, y,logoPixel(pixels.getPixelRGBA(x,y),lightForeground));
                 return Minecraft.getInstance().getTextureManager().register("srps_path_" + key.elementId(), new DynamicTexture(pixels));
             } catch (java.io.IOException e) { throw new IllegalStateException("Cannot load path icon " + source, e); }
         });
         var texture=SpriteTexture.of(id);
+        float scale=path==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION?1.35f:1f;
         return new IGuiTexture() {
             private int tint=0xFFFFFFFF;
             @Override public IGuiTexture setColor(int color) {tint=color;return this;}
             @Override public void draw(GuiGraphics g,float mx,float my,float x,float y,float w,float h,float pt) {
-                texture.setColor(PathUiSkin.patternColor(pattern,tint)).draw(g,mx,my,x,y,w,h,pt);
+                texture.setColor(PathUiSkin.patternColor(pattern,tint)).draw(g,mx,my,x-w*(scale-1)/2,y-h*(scale-1)/2,w*scale,h*scale,pt);
             }
         };
     }
@@ -151,7 +161,7 @@ public final class PathVisuals {
         wash.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             boolean active=available.getAsBoolean();int alpha=active?(highlight.getAsBoolean()?255:230):75;
             var palette=PathThemes.forPath(path);
-            for(int light=0;light<3;light++)lightField(g,x+1,y+h*.46f,w-2,h*.54f-1,palette.color(light),alpha,light);
+            for(int light=0;light<3;light++)lightField(g,x+1,y+h*.46f,w-2,h*.54f-1,palette.color(light),alpha,light,palette.lightOrder());
         });
         glow.getStyle().overlayTexture(themeBorder(path,available,highlight));
     }
@@ -165,12 +175,12 @@ public final class PathVisuals {
                 int rgb=palette.color(light);
                 for(int part=0;part<16;part++) {
                     float a=part/16f,b=(part+1)/16f;
-                    int ca=lightAlpha(alpha,a,0,light)<<24|rgb,cb=lightAlpha(alpha,b,0,light)<<24|rgb;
+                    int ca=lightAlpha(alpha,a,0,light,palette.lightOrder())<<24|rgb,cb=lightAlpha(alpha,b,0,light,palette.lightOrder())<<24|rgb;
                     line(g,x+1+(w-2)*a,bottom,x+1+(w-2)*b,bottom,width,ca,cb);
                 }
                 for(int side=0;side<2;side++)for(int part=0;part<6;part++) {
                     float a=part/6f,b=(part+1)/6f,sx=side==0?x+1:x+w-1;
-                    int ca=lightAlpha(alpha,side,a,light)<<24|rgb,cb=lightAlpha(alpha,side,b,light)<<24|rgb;
+                    int ca=lightAlpha(alpha,side,a,light,palette.lightOrder())<<24|rgb,cb=lightAlpha(alpha,side,b,light,palette.lightOrder())<<24|rgb;
                     line(g,sx,bottom-(bottom-top)*a,sx,bottom-(bottom-top)*b,width,ca,cb);
                 }
             }
@@ -186,21 +196,21 @@ public final class PathVisuals {
         float fade=1-Math.clamp(upward,0,1);
         return fade*fade*(3-2*fade);
     }
-    private static int lightAlpha(int alpha,float across,float upward,int light) {
+    private static int lightAlpha(int alpha,float across,float upward,int light,List<Integer> order) {
         float strength=0;
-        for(int source=0;source<THEME_LIGHT_ORDER.length;source++)if(THEME_LIGHT_ORDER[source]==light) {
-            float distance=(across-(source+.5f)/THEME_LIGHT_ORDER.length)/.16f;
+        for(int source=0;source<order.size();source++)if(order.get(source)==light) {
+            float distance=(across-(source+.5f)/order.size())/.16f;
             strength+=(float)Math.exp(-2*distance*distance);
         }
         return Math.round(alpha*Math.min(1,strength)*lightFade(upward));
     }
-    private static void lightField(GuiGraphics g,float x,float y,float w,float h,int rgb,int alpha,int light) {
+    private static void lightField(GuiGraphics g,float x,float y,float w,float h,int rgb,int alpha,int light,List<Integer> order) {
         if(w<=0 || h<=0)return;
         var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.guiOverlay());var pose=g.pose().last().pose();
         com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
         for(int column=0;column<16;column++) {
             float left=column/16f,right=(column+1)/16f;
-            int leftAlpha=lightAlpha(alpha,left,0,light),rightAlpha=lightAlpha(alpha,right,0,light);
+            int leftAlpha=lightAlpha(alpha,left,0,light,order),rightAlpha=lightAlpha(alpha,right,0,light,order);
             for(int row=0;row<6;row++) {
                 float top=row/6f,bottom=(row+1)/6f,topFade=lightFade(1-top),bottomFade=lightFade(1-bottom);
                 buffer.addVertex(pose,x+w*left,y+h*top,0).setColor(Math.round(leftAlpha*topFade)<<24|rgb);
