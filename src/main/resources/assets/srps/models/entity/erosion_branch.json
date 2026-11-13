@@ -1,0 +1,7 @@
+{
+  "loader": "neoforge:obj",
+  "model": "srps:models/entity/erosion_branch.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "emissive_ambient": false
+}

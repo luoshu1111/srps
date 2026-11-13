@@ -1,0 +1,31 @@
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+
+const root=resolve(process.argv[2]||'.');
+const source=join(root,'assets-source/erosion-branch');
+const project=JSON.parse(readFileSync(join(source,'shuzhi.bbmodel'),'utf8'));
+const obj=readFileSync(join(source,'shuzhi.obj'),'utf8');
+if(project.textures.length!==1 || project.elements.some(element=>element.type!=='cube'))throw Error('Expected the exported single-texture cube model');
+const lines=obj.split(/\r?\n/);
+const positions=lines.filter(line=>line.startsWith('v ')).map(line=>line.split(/\s+/).slice(1).map(Number));
+const bottom=Math.min(...positions.map(point=>point[1]));
+const height=Math.max(...positions.map(point=>point[1]))-bottom;
+if(!Number.isFinite(height) || height<=0)throw Error('Invalid branch height');
+const faces=lines.filter(line=>line.startsWith('f '));
+if(faces.length!==project.elements.length*6)throw Error('Incomplete model export');
+const transformed=lines.map(line=>{
+    if(line.startsWith('v '))return 'v '+line.split(/\s+/).slice(1).map((value,axis)=>((Number(value)-(axis===1?bottom:0))/height).toFixed(8)).join(' ');
+    if(line.startsWith('mtllib '))return 'mtllib erosion_branch.mtl';
+    if(line.startsWith('usemtl '))return 'usemtl branch';
+    return line;
+}).join('\n');
+const models=join(root,'src/main/resources/assets/srps/models/entity');
+const textures=join(root,'src/main/resources/assets/srps/textures/entities');
+mkdirSync(models,{recursive:true});mkdirSync(textures,{recursive:true});
+writeFileSync(join(models,'erosion_branch.obj'),transformed);
+writeFileSync(join(models,'erosion_branch.mtl'),'newmtl branch\nKa 0 0 0\nKd 1 1 1\nd 1\nmap_Kd srps:entities/erosion_branch\n');
+writeFileSync(join(models,'erosion_branch.json'),JSON.stringify({loader:'neoforge:obj',model:'srps:models/entity/erosion_branch.obj',flip_v:true,automatic_culling:false,emissive_ambient:false},null,2)+'\n');
+const texture=project.textures[0].source;
+if(!texture.startsWith('data:image/png;base64,'))throw Error('Expected the live embedded PNG texture');
+writeFileSync(join(textures,'erosion_branch.png'),Buffer.from(texture.split(',')[1],'base64'));
+console.log(JSON.stringify({source:project.name,cubes:project.elements.length,faces:faces.length,height,normalizedHeight:1}));

@@ -6,6 +6,9 @@ import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
@@ -107,11 +110,13 @@ public final class ErosionCrackChecks {
     }
     public static void run() {
         crossBlockChecks();
+        branchChecks();
+        pairedChecks();
+        ErosionBranchClearanceChecks.run();
         var model=box(16,16,16);var pose=new PoseStack();var original=vertices(model,pose);
         var mesh=new ErosionCrackPatch.Mesh(original,new Matrix4f());
         var center=mesh.wrap(0,.5F,.5F,0,.4F);
-        var expanded=mesh.scatter(0)[0];
-        check(area(mesh,expanded)>.07F,"Default crack coverage is larger than the previous 0.22-wide patch");
+        randomSizeChecks(mesh,original);
         check(center.fragments.size()==1 && near(area(mesh,center),.16F),"A small central patch covers only its local area");
         var edge=mesh.wrap(0,.98F,.5F,0,.4F);
         check(edge.fragments.size()==2 && near(area(mesh,edge),.16F),"A single paper patch folds onto the neighboring face without changing area");
@@ -172,6 +177,138 @@ public final class ErosionCrackChecks {
         check(draw(new ErosionCrackPatch.Mesh(empty,new Matrix4f()).scatter(1),4,empty).isEmpty(),"Empty geometry is safe");
         var flat=vertices(box(8,8,0),pose);
         check(!draw(new ErosionCrackPatch.Mesh(flat,new Matrix4f()).scatter(1),4,flat).isEmpty(),"Degenerate side faces do not prevent planar patches");
+    }
+    private static void branchChecks() {
+        var model=box(16,16,16);var original=vertices(model,new PoseStack());
+        var mesh=new ErosionCrackPatch.Mesh(original,new Matrix4f());
+        for(int face=0;face<6;face++) {
+            var patch=mesh.wrap(face,.4F,.6F,.7F,.5F);
+            var matrix=patch.branchPose(original).last().pose();var points=mesh.faces[face];
+            var normal=new Vector3f(original.data[face*24+3],original.data[face*24+4],original.data[face*24+5]);
+            var center=new Vector3f(points[0]).lerp(points[1],.4F).fma(.6F,new Vector3f(points[3]).sub(points[0])).fma(.0015F,normal);
+            check(matrix.transformPosition(new Vector3f()).distance(center)<.00002F,"Branch base sits at the crack center on every face");
+            check(matrix.transformDirection(new Vector3f(0,1,0)).normalize().distance(normal)<.00002F,"Branches grow outward from the skin");
+            check(near(matrix.transformDirection(new Vector3f(0,1,0)).length(),.375F),"Normalized branch height spans 75 percent of crack width");
+            check(matrix.determinant()>0,"Branch attachment preserves handedness");
+            var moved=new PoseStack();moved.translate(2,3,4);moved.mulPose(Axis.XP.rotation(.6F));moved.scale(1.5F,1.5F,1.5F);
+            var transformed=patch.branchPose(vertices(model,moved)).last().pose();
+            var surfaceCenter=new Vector3f(center).fma(-.0015F,normal);
+            var movedNormal=moved.last().normal().transform(new Vector3f(normal)).normalize();
+            var expected=moved.last().pose().transformPosition(surfaceCenter).fma(.0015F,movedNormal);
+            check(transformed.transformPosition(new Vector3f()).distance(expected)<.00002F,"Branch root follows entity pose without applying the camera twice");
+            check(near(transformed.transformDirection(new Vector3f(0,1,0)).length(),.5625F),"Branch size follows entity scaling");
+        }
+        for(boolean slim:new boolean[]{false,true})for(boolean outer:new boolean[]{false,true}) {
+            var player=new PlayerModel<LivingEntity>(LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE,slim),64,64).bakeRoot(),slim);
+            player.jacket.visible=player.leftSleeve.visible=player.rightSleeve.visible=player.leftPants.visible=player.rightPants.visible=outer;
+            player.head.xRot=.7F;player.hat.copyFrom(player.head);
+            var captured=new ErosionCrackLayer.SurfaceVertices();ErosionCrackLayer.capture(player,new PoseStack(),captured,0);
+            check(captured.count==5*24,"Only five exposed body and limb boxes remain; both head layers are excluded");
+            check(player.head.visible && player.hat.visible && player.body.visible && player.leftArm.visible
+                && player.rightArm.visible && player.leftLeg.visible && player.rightLeg.visible && player.jacket.visible==outer
+                && player.leftSleeve.visible==outer && player.rightSleeve.visible==outer && player.leftPants.visible==outer && player.rightPants.visible==outer,
+                "Capturing cracks restores every player part visibility flag");
+            for(int i=0;i<captured.count;i++)check(captured.data[i*6+1]>=-.016F,"No captured surface belongs to the player head");
+            var before=java.util.Arrays.copyOf(captured.data,captured.count*6);
+            player.head.yRot=1.4F;player.hat.copyFrom(player.head);
+            ErosionCrackLayer.capture(player,new PoseStack(),captured,0);
+            check(java.util.Arrays.equals(before,java.util.Arrays.copyOf(captured.data,captured.count*6)),"Turning the head cannot move cracks or branches");
+        }
+    }
+    private static float paperSize(ErosionCrackPatch.Mesh mesh,ErosionCrackPatch patch) {
+        for(var fragment:patch.fragments)for(var a:fragment.corners())for(var b:fragment.corners()) {
+            float distance=(float)Math.hypot(a.u()-b.u(),a.v()-b.v());
+            if(distance>.01F)return position(mesh,fragment,a).distance(position(mesh,fragment,b))/distance;
+        }
+        throw new AssertionError("Expected a nonempty patch");
+    }
+    private static void randomSizeChecks(ErosionCrackPatch.Mesh mesh,ErosionCrackLayer.SurfaceVertices vertices) {
+        float minimumPaper=1,maximumPaper=0,minimumBranch=1,maximumBranch=0;
+        for(int seed=0;seed<64;seed++) {
+            var patches=mesh.scatter(seed);var repeated=mesh.scatter(seed);
+            int[] attempts={0};var retried=mesh.scatter(seed,patch -> ++attempts[0]%3==0);
+            for(int i=0;i<4;i++) {
+                float paper=paperSize(mesh,patches[i]);float branch=patches[i].branchPose(vertices).last().pose().transformDirection(new Vector3f(0,1,0)).length();
+                check(paper>=.17F-.00002F && paper<=.34F+.00002F,"Random texture width stays between 50 and 100 percent of the previous width");
+                check(branch>=.1275F-.00002F && branch<=.255F+.00002F,"Random branch height stays between 50 and 100 percent of the previous height");
+                check(near(paper,paperSize(mesh,repeated[i])) && near(paper,paperSize(mesh,retried[i])),"Texture scale stays fixed across reconstruction and avoidance retries");
+                check(near(branch,repeated[i].branchPose(vertices).last().pose().transformDirection(new Vector3f(0,1,0)).length())
+                    && near(branch,retried[i].branchPose(vertices).last().pose().transformDirection(new Vector3f(0,1,0)).length()),"Branch scale is fixed per entity and stage slot");
+                check(near(branch/.255F,paper/.34F),"Tree and crack share the same random scale, preventing large trees with tiny cracks");
+                minimumPaper=Math.min(minimumPaper,paper);maximumPaper=Math.max(maximumPaper,paper);
+                minimumBranch=Math.min(minimumBranch,branch);maximumBranch=Math.max(maximumBranch,branch);
+            }
+        }
+        check(minimumPaper<.18F && maximumPaper>.33F && minimumBranch<.14F && maximumBranch>.245F,
+            "The shared random scale covers the requested range without an extra global reduction");
+    }
+    private static ErosionBranchClearance.Box obstacle(Vector3f center,float half) {
+        return new ErosionBranchClearance.Box(center,new Vector3f[]{new Vector3f(1,0,0),new Vector3f(0,1,0),new Vector3f(0,0,1)},new Vector3f(half));
+    }
+    private static void pairedChecks() {
+        var vertices=vertices(box(16,16,16),new PoseStack());var mesh=new ErosionCrackPatch.Mesh(vertices,new Matrix4f());
+        var trunk=new ErosionBranchClearance(List.of(new ErosionBranchClearance.Box(new Vector3f(0,.5F,0),
+            new Vector3f[]{new Vector3f(1,0,0),new Vector3f(0,1,0),new Vector3f(0,0,1)},new Vector3f(.04F,.5F,.04F))));
+        var patch=mesh.wrap(0,.5F,.5F,0,.4F);var original=patch.branchPose(vertices).last().pose();
+        var orphan=new ErosionCrackPatch(patch.fragments);var unpaired=new Capture();
+        check(orphan.drawGrown(vertices,unpaired,0)==null && unpaired.points.isEmpty(),"A complete crack without a branch anchor cannot enter paired rendering");
+        for(int frame=0;frame<8;frame++) {
+            var paired=new Capture();var tree=patch.drawGrown(vertices,paired,frame);
+            check(tree!=null && !paired.points.isEmpty(),"Every emitted crack frame returns the exact corresponding tree pose");
+            check(tree.last().pose().equals(original,.00001F),"Crack animation never changes or loses its branch pose");
+        }
+        var obstacle=List.of(obstacle(original.transformPosition(new Vector3f(0,.5F,0)),.035F));
+        var moved=patch.clearBranchPose(vertices,trunk,obstacle);
+        check(moved!=null && moved.last().pose().getTranslation(new Vector3f()).distance(original.getTranslation(new Vector3f()))>.05F,
+            "The pair can move to a nearby surface location when rotating the central trunk cannot avoid an obstacle");
+        checkAttached(patch,vertices,moved,.4F);
+        check(moved.last().pose().equals(patch.clearBranchPose(vertices,trunk,obstacle).last().pose(),.00001F),"The last safe shared placement remains stable");
+        var trapped=List.of(obstacle(original.getTranslation(new Vector3f()),2));
+        check(patch.clearBranchPose(vertices,trunk,trapped)==null && draw(new ErosionCrackPatch[]{patch},1,vertices).isEmpty(),
+            "A blocked pair hides the texture together with its branch");
+        check(patch.clearBranchPose(vertices,trunk,List.of())!=null && !draw(new ErosionCrackPatch[]{patch},1,vertices).isEmpty(),
+            "Both members return together when space is available");
+
+        var offset=new ErosionBranchClearance(List.of(obstacle(new Vector3f(.5F,.5F,0),.1F)));
+        var rotated=mesh.wrap(0,.5F,.5F,0,.4F);var initial=rotated.branchPose(vertices).last().pose();
+        var block=List.of(obstacle(initial.transformPosition(new Vector3f(.5F,.5F,0)),.035F));
+        var turned=rotated.clearBranchPose(vertices,offset,block);
+        check(turned!=null && !initial.equals(turned.last().pose(),.00001F),"A shared rotation avoids an obstacle beside a side branch");
+        checkAttached(rotated,vertices,turned,.4F);
+
+        var broad=mesh.wrap(0,.5F,.5F,0,.4F);var base=broad.branchPose(vertices).last().pose();
+        var skinBlock=List.of(obstacle(base.transformPosition(new Vector3f(.5F,0,.5F)),.018F));
+        check(trunk.clear(base,skinBlock) && !broad.surfaceClear(vertices,skinBlock),"Texture-only obstruction is detected even when the branch has room");
+        var clear=broad.clearBranchPose(vertices,trunk,skinBlock);
+        check(clear!=null,"A texture-only obstruction can be avoided by moving or rotating the whole pair");
+        checkAttached(broad,vertices,clear,.4F);
+        var points=draw(new ErosionCrackPatch[]{broad},1,vertices);
+        for(int i=0;i<points.size();i+=4) {
+            var a=points.get(i);var b=points.get(i+1);var c=points.get(i+2);
+            check(!skinBlock.getFirst().intersectsTriangle(new Vector3f(a.x,a.y,a.z),new Vector3f(b.x,b.y,b.z),new Vector3f(c.x,c.y,c.z)),
+                "The selected texture footprint avoids the obstacle, not just its center");
+        }
+    }
+    private static void checkAttached(ErosionCrackPatch patch,ErosionCrackLayer.SurfaceVertices vertices,PoseStack pose,float side) {
+        var points=draw(new ErosionCrackPatch[]{patch},1,vertices);var origin=pose.last().pose().getTranslation(new Vector3f());
+        var axis=pose.last().pose().transformDirection(new Vector3f(1,0,0)).normalize();
+        boolean centered=false;
+        for(var point:points) {
+            float actual=(point.u*32-.5F)/31;
+            float expected=.5F+new Vector3f(point.x,point.y,point.z).sub(origin).dot(axis)/side;
+            check(near(actual,expected),"Texture U direction rotates with the branch and keeps its physical scale");
+        }
+        for(int i=0;i<points.size();i+=4) {
+            var a=points.get(i);var b=points.get(i+1);var c=points.get(i+2);
+            float denominator=(b.v-c.v)*(a.u-c.u)+(c.u-b.u)*(a.v-c.v);
+            if(Math.abs(denominator)<1E-8F)continue;
+            float first=((b.v-c.v)*(.5F-c.u)+(c.u-b.u)*(.0625F-c.v))/denominator;
+            float second=((c.v-a.v)*(.5F-c.u)+(a.u-c.u)*(.0625F-c.v))/denominator,third=1-first-second;
+            if(first<-.00001F || second<-.00001F || third<-.00001F)continue;
+            var center=new Vector3f(a.x,a.y,a.z).mul(first).fma(second,new Vector3f(b.x,b.y,b.z)).fma(third,new Vector3f(c.x,c.y,c.z));
+            check(center.distance(origin)<.0006F,"Crack UV center follows the branch root after avoidance");centered=true;
+        }
+        check(centered,"The active texture still contains the shared root center");
     }
     private static boolean near(float a,float b) {return Math.abs(a-b)<.00002F;}
     private static void check(boolean value,String message) {if(!value)throw new AssertionError(message);}

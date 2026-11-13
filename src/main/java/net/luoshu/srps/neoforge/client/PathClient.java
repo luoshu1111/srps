@@ -17,6 +17,10 @@ public final class PathClient {
     public static final KeyMapping OPEN = new KeyMapping("key.srps.paths", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.srps");
     private PathClient() {}
     @SubscribeEvent
+    public static void models(ModelEvent.RegisterAdditional event) {
+        event.register(net.luoshu.srps.neoforge.render.entity.ErosionCrackLayer.BRANCH_MODEL);
+    }
+    @SubscribeEvent
     public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         if(net.neoforged.fml.ModList.get().isLoaded("cloth_config"))
             net.neoforged.fml.ModList.get().getModContainerById(SrpsNeoForge.MOD_ID).orElseThrow()

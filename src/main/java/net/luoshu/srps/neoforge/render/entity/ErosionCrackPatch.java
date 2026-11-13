@@ -1,12 +1,14 @@
 package net.luoshu.srps.neoforge.render.entity;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Predicate;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.LightTexture;
 import org.joml.Matrix4f;
@@ -16,11 +18,110 @@ import org.joml.Vector3f;
 final class ErosionCrackPatch {
     record Corner(float u,float v,float[] weights) {}
     record Fragment(int face,List<Corner> corners) {}
+    private record Anchor(int face,float along,float across,float angle,float side,float branchSize,float edgeLength) {}
     final List<Fragment> fragments;
-    ErosionCrackPatch(List<Fragment> fragments) {this.fragments=List.copyOf(fragments);}
+    private final Anchor anchor;
+    private final Mesh mesh;
+    private ErosionCrackPatch[] alternatives;
+    private int selected;
+    private boolean obstructed;
+    ErosionCrackPatch(List<Fragment> fragments) {this(fragments,null,null);}
+    private ErosionCrackPatch(List<Fragment> fragments,Anchor anchor,Mesh mesh) {
+        this.fragments=List.copyOf(fragments);this.anchor=anchor;this.mesh=mesh;
+    }
+
+    PoseStack branchPose(ErosionCrackLayer.SurfaceVertices vertices) {
+        if(anchor==null)return null;
+        int offset=anchor.face()*24;
+        var origin=new Vector3f(vertices.data[offset],vertices.data[offset+1],vertices.data[offset+2]);
+        var x=new Vector3f(vertices.data[offset+6],vertices.data[offset+7],vertices.data[offset+8]).sub(origin);
+        var across=new Vector3f(vertices.data[offset+18],vertices.data[offset+19],vertices.data[offset+20]).sub(origin);
+        var normal=new Vector3f(vertices.data[offset+3],vertices.data[offset+4],vertices.data[offset+5]).normalize();
+        origin.fma(anchor.along(),x).fma(anchor.across(),across).fma(.0015F,normal);
+        float scale=anchor.branchSize()*x.length()/anchor.edgeLength();
+        x.normalize();across.fma(-across.dot(x),x).normalize();
+        x.mul((float)Math.cos(anchor.angle())).fma(-(float)Math.sin(anchor.angle()),across).normalize();
+        var z=new Vector3f(x).cross(normal).normalize();
+        var matrix=new Matrix4f().m00(x.x).m01(x.y).m02(x.z)
+            .m10(normal.x).m11(normal.y).m12(normal.z).m20(z.x).m21(z.y).m22(z.z)
+            .m30(origin.x).m31(origin.y).m32(origin.z).scale(scale);
+        var pose=new PoseStack();pose.mulPose(matrix);return pose;
+    }
+    PoseStack clearBranchPose(ErosionCrackLayer.SurfaceVertices vertices,ErosionBranchClearance clearance,List<ErosionBranchClearance.Box> body) {
+        return clearBranchPose(vertices,clearance,body,List.of(),null);
+    }
+    PoseStack clearBranchPose(ErosionCrackLayer.SurfaceVertices vertices,ErosionBranchClearance clearance,List<ErosionBranchClearance.Box> body,
+                             List<ErosionBranchClearance.Growth> occupied,Vector3f bodyCenter) {
+        if(anchor==null)return null;
+        for(int attempt=0;attempt<12;attempt++) {
+            int candidate=attempt==0?selected:attempt<=selected?attempt-1:attempt;
+            var patch=alternative(candidate);var pose=patch.branchPose(vertices);
+            if(bodyCenter!=null && !ErosionBranchClearance.outward(pose.last().pose(),bodyCenter))continue;
+            if(!clearance.clear(pose.last().pose(),body) || !patch.surfaceClear(vertices,body))continue;
+            var center=pose.last().pose().getTranslation(new Vector3f());float radius=patch.radius(pose);boolean separated=true;
+            for(var previous:occupied)if(center.distance(previous.center())<(radius+previous.radius())*1.15F
+                || !clearance.clear(pose.last().pose(),previous.boxes()) || !patch.surfaceClear(vertices,previous.boxes())) {
+                separated=false;break;
+            }
+            if(!separated)continue;
+            selected=candidate;obstructed=false;return pose;
+        }
+        obstructed=true;return null;
+    }
+    ErosionBranchClearance.Growth reserve(ErosionBranchClearance clearance,PoseStack pose) {
+        return clearance.growth(pose.last().pose(),alternative(selected).radius(pose));
+    }
+    PoseStack grownBranchPose(ErosionCrackLayer.SurfaceVertices vertices) {
+        return anchor==null || obstructed?null:alternative(selected).branchPose(vertices);
+    }
+    PoseStack drawGrown(ErosionCrackLayer.SurfaceVertices vertices,VertexConsumer output,int frame) {
+        var pose=grownBranchPose(vertices);
+        if(pose!=null)draw(vertices,output,frame);
+        return pose;
+    }
+    private float radius(PoseStack pose) {
+        float scale=pose.last().pose().transformDirection(new Vector3f(0,1,0)).length()/anchor.branchSize();
+        return anchor.side()*scale*.7071068F;
+    }
+    private ErosionCrackPatch alternative(int index) {
+        if(index==0)return this;
+        if(alternatives==null)alternatives=new ErosionCrackPatch[12];
+        if(alternatives[index]==null) {
+            float along=anchor.along(),across=anchor.across(),angle=anchor.angle();
+            if(index<8)angle+=index*(float)(Math.PI/4);
+            else {
+                var points=mesh.faces[anchor.face()];float distance=anchor.side()*.3F;
+                if(index<10)along=Math.clamp(along+(index==8?distance:-distance)/points[0].distance(points[1]),0,1);
+                else across=Math.clamp(across+(index==10?distance:-distance)/points[0].distance(points[3]),0,1);
+            }
+            alternatives[index]=mesh.wrap(anchor.face(),along,across,angle,anchor.side(),anchor.branchSize());
+        }
+        return alternatives[index];
+    }
+    boolean surfaceClear(ErosionCrackLayer.SurfaceVertices vertices,List<ErosionBranchClearance.Box> body) {
+        for(var fragment:fragments) {
+            var corners=fragment.corners();var a=surfacePoint(fragment.face(),corners.getFirst(),vertices);
+            for(int i=1;i<corners.size()-1;i++) {
+                var b=surfacePoint(fragment.face(),corners.get(i),vertices);var c=surfacePoint(fragment.face(),corners.get(i+1),vertices);
+                for(var obstacle:body)if(obstacle.intersectsTriangle(a,b,c))return false;
+            }
+        }
+        return true;
+    }
+    private static Vector3f surfacePoint(int face,Corner corner,ErosionCrackLayer.SurfaceVertices vertices) {
+        var point=new Vector3f();var normal=new Vector3f();
+        for(int i=0;i<4;i++) {
+            int offset=face*24+i*6;float weight=corner.weights()[i];
+            point.add(vertices.data[offset]*weight,vertices.data[offset+1]*weight,vertices.data[offset+2]*weight);
+            normal.add(vertices.data[offset+3]*weight,vertices.data[offset+4]*weight,vertices.data[offset+5]*weight);
+        }
+        if(normal.lengthSquared()>0)point.fma(.001F,normal.normalize());
+        return point;
+    }
 
     void draw(ErosionCrackLayer.SurfaceVertices vertices,VertexConsumer output,int frame) {
-        for(var fragment:fragments) {
+        if(obstructed)return;
+        for(var fragment:alternative(selected).fragments) {
             var corners=fragment.corners();
             for(int i=1;i<corners.size()-1;i++) {
                 vertex(fragment.face(),corners.getFirst(),vertices,output,frame);
@@ -95,16 +196,30 @@ final class ErosionCrackPatch {
             }
         }
         ErosionCrackPatch[] scatter(long seed) {
-            var random=new Random(seed);var patches=new ErosionCrackPatch[4];
-            for(int i=0;i<patches.length;i++) {
-                if(totalArea==0) {patches[i]=new ErosionCrackPatch(List.of());continue;}
-                float target=random.nextFloat()*totalArea;int face=0;
-                while(face<areas.length-1 && (areas[face]==0 || target>=areas[face]))target-=areas[face++];
-                patches[i]=wrap(face,random.nextFloat(),random.nextFloat(),random.nextFloat()*(float)(Math.PI*2),size);
-            }
+            return scatter(seed,patch -> true);
+        }
+        ErosionCrackPatch[] scatter(long seed,Predicate<ErosionCrackPatch> exposed) {
+            var patches=new ErosionCrackPatch[4];
+            for(int i=0;i<patches.length;i++)patches[i]=scatter(seed,i,exposed);
             return patches;
         }
+        ErosionCrackPatch scatter(long seed,int slot,Predicate<ErosionCrackPatch> exposed) {
+            if(totalArea==0)return new ErosionCrackPatch(List.of());
+            var random=new Random(seed^(slot+1)*0x9E3779B97F4A7C15L);var sizes=new Random(seed^0x4F1BBCDCBFA54001L);
+            for(int i=0;i<slot*2;i++)sizes.nextFloat();
+            float side=size*(.5F+sizes.nextFloat()*.5F),branchSize=side*.75F;
+            for(int attempt=0;attempt<48;attempt++) {
+                float target=random.nextFloat()*totalArea;int face=0;
+                while(face<areas.length-1 && (areas[face]==0 || target>=areas[face]))target-=areas[face++];
+                var patch=wrap(face,random.nextFloat(),random.nextFloat(),random.nextFloat()*(float)(Math.PI*2),side,branchSize);
+                if(exposed.test(patch))return patch;
+            }
+            return new ErosionCrackPatch(List.of());
+        }
         ErosionCrackPatch wrap(int face,float along,float across,float angle,float side) {
+            return wrap(face,along,across,angle,side,side*.75F);
+        }
+        private ErosionCrackPatch wrap(int face,float along,float across,float angle,float side,float branchSize) {
             if(side<=0 || areas[face]<1E-8F)return new ErosionCrackPatch(List.of());
             var points=faces[face];var x=new Vector3f(points[1]).sub(points[0]);var y=new Vector3f(points[3]).sub(points[0]);
             var center=new Vector3f(points[0]).fma(along,x).fma(across,y);x.normalize();y.fma(-y.dot(x),x).normalize();
@@ -133,7 +248,7 @@ final class ErosionCrackPatch {
                     visited[bridge.face()]=true;pending.add(new Unfolded(bridge.face(),next));
                 }
             }
-            return new ErosionCrackPatch(fragments);
+            return new ErosionCrackPatch(fragments,new Anchor(face,along,across,angle,side,branchSize,points[0].distance(points[1])),this);
         }
         private List<Bridge> bridgesFrom(int face) {
             var result=new ArrayList<Bridge>();
