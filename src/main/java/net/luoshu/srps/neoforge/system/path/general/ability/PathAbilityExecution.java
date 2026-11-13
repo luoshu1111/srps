@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.PathDefinition;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -61,7 +62,8 @@ public final class PathAbilityExecution {
     private final PathAbilityMovement.Sample movement;
     private final PathAbilityCircuitState state;
     private long now;
-    private PathType path;
+    private final PathType path;
+    private final List<PathDefinition.Parameter> pathParameters;
     private int root;
     private final Map<String,PathAbilityDesign.Node> nodes=new HashMap<>();
     private final Map<String,List<String>> next=new HashMap<>();
@@ -73,8 +75,9 @@ public final class PathAbilityExecution {
     private final Map<ServerPlayer,PathMovementSync.Impulse> playerImpulses=new HashMap<>();
     private record MotionChange(Entity target,Vec3 after,Vec3 impulse) {}
 
-    private PathAbilityExecution(ServerPlayer player,Entity other,double eventValue,PathAbilityMovement.Sample movement) {
+    private PathAbilityExecution(ServerPlayer player,Entity other,double eventValue,PathAbilityMovement.Sample movement,PathType path,PathAbilityRule.Trigger<?> trigger) {
         this.player=player;this.other=other;this.eventValue=eventValue;this.movement=movement;
+        this.path=path;this.pathParameters=trigger.pathParameters(path);
         state=player.getData(SrpsPathData.CIRCUIT_STATE);now=PathRewards.time(player);
     }
 
@@ -102,14 +105,13 @@ public final class PathAbilityExecution {
             var roots=new LinkedHashSet<Integer>();var used=new LinkedHashSet<String>();
             for(var route:PathAbilityCircuits.activeRoutes(player,path)) {
                 var rule=PathAbilitySources.rule(player,path,route.root());
-                boolean matches=rule.trigger()==trigger && rule.matches(player);
+                boolean matches=rule.trigger()==trigger && rule.matches(player,path);
                 if(!matches || !rule.source().accepts(value)
                     || !state.sourceReady(path,route.root(),PathRewards.time(player)))continue;
                 roots.add(route.root());route.steps().forEach(node -> used.add(node.id()));
             }
             if(roots.isEmpty())return;
-            var execution=new PathAbilityExecution(player,other,value,movement);
-            execution.path=path;
+            var execution=new PathAbilityExecution(player,other,value,movement,path,trigger);
             for(var node:graph.nodes())if(used.contains(node.id()))execution.nodes.put(node.id(),node);
             for(var edge:graph.edges())if(used.contains(edge.to()))execution.next.computeIfAbsent(edge.from(),key -> new ArrayList<>()).add(edge.to());
             state.status("已触发 · 等待条件或积攒");
@@ -124,6 +126,8 @@ public final class PathAbilityExecution {
 
     public void recordMotion(double energy) {motionEnergy+=energy;}
     public ServerPlayer player() {return player;}
+    public List<PathDefinition.Parameter> pathParameters() {return pathParameters;}
+    public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
     public Entity eventEntity() {return other;}
     public double eventValue() {return eventValue;}
     public PathAbilityCircuitState state() {return state;}

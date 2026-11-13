@@ -36,6 +36,16 @@ public static final PathAbilityDesign.Kind MOTION =
 
 所有档位共用此声明；服务端和水印读取相同实例归属。调整归属只改这处配置。
 
+### 命途专属参数
+
+`PathDefinition.parameters` 可选声明不可变的 `Parameter(ResourceLocation id, String label)` 列表，省略时为空；同一命途内重复 ID 拒绝注册。丰饶在 `SrpsPaths` 声明 `srps:erosion`，名称为“侵蚀”。新增命途参数只改命途注册声明，无需逐个修改节点或触发器。
+
+`Trigger.pathParameters(path)` 按本次执行的命途固定提供这些参数，通用触发器同样适用；空触发器或归属不兼容时返回空列表。一旦命途注册参数，当前命途中可使用的全部节点、档位及接口条件均强制需求，不显示“可选”；合法来源为绿色，断线或来源不兼容时为红色缺失。合法执行必定持有，无需逐节点选择接入。触发器输出在连接合法节点或接口条件后亮绿，尚未连接时沿用未使用输出的灰色，不标记为可选。参数是否已有具体效果不改变需求与提供关系。
+
+执行节点通过 `context.pathParameters()` 或 `context.hasPathParameter(id)` 查询；接口条件通过 `matches(player, node, parameters)` 接收同一来源的参数，默认委托原判定。这些只读参数属于本次命途执行，分支和等待续执行沿用同一快照，不占用数字、目标、位置等 Frame 字段，也不写入节点存档或分享码。专属参数与节点归属独立，通用节点在丰饶图内也能收到“侵蚀”。
+
+本阶段参数仅表达存在性，不定义数值、叠层、增减、持久状态或效果；现有节点持有参数但不产生额外效果。后续特殊逻辑按稳定 ID 查询；需要携带数值时再扩展运行值契约，不能借用事件数字槽或用显示名称判断。
+
 ## 新增图节点
 
 定义不可变参数 record 及 Codec，然后实现 `PathGraphNode<P>`，在 `SrpsAbilityNodes` 加一条 `Kind.register(new YourNodeDefinition(...))`。定义提供：

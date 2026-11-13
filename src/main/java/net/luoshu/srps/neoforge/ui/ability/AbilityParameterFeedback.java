@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trigger;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
 
 // 根据当前连线的合法输入生成悬浮参数状态。
 public final class AbilityParameterFeedback {
@@ -24,6 +25,9 @@ public final class AbilityParameterFeedback {
         return java.util.Arrays.stream(labels).map(label -> new Parameter(label,used,false,true)).toList();
     }
     public static Parameters evaluate(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger,PathAbilityDesign.Node node,boolean energy) {
+        return evaluate(graph,source,trigger,node,energy,null);
+    }
+    public static Parameters evaluate(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger,PathAbilityDesign.Node node,boolean energy,PathType path) {
         var steps=new ArrayList<PathAbilityDesign.Node>();var seen=new HashSet<String>();
         String current=source;
         while(current!=null && !current.matches("root\\.[0-4]")) {
@@ -41,12 +45,14 @@ public final class AbilityParameterFeedback {
             prefix.add(step);
             try {
                 if(!connected)break;
+                if(path!=null)step.configuration().validateAvailable(path);
                 step.kind().definition().validateSource(step,state,trigger);
                 step.kind().definition().advance(step,state);
             } catch(IllegalArgumentException invalid) {connected=false;state=new net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow();break;}
         }
-        var required=node.kind().definition().requirements(node,state,trigger,connected,energy).stream()
-            .map(p -> new Parameter(p.label(),p.available(),p.optional())).toList();
+        var required=new ArrayList<>(node.kind().definition().requirements(node,state,trigger,connected,energy).stream()
+            .map(p -> new Parameter(p.label(),p.available(),p.optional())).toList());
+        required.addAll(pathRequirements(path,node,connected && trigger.available(path)));
         prefix.add(node);
         boolean available=connected && required.stream().allMatch(p -> p.available() || p.optional()) && valid(prefix,trigger);
         var provided=parameters(available,node.kind().definition().provided(node).toArray(String[]::new));
@@ -60,23 +66,39 @@ public final class AbilityParameterFeedback {
         return trigger!=SrpsTriggers.NONE && usedDownstream(graph,source,"触发",List.of(),trigger);
     }
     public static List<Parameter> triggerParameters(PathAbilityDesign.Graph graph,String source,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule rule,boolean installed) {
+        return triggerParameters(graph,source,rule,installed,null);
+    }
+    public static List<Parameter> pathRequirements(PathType path,PathAbilityDesign.Node node,boolean available) {
+        if(path==null || node.configuration().exclusivePath()!=null && node.configuration().exclusivePath()!=path)return List.of();
+        return path.definition().parameters().stream().map(parameter -> new Parameter(parameter.label(),available,false)).toList();
+    }
+    public static List<Parameter> triggerParameters(PathAbilityDesign.Graph graph,String source,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule rule,boolean installed,PathType path) {
         var trigger=rule.trigger();var provided=new ArrayList<Parameter>();
         provided.addAll(providedParameters(installed && trigger!=SrpsTriggers.NONE && (!rule.modifiers().isEmpty() || usesTrigger(graph,source,trigger)),"触发"));
-        for(var parameter:trigger.outputs())provided.addAll(providedParameters(installed && usesTriggerParameter(graph,source,trigger,parameter,List.of(),
+        for(var parameter:trigger.outputs())provided.addAll(providedParameters(installed && usesSourceParameter(graph,source,trigger,path,
+            (node,flow) -> node.kind().definition().consumesTriggerParameter(node,flow,parameter),List.of(),
             new net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow()),parameter.label()));
+        for(var parameter:trigger.pathParameters(path)) {
+            boolean used=installed && (rule.modifiers().stream().anyMatch(condition -> condition.configuration().exclusivePath()==null || condition.configuration().exclusivePath()==path)
+                || usesSourceParameter(graph,source,trigger,path,(node,flow) -> true,List.of(),
+                    new net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow()));
+            provided.addAll(providedParameters(used,parameter.label()));
+        }
         return List.copyOf(provided);
     }
-    private static boolean usesTriggerParameter(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger,Trigger.Parameter parameter,
+    private static boolean usesSourceParameter(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger,PathType path,
+        java.util.function.BiPredicate<PathAbilityDesign.Node,net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow> consumes,
         List<PathAbilityDesign.Node> prefix,net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow flow) {
         for(var edge:graph.edges())if(edge.from().equals(source)) {
             var child=graph.nodes().stream().filter(node -> node.id().equals(edge.to())).findFirst().orElse(null);
             if(child==null || prefix.stream().anyMatch(node -> node.id().equals(child.id())))continue;
+            if(path!=null && child.configuration().exclusivePath()!=null && child.configuration().exclusivePath()!=path)continue;
             var steps=new ArrayList<>(prefix);steps.add(child);
             if(!valid(steps,trigger))continue;
             var definition=child.kind().definition();
-            if(definition.consumesTriggerParameter(child,flow,parameter))return true;
+            if(consumes.test(child,flow))return true;
             var next=flow.copy();definition.advance(child,next);
-            if(usesTriggerParameter(graph,child.id(),trigger,parameter,steps,next))return true;
+            if(usesSourceParameter(graph,child.id(),trigger,path,consumes,steps,next))return true;
         }
         return false;
     }

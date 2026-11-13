@@ -171,7 +171,7 @@ public final class PathAbilityCanvas extends GraphView {
                     openConditionSettings(modifier);
                 });
                 modifierChoices.put(modifier,button);
-                ruleTooltips.put(button,() -> conditionTooltip(draftModifiers.getOrDefault(modifier,new PathAbilityRule.Condition(modifier)),draftTrigger!=SrpsTriggers.NONE,false));
+                ruleTooltips.put(button,() -> conditionTooltip(draftModifiers.getOrDefault(modifier,new PathAbilityRule.Condition(modifier)),draftTrigger.available(path),false));
                 button.style(st -> st.tooltips(Component.literal(modifier.label())));button.addClass("ability-rule-choice");if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);fixedText(button);row.addChild(button);
             }
             conditionPanel.addChild(row);
@@ -218,7 +218,7 @@ public final class PathAbilityCanvas extends GraphView {
         conditionSettings.addChild(new Label().setText(kind.label()).addClass("ability-editor-caption"));
         conditionSettings.addChild(PathAbilityNodeSettings.create(condition.node(),node -> 0,node -> {
             draftModifiers.put(kind,new PathAbilityRule.Condition(node));closeConditionSettings();refreshRuleChoices();
-        },(button,preview) -> ruleTooltips.put(button,() -> conditionTooltip(new PathAbilityRule.Condition(preview.get()),draftTrigger!=SrpsTriggers.NONE,false))));
+        },(button,preview) -> ruleTooltips.put(button,() -> conditionTooltip(new PathAbilityRule.Condition(preview.get()),draftTrigger.available(path),false))));
         var actions=new UIElement().addClass("ability-editor-row");
         var remove=new Button().setText("移除判定");remove.addClass("ability-editor-choice");
         remove.setId("ability-condition-remove");remove.setDisplay(draftModifiers.containsKey(kind));
@@ -279,7 +279,7 @@ public final class PathAbilityCanvas extends GraphView {
                 var installed=installedRule(slot);
                 boolean draft=editor.isDisplayed() && editingSlot==slot;
                 if(trigger)return triggerTooltip(draft?draftTrigger:installed.trigger(),slot,draft);
-                boolean active=(draft?draftTrigger:installed.trigger())!=SrpsTriggers.NONE;
+                boolean active=(draft?draftTrigger:installed.trigger()).available(path);
                 var modifiers=draft?List.copyOf(draftModifiers.values()):installed.modifiers();
                 boolean used=active && modifiers.equals(installed.modifiers()) && (!draft || draftTrigger==installed.trigger())
                     && (cell+1<installed.modifiers().size() || AbilityParameterFeedback.usesTrigger(PathAbilityCircuits.graph(player,path),PathAbilityDesign.rootId(slot),installed.trigger()));
@@ -315,12 +315,14 @@ public final class PathAbilityCanvas extends GraphView {
         var installed=slot<0?PathAbilityRule.DEFAULT:PathAbilitySources.rule(player,path,slot);
         var shown=draft && trigger==draftTrigger?new PathAbilityRule(draftSource,List.copyOf(draftModifiers.values())):
             installed.trigger()==trigger?installed:new PathAbilityRule(trigger,List.of());
-        var provided=AbilityParameterFeedback.triggerParameters(PathAbilityCircuits.graph(player,path),PathAbilityDesign.rootId(slot),shown,slot>=0 && shown.equals(installed));
+        var provided=AbilityParameterFeedback.triggerParameters(PathAbilityCircuits.graph(player,path),PathAbilityDesign.rootId(slot),shown,slot>=0 && shown.equals(installed),path);
         return new AbilityNodeTooltip.Content(trigger.displayName(),trigger.summary(),provided,List.of(),trigger.details());
     }
 
     private AbilityNodeTooltip.Content conditionTooltip(PathAbilityRule.Condition modifier,boolean active,boolean used) {
-        return new AbilityNodeTooltip.Content(modifier.displayName(),"按自身状态决定是否继续",AbilityParameterFeedback.providedParameters(used,"触发"),AbilityParameterFeedback.parameters(active,"触发"),
+        var required=new ArrayList<>(AbilityParameterFeedback.parameters(active,"触发"));
+        required.addAll(AbilityParameterFeedback.pathRequirements(path,modifier.node(),active));
+        return new AbilityNodeTooltip.Content(modifier.displayName(),"按自身状态决定是否继续",AbilityParameterFeedback.providedParameters(used,"触发"),required,
             modifier.kind()==SrpsAbilityNodes.JUMPING?List.of("起跳后至落地有效，直接下落不算跳跃"):List.of(),"费用 0","",0xFFD5E7EF);
     }
     private void submitConnection() {

@@ -2,6 +2,7 @@ package net.luoshu.srps.neoforge.ui;
 
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback;
 
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trig
 // 验证悬浮参数的来源、合法性和三色状态。
 public final class AbilityParameterFeedbackChecks {
     public static void run() {
+        pathParameters();
         int limit=net.luoshu.srps.neoforge.config.PathAbilityConfig.nodeLimit();
         var longKinds=new Kind[limit];java.util.Arrays.fill(longKinds,SrpsAbilityNodes.COUNT);
         longKinds[0]=SrpsAbilityNodes.CONSTANT;longKinds[limit-1]=SrpsAbilityNodes.HEAL;
@@ -189,6 +191,43 @@ public final class AbilityParameterFeedbackChecks {
         check(!defaultTarget.get(1).available() && defaultTarget.get(2).available(),"default opponent consumes event entity only");
         var invalidTriggerOutput=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.MOTION),"root.0",hitRule,true);
         check(invalidTriggerOutput.stream().noneMatch(AbilityParameterFeedback.Parameter::available),"invalid downstream input does not light trigger outputs");
+    }
+    private static void pathParameters() {
+        var graph=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.HEAL);
+        var node=graph.nodes().getLast();
+        for(var trigger:Trigger.availableTypes()) {
+            if(!trigger.available(SrpsPaths.ABUNDANCE)) {
+                check(trigger.pathParameters(SrpsPaths.ABUNDANCE).isEmpty(),"foreign exclusive triggers cannot provide erosion");
+                continue;
+            }
+            check(trigger.pathParameters(SrpsPaths.ABUNDANCE).equals(java.util.List.of(SrpsPaths.EROSION)),"every abundance trigger provides erosion");
+            check(trigger.pathParameters(SrpsPaths.TRAILBLAZE).isEmpty(),"path parameters do not leak to trailblaze");
+            var rule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(trigger,java.util.List.of());
+            var output=AbilityParameterFeedback.triggerParameters(graph,"root.0",rule,true,SrpsPaths.ABUNDANCE);
+            check(output.getLast().label().equals("侵蚀") && output.getLast().provided() && !output.getLast().optional() && output.getLast().available(),"connected nodes always require the provided erosion parameter");
+            var unused=AbilityParameterFeedback.triggerParameters(PathAbilityDesign.Graph.EMPTY,"root.0",rule,true,SrpsPaths.ABUNDANCE).getLast();
+            check(unused.provided() && !unused.optional() && !unused.available(),"unused fixed output stays gray without an optional suffix");
+        }
+        check(SrpsTriggers.NONE.pathParameters(SrpsPaths.ABUNDANCE).isEmpty(),"empty source provides no path parameters");
+        for(var kind:Kind.availableTypes()) {
+            var candidate=new PathAbilityDesign.Node("candidate",kind,0,0);
+            if(candidate.configuration().exclusivePath()!=null && candidate.configuration().exclusivePath()!=SrpsPaths.ABUNDANCE)continue;
+            var required=AbilityParameterFeedback.evaluate(PathAbilityDesign.Graph.EMPTY,null,SrpsTriggers.NONE,candidate,true,SrpsPaths.ABUNDANCE).required();
+            check(required.getLast().label().equals("侵蚀") && !required.getLast().optional() && required.getLast().status().equals("missing"),"every eligible node displays missing erosion as required");
+        }
+        var ready=AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.HEALTH_CHANGE,node,true,SrpsPaths.ABUNDANCE);
+        check(ready.required().getLast().available() && !ready.required().getLast().optional(),"mandatory path parameter reaches downstream nodes without replacing numbers");
+        var condition=AbilityParameterFeedback.pathRequirements(SrpsPaths.ABUNDANCE,new PathAbilityDesign.Node("condition",SrpsAbilityNodes.JUMPING,0,0),true).getFirst();
+        check(condition.available() && !condition.optional(),"interface conditions share mandatory path inputs");
+        var legacy=AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.HEALTH_CHANGE,node,true);
+        check(ready.provided().equals(legacy.provided()) && ready.required().subList(0,legacy.required().size()).equals(legacy.required()),"path input does not change existing parameter feedback");
+        var constant=graph.nodes().getFirst();
+        check(AbilityParameterFeedback.evaluate(graph,"root.0",SrpsTriggers.MOVE,constant,true,SrpsPaths.TRAILBLAZE)
+            .equals(AbilityParameterFeedback.evaluate(graph,"root.0",SrpsTriggers.MOVE,constant,true)),"paths without parameters preserve feedback exactly");
+        var disconnected=new PathAbilityDesign.Graph(graph.nodes(),java.util.List.of(new PathAbilityDesign.Edge("n0",node.id())));
+        check(!AbilityParameterFeedback.evaluate(disconnected,"n0",SrpsTriggers.HIT,node,true,SrpsPaths.ABUNDANCE).required().getLast().available(),"disconnected chains cannot supply path parameters");
+        check(AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.MOVE,node,true,SrpsPaths.ABUNDANCE).required().getLast().status().equals("missing"),"incompatible source cannot supply a required path input");
+        check(AbilityParameterFeedback.pathRequirements(SrpsPaths.ABUNDANCE,new PathAbilityDesign.Node("foreign",SrpsAbilityNodes.MOTION,0,0),true).isEmpty(),"foreign exclusive nodes do not inherit the selected path parameter");
     }
     private static AbilityParameterFeedback.Parameters feedback(PathAbilityDesign.Graph graph,int index,Trigger<?> trigger) {
         var node=graph.nodes().get(index);

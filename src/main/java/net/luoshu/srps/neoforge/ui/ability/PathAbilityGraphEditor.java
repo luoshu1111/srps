@@ -584,7 +584,7 @@ public final class PathAbilityGraphEditor {
                 .filter(edge -> edge.to().equals(node.id())).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
             var trigger=rootIndex<0?SrpsTriggers.NONE:net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources.rule(player,path,rootIndex).trigger();
             var parameters=AbilityParameterFeedback.evaluate(graph,source,trigger,node,
-                true);
+                true,path);
             var basic=tooltipContent(node,parameters);
             int capacity=rootIndex<0?0:PathInterfaceGrowth.capacity(player,path,rootIndex);
             String progress=PathAbilityDesign.Node.number(capacity-PathAbilityCircuits.remaining(player,path,budgetId))+"/"+capacity;
@@ -603,7 +603,7 @@ public final class PathAbilityGraphEditor {
         int rootIndex=source==null?-1:PathAbilityCircuits.rootOf(graph,source);
         var trigger=rootIndex<0?SrpsTriggers.NONE:net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources.rule(player,path,rootIndex).trigger();
         var preview=new PathAbilityDesign.Graph(graph.nodes().stream().map(current -> current.id().equals(node.id())?node:current).toList(),graph.edges());
-        var parameters=AbilityParameterFeedback.evaluate(preview,source,trigger,node,true);
+        var parameters=AbilityParameterFeedback.evaluate(preview,source,trigger,node,true,path);
         return new AbilityNodeTooltip.Content(node.label(),node.kind().definition().parameterText(node),parameters.provided(),parameters.required(),List.of());
     }
     private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node,AbilityParameterFeedback.Parameters parameters) {

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import net.minecraft.util.StringRepresentable;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.PathDefinition;
 import net.minecraft.world.entity.player.Player;
 
 // 保存接口触发器与共用判定节点的参数。
@@ -75,6 +76,9 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         public String summary() {return summary;}
         public List<String> details() {return details;}
         public List<Parameter> outputs() {return outputs;}
+        public List<PathDefinition.Parameter> pathParameters(PathType path) {
+            return path!=null && available(path)?path.definition().parameters():List.of();
+        }
         private String label(String id,String fallback) {return outputs.stream().filter(p -> p.id().equals(id)).map(Parameter::label).findFirst().orElse(fallback);}
         public String valueLabel() {return label("event_value","事件数值");}
         public String entityLabel() {return label("event_entity","事件中的任何生物");}
@@ -116,6 +120,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         public String displayName() {return node().label();}
         public boolean matches(boolean state) {return preset()==0?state:!state;}
         public boolean matches(Player player) {return kind.definition().matches(player,node());}
+        public boolean matches(Player player,List<PathDefinition.Parameter> parameters) {return kind.definition().matches(player,node(),parameters);}
     }
     public static final PathAbilityRule DEFAULT=new PathAbilityRule(SrpsTriggers.NONE,List.of());
     public static final Codec<PathAbilityRule> CODEC=RecordCodecBuilder.create(i -> i.group(
@@ -129,6 +134,10 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         if(source.type()==SrpsTriggers.NONE && !modifiers.isEmpty())throw new IllegalArgumentException("请先选择触发器");
     }
     public boolean matches(Player player) {return modifiers.stream().allMatch(m -> m.matches(player));}
+    public boolean matches(Player player,PathType path) {
+        var parameters=trigger().pathParameters(path);
+        return modifiers.stream().allMatch(m -> m.matches(player,parameters));
+    }
     public PathAbilityRule withCondition(Condition condition) {
         var next=new java.util.ArrayList<>(modifiers);
         for(int i=0;i<next.size();i++)if(next.get(i).kind()==condition.kind()) {

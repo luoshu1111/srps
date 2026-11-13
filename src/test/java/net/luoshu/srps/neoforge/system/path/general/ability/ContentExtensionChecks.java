@@ -19,6 +19,7 @@ import net.minecraft.world.phys.Vec3;
 
 // 用正式注册接口验证新内容贯通图模型、参数、校验、分发和持久化。
 public final class ContentExtensionChecks {
+    private static final PathDefinition.Parameter FLAG=new PathDefinition.Parameter(ResourceLocation.parse("extension:flag"),"测试标记");
     private record Amount(int value) {
         static final MapCodec<Amount> FIELDS=Codec.intRange(1,9).fieldOf("amount").xmap(Amount::new,Amount::value);
     }
@@ -37,6 +38,9 @@ public final class ContentExtensionChecks {
         }
         @Override public boolean judgment() {return type().role()==PathNodeType.Role.MODIFIER;}
         @Override public boolean matches(Player player,PathAbilityDesign.Node node) {return parameters(node).value()>3;}
+        @Override public boolean matches(Player player,PathAbilityDesign.Node node,List<PathDefinition.Parameter> parameters) {
+            return parameters.stream().anyMatch(parameter -> parameter.id().equals(FLAG.id())) && matches(player,node);
+        }
         @Override public double cost(PathAbilityDesign.Node node) {return parameters(node).value();}
         @Override public String parameterText(PathAbilityDesign.Node node) {return "参数 "+parameters(node).value();}
         @Override public List<Control> controls(PathAbilityDesign.Node node) {
@@ -46,9 +50,16 @@ public final class ContentExtensionChecks {
     }
     public static void run() {
         var icon=ResourceLocation.parse("extension:textures/path_logo/example.png");
+        var parameters=new ArrayList<>(List.of(FLAG,new PathDefinition.Parameter(ResourceLocation.parse("extension:unused"),"未使用标记")));
         var path=PathType.register("extension:example",new PathDefinition("测试命途",icon,true,true,List.of(90,0,0,0,0),true,
             List.of("测试解锁"),List.of("测试点数"),List.of(new PathDefinition.Milestone(20,"测试接口","测试")),bus -> {},
-            Optional.of(new PathDefinition.Palette(0x123456,0x789ABC,0xDEF012)),PathNodeAffinities.Status.GOOD));
+            Optional.of(new PathDefinition.Palette(0x123456,0x789ABC,0xDEF012)),PathNodeAffinities.Status.GOOD,parameters));
+        parameters.clear();
+        check(path.definition().parameters().size()==2,"path parameter declarations are defensive snapshots");
+        rejects(() -> PathType.register("extension:bad",new PathDefinition("重复参数",icon,true,true,List.of(90,0,0,0,0),true,
+            List.of(),List.of(),List.of(),bus -> {},Optional.empty(),PathNodeAffinities.Status.GOOD,
+            List.of(FLAG,new PathDefinition.Parameter(FLAG.id(),"另一个名称")))));
+        rejects(() -> PathType.byId("extension:bad"));
         check(path.resourceId().equals(ResourceLocation.parse("extension:example")),"menu resources retain namespace");
         check(path.elementId().equals("extension-3a-example") && !path.elementId().equals(ContentRegistry.elementId("extension-3a-example")),"UI identities escape namespace without collision");
         check(PathType.enabledValues().contains(path) && PathAbilitySources.supported(path),"registered path is available");
@@ -73,7 +84,15 @@ public final class ContentExtensionChecks {
         var condition=new PathAbilityRule.Condition(conditionDefinition.configure(new PathAbilityDesign.Node("gate",conditionKind,0,0),new Amount(6)));
         var rule=baseRule.withCondition(condition);rule.validateAvailable(path);
         check(rule.matches(null) && PathAbilityRule.Condition.availableTypes().contains(conditionKind),"typed judgments use the shared catalog");
+        check(rule.matches(null,path) && !rule.matches(null,SrpsPaths.ABUNDANCE),"interface judgments receive only the legal source path parameters");
         var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0",node.id())));
+        var sourceParameters=net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.triggerParameters(graph,"root.0",baseRule,true,path);
+        check(sourceParameters.get(sourceParameters.size()-2).available() && sourceParameters.getLast().available(),"extension nodes require every registered path parameter without opting in");
+        var conditionParameters=net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.triggerParameters(PathAbilityDesign.Graph.EMPTY,"root.0",rule,true,path);
+        check(conditionParameters.get(conditionParameters.size()-2).available() && conditionParameters.getLast().available(),"interface conditions require every registered path parameter");
+        check(net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.triggerParameters(graph,"root.0",baseRule,false,path).stream()
+            .noneMatch(net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.Parameter::available),"uninstalled extension source remains gray");
+        check(SrpsTriggers.HIT.pathParameters(path).equals(path.definition().parameters()) && trigger.pathParameters(SrpsPaths.ABUNDANCE).isEmpty(),"generic sources inherit current path and exclusive sources cannot cross paths");
         check(graph.compile(1).getFirst().output().equals(node) && PathAbilityCircuits.descendantsCost(graph,path,"root.0")==7,"registered output compiles and contributes its cost");
         check(definition.consumes(node,new PathNodeFlow(),"数字"),"extension stacking declaration consumes upstream without changing consumers");
         check(net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(graph,"root.0",trigger,node,true).provided().getFirst().stacked(),

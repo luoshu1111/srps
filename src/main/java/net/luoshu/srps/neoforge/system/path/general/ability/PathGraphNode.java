@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import java.util.*;
 import java.util.function.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.PathDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
@@ -56,6 +57,7 @@ public abstract class PathGraphNode<P> {
     public boolean terminal() {return type.role()==PathNodeType.Role.RESULT;}
     public boolean judgment() {return false;}
     public boolean matches(Player player,PathAbilityDesign.Node node) {throw new IllegalArgumentException("不是判定节点");}
+    public boolean matches(Player player,PathAbilityDesign.Node node,List<PathDefinition.Parameter> parameters) {return matches(player,node);}
     public boolean configurable() {return true;}
     public PathNodeType.Instance<P> numericConfiguration(int preset,PathAbilityDesign.RangeSettings range) {throw new IllegalArgumentException("此节点不使用数字预设");}
     public PathAbilityDesign.Node withPreset(PathAbilityDesign.Node node,int preset) {return new PathAbilityDesign.Node(node.id(),node.kind(),node.x(),node.y(),numericConfiguration(preset,null));}
