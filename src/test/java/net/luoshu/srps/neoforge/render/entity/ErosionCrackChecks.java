@@ -19,6 +19,7 @@ public final class ErosionCrackChecks {
     private static final class Capture implements VertexConsumer {
         final List<Point> points=new ArrayList<>();
         @Override public void addVertex(float x,float y,float z,int color,float u,float v,int overlay,int light,float nx,float ny,float nz) {
+            check(light==net.minecraft.client.renderer.LightTexture.FULL_BRIGHT && color==-1,"Emissive cracks retain their palette in darkness");
             points.add(new Point(x,y,z,u,v,nx,ny,nz));
         }
         @Override public VertexConsumer addVertex(float x,float y,float z) {throw new AssertionError("Expected complete vertices");}
@@ -60,10 +61,57 @@ public final class ErosionCrackChecks {
             }
         }
     }
+    private static void crossBlockChecks() {
+        for(float gap:new float[]{0,.05F,.5F}) {
+            var definition=new MeshDefinition();
+            definition.getRoot().addOrReplaceChild("first",CubeListBuilder.create().addBox(0,0,0,16,16,16),PartPose.ZERO);
+            definition.getRoot().addOrReplaceChild("second",CubeListBuilder.create().addBox(0,0,0,8,12,16),PartPose.offset(16+gap*16,4,0));
+            var model=LayerDefinition.create(definition,64,64).bakeRoot();var pose=new PoseStack();var original=vertices(model,pose);
+            var mesh=new ErosionCrackPatch.Mesh(original,new Matrix4f());int root=-1;
+            for(int face=0;face<mesh.faces.length;face++) {
+                boolean front=true;
+                for(var point:mesh.faces[face])front&=near(point.z,0) && point.x<=1;
+                if(front)root=face;
+            }
+            check(root>=0,"Find the front surface of the first block");
+            var points=mesh.faces[root];var delta=new Vector3f(.98F,.6F,0).sub(points[0]);
+            var x=new Vector3f(points[1]).sub(points[0]);var y=new Vector3f(points[3]).sub(points[0]);
+            var patch=mesh.wrap(root,delta.dot(x)/x.lengthSquared(),delta.dot(y)/y.lengthSquared(),0,.7F);
+            var across=patch.fragments.stream().filter(fragment -> {
+                float average=0;for(var point:mesh.faces[fragment.face()])average+=point.x;
+                return average/4>1+gap;
+            }).toList();
+            check(across.isEmpty()==(gap==.5F),"Cracks cross partial edges and small seams, but do not jump to distant blocks");
+            proportion(mesh,patch,.7F);
+            if(across.isEmpty())continue;
+            var front=patch.fragments.stream().filter(fragment -> {
+                for(var point:mesh.faces[fragment.face()])if(!near(point.z,0))return false;
+                return true;
+            }).toList();
+            check(front.size()==2,"One crack reaches both blocks' front surfaces");
+            for(var a:front.get(0).corners())for(var b:front.get(1).corners()) {
+                float texture=(float)Math.hypot(a.u()-b.u(),a.v()-b.v())*.7F;
+                check(near(texture,position(mesh,front.get(0),a).distance(position(mesh,front.get(1),b))),
+                    "Cross-block texture coordinates preserve scale and the space occupied by the seam");
+            }
+            var target=new ErosionCrackPatch(across);var before=draw(new ErosionCrackPatch[]{target},1,original);
+            model.getChild("second").zRot=.4F;
+            var after=draw(new ErosionCrackPatch[]{target},1,vertices(model,pose));
+            for(int i=0;i<before.size();i++) {
+                var a=before.get(i);var b=after.get(i);float px=a.x-1-gap,py=a.y-.25F;
+                check(near(b.x,1+gap+(float)(px*Math.cos(.4)-py*Math.sin(.4)))
+                    && near(b.y,.25F+(float)(px*Math.sin(.4)+py*Math.cos(.4))) && a.u==b.u && a.v==b.v,
+                    "Each crossed fragment stays attached to its own independently animated block");
+            }
+        }
+    }
     public static void run() {
+        crossBlockChecks();
         var model=box(16,16,16);var pose=new PoseStack();var original=vertices(model,pose);
         var mesh=new ErosionCrackPatch.Mesh(original,new Matrix4f());
         var center=mesh.wrap(0,.5F,.5F,0,.4F);
+        var expanded=mesh.scatter(0)[0];
+        check(area(mesh,expanded)>.07F,"Default crack coverage is larger than the previous 0.22-wide patch");
         check(center.fragments.size()==1 && near(area(mesh,center),.16F),"A small central patch covers only its local area");
         var edge=mesh.wrap(0,.98F,.5F,0,.4F);
         check(edge.fragments.size()==2 && near(area(mesh,edge),.16F),"A single paper patch folds onto the neighboring face without changing area");
@@ -96,6 +144,16 @@ public final class ErosionCrackChecks {
             }
         }
         var patches=new ErosionCrackPatch[]{corner};var first=draw(patches,1,original);
+        for(int frame=0;frame<8;frame++) {
+            var capture=new Capture();corner.draw(original,capture,frame);
+            check(capture.points.size()==first.size(),"Animation preserves the wrapped geometry");
+            for(int i=0;i<first.size();i++) {
+                var a=first.get(i);var b=capture.points.get(i);
+                check(b.v>frame/8F && b.v<(frame+1)/8F && b.u>0 && b.u<1,"Sampling stays inside the selected frame");
+                check(near(b.v-a.v,frame/8F) && a.u==b.u && a.x==b.x && a.y==b.y && a.z==b.z,
+                    "Eight-frame animation changes only the sheet offset");
+            }
+        }
         check(!draw(mesh.scatter(1),4,original).equals(draw(mesh.scatter(2),4,original)),"Entities have different local placements");
         var animated=new PoseStack();animated.translate(3,4,5);animated.mulPose(Axis.YP.rotationDegrees(90));
         var moved=draw(patches,1,vertices(model,animated));

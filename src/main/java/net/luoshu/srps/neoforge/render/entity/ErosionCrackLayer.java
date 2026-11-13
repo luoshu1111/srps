@@ -44,8 +44,9 @@ public final class ErosionCrackLayer<T extends LivingEntity,M extends EntityMode
             cached=new CachedPatches(model,vertices.topology,mesh.scatter(id.getMostSignificantBits()^id.getLeastSignificantBits()));
             cache.put(entity,cached);
         }
-        var output=buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-        for(int i=0;i<stage;i++)cached.patches()[i].draw(vertices,output,light);
+        var output=buffers.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE));
+        int frame=(entity.tickCount/2)&7;
+        for(int i=0;i<stage;i++)cached.patches()[i].draw(vertices,output,frame);
     }
 
     static final class SurfaceVertices implements VertexConsumer {
