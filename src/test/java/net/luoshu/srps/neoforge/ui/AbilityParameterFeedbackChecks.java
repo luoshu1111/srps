@@ -43,6 +43,9 @@ public final class AbilityParameterFeedbackChecks {
                 "downstream actions inherit the processed number");
         }
         var linked=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.HEAL);
+        var erosionNumber=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.CURRENT_EROSION,SrpsAbilityNodes.HEAL);
+        check(!feedback(erosionNumber,0,SrpsTriggers.HIT).provided().getFirst().available()
+            && feedback(erosionNumber,1,SrpsTriggers.HIT).provided().getFirst().available(),"erosion reader replaces the previous number and feeds actions");
         for(var providerKind:java.util.List.of(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.READ,SrpsAbilityNodes.EVENT_VALUE)) {
             var trigger=providerKind==SrpsAbilityNodes.READ?SrpsTriggers.MOVE:SrpsTriggers.HIT;
             var replacement=chain(SrpsAbilityNodes.CONSTANT,providerKind,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL);
@@ -57,6 +60,13 @@ public final class AbilityParameterFeedbackChecks {
             check(feedback(replacement,1,SrpsTriggers.HIT).provided().getFirst().available(),"replacement targets are used downstream");
         }
         var positionReplacement=chain(SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL);
+        var summons=chain(SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.CONDENSATION,SrpsAbilityNodes.EROSION_TRANSFER);
+        check(feedback(summons,0,SrpsTriggers.HIT).provided().getFirst().available(),"condensation consumes the upstream position");
+        check(feedback(summons,1,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("位置") && p.optional() && p.available()),"summon position is optional and recognizes upstream data");
+        check(feedback(summons,1,SrpsTriggers.HIT).provided().getFirst().available(),"summons provide entities to downstream transfer");
+        var unpositioned=chain(SrpsAbilityNodes.CONDENSATION);
+        check(feedback(unpositioned,0,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("位置") && p.status().equals("optional")),"missing summon position uses the optional default");
+        check(feedback(unpositioned,0,SrpsTriggers.BLOCK_PLACE).required().stream().anyMatch(p -> p.label().equals("位置") && p.available()),"summons can use a trigger position");
         check(!feedback(positionReplacement,0,SrpsTriggers.HIT).provided().getFirst().available()
             && feedback(positionReplacement,1,SrpsTriggers.HIT).provided().getFirst().available(),"range uses the latest position");
         var blockReplacement=chain(SrpsAbilityNodes.ENTITY_BLOCK,SrpsAbilityNodes.ENTITY_BLOCK,SrpsAbilityNodes.TRANSFIGURE);

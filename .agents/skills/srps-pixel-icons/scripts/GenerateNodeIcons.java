@@ -16,6 +16,8 @@ public final class GenerateNodeIcons {
         ART.put(id,rows.split("/",-1));NAMES.put(id,name);
     }
     private static void sources() {
+        add("current_erosion","侵蚀读取","..hhhhhhh..../..hmmamms..../..hmammms..../..hmmaams..../..hmmamms..../..hmammms..../..sssssss..../......a....../.....aaa...../......a....../..hhhhhhh..../..hmh.mms..../..hmh.mms..../..sssssss..");
+        add("condensation","凝结",".....hhh...../....hmmms..../....hshss..../.....mms...../..hh.hmh.hh../..hmhmmmhms../...hmmmms..../....hmms...../.a..hms...a../..a.hms..a.../...aaaaaa..../.hhhhhhhhhhh./..sssssssss..");
         add("erosion_transfer","侵蚀转移","..hh.....hh../.hmmh...hmms./..ss.....ss../.hmmh...hmms./.hmmh...hmms./..ms.....ms../............./....a......../.aaaaaaa...../....a...a..../.......aaa.../......ahmha../.......aaa...");
         add("last_reprieve","回光返照","......a....../..a..aha..a../...a..a..a.../.....hhh...../...hhmmmhh.../..hmmmmmmms../..hmmahmmms../..hmmammmms../..hmmaaamms../...hmmmms..../....hhhs...../......s......");
         add("wait_trigger","等待触发",".hhhhhhhhhhh./..hmmmmmmms../..h.aaaa.s.../...h.aa.s..../....h.as...../.....hs....../.....hm....../....haas...../...haaaas..../..haaaaaas.../..hmmmmmmms../.sssssssssss.");
@@ -54,7 +56,7 @@ public final class GenerateNodeIcons {
         var pattern=java.util.regex.Pattern.compile("[A-Z_]+\\(\"([a-z_]+)\",\"");
         var matches=pattern.matcher(Files.readString(definitions.resolve("../content/BuiltinNode.java")));
         while(matches.find())if(!matches.group(1).equals("harm"))expected.add(matches.group(1));
-        expected.addAll(java.util.Set.of("move","health_change","entity_position","entity_type_filter","entity_block","block_range","block","transfigure","ignore_collision","direction","wait_trigger","last_reprieve","erosion_transfer"));
+        expected.addAll(java.util.Set.of("move","health_change","entity_position","entity_type_filter","entity_block","block_range","block","transfigure","ignore_collision","direction","wait_trigger","last_reprieve","erosion_transfer","condensation","current_erosion"));
         if(!expected.equals(ART.keySet()))throw new IllegalArgumentException("Builtin node/source coverage differs: expected "+expected+", actual "+ART.keySet());
         var target=root.resolve("src/main/resources/assets/srps/textures/ui/ability_nodes");
         var previews=root.resolve("assets-source/node-icons");

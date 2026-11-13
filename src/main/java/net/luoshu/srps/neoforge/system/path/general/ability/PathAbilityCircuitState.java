@@ -31,7 +31,11 @@ public final class PathAbilityCircuitState {
         }
     }
     public boolean ready(String node,long now) {return now>=Math.max(cooldowns.getOrDefault(key(node),Long.MIN_VALUE),cooldowns.getOrDefault(node,Long.MIN_VALUE));}
-    public void cooldown(String node,long now) {cooldowns.put(key(node),now+20);}
+    public void cooldown(String node,long now) {cooldown(node,now,20);}
+    public void cooldown(String node,long now,int ticks) {
+        if(ticks<=0)throw new IllegalArgumentException("冷却时间必须为正数");
+        cooldowns.put(key(node),Math.addExact(now,ticks));
+    }
     public List<PathAbilityDesign.Route> routes(PathAbilityDesign.Graph graph,int slots) {
         if(compiledSlots!=slots || !graph.equals(compiledGraph)) {var compiled=graph.compile(slots);compiledGraph=graph;compiledSlots=slots;routes=compiled;}
         return routes;

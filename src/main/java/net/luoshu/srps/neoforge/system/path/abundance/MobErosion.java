@@ -52,6 +52,7 @@ public final class MobErosion {
         if(previous!=stage)entity.setData(SrpsPathData.EROSION_STAGE,stage);
     }
     public static boolean canAttack(LivingEntity attacker,LivingEntity target) {
+        if(attacker instanceof net.luoshu.srps.neoforge.entity.monster.CondensedZombie summon)return summon.acceptsTarget(target);
         if(attacker instanceof Player && target instanceof Player)return attacker!=target;
         int own=stage(attacker),other=stage(target);
         return other<own || other==own && attacker.getType()!=target.getType();
@@ -101,6 +102,7 @@ public final class MobErosion {
         modifier(entity,Attributes.ATTACK_DAMAGE,curve.attackBonus());
         modifier(entity,Attributes.MOVEMENT_SPEED,speedModifier(points));
         preventBreeding(entity);
+        if(entity instanceof net.luoshu.srps.neoforge.entity.monster.CondensedZombie)return;
         if(entity instanceof Mob mob && points>=20 && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof ErodedAttack))
             mob.goalSelector.addGoal(-1,new ErodedAttack(mob));
         if(entity instanceof Mob mob && points>0 && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof ErodedAvoid))

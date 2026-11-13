@@ -10,6 +10,35 @@ import net.minecraft.nbt.NbtOps;
 // 验证侵蚀档位、曲线、延迟结算、存储和增量回血边界。
 public final class ErosionChecks {
     public static void run() {
+        double[] boundaries={0,349.99,350,649.99,650,999.99,1000};int[] cooldowns={1200,1200,600,600,300,300,200};
+        for(int i=0;i<boundaries.length;i++)near(net.luoshu.srps.neoforge.system.path.content.CondensationNode.cooldownTicks(new ErosionState(boundaries[i],0)),cooldowns[i]);
+        near(net.luoshu.srps.neoforge.system.path.content.CondensationNode.cooldownTicks(new ErosionState(200,0,true)),200);
+        var cooldownState=new PathAbilityCircuitState();cooldownState.activate(SrpsPaths.ABUNDANCE);cooldownState.cooldown("summon",100,1200);
+        cooldownState.clear();cooldownState.clearPath(SrpsPaths.ABUNDANCE);
+        var savedCooldown=PathAbilityCircuitState.CODEC.parse(NbtOps.INSTANCE,PathAbilityCircuitState.CODEC.encodeStart(NbtOps.INSTANCE,cooldownState).getOrThrow()).getOrThrow();
+        savedCooldown.activate(SrpsPaths.ABUNDANCE);
+        check(!savedCooldown.ready("summon",1299) && savedCooldown.ready("summon",1300) && savedCooldown.ready("other",100),"summon cooldown survives runtime clear and saving with an exact boundary and independent nodes");
+        var erosionNumber=new PathAbilityDesign.Node("erosion_number",SrpsAbilityNodes.CURRENT_EROSION,0,0);
+        check(erosionNumber.configuration().exclusivePath()==SrpsPaths.ABUNDANCE && erosionNumber.kind().definition().category()==PathGraphNode.Category.NUMBER,"erosion reader is an abundance numeric node");
+        check(!erosionNumber.kind().definition().configurable() && !erosionNumber.kind().terminal(),"erosion reader is a fixed registrar");
+        check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,erosionNumber).getOrThrow()).getOrThrow().equals(erosionNumber),"erosion reader survives saving");
+        var numberFlow=new PathNodeFlow();numberFlow.stores=1;erosionNumber.kind().definition().advance(erosionNumber,numberFlow);
+        check(numberFlow.value && numberFlow.stores==0,"fresh erosion number replaces accumulation binding");
+        var condensation=new PathAbilityDesign.Node("condensation",SrpsAbilityNodes.CONDENSATION,0,0);
+        check(condensation.configuration().exclusivePath()==SrpsPaths.ABUNDANCE,"condensation is abundance exclusive");
+        check(condensation.kind().definition().category()==PathGraphNode.Category.ACTION,"condensation belongs to the existing action category");
+        check(condensation.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.INCOMPATIBLE,"condensation rejects other paths");
+        for(int tier=1;tier<=5;tier++) {
+            var node=condensation.withActionTier(tier);near(node.setting(),tier);near(node.cost(),4+2*(tier-1));
+            near(node.kind().definition().tier(node).current(),tier);
+            check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,node).getOrThrow()).getOrThrow().equals(node),"summon tiers survive save and load");
+        }
+        for(int tier:new int[]{0,6}) {
+            boolean invalid=false;try {condensation.withActionTier(tier);}catch(IllegalArgumentException expected) {invalid=true;}
+            check(invalid,"summon tier bounds are enforced");
+        }
+        var summonFlow=new PathNodeFlow();condensation.kind().definition().advance(condensation,summonFlow);
+        check(summonFlow.target==SrpsAbilityNodes.CONDENSATION && !summonFlow.value,"summons supply entities without overwriting the number");
         check(TemporaryAbundanceParticles.interval(0,false)==0,"zero erosion has no particles");
         check(TemporaryAbundanceParticles.interval(.01,false)==80 && TemporaryAbundanceParticles.interval(349.99,false)==80,"early erosion emits occasional bursts");
         check(TemporaryAbundanceParticles.interval(350,false)==3 && TemporaryAbundanceParticles.interval(649.99,false)==3,"middle erosion replenishes before the shortest particle expires");

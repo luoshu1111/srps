@@ -29,6 +29,7 @@ public final class PathClient {
     }
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(net.luoshu.srps.neoforge.registry.SrpsEntities.CONDENSED_ZOMBIE.get(),net.luoshu.srps.neoforge.render.entity.CondensedZombieRenderer::new);
         event.registerEntityRenderer(net.luoshu.srps.neoforge.registry.SrpsEntities.TRANSFIGURED_BLOCK.get(),TransfiguredBlockRenderer::new);
     }
     @SubscribeEvent

@@ -1,4 +1,5 @@
 {
+  "entity.srps.condensed_zombie": "Condensed Zombie",
   "config.jade.plugin_srps.erosion": "Mara-struck Status",
   "srps.erosion.status": "Mara-struck: %s",
   "srps.erosion.stage.1": "Mild",

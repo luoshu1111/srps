@@ -18,6 +18,8 @@ public final class SrpsAbilityNodes {
     public static final PathAbilityDesign.Kind OTHER=builtin(BuiltinNode.OTHER);
     public static final PathAbilityDesign.Kind HEAL=builtin(BuiltinNode.HEAL,SrpsPaths.ABUNDANCE);
     public static final PathAbilityDesign.Kind EROSION_TRANSFER=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.ErosionTransferNode());
+    public static final PathAbilityDesign.Kind CONDENSATION=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.CondensationNode());
+    public static final PathAbilityDesign.Kind CURRENT_EROSION=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.CurrentErosionNode());
     public static final PathAbilityDesign.Kind HARM=builtin(BuiltinNode.HARM);
     public static final PathAbilityDesign.Kind READ=builtin(BuiltinNode.READ);
     public static final PathAbilityDesign.Kind CONSTANT=builtin(BuiltinNode.CONSTANT);

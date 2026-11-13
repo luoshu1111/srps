@@ -40,6 +40,11 @@ public final class SrpsPathData {
     public static final Supplier<AttachmentType<Integer>> EROSION_STAGE = TYPES.register("erosion_stage",
         () -> AttachmentType.builder(() -> 0).sync(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
 
+    public static final Supplier<AttachmentType<java.util.Map<String,Double>>> SUMMON_EROSION_RETURNS = TYPES.register("summon_erosion_returns",
+        () -> AttachmentType.builder(() -> java.util.Map.<String,Double>of()).serialize(com.mojang.serialization.Codec.unboundedMap(
+            com.mojang.serialization.Codec.STRING,com.mojang.serialization.Codec.doubleRange(0,1000).validate(value -> Double.isFinite(value)
+                ?com.mojang.serialization.DataResult.success(value):com.mojang.serialization.DataResult.error(() -> "返还侵蚀无效")))).build());
+
     public static final Supplier<AttachmentType<PathAbilitySourceConfig>> ABILITY_SOURCES = TYPES.register("path_ability_sources",
         () -> AttachmentType.builder(() -> PathAbilitySourceConfig.EMPTY).serialize(PathAbilitySourceConfig.CODEC)
             .copyOnDeath().sync(PathAbilitySourceConfig.STREAM_CODEC).build());

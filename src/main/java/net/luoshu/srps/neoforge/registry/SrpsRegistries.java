@@ -23,6 +23,7 @@ public final class SrpsRegistries {
         SrpsMobEffects.EFFECTS.register(bus);
         SrpsParticles.PARTICLES.register(bus);
         SrpsEntities.ENTITIES.register(bus);
+        bus.addListener(SrpsEntities::attributes);
         SrpsAttributes.ATTRIBUTES.register(bus);
         bus.addListener(SrpsAttributes::modify);
     }

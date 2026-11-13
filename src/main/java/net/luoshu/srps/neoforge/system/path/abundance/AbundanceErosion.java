@@ -93,6 +93,24 @@ public final class AbundanceErosion {
     public static void receive(ServerPlayer player,double points) {
         add(player,points,1);
     }
+    public static void queueSummonReturn(net.minecraft.server.level.ServerLevel level,java.util.UUID owner,double points) {
+        if(!Double.isFinite(points) || points<0)throw new IllegalArgumentException("返还侵蚀无效");
+        if(points==0)return;
+        var world=level.getServer().overworld();
+        var returns=new java.util.HashMap<>(world.getData(SrpsPathData.SUMMON_EROSION_RETURNS));
+        returns.merge(owner.toString(),Math.min(ErosionState.MAX_POINTS,points),(before,added) -> Math.min(ErosionState.MAX_POINTS,before+added));
+        world.setData(SrpsPathData.SUMMON_EROSION_RETURNS,java.util.Map.copyOf(returns));
+    }
+    public static void collectSummonReturns(ServerPlayer player) {
+        if(!player.isAlive())return;
+        var world=player.serverLevel().getServer().overworld();
+        if(!world.hasData(SrpsPathData.SUMMON_EROSION_RETURNS))return;
+        var pending=world.getData(SrpsPathData.SUMMON_EROSION_RETURNS);var points=pending.get(player.getStringUUID());
+        if(points==null)return;
+        receive(player,points);
+        var returns=new java.util.HashMap<>(pending);returns.remove(player.getStringUUID());
+        world.setData(SrpsPathData.SUMMON_EROSION_RETURNS,java.util.Map.copyOf(returns));
+    }
     public static double withdraw(ServerPlayer player,double points) {
         requireServer(player);
         if(!Double.isFinite(points) || points<0)throw new IllegalArgumentException("侵蚀扣除量无效");
@@ -141,6 +159,7 @@ public final class AbundanceErosion {
     }
     @SubscribeEvent public static void tick(PlayerTickEvent.Post event) {
         if(event.getEntity() instanceof ServerPlayer player) {
+            collectSummonReturns(player);
             var state=syncLevel(player);
             if(state.equals(ErosionState.EMPTY))return;
             refresh(player,state);
@@ -148,7 +167,7 @@ public final class AbundanceErosion {
         }
     }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
-        if(event.getEntity() instanceof ServerPlayer player)refresh(player,syncLevel(player));
+        if(event.getEntity() instanceof ServerPlayer player) {collectSummonReturns(player);refresh(player,syncLevel(player));}
     }
     @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent event) {
         if(event.getEntity() instanceof ServerPlayer player) {
