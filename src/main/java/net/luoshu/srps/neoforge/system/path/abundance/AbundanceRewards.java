@@ -33,9 +33,13 @@ public final class AbundanceRewards {
     }
     private static void heal(LivingHealEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        float missing = player.getMaxHealth() - player.getHealth();
+        float before=player.getHealth(),maximum=player.getMaxHealth();
+        double erosion=player.tickCount==0?0:AbundanceErosion.snapshot(player).points();
         PathTasks.later(() -> {
-            if (!event.isCanceled()) PathRewards.grant(player, SrpsPaths.ABUNDANCE, Math.max(0, Math.min(missing, event.getAmount())) * 0.05);
+            if(!event.isCanceled() && before>0) {
+                float after=AbundanceErosion.healthAfter(before,Math.min(maximum,before+event.getAmount()),maximum,erosion);
+                PathRewards.grant(player,SrpsPaths.ABUNDANCE,Math.max(0,after-before)*.05);
+            }
         });
     }
 }

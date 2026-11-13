@@ -11,7 +11,7 @@ public final class PathAbilityCircuitState {
     private final Map<String,Long> cooldowns=new HashMap<>();
     private final Map<String,Charge> charges=new HashMap<>();
     private final Map<String,Integer> counts=new HashMap<>();
-    private record Pending(PathType path,int root,long due,Runnable resume) {}
+    private record Pending(PathType path,int root,long due,Runnable resume,Runnable cancel) {}
     private final List<Pending> pending=new ArrayList<>();
     private final Map<String,Long> sourceCooldowns=new HashMap<>();
     private PathType path;
@@ -37,12 +37,16 @@ public final class PathAbilityCircuitState {
         return routes;
     }
     public void activate(PathType active) {if(path!=active) {path=active;validatedGraph=null;}}
-    public void clear() {charges.clear();counts.clear();pending.clear();sourceCooldowns.clear();status="等待触发";}
+    public void clear() {
+        charges.clear();counts.clear();var canceled=List.copyOf(pending);pending.clear();
+        canceled.forEach(task -> task.cancel().run());sourceCooldowns.clear();status="等待触发";
+    }
     public void clearPath(PathType changed) {
         String prefix=changed.getSerializedName()+":";
         charges.keySet().removeIf(id -> id.startsWith(prefix));
         counts.keySet().removeIf(id -> id.startsWith(prefix));
-        pending.removeIf(task -> task.path()==changed);
+        var canceled=pending.stream().filter(task -> task.path()==changed).toList();pending.removeAll(canceled);
+        canceled.forEach(task -> task.cancel().run());
         sourceCooldowns.keySet().removeIf(id -> id.startsWith(prefix));
         if(path==changed) {validatedGraph=null;status="等待触发";}
     }
@@ -51,8 +55,11 @@ public final class PathAbilityCircuitState {
         return now>=sourceCooldowns.getOrDefault(path.getSerializedName()+":"+root,Long.MIN_VALUE);
     }
     public boolean defer(PathType path,int root,long due,Runnable resume) {
+        return defer(path,root,due,resume,() -> {});
+    }
+    public boolean defer(PathType path,int root,long due,Runnable resume,Runnable cancel) {
         if(pending.size()>=128) {status("等待队列已满");return false;}
-        pending.add(new Pending(path,root,due,resume));return true;
+        pending.add(new Pending(path,root,due,resume,cancel));return true;
     }
     public void resume(long now) {
         var due=pending.stream().filter(task -> task.due()<=now).toList();

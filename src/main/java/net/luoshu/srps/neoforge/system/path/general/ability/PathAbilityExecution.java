@@ -65,6 +65,7 @@ public final class PathAbilityExecution {
     private final PathType path;
     private final List<PathDefinition.Parameter> pathParameters;
     private int root;
+    private PathParameterSettlement settlement;
     private final Map<String,PathAbilityDesign.Node> nodes=new HashMap<>();
     private final Map<String,List<String>> next=new HashMap<>();
     private double spent,motionEnergy;
@@ -115,7 +116,16 @@ public final class PathAbilityExecution {
             for(var node:graph.nodes())if(used.contains(node.id()))execution.nodes.put(node.id(),node);
             for(var edge:graph.edges())if(used.contains(edge.to()))execution.next.computeIfAbsent(edge.from(),key -> new ArrayList<>()).add(edge.to());
             state.status("已触发 · 等待条件或积攒");
-            for(int root:roots) {execution.root=root;execution.walk(PathAbilityDesign.rootId(root),initial);}
+            for(int root:roots) {
+                execution.root=root;
+                execution.settlement=new PathParameterSettlement(execution.pathParameters,(parameter,points) -> {
+                    if(player.isAlive() && !player.isRemoved())parameter.settle().accept(player,points);
+                });
+                try {
+                    for(var condition:PathAbilitySources.rule(player,path,root).modifiers())execution.settlement.passed(condition.node());
+                    execution.walk(PathAbilityDesign.rootId(root),initial);
+                } finally {execution.settlement.release();}
+            }
             execution.playerImpulses.forEach(PathMovementSync::sendImpulse);
             if(execution.spent>0) {
                 state.status("已生效 "+PathAbilityDesign.Node.number(execution.spent)+" · 虚数能消耗暂时停用");
@@ -139,26 +149,31 @@ public final class PathAbilityExecution {
         int source=root;var level=player.level();
         var graph=PathAbilityCircuits.graph(player,path);
         var sources=player.getData(SrpsPathData.ABILITY_SOURCES);
-        state.defer(path,source,now+ticks,() -> {
-            if(player.isRemoved() || !player.isAlive() || player.hasDisconnected() || player.level()!=level
-                || !PathAbilitySources.eligible(player,path) || !graph.equals(PathAbilityCircuits.graph(player,path))
-                || !sources.equals(player.getData(SrpsPathData.ABILITY_SOURCES)))return;
-            state.activate(path);now=PathRewards.time(player);root=source;
-            readyNodes.clear();appliedMotion.clear();playerImpulses.clear();
+        var deferredSettlement=settlement;deferredSettlement.retain();
+        boolean scheduled=state.defer(path,source,now+ticks,() -> {
             try {
+                if(player.isRemoved() || !player.isAlive() || player.hasDisconnected() || player.level()!=level
+                    || !PathAbilitySources.eligible(player,path) || !graph.equals(PathAbilityCircuits.graph(player,path))
+                    || !sources.equals(player.getData(SrpsPathData.ABILITY_SOURCES)))return;
+                state.activate(path);now=PathRewards.time(player);root=source;settlement=deferredSettlement;
+                readyNodes.clear();appliedMotion.clear();playerImpulses.clear();
                 state.validate(player,path,graph);
                 walk(node.id(),input);
                 playerImpulses.forEach(PathMovementSync::sendImpulse);
                 if(exhausted)state.status("本次执行达到步数上限，剩余目标已跳过");
             } catch(IllegalArgumentException error) {state.status(error.getMessage());}
-        });
+            finally {deferredSettlement.release();}
+        },deferredSettlement::release);
+        if(scheduled)deferredSettlement.passed(node);else deferredSettlement.release();
     }
     private void walk(String from,Frame input) {
         var children=next.getOrDefault(from,List.of());
         for(String id:children) {
             if(!allowStep())return;
             var node=nodes.get(id);
+            boolean passed=false;
             for(var frame:node.kind().definition().executeFrames(this,node,input)) {
+                if(!passed) {settlement.passed(node);passed=true;}
                 if(!allowStep())return;
                 walk(id,frame);
             }

@@ -69,6 +69,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     @Override public double parameterExtraCost(PathAbilityDesign.Node node) {return view(node).parameterExtraCost();}
     @Override public double cost(PathAbilityDesign.Node node) {return view(node).cost();}
     @Override public int actionTier(PathAbilityDesign.Node node) {return view(node).actionTier();}
+    @Override public Tier tier(PathAbilityDesign.Node node) {return terminal()?new Tier(actionTier(node),1,5):null;}
     @Override public int defaultCost() {return switch(builtin) {
         case COUNT,SELF,OTHER,FILTER,SNEAKING,SPRINTING,JUMPING -> 1;case EVENT_VALUE,RATIO,READ,CONSTANT -> 2;
         case STORE,RANGE -> 3;case HEAL,MOTION,SUPPORT -> 4;case HARM -> 6;

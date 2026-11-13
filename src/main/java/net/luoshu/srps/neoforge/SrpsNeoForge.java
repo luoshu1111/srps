@@ -24,6 +24,7 @@ public final class SrpsNeoForge {
         container.registerConfig(ModConfig.Type.SERVER, PathAbilityConfig.SPEC, "srps-abilities-server.toml");
         SrpsRegistries.register(modBus);
         modBus.addListener(PathMovementSync::register);
+        modBus.addListener(net.luoshu.srps.neoforge.network.ErosionDarknessSync::register);
         PathMenu.register();
         NeoForge.EVENT_BUS.addListener(PathCombat::attack);
         NeoForge.EVENT_BUS.addListener(PathCombat::defend);

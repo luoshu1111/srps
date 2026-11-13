@@ -60,4 +60,7 @@ public final class PathAbilitySources {
             player.getData(SrpsPathData.CIRCUIT_STATE).resume(net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards.time(player));
         }
     }
+    @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        if(event.getEntity() instanceof ServerPlayer player)player.getData(SrpsPathData.CIRCUIT_STATE).clear();
+    }
 }

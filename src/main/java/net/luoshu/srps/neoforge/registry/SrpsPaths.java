@@ -18,7 +18,8 @@ import net.luoshu.srps.neoforge.system.path.general.PathDefinition;
 public final class SrpsPaths {
     private SrpsPaths() {}
     public static void bootstrap() {}
-    public static final PathDefinition.Parameter EROSION=new PathDefinition.Parameter(net.minecraft.resources.ResourceLocation.parse("srps:erosion"),"侵蚀");
+    public static final PathDefinition.Parameter EROSION=new PathDefinition.Parameter(net.minecraft.resources.ResourceLocation.parse("srps:erosion"),"侵蚀",1,
+        net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion::contribution,net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion::add);
     public static final PathType DESTRUCTION=destruction();
     public static final PathType HUNT=hunt();
     public static final PathType ABUNDANCE=abundance();

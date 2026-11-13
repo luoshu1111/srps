@@ -12,6 +12,9 @@ import net.minecraft.world.entity.player.Player;
 public abstract class PathGraphNode<P> {
     public enum Category { NUMBER,TARGET,JUDGMENT,ACTION,OPERATOR }
     public record Requirement(String label,boolean available,boolean optional) {}
+    public record Tier(int current,int minimum,int baseline) {
+        public Tier {if(minimum<1 || baseline<minimum || current<minimum)throw new IllegalArgumentException("节点档位无效");}
+    }
     public sealed interface Control permits Choice,NumberControl {}
     public record Option(String id,String label,Predicate<PathAbilityDesign.Node> selected,UnaryOperator<PathAbilityDesign.Node> update) {}
     public record Choice(List<Option> options) implements Control {public Choice {options=List.copyOf(options);}}
@@ -69,6 +72,7 @@ public abstract class PathGraphNode<P> {
     public int preset(PathAbilityDesign.Node node) {return 0;}
     public PathAbilityDesign.RangeSettings range(PathAbilityDesign.Node node) {return new PathAbilityDesign.RangeSettings(3,false,true);}
     public int actionTier(PathAbilityDesign.Node node) {return 0;}
+    public Tier tier(PathAbilityDesign.Node node) {return null;}
     public boolean discrete() {return false;}
     public int maximumPreset() {return 0;}
     public List<String> presets() {return List.of();}

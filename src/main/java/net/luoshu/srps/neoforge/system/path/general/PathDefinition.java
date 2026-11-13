@@ -9,9 +9,13 @@ import net.neoforged.bus.api.IEventBus;
 public record PathDefinition(String label,net.minecraft.resources.ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
     boolean fallbackUnlock,List<String> unlockConditions,List<String> pointSources,List<Milestone> milestones,
     Consumer<IEventBus> events,Optional<Palette> palette,PathNodeAffinities.Status defaultAffinity,List<Parameter> parameters) {
-    public record Parameter(net.minecraft.resources.ResourceLocation id,String label) {
+    public record Parameter(net.minecraft.resources.ResourceLocation id,String label,double sourcePoints,
+        java.util.function.ToDoubleFunction<net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node> contribution,
+        java.util.function.BiConsumer<net.minecraft.server.level.ServerPlayer,Double> settle) {
+        public Parameter(net.minecraft.resources.ResourceLocation id,String label) {this(id,label,0,node -> 0,(player,points) -> {});}
         public Parameter {
-            Objects.requireNonNull(id);Objects.requireNonNull(label);
+            Objects.requireNonNull(id);Objects.requireNonNull(label);Objects.requireNonNull(contribution);Objects.requireNonNull(settle);
+            if(!Double.isFinite(sourcePoints) || sourcePoints<0)throw new IllegalArgumentException("来源参数点数无效");
             if(label.isBlank())throw new IllegalArgumentException("命途参数名称不能为空");
         }
     }

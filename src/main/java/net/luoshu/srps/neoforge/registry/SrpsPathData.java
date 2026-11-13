@@ -32,6 +32,10 @@ public final class SrpsPathData {
     public static final Supplier<AttachmentType<PathHistory>> HISTORY = TYPES.register("path_history",
         () -> AttachmentType.builder(() -> PathHistory.EMPTY).serialize(PathHistory.CODEC).copyOnDeath().build());
 
+    public static final Supplier<AttachmentType<net.luoshu.srps.neoforge.system.path.abundance.ErosionState>> EROSION = TYPES.register("erosion",
+        () -> AttachmentType.builder(() -> net.luoshu.srps.neoforge.system.path.abundance.ErosionState.EMPTY)
+            .serialize(net.luoshu.srps.neoforge.system.path.abundance.ErosionState.CODEC).build());
+
     public static final Supplier<AttachmentType<PathAbilitySourceConfig>> ABILITY_SOURCES = TYPES.register("path_ability_sources",
         () -> AttachmentType.builder(() -> PathAbilitySourceConfig.EMPTY).serialize(PathAbilitySourceConfig.CODEC)
             .copyOnDeath().sync(PathAbilitySourceConfig.STREAM_CODEC).build());

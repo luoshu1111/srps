@@ -44,7 +44,9 @@ public static final PathAbilityDesign.Kind MOTION =
 
 执行节点通过 `context.pathParameters()` 或 `context.hasPathParameter(id)` 查询；接口条件通过 `matches(player, node, parameters)` 接收同一来源的参数，默认委托原判定。这些只读参数属于本次命途执行，分支和等待续执行沿用同一快照，不占用数字、目标、位置等 Frame 字段，也不写入节点存档或分享码。专属参数与节点归属独立，通用节点在丰饶图内也能收到“侵蚀”。
 
-本阶段参数仅表达存在性，不定义数值、叠层、增减、持久状态或效果；现有节点持有参数但不产生额外效果。后续特殊逻辑按稳定 ID 查询；需要携带数值时再扩展运行值契约，不能借用事件数字槽或用显示名称判断。
+命途参数可在注册时声明 `sourcePoints`、`contribution(node)` 和 `settle(player, points)`；只传 ID 与名称时仍保留无效果声明。`PathParameterSettlement` 为每次接口激活单独累加，所有同步与延迟分支结束后只结算一次。公共执行器不引用丰饶内容；侵蚀贡献和应用回调由 `SrpsPaths` 装配，持有状态独立保存，不借用事件数字槽。节点通过 `PathGraphNode.tier(node)` 声明实际强度档位，模式选项、普通数值和费用不冒充档位。
+
+丰饶侵蚀的计数、曲线、实测路线和兼容边界见[侵蚀机制](abundance-erosion.md)。
 
 ## 新增图节点
 

@@ -4,6 +4,6 @@
   "package": "net.luoshu.srps.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["EntityMovementMixin", "ServerPlayerMovementMixin", "ServerMovementConnectionMixin", "LivingHealthChangeMixin"],
-  "client": ["LocalPlayerCollisionMixin"],
+  "client": ["LocalPlayerCollisionMixin", "ErosionLightTextureMixin"],
   "injectors": {"defaultRequire": 1}
 }
