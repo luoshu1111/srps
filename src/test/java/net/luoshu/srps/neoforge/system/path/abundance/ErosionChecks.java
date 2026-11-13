@@ -13,7 +13,7 @@ public final class ErosionChecks {
         var transfer=new PathAbilityDesign.Node("transfer",SrpsAbilityNodes.EROSION_TRANSFER,0,0);
         near(transfer.setting(),.1);check(transfer.configuration().exclusivePath()==SrpsPaths.ABUNDANCE,"transfer belongs only to abundance");
         check(transfer.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.INCOMPATIBLE,"transfer rejects other paths");
-        double[] ratios={-.2,.1,.2,.3,.4,.5,.6,.7,.8,.9};
+        double[] ratios={-.4,.1,.2,.4,.6,.8,1,1.2,1.4,1.6};
         for(int tier=1;tier<=10;tier++) {
             var node=transfer.withActionTier(tier);near(node.setting(),ratios[tier-1]);
             check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,node).getOrThrow()).getOrThrow().equals(node),"transfer tiers persist");
@@ -24,8 +24,9 @@ public final class ErosionChecks {
         check(rejected,"transfer requires an entity");
         missing.target=SrpsAbilityNodes.OTHER;transfer.kind().definition().advance(transfer,missing);
         check(missing.value && missing.position && missing.target==SrpsAbilityNodes.EROSION_TRANSFER,"transfer provides number, position and entity");
-        near(MobErosion.aggression(59.99,false,false),0);near(MobErosion.aggression(60,false,false),3);
-        near(MobErosion.aggression(60,true,false),1);near(MobErosion.aggression(60,false,true),0);
+        near(MobErosion.aggression(19.99,false,false),0);near(MobErosion.aggression(20,false,false),3);
+        near(MobErosion.aggression(39.99,false,false),3);near(MobErosion.aggression(39.99,true,false),0);
+        near(MobErosion.aggression(40,false,false),1);near(MobErosion.aggression(40,true,false),1);near(MobErosion.aggression(40,false,true),0);
         near(MobErosion.aggression(80,false,false),2);near(MobErosion.aggression(80,true,false),2);
         check(MobErosion.speedModifier(79.99)<0 && MobErosion.speedModifier(80)>0,"80 points reverses the speed penalty");
         var redirected=new ArrayList<Double>();var otherSettlement=new ArrayList<Double>();

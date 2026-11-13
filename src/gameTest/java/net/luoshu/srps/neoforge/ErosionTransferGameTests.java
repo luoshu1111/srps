@@ -48,6 +48,21 @@ public final class ErosionTransferGameTests {
         PathAbilityCircuits.applyPreset(player,SrpsPaths.ABUNDANCE,new PathAbilityDesign.Graph(nodes,edges),rules);
     }
     private static void near(GameTestHelper helper,double actual,double expected) {helper.assertTrue(Math.abs(actual-expected)<.0001,"Expected "+expected+", got "+actual);}
+    @GameTest(template="empty",timeoutTicks=30) public static void rangeTargetsSurviveHealingAndRespectReplacement(GameTestHelper helper) {
+        var player=player(helper);var first=helper.spawn(EntityType.COW,new BlockPos(3,2,2));var second=helper.spawn(EntityType.COW,new BlockPos(2,2,3));
+        first.setNoAi(true);second.setNoAi(true);first.setHealth(2);
+        install(player,List.of(node("range",RANGE),node("heal",HEAL),node("transfer",EROSION_TRANSFER)),
+            List.of(edge("root.0","range"),edge("range","heal"),edge("heal","transfer")));
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,second,1);
+        near(helper,first.getHealth(),3);near(helper,MobErosion.points(first),.15);near(helper,MobErosion.points(second),.15);
+        near(helper,AbundanceErosion.snapshot(player).points(),202.7);
+        var replaced=player(helper);first.setHealth(2);second.setHealth(second.getMaxHealth());
+        install(replaced,List.of(node("range",RANGE),node("heal",HEAL),node("other",OTHER),node("transfer",EROSION_TRANSFER)),
+            List.of(edge("root.0","range"),edge("range","heal"),edge("heal","other"),edge("other","transfer")));
+        PathAbilityExecution.trigger(replaced,SrpsTriggers.HIT,second,1);
+        near(helper,MobErosion.points(first),.15);near(helper,MobErosion.points(second),.55);
+        near(helper,AbundanceErosion.snapshot(replaced).points(),203.6);helper.succeed();
+    }
     @GameTest(template="empty",timeoutTicks=30) public static void graphOutputAndDownstreamSettlement(GameTestHelper helper) {
         var player=player(helper);var cow=helper.spawn(EntityType.COW,new BlockPos(3,2,2));cow.setNoAi(true);cow.setHealth(2);
         install(player,List.of(node("other",OTHER),node("transfer",EROSION_TRANSFER),node("heal",HEAL)),
@@ -72,13 +87,47 @@ public final class ErosionTransferGameTests {
         var transfer=new ErosionTransfer(player);
         near(helper,transfer.add(List.of(first,first,second),.5,10),5);near(helper,MobErosion.points(first),2.5);near(helper,MobErosion.points(second),2.5);
         transfer.settle(20);near(helper,MobErosion.points(first),5);near(helper,MobErosion.points(second),5);near(helper,AbundanceErosion.snapshot(player).points(),210);
-        var negative=new ErosionTransfer(player);near(helper,negative.add(List.of(first,second),-.2,10),-2);negative.settle(10);
-        near(helper,AbundanceErosion.snapshot(player).points(),222);near(helper,MobErosion.points(first),5);
+        var negative=new ErosionTransfer(player);near(helper,negative.add(List.of(first,second),-.4,10),-4);negative.settle(10);
+        near(helper,AbundanceErosion.snapshot(player).points(),224);near(helper,MobErosion.points(first),5);
         var repeated=new ErosionTransfer(player);repeated.add(List.of(first),.5,10);repeated.add(List.of(first),.5,10);repeated.add(List.of(first),.5,10);repeated.settle(10);
-        near(helper,MobErosion.points(first),13.75);near(helper,AbundanceErosion.snapshot(player).points(),223.25);
+        near(helper,MobErosion.points(first),13.75);near(helper,AbundanceErosion.snapshot(player).points(),225.25);
         MobErosion.add(first,100);MobErosion.add(second,94);
         var capped=new ErosionTransfer(player);near(helper,capped.add(List.of(first,second),.9,10),1);capped.settle(10);
-        near(helper,MobErosion.points(first),100);near(helper,MobErosion.points(second),100);near(helper,AbundanceErosion.snapshot(player).points(),232.25);helper.succeed();
+        near(helper,MobErosion.points(first),100);near(helper,MobErosion.points(second),100);near(helper,AbundanceErosion.snapshot(player).points(),234.25);helper.succeed();
+    }
+    @GameTest(template="empty",timeoutTicks=30) public static void overTransferDebitsExistingPointsOnce(GameTestHelper helper) {
+        var player=player(helper);AbundanceErosion.add(player,30);
+        var first=helper.spawn(EntityType.COW,new BlockPos(2,2,3));var second=helper.spawn(EntityType.PIG,new BlockPos(3,2,3));
+        var transfer=new ErosionTransfer(player);near(helper,transfer.add(List.of(first,second),1.6,10),16);
+        near(helper,AbundanceErosion.snapshot(player).points(),224);transfer.settle(20);
+        near(helper,MobErosion.points(first),16);near(helper,MobErosion.points(second),16);near(helper,AbundanceErosion.snapshot(player).points(),218);
+        var limited=player(helper);AbundanceErosion.add(limited,10);
+        var earlier=new ErosionTransfer(limited);var later=new ErosionTransfer(limited);
+        near(helper,earlier.add(List.of(first,second),1.6,10),16);near(helper,later.add(List.of(first,second),1.6,10),14);
+        earlier.settle(10);later.settle(10);near(helper,AbundanceErosion.snapshot(limited).points(),200);
+        near(helper,MobErosion.points(first),31);near(helper,MobErosion.points(second),31);
+        var refund=player(helper);AbundanceErosion.add(refund,30);var mixed=new ErosionTransfer(refund);
+        mixed.add(List.of(first),1.6,10);mixed.add(List.of(first),-.4,10);mixed.settle(10);
+        near(helper,AbundanceErosion.snapshot(refund).points(),228);helper.succeed();
+    }
+    @GameTest(template="empty",timeoutTicks=30) public static void fortyPointsPreventBreeding(GameTestHelper helper) {
+        var first=helper.spawn(EntityType.COW,new BlockPos(2,2,2));var second=helper.spawn(EntityType.COW,new BlockPos(3,2,2));
+        first.setNoAi(true);second.setNoAi(true);MobErosion.add(first,39.99);
+        first.setInLove(null);second.setInLove(null);first.spawnChildFromBreeding(helper.getLevel(),second);
+        var bounds=first.getBoundingBox().inflate(4);
+        near(helper,helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class,bounds,net.minecraft.world.entity.animal.Cow::isBaby).size(),1);
+        first.setAge(0);second.setAge(0);first.setInLove(null);MobErosion.add(first,.01);
+        helper.assertTrue(first.getAge()>0 && !first.isInLove(),"crossing 40 immediately stops breeding");
+        first.spawnChildFromBreeding(helper.getLevel(),second);second.spawnChildFromBreeding(helper.getLevel(),first);
+        near(helper,helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class,bounds,net.minecraft.world.entity.animal.Cow::isBaby).size(),1);
+        var villager=helper.spawn(EntityType.VILLAGER,new BlockPos(2,2,3));villager.setNoAi(true);MobErosion.add(villager,40);
+        helper.assertTrue(villager.getAge()>0,"villager breeding is also blocked");
+        var baby=helper.spawn(EntityType.PIG,new BlockPos(3,2,3));baby.setBaby(true);MobErosion.add(baby,40);
+        helper.assertTrue(baby.isBaby(),"breeding restriction does not turn juveniles into adults");
+        first.setAge(0);first.setInLove(null);villager.setAge(0);
+        helper.runAfterDelay(2,() -> {
+            helper.assertTrue(first.getAge()>0 && !first.isInLove() && villager.getAge()>0,"server ticks prevent renewed breeding");helper.succeed();
+        });
     }
     @GameTest(template="empty",timeoutTicks=30) public static void attributesSaveAndReviveCooldown(GameTestHelper helper) {
         var cow=helper.spawn(EntityType.COW,new BlockPos(2,2,2));cow.setNoAi(true);
@@ -112,21 +161,21 @@ public final class ErosionTransferGameTests {
         var player=player(helper,true);player.setPos(player.getX()+.5,player.getY(),player.getZ()+.5);
         for(int tick=0;tick<65;tick++)player.tick();helper.getLevel().addNewPlayer(player);
         var wolf=helper.spawn(EntityType.WOLF,new BlockPos(3,2,2));double attack=wolf.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        MobErosion.add(wolf,60);helper.assertTrue(wolf.getAttributeValue(Attributes.ATTACK_DAMAGE)>attack,"erosion increases native attack attribute");
+        MobErosion.add(wolf,40);helper.assertTrue(wolf.getAttributeValue(Attributes.ATTACK_DAMAGE)>attack,"erosion increases native attack attribute");
         helper.runAfterDelay(20,() -> {
-            helper.assertTrue(player.getHealth()<player.getMaxHealth(),"60-point neutral mob attacks player without provocation: target="+wolf.getTarget()+", distance="+wolf.distanceTo(player));
+            helper.assertTrue(player.getHealth()<player.getMaxHealth(),"40-point neutral mob attacks player without provocation: target="+wolf.getTarget()+", distance="+wolf.distanceTo(player));
             player.discard();helper.succeed();
         });
     }
     @GameTest(template="empty",timeoutTicks=80) public static void passiveBecomesNeutralThenIndiscriminate(GameTestHelper helper) {
         for(int x=0;x<5;x++)for(int z=0;z<5;z++)helper.setBlock(new BlockPos(x,1,z),net.minecraft.world.level.block.Blocks.STONE);
         var cow=helper.spawn(EntityType.COW,new BlockPos(2,2,2));var pig=helper.spawn(EntityType.PIG,new BlockPos(3,2,2));pig.setNoAi(true);
-        MobErosion.add(cow,60);float before=pig.getHealth();
+        MobErosion.add(cow,20);float before=pig.getHealth();
         helper.runAfterDelay(10,() -> {
             near(helper,pig.getHealth(),before);cow.setLastHurtByMob(pig);
         });
         helper.runAfterDelay(25,() -> {
-            helper.assertTrue(pig.getHealth()<before,"60-point passive mob retaliates: distance="+cow.distanceTo(pig)+", target="+cow.getTarget()+", attacker="+cow.getLastHurtByMob()+", noAi="+cow.isNoAi());cow.setLastHurtByMob(null);MobErosion.add(cow,20);
+            helper.assertTrue(pig.getHealth()<before,"20-point passive mob retaliates: distance="+cow.distanceTo(pig)+", target="+cow.getTarget()+", attacker="+cow.getLastHurtByMob()+", noAi="+cow.isNoAi());cow.setLastHurtByMob(null);MobErosion.add(cow,60);
             var second=helper.spawn(EntityType.COW,new BlockPos(2,2,3));second.setNoAi(true);pig.discard();
             helper.runAfterDelay(25,() -> {helper.assertTrue(second.getHealth()<second.getMaxHealth(),"80-point mob attacks its own species without provocation");helper.succeed();});
         });

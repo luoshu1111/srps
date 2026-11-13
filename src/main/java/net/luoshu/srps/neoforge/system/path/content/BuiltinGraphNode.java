@@ -101,7 +101,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case HEAL,HARM,MOTION,SUPPORT -> {
                 if(node.kind()==SrpsAbilityNodes.MOTION && !flow.direction)throw new IllegalArgumentException("施加运动需要方向");
                 if(node.kind()==SrpsAbilityNodes.HARM && flow.target==SrpsAbilityNodes.SELF)throw new IllegalArgumentException("不能伤害自己");
-                flow.value=true;flow.target=null;flow.stores=0;
+                flow.value=true;flow.stores=0;
             }
         }
     }
@@ -158,7 +158,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 value=actual;
                 if(value<=0)return null;
                 if(charge!=null)context.state().consume(charge,value);
-                charge=null;targets=List.of();filters=0;
+                charge=null;targets=input.targets();
             }
             default -> throw new IllegalArgumentException("节点尚未接入执行");
         }
@@ -286,7 +286,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {
         return switch(parameter) {
-            case "数字","实际效果数字" -> builtin==BuiltinNode.EVENT_VALUE || builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT;
+            case "数字","实际效果数字" -> builtin==BuiltinNode.EVENT_VALUE || builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT || terminal();
             case "任何生物" -> builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE;
             default -> false;
         };

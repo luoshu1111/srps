@@ -124,7 +124,23 @@ public final class AbilityParameterFeedbackChecks {
         check(defaults.required().getFirst().optional() && defaults.required().get(1).optional(),"number and target can use initial parameters");
         check(defaults.required().stream().allMatch(p -> p.available() || p.optional()),"missing optional parameters do not block an action");
         var afterAction=AbilityParameterFeedback.evaluate(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL),"n3",SrpsTriggers.HIT,heal,true);
-        check(afterAction.required().getFirst().available() && !afterAction.required().get(1).available(),"actions retain number and consume targets");
+        check(afterAction.required().getFirst().available() && afterAction.required().get(1).available(),"actions replace the number and retain upstream targets");
+        var transferChain=chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.EROSION_TRANSFER);
+        check(transferChain.compile(1).size()==2,"range, heal and erosion transfer compile as connected actions");
+        check(feedback(transferChain,2,SrpsTriggers.HIT).required().stream().allMatch(p -> p.available() || p.optional()),"transfer sees range targets through healing");
+        for(var kind:java.util.List.of(SrpsAbilityNodes.HEAL,SrpsAbilityNodes.HARM,SrpsAbilityNodes.MOTION,SrpsAbilityNodes.SUPPORT)) {
+            var action=new PathAbilityDesign.Node("action",kind,0,0);
+            var flow=new net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow();
+            flow.target=SrpsAbilityNodes.RANGE;flow.direction=true;flow.position=true;flow.block=true;flow.positionalDirection=true;flow.stores=1;
+            kind.definition().advance(action,flow);
+            check(flow.target==SrpsAbilityNodes.RANGE && flow.direction && flow.position && flow.block && flow.positionalDirection,"every built-in action preserves unrelated upstream parameters");
+            check(flow.value && flow.stores==0 && kind.definition().overwrites(action,"数字") && kind.definition().overwrites(action,"实际效果数字")
+                && !kind.definition().overwrites(action,"任何生物"),"only actual output replaces the numeric slot and consumed charge");
+            var implicit=new net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow();implicit.direction=true;
+            kind.definition().advance(action,implicit);check(implicit.target==null,"local action fallback does not invent an upstream target");
+        }
+        var inheritedSelf=chain(SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.HARM);
+        check(feedback(inheritedSelf,2,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("任何生物") && !p.available()),"retained self target still rejects self harm");
         var motion=new PathAbilityDesign.Node("result",SrpsAbilityNodes.MOTION,0,0);
         check(!AbilityParameterFeedback.evaluate(graph,"n2",SrpsTriggers.HIT,motion,true).required().get(1).available(),"motion needs explicit direction");
         var direction=new PathAbilityDesign.Node("direction",SrpsAbilityNodes.DIRECTION,0,0);

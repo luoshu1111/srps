@@ -52,6 +52,8 @@ public static final PathAbilityDesign.Kind MOTION =
 
 ## 新增图节点
 
+参数的读取与覆盖分开声明：`consumes` 表示读取上游参数，不意味着删除它；`overwrites` 表示输出替换了对应参数。`advance`、实际 `Frame` 和覆盖声明必须一致，未输出替代值的上游参数继续向后传递。动作不能统一清空目标或筛选条件，动作内部的默认参数也不能冒充上游提供的参数。
+
 定义不可变参数 record 及 Codec，然后实现 `PathGraphNode<P>`，在 `SrpsAbilityNodes` 加一条 `Kind.register(new YourNodeDefinition(...))`。定义提供：
 
 - 类型 ID、职责、参数默认值、输入输出契约及专属归属。

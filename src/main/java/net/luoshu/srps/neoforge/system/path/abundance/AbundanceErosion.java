@@ -90,6 +90,16 @@ public final class AbundanceErosion {
     public static void receive(ServerPlayer player,double points) {
         add(player,points,1);
     }
+    public static double withdraw(ServerPlayer player,double points) {
+        requireServer(player);
+        if(!Double.isFinite(points) || points<0)throw new IllegalArgumentException("侵蚀扣除量无效");
+        var previous=syncLevel(player);double actual=Math.min(points,Math.max(0,previous.points()-previous.levelBase()));
+        if(actual==0)return 0;
+        var state=new ErosionState(previous.points()-actual,previous.expires(),previous.terminal(),previous.workload(),previous.updated(),previous.multiplier(),previous.levelBase());
+        player.setData(SrpsPathData.EROSION,state);refresh(player,state);
+        if(previous.points()>=DARKNESS_THRESHOLD && state.points()<DARKNESS_THRESHOLD) {ErosionDarknessSync.send(player,0);DARKNESS_SENT.remove(player);}
+        return actual;
+    }
     public static void add(ServerPlayer player,double points,double multiplier) {
         if(!Double.isFinite(points) || points<0)throw new IllegalArgumentException("侵蚀增量无效");
         if(!Double.isFinite(multiplier) || multiplier<0 || multiplier>ErosionState.MAX_MULTIPLIER)throw new IllegalArgumentException("侵蚀倍率无效");

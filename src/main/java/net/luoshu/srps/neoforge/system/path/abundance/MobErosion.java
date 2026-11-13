@@ -7,6 +7,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -19,6 +21,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 // 非玩家侵蚀保存百点上限、属性增益、阶段攻击行为与复活冷却。
 @EventBusSubscriber(modid="srps")
@@ -42,7 +46,8 @@ public final class MobErosion {
     public static double speedModifier(double points) {return AbundanceErosion.curve(points).speedLoss()*(points>=80?1:-1);}
     public static int aggression(double points,boolean neutral,boolean hostile) {
         if(points>=80)return 2;
-        if(points>=60)return neutral?1:hostile?0:3;
+        if(points>=40 && (neutral || !hostile))return 1;
+        if(points>=20 && !neutral && !hostile)return 3;
         return 0;
     }
     public static void refresh(LivingEntity entity) {
@@ -50,8 +55,20 @@ public final class MobErosion {
         modifier(entity,Attributes.MAX_HEALTH,curve.attackBonus());
         modifier(entity,Attributes.ATTACK_DAMAGE,curve.attackBonus());
         modifier(entity,Attributes.MOVEMENT_SPEED,speedModifier(points));
-        if(entity instanceof Mob mob && points>=60 && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof ErodedAttack))
+        preventBreeding(entity);
+        if(entity instanceof Mob mob && points>=20 && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof ErodedAttack))
             mob.goalSelector.addGoal(-1,new ErodedAttack(mob));
+    }
+    private static void preventBreeding(LivingEntity entity) {
+        if(points(entity)<40)return;
+        if(entity instanceof Animal animal)animal.resetLove();
+        if(entity instanceof AgeableMob mob && mob.getAge()>=0 && mob.getAge()<20)mob.setAge(20);
+    }
+    @SubscribeEvent public static void tick(EntityTickEvent.Pre event) {
+        if(!event.getEntity().level().isClientSide() && event.getEntity() instanceof AgeableMob mob)preventBreeding(mob);
+    }
+    @SubscribeEvent public static void breed(BabyEntitySpawnEvent event) {
+        if(!event.getParentA().level().isClientSide() && (points(event.getParentA())>=40 || points(event.getParentB())>=40))event.setCanceled(true);
     }
     private static void modifier(LivingEntity entity,Holder<Attribute> type,double amount) {
         var attribute=entity.getAttribute(type);if(attribute==null)return;
