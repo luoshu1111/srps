@@ -4,9 +4,11 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.NeutralMob;
@@ -14,14 +16,17 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 // 非玩家侵蚀保存百点上限、属性增益、阶段攻击行为与复活冷却。
@@ -33,6 +38,32 @@ public final class MobErosion {
     private static final String POINTS="srps:mob_erosion",REVIVE="srps:mob_erosion_revive";
     private MobErosion() {}
     public static int stage(double points) {return points>=MAX_POINTS?4:points>=80?3:points>=20?2:points>0?1:0;}
+    public static int stage(LivingEntity entity) {
+        if(entity instanceof ServerPlayer player) {
+            var state=AbundanceErosion.snapshot(player);
+            return AbundanceErosion.stage(state.points(),state.terminal());
+        }
+        return ErosionPossession.isRemnant(entity)?4:stage(points(entity));
+    }
+    public static boolean canAttack(LivingEntity attacker,LivingEntity target) {
+        if(attacker instanceof Player && target instanceof Player)return attacker!=target;
+        int own=stage(attacker),other=stage(target);
+        return other<own || other==own && attacker.getType()!=target.getType();
+    }
+    public static LivingEntity threat(LivingEntity entity) {
+        int own=stage(entity);
+        return entity.level().getEntitiesOfClass(LivingEntity.class,entity.getBoundingBox().inflate(16),other ->
+            other!=entity && other.isAlive() && !other.isSpectator() && !(other instanceof Player player && player.isCreative())
+                && !(entity instanceof Player && other instanceof Player)
+                && stage(other)>own && entity.distanceToSqr(other)<=256 && entity.hasLineOfSight(other))
+            .stream().min(Comparator.comparingDouble(entity::distanceToSqr)).orElse(null);
+    }
+    public static Vec3 escape(Mob navigator,LivingEntity threat) {
+        Vec3 destination=navigator instanceof PathfinderMob pathfinder?DefaultRandomPos.getPosAway(pathfinder,16,7,threat.position()):
+            navigator.position().add(navigator.position().subtract(threat.position()).normalize().scale(16));
+        if(destination==null && navigator instanceof PathfinderMob pathfinder)destination=DefaultRandomPos.getPosAway(pathfinder,16,0,threat.position());
+        return destination!=null && destination.distanceToSqr(threat.position())>navigator.distanceToSqr(threat)?destination:null;
+    }
     public static double points(LivingEntity entity) {
         double value=entity.getPersistentData().getDouble(POINTS);
         return Double.isFinite(value)?Math.clamp(value,0,MAX_POINTS):0;
@@ -65,6 +96,8 @@ public final class MobErosion {
         preventBreeding(entity);
         if(entity instanceof Mob mob && points>=20 && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof ErodedAttack))
             mob.goalSelector.addGoal(-1,new ErodedAttack(mob));
+        if(entity instanceof Mob mob && points>0 && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof ErodedAvoid))
+            mob.goalSelector.addGoal(-2,new ErodedAvoid(mob));
     }
     private static void preventBreeding(LivingEntity entity) {
         if(points(entity)<40)return;
@@ -73,6 +106,18 @@ public final class MobErosion {
     }
     @SubscribeEvent public static void tick(EntityTickEvent.Pre event) {
         if(!event.getEntity().level().isClientSide() && event.getEntity() instanceof AgeableMob mob)preventBreeding(mob);
+        if(!event.getEntity().level().isClientSide() && event.getEntity() instanceof Mob mob && stage(mob)>0) {
+            if(mob.getTarget()!=null && !canAttack(mob,mob.getTarget())) {mob.setTarget(null);mob.getNavigation().stop();}
+            var remembered=mob.getBrain().getMemoryInternal(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET);
+            if(remembered!=null && remembered.isPresent() && !canAttack(mob,remembered.get())) {
+                mob.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET);mob.getNavigation().stop();
+            }
+        }
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void target(LivingChangeTargetEvent event) {
+        var target=event.getNewAboutToBeSetTarget();
+        if(!event.getEntity().level().isClientSide() && stage(event.getEntity())>0 && target!=null && !canAttack(event.getEntity(),target))
+            event.setNewAboutToBeSetTarget(null);
     }
     @SubscribeEvent public static void particles(EntityTickEvent.Post event) {
         if(!event.getEntity().level().isClientSide() && event.getEntity() instanceof LivingEntity living && !(living instanceof Player))
@@ -103,6 +148,24 @@ public final class MobErosion {
         entity.setHealth(entity.getMaxHealth()*.5f);
         entity.level().playSound(null,entity.blockPosition(),SoundEvents.TOTEM_USE,entity.getSoundSource(),1,1);
     }
+    private static final class ErodedAvoid extends Goal {
+        private final Mob mob;
+        private LivingEntity threat;
+        private int repath;
+        ErodedAvoid(Mob mob) {this.mob=mob;setFlags(EnumSet.of(Flag.MOVE,Flag.LOOK));}
+        @Override public boolean canUse() {return !mob.isNoAi() && points(mob)>0 && (threat=threat(mob))!=null;}
+        @Override public boolean canContinueToUse() {return canUse();}
+        @Override public boolean requiresUpdateEveryTick() {return true;}
+        @Override public void start() {repath=0;mob.setTarget(null);mob.getNavigation().stop();}
+        @Override public void stop() {threat=null;mob.getNavigation().stop();}
+        @Override public void tick() {
+            mob.setTarget(null);
+            if(--repath<=0) {
+                repath=10;var destination=escape(mob,threat);
+                if(destination!=null)mob.getNavigation().moveTo(destination.x,destination.y,destination.z,1.2);
+            }
+        }
+    }
     private static final class ErodedAttack extends Goal {
         private final Mob mob;
         private LivingEntity target;
@@ -111,7 +174,7 @@ public final class MobErosion {
         private int stage() {return aggression(points(mob),mob instanceof NeutralMob,mob instanceof Enemy);}
         private boolean valid(LivingEntity entity) {
             return entity!=null && entity!=mob && entity.isAlive() && !entity.isSpectator() && !entity.isInvulnerable()
-                && (!(entity instanceof Player player) || !player.isCreative()) && mob.distanceToSqr(entity)<=256;
+                && (!(entity instanceof Player player) || !player.isCreative()) && mob.distanceToSqr(entity)<=256 && canAttack(mob,entity);
         }
         @Override public boolean canUse() {
             int stage=stage();if(stage==0 || mob.isNoAi())return false;

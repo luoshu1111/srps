@@ -1,0 +1,17 @@
+gradle.beforeProject { project ->
+    project.plugins.withId('net.neoforged.moddev') {
+        def withoutJade = project.providers.gradleProperty('withoutJade').isPresent()
+        if (withoutJade) {
+            project.configurations.configureEach {
+                if (name.toLowerCase().contains('runtime')) exclude group: 'maven.modrinth', module: 'jade'
+            }
+        }
+        project.neoForge.runs.create('jadeCheck') {
+            type = 'gameTestServer'
+            sourceSet = project.sourceSets.maybeCreate('gameTest')
+            gameDirectory = project.layout.buildDirectory.dir('jadeGameTestRun')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'srps_jade'
+            systemProperty 'srps.testWithoutJade', withoutJade.toString()
+        }
+    }
+}

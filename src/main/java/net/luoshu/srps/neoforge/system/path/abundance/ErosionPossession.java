@@ -39,6 +39,7 @@ public final class ErosionPossession {
         Path path;
         int replan,attack,aligned;
         LivingEntity aimedTarget;
+        LivingEntity fleeing;
         double vertical;
         Vec3 horizontal=Vec3.ZERO;
         boolean attacking;
@@ -48,18 +49,19 @@ public final class ErosionPossession {
         }
     }
     private static final class RemnantTarget extends net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<LivingEntity> {
-        RemnantTarget(Zombie zombie) {super(zombie,LivingEntity.class,10,true,false,entity -> entity!=zombie && !entity.isInvulnerable());}
+        RemnantTarget(Zombie zombie) {super(zombie,LivingEntity.class,10,true,false,entity -> entity!=zombie && !entity.isInvulnerable() && MobErosion.canAttack(zombie,entity));}
     }
     private static final class RemnantAttack extends net.minecraft.world.entity.ai.goal.ZombieAttackGoal {
         RemnantAttack(Zombie zombie) {super(zombie,1,true);}
         private boolean reaches(LivingEntity target) {
             double reach=mob.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
-            return target!=null && target.isAlive() && target.getBoundingBox().distanceToSqr(mob.getEyePosition())<reach*reach && mob.hasLineOfSight(target);
+            return target!=null && target.isAlive() && MobErosion.canAttack(mob,target) && target.getBoundingBox().distanceToSqr(mob.getEyePosition())<reach*reach && mob.hasLineOfSight(target);
         }
         @Override public boolean canUse() {return super.canUse() || reaches(mob.getTarget());}
         @Override protected boolean canPerformAttack(LivingEntity target) {return isTimeToAttack() && reaches(target);}
     }
     private ErosionPossession() {}
+    static boolean isRemnant(LivingEntity entity) {return entity.getPersistentData().getBoolean(REMNANT);}
     public static boolean inFront(Player player,net.minecraft.world.entity.Entity target) {
         var direction=target.getBoundingBox().getCenter().subtract(player.getEyePosition());
         var look=player.getLookAngle();
@@ -88,14 +90,22 @@ public final class ErosionPossession {
         if(player.isFallFlying())player.stopFallFlying();
         if(player.getAbilities().flying) {player.getAbilities().flying=false;player.onUpdateAbilities();}
         player.setOnGround(!player.level().noCollision(player,player.getBoundingBox().move(0,-.01,0)));
+        var threat=MobErosion.threat(player);
         var target=player.level().getEntitiesOfClass(LivingEntity.class,player.getBoundingBox().inflate(Math.max(16,player.entityInteractionRange())),entity ->
             entity!=player && entity.isAlive() && !entity.isInvulnerable() && !entity.isSpectator()
+                && threat==null && MobErosion.canAttack(player,entity)
                 && (!(entity instanceof Player other) || (!other.isCreative() && player.canHarmPlayer(other))))
             .stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+        if(control.fleeing!=threat || control.aimedTarget!=target)control.replan=0;
+        control.fleeing=threat;
         if(--control.replan<=0) {
             control.replan=20;
             control.navigator.setPos(player.position());control.navigator.setOnGround(true);
             BlockPos destination=target==null?player.blockPosition().offset(player.getRandom().nextInt(13)-6,0,player.getRandom().nextInt(13)-6):target.blockPosition();
+            if(threat!=null) {
+                var escape=MobErosion.escape(control.navigator,threat);
+                destination=escape==null?player.blockPosition():BlockPos.containing(escape);
+            }
             control.path=player.level().hasChunkAt(destination)?control.navigator.getNavigation().createPath(destination,0):null;
             if(control.path!=null && control.path.getNodeCount()>1 && control.path.getNextNodePos().equals(player.blockPosition()))control.path.advance();
         }

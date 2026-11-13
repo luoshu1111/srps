@@ -176,6 +176,41 @@ public final class ErosionTransferGameTests {
         near(helper,AbundanceErosion.snapshot(receiver).points(),203);near(helper,AbundanceErosion.snapshot(receiver).multiplier(),10);
         helper.succeed();
     }
+    @GameTest(template="empty",timeoutTicks=30) public static void erosionTargetHierarchy(GameTestHelper helper) {
+        var cow=helper.spawn(EntityType.COW,new BlockPos(2,2,2));cow.setNoAi(true);
+        var peer=helper.spawn(EntityType.COW,new BlockPos(3,2,2));peer.setNoAi(true);
+        var pig=helper.spawn(EntityType.PIG,new BlockPos(2,2,3));pig.setNoAi(true);
+        var player=player(helper);var other=player(helper);
+        MobErosion.replace(cow,80);MobErosion.replace(peer,99);MobErosion.replace(pig,99);
+        helper.assertTrue(!MobErosion.canAttack(cow,peer),"Same-stage same-type mobs are excluded even with different point totals");
+        helper.assertTrue(MobErosion.canAttack(cow,pig),"Same-stage different types remain valid targets");
+        MobErosion.replace(peer,79);helper.assertTrue(MobErosion.canAttack(cow,peer),"Lower-stage members of the same type remain valid targets");
+        MobErosion.replace(pig,100);helper.assertTrue(!MobErosion.canAttack(cow,pig),"Higher-stage different types are excluded");
+        AbundanceErosion.replace(player,1000,800);AbundanceErosion.replace(other,1000,800);
+        helper.assertTrue(!MobErosion.canAttack(cow,player),"Mobs still respect a player's higher erosion stage");
+        helper.assertTrue(MobErosion.canAttack(player,other),"Players may attack other players at the same erosion stage");
+        helper.assertTrue(MobErosion.canAttack(player,pig),"Terminal player and full-erosion mob share a stage but have different types");
+        AbundanceErosion.replace(other,650,800);
+        helper.assertTrue(MobErosion.canAttack(player,other) && MobErosion.canAttack(other,player),"Player attacks ignore erosion stage in either direction");
+        cow.setTarget(player);helper.assertTrue(cow.getTarget()==null,"Native target assignment cannot bypass higher-stage protection");
+        MobErosion.replace(peer,80);cow.setTarget(peer);helper.assertTrue(cow.getTarget()==null,"Native target assignment cannot bypass same-type protection");
+        cow.setTarget(pig);MobErosion.replace(pig,79);cow.setTarget(pig);
+        helper.assertTrue(cow.getTarget()==pig,"Native target assignment still accepts lower stages");
+        MobErosion.replace(pig,100);MobErosion.tick(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(cow));
+        helper.assertTrue(cow.getTarget()==null,"A target gaining a higher stage is released immediately");
+        helper.succeed();
+    }
+    @GameTest(template="empty",timeoutTicks=80) public static void erodedMobFleesHigherStage(GameTestHelper helper) {
+        for(int x=-16;x<=20;x++)for(int z=-16;z<=20;z++)helper.setBlock(new BlockPos(x,31,z),net.minecraft.world.level.block.Blocks.STONE);
+        var cow=helper.spawn(EntityType.COW,new BlockPos(3,32,3));MobErosion.replace(cow,80);
+        var stronger=helper.spawn(EntityType.PIG,new BlockPos(5,32,3));stronger.setNoAi(true);MobErosion.replace(stronger,100);
+        double distance=cow.distanceToSqr(stronger);float health=stronger.getHealth();
+        helper.runAfterDelay(40,() -> {
+            helper.assertTrue(cow.distanceToSqr(stronger)>distance+4,"Eroded mob navigates away from a higher-stage entity: distance="+cow.distanceToSqr(stronger)+", cow="+cow.position()+", threat="+stronger.position()+", path="+cow.getNavigation().getPath());
+            near(helper,stronger.getHealth(),health);helper.assertTrue(cow.getTarget()==null,"Avoidance takes priority over attacking");
+            cow.discard();stronger.discard();helper.succeed();
+        });
+    }
     @GameTest(template="empty",timeoutTicks=60) public static void neutralMobBecomesHostile(GameTestHelper helper) {
         for(int x=0;x<5;x++)for(int z=0;z<5;z++)helper.setBlock(new BlockPos(x,1,z),net.minecraft.world.level.block.Blocks.STONE);
         var player=player(helper,true);player.setPos(player.getX()+.5,player.getY(),player.getZ()+.5);

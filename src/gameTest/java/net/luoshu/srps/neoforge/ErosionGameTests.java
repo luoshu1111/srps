@@ -94,6 +94,19 @@ public final class ErosionGameTests {
         helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket),"Player erosion still emits through the same particle registry");
         player.discard();helper.succeed();
     }
+    @GameTest(template="empty",timeoutTicks=80) public static void terminalAttacksSameStagePlayer(GameTestHelper helper) {
+        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,net.minecraft.world.level.block.Blocks.STONE);
+        var player=player(helper,new ArrayList<>(),true);var peer=player(helper,new ArrayList<>(),true);
+        helper.getLevel().addNewPlayer(player);helper.getLevel().addNewPlayer(peer);
+        peer.setPos(player.getX()+1,player.getY(),player.getZ());
+        peer.setHealth(20);for(int tick=0;tick<65;tick++)peer.tick();
+        AbundanceErosion.replace(player,1000,800);AbundanceErosion.replace(peer,1000,800);
+        var server=helper.getLevel().getServer();boolean pvp=server.isPvpAllowed();
+        server.setPvpAllowed(true);
+        try {attackOnce(helper,player,peer);}
+        finally {server.setPvpAllowed(pvp);player.discard();peer.discard();}
+        helper.succeed();
+    }
     @GameTest(template="empty",timeoutTicks=80) public static void terminalFacesBeforeAttack(GameTestHelper helper) {
         for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,net.minecraft.world.level.block.Blocks.STONE);
         var packets=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
