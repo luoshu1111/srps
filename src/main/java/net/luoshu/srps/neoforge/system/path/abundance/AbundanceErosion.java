@@ -85,10 +85,17 @@ public final class AbundanceErosion {
         if(previous.points()>=DARKNESS_THRESHOLD && state.points()<DARKNESS_THRESHOLD) {ErosionDarknessSync.send(player,0);DARKNESS_SENT.remove(player);}
     }
     public static void add(ServerPlayer player,double points) {
+        add(player,points,snapshot(player).multiplier());
+    }
+    public static void receive(ServerPlayer player,double points) {
+        add(player,points,1);
+    }
+    public static void add(ServerPlayer player,double points,double multiplier) {
         if(!Double.isFinite(points) || points<0)throw new IllegalArgumentException("侵蚀增量无效");
+        if(!Double.isFinite(multiplier) || multiplier<0 || multiplier>ErosionState.MAX_MULTIPLIER)throw new IllegalArgumentException("侵蚀倍率无效");
         if(points==0)return;
         requireServer(player);
-        var current=syncLevel(player);var state=accumulate(current,points,PathRewards.time(player),PathData.getLevel(player,SrpsPaths.ABUNDANCE));
+        var current=syncLevel(player);var state=accumulate(current.withMultiplier(multiplier),points,PathRewards.time(player),PathData.getLevel(player,SrpsPaths.ABUNDANCE)).withMultiplier(current.multiplier());
         player.setData(SrpsPathData.EROSION,state);refresh(player,state);
         long now=PathRewards.time(player);
         if(player.isAlive() && state.points()>=DARKNESS_THRESHOLD && !terminal(player) && now>=DARKNESS_SENT.getOrDefault(player,Long.MIN_VALUE)) {

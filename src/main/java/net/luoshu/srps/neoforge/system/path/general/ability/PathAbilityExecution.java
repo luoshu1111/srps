@@ -140,6 +140,7 @@ public final class PathAbilityExecution {
     public ServerPlayer player() {return player;}
     public List<PathDefinition.Parameter> pathParameters() {return pathParameters;}
     public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
+    public PathParameterSettlement settlement() {return settlement;}
     public Entity eventEntity() {return other;}
     public double eventValue() {return eventValue;}
     public PathAbilityCircuitState state() {return state;}

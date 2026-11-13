@@ -10,6 +10,7 @@ public final class PathParameterSettlement {
     private final List<PathDefinition.Parameter> parameters;
     private final double[] totals;
     private final BiConsumer<PathDefinition.Parameter,Double> finish;
+    private final java.util.Map<net.minecraft.resources.ResourceLocation,java.util.function.DoubleConsumer> redirects=new java.util.HashMap<>();
     private int pending=1;
     public PathParameterSettlement(List<PathDefinition.Parameter> parameters,BiConsumer<PathDefinition.Parameter,Double> finish) {
         this(parameters,0,finish);
@@ -27,8 +28,19 @@ public final class PathParameterSettlement {
         }
     }
     public void retain() {if(pending==0)throw new IllegalStateException("接口已经结算");pending++;}
+    public double total(net.minecraft.resources.ResourceLocation id) {
+        for(int i=0;i<parameters.size();i++)if(parameters.get(i).id().equals(id))return totals[i];
+        return 0;
+    }
+    public java.util.function.DoubleConsumer redirect(net.minecraft.resources.ResourceLocation id,java.util.function.Supplier<java.util.function.DoubleConsumer> factory) {
+        if(pending==0 || parameters.stream().noneMatch(parameter -> parameter.id().equals(id)))throw new IllegalArgumentException("接口参数不可结算");
+        return redirects.computeIfAbsent(id,key -> Objects.requireNonNull(factory.get()));
+    }
     public void release() {
         if(pending==0)throw new IllegalStateException("接口重复结算");
-        if(--pending==0)for(int i=0;i<totals.length;i++)if(totals[i]>0)finish.accept(parameters.get(i),totals[i]);
+        if(--pending==0)for(int i=0;i<totals.length;i++)if(totals[i]>0) {
+            var redirect=redirects.get(parameters.get(i).id());
+            if(redirect!=null)redirect.accept(totals[i]);else finish.accept(parameters.get(i),totals[i]);
+        }
     }
 }

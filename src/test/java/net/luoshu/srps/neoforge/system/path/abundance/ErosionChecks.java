@@ -10,6 +10,30 @@ import net.minecraft.nbt.NbtOps;
 // 验证侵蚀档位、曲线、延迟结算、存储和增量回血边界。
 public final class ErosionChecks {
     public static void run() {
+        var transfer=new PathAbilityDesign.Node("transfer",SrpsAbilityNodes.EROSION_TRANSFER,0,0);
+        near(transfer.setting(),.1);check(transfer.configuration().exclusivePath()==SrpsPaths.ABUNDANCE,"transfer belongs only to abundance");
+        check(transfer.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.INCOMPATIBLE,"transfer rejects other paths");
+        double[] ratios={-.2,.1,.2,.3,.4,.5,.6,.7,.8,.9};
+        for(int tier=1;tier<=10;tier++) {
+            var node=transfer.withActionTier(tier);near(node.setting(),ratios[tier-1]);
+            check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,node).getOrThrow()).getOrThrow().equals(node),"transfer tiers persist");
+            check(node.cost()<=12,"transfer maximum tier fits a mature interface");
+        }
+        var missing=new PathNodeFlow();boolean rejected=false;
+        try {transfer.kind().definition().advance(transfer,missing);}catch(IllegalArgumentException expected) {rejected=true;}
+        check(rejected,"transfer requires an entity");
+        missing.target=SrpsAbilityNodes.OTHER;transfer.kind().definition().advance(transfer,missing);
+        check(missing.value && missing.position && missing.target==SrpsAbilityNodes.EROSION_TRANSFER,"transfer provides number, position and entity");
+        near(MobErosion.aggression(59.99,false,false),0);near(MobErosion.aggression(60,false,false),3);
+        near(MobErosion.aggression(60,true,false),1);near(MobErosion.aggression(60,false,true),0);
+        near(MobErosion.aggression(80,false,false),2);near(MobErosion.aggression(80,true,false),2);
+        check(MobErosion.speedModifier(79.99)<0 && MobErosion.speedModifier(80)>0,"80 points reverses the speed penalty");
+        var redirected=new ArrayList<Double>();var otherSettlement=new ArrayList<Double>();
+        var redirect=new PathParameterSettlement(List.of(SrpsPaths.EROSION),(parameter,points) -> otherSettlement.add(points));
+        var sink=redirect.redirect(SrpsPaths.EROSION.id(),() -> redirected::add);
+        check(redirect.redirect(SrpsPaths.EROSION.id(),() -> points -> {throw new AssertionError("duplicate redirect");})==sink,"one handler per activation parameter");
+        redirect.passed(transfer);redirect.retain();redirect.release();check(redirected.isEmpty(),"redirect waits for delayed branches");
+        redirect.passed(transfer);redirect.release();check(redirected.equals(List.of(2.0)) && otherSettlement.isEmpty(),"redirect settles once without also charging original handler");
         var pose=new net.luoshu.srps.neoforge.network.ErosionPossessionSync(0,0,0,179,0);
         var target=new net.luoshu.srps.neoforge.network.ErosionPossessionSync(3,0,0,-179,0);
         var first=pose.interpolate(target,1.0/3);
