@@ -113,7 +113,7 @@ public final class ErosionPossession {
         if(player.connection!=null) {player.connection.resetPosition();ErosionPossessionSync.send(player);}
         if(control.attack>0)control.attack--;
         if(target!=null && control.attack==0 && player.getAttackStrengthScale(0)>=1 && player.canInteractWithEntity(target,0) && player.hasLineOfSight(target)) {
-            control.attack=Math.max(20,(int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));control.attacking=true;
+            control.attack=Math.max(1,(int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));control.attacking=true;
             try {player.swing(InteractionHand.MAIN_HAND,true);player.attack(target);}
             finally {control.attacking=false;}
         }

@@ -15,6 +15,17 @@ public final class ErosionInput {
     private static net.luoshu.srps.neoforge.network.ErosionPossessionSync target;
     private static int steps;
     private ErosionInput() {}
+    @SubscribeEvent public static void keys(net.neoforged.neoforge.client.event.ClientTickEvent.Pre event) {
+        var minecraft=Minecraft.getInstance();
+        if(minecraft.player==null || !AbundanceErosion.terminal(minecraft.player))return;
+        for(var key:minecraft.options.keyHotbarSlots)while(key.consumeClick()) {}
+        while(minecraft.options.keyDrop.consumeClick()) {}
+        while(minecraft.options.keySwapOffhand.consumeClick()) {}
+    }
+    @SubscribeEvent public static void scroll(InputEvent.MouseScrollingEvent event) {
+        var player=Minecraft.getInstance().player;
+        if(player!=null && AbundanceErosion.terminal(player))event.setCanceled(true);
+    }
     public static void receive(net.minecraft.world.entity.player.Player player,net.luoshu.srps.neoforge.network.ErosionPossessionSync pose) {
         owner=player;target=pose;steps=3;
     }

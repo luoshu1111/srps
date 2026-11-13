@@ -46,6 +46,20 @@ public abstract class ServerMovementConnectionMixin {
             default -> -1;
         };
         if(sequence>=0)player.connection.ackBlockChangesUpTo(sequence);
+        if(packet instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
+            || packet instanceof net.minecraft.network.protocol.game.ServerboundPickItemPacket
+            || packet instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket
+            || packet instanceof net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket
+            || packet instanceof net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket
+            || packet instanceof net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket
+            || packet instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket action && switch(action.getAction()) {
+                case DROP_ITEM,DROP_ALL_ITEMS,SWAP_ITEM_WITH_OFFHAND -> true;
+                default -> false;
+            }) {
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(player.getInventory().selected));
+            player.inventoryMenu.sendAllDataToRemote();
+            if(player.containerMenu!=player.inventoryMenu)player.containerMenu.sendAllDataToRemote();
+        }
         ci.cancel();
     }
     @Inject(method="teleport(DDDFFLjava/util/Set;)V",at=@At("HEAD"))

@@ -108,7 +108,7 @@ public final class AbundanceErosion {
         var curve=curve(player.isAlive()?state.activePoints(PathRewards.time(player)):0);
         boolean terminal=terminal(player);
         modifier(player,Attributes.ATTACK_DAMAGE,terminal?3:curve.attackBonus());
-        modifier(player,Attributes.MOVEMENT_SPEED,terminal?-1:-curve.speedLoss());
+        modifier(player,Attributes.MOVEMENT_SPEED,-curve.speedLoss());
     }
     private static void modifier(ServerPlayer player,Holder<Attribute> type,double amount) {
         var attribute=player.getAttribute(type);if(attribute==null)return;
