@@ -24,5 +24,6 @@ public final class SrpsAttributes {
             event.add(type, DEFENSE);
         }
         event.add(net.minecraft.world.entity.EntityType.PLAYER, ENERGY_RECOVERY);
+        event.add(net.minecraft.world.entity.EntityType.ZOMBIE,net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
     }
 }

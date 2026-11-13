@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+
 import net.luoshu.srps.neoforge.network.PathMovementSync;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -118,8 +120,8 @@ public final class PathAbilityExecution {
             state.status("已触发 · 等待条件或积攒");
             for(int root:roots) {
                 execution.root=root;
-                execution.settlement=new PathParameterSettlement(execution.pathParameters,(parameter,points) -> {
-                    if(player.isAlive() && !player.isRemoved())parameter.settle().accept(player,points);
+                execution.settlement=new PathParameterSettlement(execution.pathParameters,PathData.getLevel(player,path),(parameter,points) -> {
+                    parameter.settle().accept(player,points);
                 });
                 try {
                     for(var condition:PathAbilitySources.rule(player,path,root).modifiers())execution.settlement.passed(condition.node());

@@ -10,6 +10,36 @@ import net.minecraft.nbt.NbtOps;
 // 验证侵蚀档位、曲线、延迟结算、存储和增量回血边界。
 public final class ErosionChecks {
     public static void run() {
+        var pose=new net.luoshu.srps.neoforge.network.ErosionPossessionSync(0,0,0,179,0);
+        var target=new net.luoshu.srps.neoforge.network.ErosionPossessionSync(3,0,0,-179,0);
+        var first=pose.interpolate(target,1.0/3);
+        near(first.x(),1);check(first.yaw()>179 && first.yaw()<181,"camera crosses the angle boundary by the shortest arc");
+        var second=first.interpolate(target,.5);var third=second.interpolate(target,1);
+        near(second.x(),2);near(third.x(),3);near(net.minecraft.util.Mth.wrapDegrees(third.yaw()-target.yaw()),0);
+        near(third.interpolate(target,1).x(),3);
+        near(SrpsPaths.EROSION.sourcePoints(20),0);near(SrpsPaths.EROSION.sourcePoints(100),0);
+        var fixed=ErosionState.EMPTY.withLevel(20);near(fixed.points(),6.45);near(fixed.levelBase(),6.45);
+        check(fixed.withLevel(20)==fixed,"same level never adds its base twice");
+        var raised=fixed.withLevel(50);near(raised.points(),30.04);near(raised.levelBase(),30.04);
+        near(ErosionState.EMPTY.withLevel(100).points(),200);
+        var maxLevel=ErosionState.EMPTY.withLevel(100);
+        near(maxLevel.activePoints(Long.MAX_VALUE),200);
+        var resting=new ErosionState(600,20,false,0,0,1,200);
+        near(resting.activePoints(19),600);near(resting.activePoints(20),200);near(resting.points(),600);
+        var middleEarly=AbundanceErosion.curve(maxLevel.activePoints(0));
+        check(middleEarly.attackBonus()>.7 && middleEarly.speedLoss()<.04 && middleEarly.healingLoss()<.07,"max level alone grants the middle of the early stage");
+        double priorIncrement=0;
+        for(int level=1;level<=100;level++) {
+            double increment=AbundanceErosion.fixedBase(level)-AbundanceErosion.fixedBase(level-1);
+            check(increment+.011>=priorIncrement,"exponential level increments grow despite rounding to cents");priorIncrement=increment;
+        }
+        var baseline=new ErosionState(150,0,false,0,0,1,50);
+        var rebased=baseline.withLevel(50);near(rebased.points(),130.04);near(rebased.points()-rebased.levelBase(),100);
+        check(rebased.withLevel(50)==rebased,"rebalancing the old linear base preserves node accumulation exactly once");
+        near(rebased.withLevel(60).points()-rebased.withLevel(60).levelBase(),100);
+        var grown=new ArrayList<Double>();
+        new PathParameterSettlement(List.of(SrpsPaths.EROSION),100,(parameter,points) -> grown.add(points)).release();
+        check(grown.isEmpty(),"level base is never charged as activation workload");
         var heal=new PathAbilityDesign.Node("heal",SrpsAbilityNodes.HEAL,0,0);
         for(int tier=1;tier<=10;tier++)near(AbundanceErosion.contribution(heal.withActionTier(tier)),tier<5?(tier-1)/4.0:tier-4);
         near(AbundanceErosion.contribution(new PathAbilityDesign.Node("constant",SrpsAbilityNodes.CONSTANT,0,0,19)),1);
@@ -18,28 +48,69 @@ public final class ErosionChecks {
         settlement.passed(heal.withActionTier(8));settlement.retain();settlement.retain();settlement.release();
         check(totals.isEmpty(),"synchronous completion waits for both delayed branches");
         settlement.passed(heal.withActionTier(3));settlement.release();check(totals.isEmpty(),"first delayed branch cannot settle early");
-        settlement.passed(heal);settlement.release();near(totals.getFirst(),6.5);
+        settlement.passed(heal);settlement.release();near(totals.getFirst(),5.5);
         var state=new PathAbilityCircuitState();var canceled=new ArrayList<Double>();
         var cancellation=new PathParameterSettlement(List.of(SrpsPaths.EROSION),(parameter,points) -> canceled.add(points));
         cancellation.passed(heal);cancellation.retain();cancellation.release();
         state.defer(SrpsPaths.ABUNDANCE,0,100,() -> {},cancellation::release);state.clearPath(SrpsPaths.ABUNDANCE);state.clear();
-        check(canceled.equals(List.of(2.0)),"canceling delayed work settles passed nodes exactly once");
+        check(canceled.equals(List.of(1.0)),"canceling delayed work settles passed nodes exactly once");
         double previousAttack=0,previousSpeed=0,previousHealing=0;
         for(int points=0;points<=1000;points++) {
             var curve=AbundanceErosion.curve(points);
             check(curve.attackBonus()>=previousAttack && curve.speedLoss()>=previousSpeed && curve.healingLoss()>=previousHealing,"curves are monotonic");
-            check(curve.attackBonus()<=.8 && curve.speedLoss()<.55 && curve.healingLoss()<.8 && curve.durationTicks()<=800,"finite gameplay bounds");
+            check(curve.attackBonus()<=.85 && curve.speedLoss()<.55 && curve.healingLoss()<.8 && curve.durationTicks()<=800,"finite gameplay bounds");
             previousAttack=curve.attackBonus();previousSpeed=curve.speedLoss();previousHealing=curve.healingLoss();
         }
-        var early=AbundanceErosion.curve(14.5);check(early.attackBonus()>.25 && early.speedLoss()<.02 && early.healingLoss()<.04,"first complex cast feels primarily beneficial");
-        var late=AbundanceErosion.curve(87);check(late.attackBonus()>.7 && late.speedLoss()>.28 && late.healingLoss()>.48,"six complex casts have meaningful penalties");
+        var early=AbundanceErosion.curve(50);check(early.attackBonus()>.3 && early.speedLoss()<.001 && early.healingLoss()<.002,"early lifetime erosion is mainly beneficial");
+        var late=AbundanceErosion.curve(700);check(late.attackBonus()>.84 && late.speedLoss()>.4 && late.healingLoss()>.6,"sustained overload carries meaningful penalties");
+        var fresh=AbundanceErosion.accumulate(ErosionState.EMPTY,13.5,1,100);
+        near(fresh.points(),213.5);near(fresh.workload(),13.5);
+        near(AbundanceErosion.accumulate(ErosionState.EMPTY.withMultiplier(10),13.5,1,100).points()-200,(fresh.points()-200)*10);
+        near(AbundanceErosion.accumulate(ErosionState.EMPTY.withMultiplier(0),13.5,1,100).points(),200);
+        near(AbundanceErosion.accumulate(fresh,0,2,100).points(),fresh.points());
+        var low=new ErosionState(200,0,false,0,0,1,AbundanceErosion.fixedBase(20));
+        var high=new ErosionState(200,0,false,0,0,1,200);
+        near(AbundanceErosion.accumulate(low,13.5,1,20).points(),AbundanceErosion.accumulate(high,13.5,1,100).points());
+        check(fresh.workloadAt(1201)<fresh.workload(),"recent workload recovers while lifetime points remain");
+        var busy=new ErosionState(200,0,false,100000,0,1,200);
+        near(AbundanceErosion.accumulate(busy,13.5,1,100).points(),fresh.points());
+        near(AbundanceErosion.accumulate(ErosionState.EMPTY,13.5,12000,100).points(),fresh.points());
+        var crossing=AbundanceErosion.accumulate(new ErosionState(349,0,false,0,0,1,200),2,1,100);
+        near(crossing.points(),351);
+        var paused=AbundanceErosion.accumulate(new ErosionState(500,0,false,0,0,0,200),13.5,1,100);
+        near(paused.points(),500);
+        for(double raw:new double[]{1,2,13.5}) {
+            var accumulated=ErosionState.EMPTY;int casts=0;
+            while(!accumulated.terminal()) {casts++;accumulated=AbundanceErosion.accumulate(accumulated,raw,casts*200L,100);}
+            check(casts==(int)Math.ceil(800/raw),"normal use reaches terminal after its node count without a rate threshold");
+            System.out.printf(java.util.Locale.ROOT,"Normal use %.2f node points per cast: terminal after %d casts%n",raw,casts);
+        }
+        for(long level:new long[]{20,50,100}) {
+            var progress=ErosionState.EMPTY;int casts=0;
+            while(!progress.terminal()) {casts++;progress=AbundanceErosion.accumulate(progress,13.5,casts*200L,level);}
+            check(casts==(int)Math.ceil((1000-AbundanceErosion.fixedBase(level))/13.5),"only the exponential level base changes the required node count");
+        }
+        var fiveInterfaces=ErosionState.EMPTY;int ticks=0;
+        while(!fiveInterfaces.terminal() && ticks<200) {
+            ticks++;
+            for(int root=0;root<5;root++)fiveInterfaces=AbundanceErosion.accumulate(fiveInterfaces,(ticks-1)%20==0?2:1,ticks,100);
+        }
+        check(fiveInterfaces.terminal() && ticks==152,"five interfaces are counted directly even during frequent triggers");
+        near(AbundanceErosion.accumulate(ErosionState.EMPTY,Double.MAX_VALUE,1,100).points(),1000);
         var saved=new ErosionState(14.5,600);
         check(ErosionState.CODEC.parse(NbtOps.INSTANCE,ErosionState.CODEC.encodeStart(NbtOps.INSTANCE,saved).getOrThrow()).getOrThrow().equals(saved),"erosion round trips through NBT");
-        check(saved.at(599)==saved && saved.at(600).equals(ErosionState.EMPTY),"expiry boundary clears all points");
+        check(saved.at(600)==saved && saved.activePoints(599)==14.5 && saved.activePoints(600)==0,"only active effects expire, lifetime points remain");
+        var legacy=new net.minecraft.nbt.CompoundTag();legacy.putDouble("points",150);legacy.putLong("expires",600);legacy.putDouble("workload",36000);
+        var migrated=ErosionState.CODEC.parse(NbtOps.INSTANCE,legacy).getOrThrow().withLevel(100);
+        near(migrated.points(),350);near(migrated.levelBase(),200);near(migrated.workload(),0);
+        check(migrated.withLevel(100)==migrated,"legacy points acquire the fixed base once, without converting old trigger pressure into node overload");
+        var terminal=new ErosionState(1000,1,true,3600,1,10,200);
+        check(terminal.at(Long.MAX_VALUE)==terminal && terminal.remaining(1000)==Long.MAX_VALUE,"terminal erosion never expires");
+        check(ErosionState.CODEC.parse(NbtOps.INSTANCE,ErosionState.CODEC.encodeStart(NbtOps.INSTANCE,terminal).getOrThrow()).getOrThrow().equals(terminal),"terminal state survives saving");
         near(AbundanceErosion.healthAfter(10,6,20,80),6);near(AbundanceErosion.healthAfter(0,20,20,80),20);
         near(AbundanceErosion.healthAfter(10,1000,20,80),10+10*(1-AbundanceErosion.curve(80).healingLoss()));
         near(AbundanceErosion.healthAfter(10,12,20,0),12);
-        for(double points:new double[]{14.5,29,43.5,58,72.5,87,145,290}) {
+        for(double points:new double[]{1,10,50,100,200,350,650,900}) {
             var curve=AbundanceErosion.curve(points);
             System.out.printf(java.util.Locale.ROOT,"Erosion %.1f: attack +%.2f%%, speed -%.2f%%, healing -%.2f%%, %.2fs%n",
                 points,curve.attackBonus()*100,curve.speedLoss()*100,curve.healingLoss()*100,curve.durationTicks()/20.0);

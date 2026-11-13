@@ -44,7 +44,7 @@ public static final PathAbilityDesign.Kind MOTION =
 
 执行节点通过 `context.pathParameters()` 或 `context.hasPathParameter(id)` 查询；接口条件通过 `matches(player, node, parameters)` 接收同一来源的参数，默认委托原判定。这些只读参数属于本次命途执行，分支和等待续执行沿用同一快照，不占用数字、目标、位置等 Frame 字段，也不写入节点存档或分享码。专属参数与节点归属独立，通用节点在丰饶图内也能收到“侵蚀”。
 
-命途参数可在注册时声明 `sourcePoints`、`contribution(node)` 和 `settle(player, points)`；只传 ID 与名称时仍保留无效果声明。`PathParameterSettlement` 为每次接口激活单独累加，所有同步与延迟分支结束后只结算一次。公共执行器不引用丰饶内容；侵蚀贡献和应用回调由 `SrpsPaths` 装配，持有状态独立保存，不借用事件数字槽。节点通过 `PathGraphNode.tier(node)` 声明实际强度档位，模式选项、普通数值和费用不冒充档位。
+命途参数可在注册时声明 `sourcePoints`、`contribution(node)`、`settle(player, points)` 和可选的 `sourceGrowth(level)`；只传 ID 与名称时仍保留无效果声明。来源基础点数加等级成长在激活开始时固定，技能树默认从相同注册声明显示总量和升级增量，注册的 `levelDescription(level)` 可提供不同成长模型的说明。`PathParameterSettlement` 为每次接口激活单独累加，所有同步与延迟分支结束后只结算一次。公共执行器不引用丰饶内容；侵蚀贡献和应用回调由 `SrpsPaths` 装配，持有状态独立保存，不借用事件数字槽。上下文取消同样结算已通过部分，玩家复制前先完成旧上下文结算；注册回调自行决定死亡或移除时的应用策略。丰饶的触发基础负荷为 0，等级只作单独保存、按指数曲线升级补差的固定底值；上下文只累加节点贡献，结算为跨死亡保存的长期侵蚀，不附加等级百分比，普通效果的到期不清除累计。节点通过 `PathGraphNode.tier(node)` 声明实际强度档位，模式选项、普通数值和费用不冒充档位。
 
 丰饶侵蚀的计数、曲线、实测路线和兼容边界见[侵蚀机制](abundance-erosion.md)。
 
@@ -101,6 +101,7 @@ public static final PathAbilityDesign.Kind MOTION =
 图节点保存完整 `PathNodeType.Instance<?>`，移动、编辑、复制、历史及分享保留类型参数。内置节点继续编码为原来的 `kind/id/x/y/preset`，范围节点继续包含 `range`；新节点的参数字段由自身 MapCodec 定义。现行 SRPS2 分享保持可读，不恢复退役内容或更早版本分享格式。
 
 当前仍是无环图、单条流程边及隐式上下文，最多五个接口，整张图最多24个节点、32条连线，不另设单路节点上限。合法的中间节点可以先连接，不要求预先补齐动作；“补齐”为可选操作，尚未接到动作的末端不执行。参数反馈沿完整路线追踪，不在第八个节点截断。具名类型端口是注册契约，不等于已实现多数据边、任意输出绑定、循环调度或子图。新节点可以扩展当前执行框架，但新增这些运行模型仍属于独立功能。
+
 
 ## 验证
 

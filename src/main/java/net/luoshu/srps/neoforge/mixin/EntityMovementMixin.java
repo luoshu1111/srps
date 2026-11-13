@@ -19,6 +19,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EntityMovementMixin {
     @Unique private Vec3 srps$resolved=Vec3.ZERO;
     @Unique private AABB srps$origin;
+    @Inject(method="turn",at=@At("HEAD"),cancellable=true)
+    private void srps$possessionTurn(double x,double y,CallbackInfo ci) {
+        if((Object)this instanceof net.minecraft.world.entity.player.Player player && player.level().isClientSide()
+            && net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion.terminal(player))ci.cancel();
+    }
     @Inject(method="move",at=@At("HEAD"))
     private void srps$begin(MoverType type,Vec3 movement,CallbackInfo ci) {
         srps$resolved=Vec3.ZERO;srps$origin=((Entity)(Object)this).getBoundingBox();

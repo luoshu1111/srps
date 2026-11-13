@@ -108,7 +108,15 @@ public final class PathSkillTreeUI {
             total+=current-previous;
             if(root<now.count())text.add("接口"+(root+1)+"："+current+(current>previous?" +"+(current-previous):""));
         }
-        return (total>0?"本级费用 +"+total+"\n":"")+(text.isEmpty()?"20级开放首个接口":String.join(" · ",text));
+        String parameters=path.definition().parameters().stream().map(parameter -> {
+            String description=parameter.levelDescription().apply(level);if(!description.isBlank())return description;
+            if(level<20)return "";
+            double points=parameter.sourcePoints(level),increase=points-parameter.sourcePoints(level-1);
+            return "初始"+parameter.label()+" "+net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node.number(points)
+                +(increase>0?" · 本级 +"+net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node.number(increase):"");
+        }).collect(java.util.stream.Collectors.joining("\n"));
+        return (total>0?"本级费用 +"+total+"\n":"")+(text.isEmpty()?"20级开放首个接口":String.join(" · ",text))
+            +(parameters.isEmpty()?"":"\n"+parameters);
     }
 
 }

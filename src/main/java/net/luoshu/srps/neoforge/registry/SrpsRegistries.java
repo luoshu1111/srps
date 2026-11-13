@@ -20,6 +20,7 @@ public final class SrpsRegistries {
         bus.addListener(SrpsUiThemes::register);
         SrpsPathData.register(bus);
         SrpsSounds.SOUNDS.register(bus);
+        SrpsMobEffects.EFFECTS.register(bus);
         SrpsEntities.ENTITIES.register(bus);
         SrpsAttributes.ATTRIBUTES.register(bus);
         bus.addListener(SrpsAttributes::modify);

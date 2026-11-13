@@ -34,7 +34,7 @@ public final class AbundanceRewards {
     private static void heal(LivingHealEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         float before=player.getHealth(),maximum=player.getMaxHealth();
-        double erosion=player.tickCount==0?0:AbundanceErosion.snapshot(player).points();
+        double erosion=player.tickCount==0?0:AbundanceErosion.activePoints(player);
         PathTasks.later(() -> {
             if(!event.isCanceled() && before>0) {
                 float after=AbundanceErosion.healthAfter(before,Math.min(maximum,before+event.getAmount()),maximum,erosion);

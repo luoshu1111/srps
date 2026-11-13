@@ -43,6 +43,7 @@ public final class PathCommands {
 
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("srps")
+            .then(net.luoshu.srps.neoforge.system.path.abundance.ErosionCommands.root())
             .then(allChange("unlock_all",true))
             .then(allChange("lock_all",false))
             .then(Commands.literal("ui").executes(context -> perform(context, net.luoshu.srps.neoforge.ui.overview.PathMenu::open)))

@@ -25,6 +25,7 @@ public final class SrpsNeoForge {
         SrpsRegistries.register(modBus);
         modBus.addListener(PathMovementSync::register);
         modBus.addListener(net.luoshu.srps.neoforge.network.ErosionDarknessSync::register);
+        modBus.addListener(net.luoshu.srps.neoforge.network.ErosionPossessionSync::register);
         PathMenu.register();
         NeoForge.EVENT_BUS.addListener(PathCombat::attack);
         NeoForge.EVENT_BUS.addListener(PathCombat::defend);

@@ -63,4 +63,7 @@ public final class PathAbilitySources {
     @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player)player.getData(SrpsPathData.CIRCUIT_STATE).clear();
     }
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGHEST) public static void clonePlayer(net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone event) {
+        if(event.getOriginal() instanceof ServerPlayer player)player.getData(SrpsPathData.CIRCUIT_STATE).clear();
+    }
 }

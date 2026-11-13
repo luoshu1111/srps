@@ -27,7 +27,26 @@ public abstract class ServerMovementConnectionMixin {
     }
     @Inject(method="tick",at=@At("HEAD"))
     private void srps$flight(CallbackInfo ci) {
-        if(PathAbilityMovement.authorizedFlight(player))clientIsFloating=false;
+        if(PathAbilityMovement.authorizedFlight(player) || net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion.terminal(player))clientIsFloating=false;
+    }
+    @Inject(method="tick",at=@At("TAIL"))
+    private void srps$possessionTick(CallbackInfo ci) {
+        net.luoshu.srps.neoforge.system.path.abundance.ErosionPossession.tick(player);
+    }
+    @Inject(method={"handleMovePlayer","handlePlayerInput","handleMoveVehicle","handlePlayerCommand","handleInteract",
+        "handlePlayerAction","handleUseItem","handleUseItemOn","handleSetCarriedItem","handleContainerClick",
+        "handleContainerButtonClick","handlePlaceRecipe","handlePickItem","handleSetCreativeModeSlot","handlePlayerAbilities","handleAnimate"},
+        at=@At(value="INVOKE",target="Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V",shift=At.Shift.AFTER),cancellable=true,require=16)
+    private void srps$possessionInput(@org.spongepowered.asm.mixin.injection.Coerce net.minecraft.network.protocol.Packet<?> packet,CallbackInfo ci) {
+        if(!net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion.terminal(player))return;
+        int sequence=switch(packet) {
+            case net.minecraft.network.protocol.game.ServerboundUseItemPacket use -> use.getSequence();
+            case net.minecraft.network.protocol.game.ServerboundUseItemOnPacket use -> use.getSequence();
+            case net.minecraft.network.protocol.game.ServerboundPlayerActionPacket action -> action.getSequence();
+            default -> -1;
+        };
+        if(sequence>=0)player.connection.ackBlockChangesUpTo(sequence);
+        ci.cancel();
     }
     @Inject(method="teleport(DDDFFLjava/util/Set;)V",at=@At("HEAD"))
     private void srps$teleport(double x,double y,double z,float yaw,float pitch,Set<RelativeMovement> relative,CallbackInfo ci) {

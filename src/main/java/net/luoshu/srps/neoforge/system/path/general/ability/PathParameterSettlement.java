@@ -12,8 +12,11 @@ public final class PathParameterSettlement {
     private final BiConsumer<PathDefinition.Parameter,Double> finish;
     private int pending=1;
     public PathParameterSettlement(List<PathDefinition.Parameter> parameters,BiConsumer<PathDefinition.Parameter,Double> finish) {
+        this(parameters,0,finish);
+    }
+    public PathParameterSettlement(List<PathDefinition.Parameter> parameters,long level,BiConsumer<PathDefinition.Parameter,Double> finish) {
         this.parameters=List.copyOf(parameters);this.finish=Objects.requireNonNull(finish);totals=new double[parameters.size()];
-        for(int i=0;i<totals.length;i++)totals[i]=parameters.get(i).sourcePoints();
+        for(int i=0;i<totals.length;i++)totals[i]=parameters.get(i).sourcePoints(level);
     }
     public void passed(PathAbilityDesign.Node node) {
         if(pending==0)throw new IllegalStateException("接口已经结算");

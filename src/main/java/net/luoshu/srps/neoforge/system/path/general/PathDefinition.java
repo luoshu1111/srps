@@ -11,10 +11,27 @@ public record PathDefinition(String label,net.minecraft.resources.ResourceLocati
     Consumer<IEventBus> events,Optional<Palette> palette,PathNodeAffinities.Status defaultAffinity,List<Parameter> parameters) {
     public record Parameter(net.minecraft.resources.ResourceLocation id,String label,double sourcePoints,
         java.util.function.ToDoubleFunction<net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node> contribution,
-        java.util.function.BiConsumer<net.minecraft.server.level.ServerPlayer,Double> settle) {
+        java.util.function.BiConsumer<net.minecraft.server.level.ServerPlayer,Double> settle,
+        java.util.function.LongToDoubleFunction sourceGrowth,java.util.function.LongFunction<String> levelDescription) {
         public Parameter(net.minecraft.resources.ResourceLocation id,String label) {this(id,label,0,node -> 0,(player,points) -> {});}
+        public Parameter(net.minecraft.resources.ResourceLocation id,String label,double sourcePoints,
+            java.util.function.ToDoubleFunction<net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node> contribution,
+            java.util.function.BiConsumer<net.minecraft.server.level.ServerPlayer,Double> settle) {
+            this(id,label,sourcePoints,contribution,settle,level -> 0);
+        }
+        public Parameter(net.minecraft.resources.ResourceLocation id,String label,double sourcePoints,
+            java.util.function.ToDoubleFunction<net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node> contribution,
+            java.util.function.BiConsumer<net.minecraft.server.level.ServerPlayer,Double> settle,
+            java.util.function.LongToDoubleFunction sourceGrowth) {
+            this(id,label,sourcePoints,contribution,settle,sourceGrowth,level -> "");
+        }
+        public double sourcePoints(long level) {
+            double points=sourcePoints+sourceGrowth.applyAsDouble(level);
+            if(!Double.isFinite(points) || points<0)throw new IllegalArgumentException("来源成长点数无效");
+            return points;
+        }
         public Parameter {
-            Objects.requireNonNull(id);Objects.requireNonNull(label);Objects.requireNonNull(contribution);Objects.requireNonNull(settle);
+            Objects.requireNonNull(id);Objects.requireNonNull(label);Objects.requireNonNull(contribution);Objects.requireNonNull(settle);Objects.requireNonNull(sourceGrowth);Objects.requireNonNull(levelDescription);
             if(!Double.isFinite(sourcePoints) || sourcePoints<0)throw new IllegalArgumentException("来源参数点数无效");
             if(label.isBlank())throw new IllegalArgumentException("命途参数名称不能为空");
         }

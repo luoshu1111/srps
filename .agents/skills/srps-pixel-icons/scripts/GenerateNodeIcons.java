@@ -16,6 +16,7 @@ public final class GenerateNodeIcons {
         ART.put(id,rows.split("/",-1));NAMES.put(id,name);
     }
     private static void sources() {
+        add("last_reprieve","回光返照","......a....../..a..aha..a../...a..a..a.../.....hhh...../...hhmmmhh.../..hmmmmmmms../..hmmahmmms../..hmmammmms../..hmmaaamms../...hmmmms..../....hhhs...../......s......");
         add("wait_trigger","等待触发",".hhhhhhhhhhh./..hmmmmmmms../..h.aaaa.s.../...h.aa.s..../....h.as...../.....hs....../.....hm....../....haas...../...haaaas..../..haaaaaas.../..hmmmmmmms../.sssssssssss.");
         add("ignore_collision","无视碰撞",".....hms...../.....hms...../..hh.hms...../..mm.hms..a../.....hms..aa./.aaaaaaaaaaa./.....hms..aa./..hm.hms..a../..ms.hms...../..m..hms...../.hs..hms...../.....hms.....");
         add("transfigure","幻化",".........a.../..hhhhhhaha../..hmmmmmsa.../..hmmmmms..../..hmmmmms..../..sssssss..../............./...a...a...../...a...a...../..aaa.aaa..../...a...a...../............./..sssssss....");
@@ -52,11 +53,11 @@ public final class GenerateNodeIcons {
         var pattern=java.util.regex.Pattern.compile("[A-Z_]+\\(\"([a-z_]+)\",\"");
         var matches=pattern.matcher(Files.readString(definitions.resolve("../content/BuiltinNode.java")));
         while(matches.find())if(!matches.group(1).equals("harm"))expected.add(matches.group(1));
-        expected.addAll(java.util.Set.of("move","health_change","entity_position","entity_type_filter","entity_block","block_range","block","transfigure","ignore_collision","direction","wait_trigger"));
+        expected.addAll(java.util.Set.of("move","health_change","entity_position","entity_type_filter","entity_block","block_range","block","transfigure","ignore_collision","direction","wait_trigger","last_reprieve"));
         if(!expected.equals(ART.keySet()))throw new IllegalArgumentException("Builtin node/source coverage differs: expected "+expected+", actual "+ART.keySet());
         var target=root.resolve("src/main/resources/assets/srps/textures/ui/ability_nodes");
         var previews=root.resolve("assets-source/node-icons");
-        Files.createDirectories(target);Files.createDirectories(previews);Files.createDirectories(root.resolve("assets-source/ability-rules"));
+        Files.createDirectories(root.resolve("src/main/resources/assets/srps/textures/mob_effect"));Files.createDirectories(target);Files.createDirectories(previews);Files.createDirectories(root.resolve("assets-source/ability-rules"));
         int columns=8,rows=(ART.size()+columns-1)/columns;
         var sheet=new BufferedImage(1040,76+rows*126,BufferedImage.TYPE_INT_RGB);
         var g=sheet.createGraphics();
@@ -81,7 +82,7 @@ public final class GenerateNodeIcons {
             g.setColor(new Color(0x18222c));g.fillRect(px+27,py,64,64);g.drawImage(icon,px+27,py,64,64,null);
             g.setColor(new Color(0xe4eff5));g.setFont(new Font("Microsoft YaHei",Font.PLAIN,12));g.drawString(NAMES.get(entry.getKey()),px+4,py+82);
             g.drawImage(icon,px+50,py+92,null);
-            ImageIO.write(icon,"PNG",(java.util.Set.of("move","health_change","block").contains(entry.getKey())?root.resolve("src/main/resources/assets/srps/textures/ui/ability_rules/"+entry.getKey()+".png"):target.resolve(entry.getKey()+".png")).toFile());
+            ImageIO.write(icon,"PNG",(entry.getKey().equals("last_reprieve")?root.resolve("src/main/resources/assets/srps/textures/mob_effect/last_reprieve.png"):java.util.Set.of("move","health_change","block").contains(entry.getKey())?root.resolve("src/main/resources/assets/srps/textures/ui/ability_rules/"+entry.getKey()+".png"):target.resolve(entry.getKey()+".png")).toFile());
             index++;
         }
         g.dispose();

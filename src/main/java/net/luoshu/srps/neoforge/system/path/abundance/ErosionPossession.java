@@ -1,0 +1,170 @@
+package net.luoshu.srps.neoforge.system.path.abundance;
+
+import java.util.Comparator;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.luoshu.srps.neoforge.network.ErosionPossessionSync;
+import net.luoshu.srps.neoforge.registry.SrpsAttributes;
+import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+
+// 终末侵蚀以原版寻路驱动玩家身体，服务端控制攻击并在确认死亡后生成遗骸。
+@EventBusSubscriber(modid="srps")
+public final class ErosionPossession {
+    public static final double SPEED=Math.sqrt(.06);
+    public static final net.minecraft.resources.ResourceLocation INHERITANCE=net.minecraft.resources.ResourceLocation.parse("srps:erosion_inheritance");
+    private static final String REMNANT="srps:erosion_remnant";
+    private static final Map<ServerPlayer,Control> CONTROLS=new WeakHashMap<>();
+    private static final java.util.Set<ServerPlayer> CONVERTED=java.util.Collections.newSetFromMap(new WeakHashMap<>());
+    private static final class Control {
+        final Zombie navigator;
+        Path path;
+        int replan,attack;
+        double vertical;
+        Vec3 horizontal=Vec3.ZERO;
+        boolean attacking;
+        Control(ServerPlayer player) {
+            navigator=new Zombie(EntityType.ZOMBIE,player.serverLevel());
+            navigator.getNavigation().setCanFloat(true);
+        }
+    }
+    private static final class RemnantTarget extends net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<LivingEntity> {
+        RemnantTarget(Zombie zombie) {super(zombie,LivingEntity.class,10,true,false,entity -> entity!=zombie && !entity.isInvulnerable());}
+    }
+    private static final class RemnantAttack extends net.minecraft.world.entity.ai.goal.ZombieAttackGoal {
+        RemnantAttack(Zombie zombie) {super(zombie,1,true);}
+        private boolean reaches(LivingEntity target) {
+            double reach=mob.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
+            return target!=null && target.isAlive() && target.getBoundingBox().distanceToSqr(mob.getEyePosition())<reach*reach && mob.hasLineOfSight(target);
+        }
+        @Override public boolean canUse() {return super.canUse() || reaches(mob.getTarget());}
+        @Override protected boolean canPerformAttack(LivingEntity target) {return isTimeToAttack() && reaches(target);}
+    }
+    private ErosionPossession() {}
+    public static void tick(ServerPlayer player) {
+        if(!AbundanceErosion.terminal(player)) {CONTROLS.remove(player);return;}
+        var control=CONTROLS.computeIfAbsent(player,Control::new);
+        if(control.navigator.level()!=player.level()) {CONTROLS.remove(player);control=CONTROLS.computeIfAbsent(player,Control::new);}
+        player.stopUsingItem();player.stopRiding();
+        if(player.isSleeping())player.stopSleepInBed(true,true);
+        if(player.containerMenu!=player.inventoryMenu)player.closeContainer();
+        player.setSprinting(false);player.setShiftKeyDown(false);
+        if(player.isFallFlying())player.stopFallFlying();
+        if(player.getAbilities().flying) {player.getAbilities().flying=false;player.onUpdateAbilities();}
+        player.setOnGround(!player.level().noCollision(player,player.getBoundingBox().move(0,-.01,0)));
+        var target=player.level().getEntitiesOfClass(LivingEntity.class,player.getBoundingBox().inflate(Math.max(16,player.entityInteractionRange())),entity ->
+            entity!=player && entity.isAlive() && !entity.isInvulnerable() && !entity.isSpectator()
+                && (!(entity instanceof Player other) || (!other.isCreative() && player.canHarmPlayer(other))))
+            .stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+        if(--control.replan<=0) {
+            control.replan=20;
+            control.navigator.setPos(player.position());control.navigator.setOnGround(true);
+            BlockPos destination=target==null?player.blockPosition().offset(player.getRandom().nextInt(13)-6,0,player.getRandom().nextInt(13)-6):target.blockPosition();
+            control.path=player.level().hasChunkAt(destination)?control.navigator.getNavigation().createPath(destination,0):null;
+            if(control.path!=null && control.path.getNodeCount()>1 && control.path.getNextNodePos().equals(player.blockPosition()))control.path.advance();
+        }
+        Vec3 horizontal=Vec3.ZERO;boolean jump=false;
+        if(control.path!=null && !(player.onGround() && target!=null && player.canInteractWithEntity(target,0) && Math.abs(player.getY()-target.getY())<.5 && player.hasLineOfSight(target))) {
+            while(!control.path.isDone() && player.position().distanceToSqr(control.path.getNextEntityPos(player))<.25)control.path.advance();
+            if(!control.path.isDone()) {
+                var delta=control.path.getNextEntityPos(player).subtract(player.position());
+                horizontal=new Vec3(delta.x,0,delta.z).normalize();
+                jump=delta.y>.45 && player.onGround() && (player.horizontalCollision || delta.horizontalDistanceSqr()<.81);
+            }
+        }
+        if(player.onGround() && control.vertical<0)control.vertical=0;
+        control.vertical=jump?.42:player.isInWater()?.04:(control.vertical-player.getGravity())*.98;
+        var floor=player.getBlockPosBelowThatAffectsMyMovement();
+        float friction=player.level().getBlockState(floor).getFriction(player.level(),floor,player);
+        double drag=player.onGround()?friction*.91:.91;
+        double acceleration=player.onGround()?SPEED*SPEED*.21600002/(friction*friction*friction):.02;
+        control.horizontal=control.horizontal.add(horizontal.scale(acceleration*.98));
+        player.setDeltaMovement(Vec3.ZERO);
+        if(horizontal.lengthSqr()>0) {
+            float desired=(float)(Math.atan2(-horizontal.x,horizontal.z)*180/Math.PI);
+            float yaw=net.minecraft.util.Mth.approachDegrees(player.getYRot(),desired,12);
+            player.setYRot(yaw);player.setYHeadRot(yaw);player.setYBodyRot(yaw);player.setXRot(0);
+        }
+        var before=player.position();
+        player.move(MoverType.SELF,control.horizontal.add(0,control.vertical,0));
+        var moved=player.position().subtract(before);
+        control.horizontal=new Vec3(moved.x,0,moved.z).scale(drag);
+        player.doCheckFallDamage(moved.x,moved.y,moved.z,player.onGround());
+        player.calculateEntityAnimation(false);
+        player.serverLevel().getChunkSource().move(player);
+        if(player.connection!=null) {player.connection.resetPosition();ErosionPossessionSync.send(player);}
+        if(control.attack>0)control.attack--;
+        if(target!=null && control.attack==0 && player.getAttackStrengthScale(0)>=1 && player.canInteractWithEntity(target,0) && player.hasLineOfSight(target)) {
+            control.attack=Math.max(20,(int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));control.attacking=true;
+            try {player.swing(InteractionHand.MAIN_HAND,true);player.attack(target);}
+            finally {control.attacking=false;}
+        }
+    }
+    @SubscribeEvent public static void attack(AttackEntityEvent event) {
+        if(!AbundanceErosion.terminal(event.getEntity()))return;
+        var control=CONTROLS.get(event.getEntity());
+        if(control==null || !control.attacking)event.setCanceled(true);
+    }
+    @SubscribeEvent public static void use(LivingEntityUseItemEvent.Start event) {
+        if(event.getEntity() instanceof Player player && AbundanceErosion.terminal(player))event.setCanceled(true);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void death(LivingDeathEvent event) {
+        if(!(event.getEntity() instanceof ServerPlayer player) || !player.hasData(SrpsPathData.EROSION) || !player.getData(SrpsPathData.EROSION).terminal())return;
+        var level=player.serverLevel();var position=player.position();float yaw=player.getYRot();
+        double attack=player.getAttributeValue(Attributes.ATTACK_DAMAGE),pathAttack=player.getAttributeValue(SrpsAttributes.ATTACK),health=player.getMaxHealth(),reach=player.entityInteractionRange();
+        PathTasks.later(() -> {
+            if(event.isCanceled() || player.isAlive() || !CONVERTED.add(player))return;
+            var zombie=new Zombie(EntityType.ZOMBIE,level);
+            zombie.moveTo(position.x,position.y,position.z,yaw,0);
+            net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(zombie,level,level.getCurrentDifficultyAt(zombie.blockPosition()),
+                net.minecraft.world.entity.MobSpawnType.CONVERSION,new Zombie.ZombieGroupData(false,false));
+            if(zombie.isSpawnCancelled())return;
+            for(var slot:net.minecraft.world.entity.EquipmentSlot.values())zombie.setItemSlot(slot,net.minecraft.world.item.ItemStack.EMPTY);
+            zombie.setBaby(false);zombie.setNoAi(false);zombie.setPersistenceRequired();
+            inherit(zombie,Attributes.ATTACK_DAMAGE,attack);
+            inherit(zombie,SrpsAttributes.ATTACK,pathAttack);
+            inherit(zombie,Attributes.MOVEMENT_SPEED,SPEED);
+            inherit(zombie,Attributes.MAX_HEALTH,health);zombie.setHealth(zombie.getMaxHealth());
+            inherit(zombie,Attributes.ENTITY_INTERACTION_RANGE,reach);
+            zombie.getPersistentData().putBoolean(REMNANT,true);
+            zombie.setCustomName(player.getDisplayName());
+            level.addFreshEntity(zombie);
+            CONTROLS.remove(player);
+        });
+    }
+    private static void inherit(Zombie zombie,net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> type,double value) {
+        var attribute=zombie.getAttribute(type);
+        attribute.addPermanentModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(INHERITANCE,value/attribute.getValue()-1,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    }
+    @SubscribeEvent public static void joined(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if(event.getLevel().isClientSide() || !(event.getEntity() instanceof Zombie zombie) || !zombie.getPersistentData().getBoolean(REMNANT))return;
+        zombie.getNavigation().setCanFloat(true);
+        if(zombie.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof RemnantAttack)) {
+            zombie.goalSelector.removeAllGoals(goal -> goal.getClass()==net.minecraft.world.entity.ai.goal.ZombieAttackGoal.class);
+            zombie.goalSelector.addGoal(2,new RemnantAttack(zombie));
+        }
+        if(zombie.targetSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof RemnantTarget))
+            zombie.targetSelector.addGoal(2,new RemnantTarget(zombie));
+    }
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {CONTROLS.remove(event.getEntity());}
+    @SubscribeEvent public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {CONTROLS.clear();CONVERTED.clear();}
+}

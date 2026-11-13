@@ -26,6 +26,7 @@ public final class ErosionDarkness {
     }
     public static float blend(Player player,float partialTick) {
         if(player==null || !player.isAlive())return 0;
+        if(net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion.terminal(player))return 1;
         var pulse=PULSES.get(player);if(pulse==null)return 0;
         double now=player.tickCount+partialTick;
         return (float)Math.clamp(Math.min((now-pulse.start())/10,(pulse.end()-now)/20),0,1);

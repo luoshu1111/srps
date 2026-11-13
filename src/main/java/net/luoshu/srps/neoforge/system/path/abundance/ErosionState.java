@@ -3,19 +3,47 @@ package net.luoshu.srps.neoforge.system.path.abundance;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-// 持久化侵蚀点数与服务端到期时刻，不依赖状态效果。
-public record ErosionState(double points,long expires) {
+// 分开保存终身侵蚀、短期效果、近期负荷和玩家调试倍率。
+public record ErosionState(double points,long expires,boolean terminal,double workload,long updated,double multiplier,double levelBase) {
     public static final double MAX_POINTS=1000;
+    public static final double MAX_LEVEL_BASE=200;
+    public static final double MAX_WORKLOAD=1e9;
+    public static final double MAX_MULTIPLIER=1e6;
     public static final ErosionState EMPTY=new ErosionState(0,0);
-    public static final Codec<ErosionState> CODEC=RecordCodecBuilder.create(instance -> instance.group(
-        Codec.doubleRange(0,MAX_POINTS).validate(value -> Double.isFinite(value)?com.mojang.serialization.DataResult.success(value)
-            :com.mojang.serialization.DataResult.error(() -> "侵蚀点数必须有限")).fieldOf("points").forGetter(ErosionState::points),
-        Codec.LONG.validate(value -> value>=0?com.mojang.serialization.DataResult.success(value)
-            :com.mojang.serialization.DataResult.error(() -> "侵蚀到期时间不能为负")).fieldOf("expires").forGetter(ErosionState::expires)
-    ).apply(instance,ErosionState::new));
-    public ErosionState {
-        if(!Double.isFinite(points) || points<0 || points>MAX_POINTS || expires<0)throw new IllegalArgumentException("侵蚀状态无效");
+    private static Codec<Double> finite(double max) {
+        return Codec.doubleRange(0,max).validate(value -> Double.isFinite(value)?com.mojang.serialization.DataResult.success(value)
+            :com.mojang.serialization.DataResult.error(() -> "侵蚀数值必须有限"));
     }
-    public ErosionState at(long now) {return expires<=now || points==0?EMPTY:this;}
-    public long remaining(long now) {return Math.max(0,expires-now);}
+    private static final Codec<Long> TIME=Codec.LONG.validate(value -> value>=0?com.mojang.serialization.DataResult.success(value)
+        :com.mojang.serialization.DataResult.error(() -> "侵蚀时间不能为负"));
+    public static final Codec<ErosionState> CODEC=RecordCodecBuilder.create(instance -> instance.group(
+        finite(MAX_POINTS).fieldOf("points").forGetter(ErosionState::points),
+        TIME.fieldOf("expires").forGetter(ErosionState::expires),
+        Codec.BOOL.optionalFieldOf("terminal",false).forGetter(ErosionState::terminal),
+        finite(MAX_WORKLOAD).optionalFieldOf("workload",0.0).forGetter(ErosionState::workload),
+        TIME.optionalFieldOf("updated",0L).forGetter(ErosionState::updated),
+        finite(MAX_MULTIPLIER).optionalFieldOf("multiplier",1.0).forGetter(ErosionState::multiplier),
+        finite(MAX_LEVEL_BASE).optionalFieldOf("level_base").forGetter(state -> java.util.Optional.of(state.levelBase()))
+    ).apply(instance,(points,expires,terminal,workload,updated,multiplier,base) ->
+        new ErosionState(points,expires,terminal,base.isPresent()?workload:0,updated,multiplier,base.orElse(0.0))));
+    public ErosionState {
+        if(!Double.isFinite(points) || points<0 || points>MAX_POINTS || expires<0 || !Double.isFinite(workload)
+            || workload<0 || workload>MAX_WORKLOAD || updated<0 || !Double.isFinite(multiplier) || multiplier<0 || multiplier>MAX_MULTIPLIER || !Double.isFinite(levelBase) || levelBase<0 || levelBase>MAX_LEVEL_BASE)
+            throw new IllegalArgumentException("侵蚀状态无效");
+        if(terminal && points==0)throw new IllegalArgumentException("终末侵蚀点数不足");
+    }
+    public ErosionState(double points,long expires,boolean terminal,double workload,long updated,double multiplier) {this(points,expires,terminal,workload,updated,multiplier,0);}
+    public ErosionState(double points,long expires) {this(points,expires,false);}
+    public ErosionState(double points,long expires,boolean terminal) {this(points,expires,terminal,0,0,1);}
+    public ErosionState withLevel(long level) {
+        double base=AbundanceErosion.fixedBase(level);
+        if(base==levelBase)return this;
+        double total=Math.min(MAX_POINTS,points+base-levelBase);
+        return new ErosionState(total,expires,terminal || total>=MAX_POINTS,workload,updated,multiplier,base);
+    }
+    public ErosionState at(long now) {return this;}
+    public double activePoints(long now) {return terminal || expires>now?points:levelBase;}
+    public double workloadAt(long now) {return workload*Math.exp(-Math.max(0,now-updated)/1200.0);}
+    public long remaining(long now) {return terminal?Long.MAX_VALUE:Math.max(0,expires-now);}
+    public ErosionState withMultiplier(double value) {return new ErosionState(points,expires,terminal,workload,updated,value,levelBase);}
 }
