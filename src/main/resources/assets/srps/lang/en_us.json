@@ -1,4 +1,10 @@
 {
+  "config.jade.plugin_srps.erosion": "Mara-struck Status",
+  "srps.erosion.status": "Mara-struck: %s",
+  "srps.erosion.stage.1": "Mild",
+  "srps.erosion.stage.2": "Afflicted",
+  "srps.erosion.stage.3": "Severe",
+  "srps.erosion.stage.4": "Terminal",
   "effect.srps.last_reprieve": "Last Reprieve",
   "key.srps.paths": "Open Paths",
   "key.categories.srps": "SRPS",

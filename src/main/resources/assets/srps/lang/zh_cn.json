@@ -1,4 +1,10 @@
 {
+  "config.jade.plugin_srps.erosion": "魔阴身状态",
+  "srps.erosion.status": "魔阴身状态：%s",
+  "srps.erosion.stage.1": "较轻",
+  "srps.erosion.stage.2": "染病",
+  "srps.erosion.stage.3": "较重",
+  "srps.erosion.stage.4": "病入膏肓",
   "effect.srps.last_reprieve": "回光返照",
   "key.srps.paths": "打开命途界面",
   "key.categories.srps": "命途模拟",

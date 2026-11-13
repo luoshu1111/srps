@@ -115,7 +115,8 @@ public final class ErosionTransferGameTests {
         first.setNoAi(true);second.setNoAi(true);MobErosion.add(first,39.99);
         first.setInLove(null);second.setInLove(null);first.spawnChildFromBreeding(helper.getLevel(),second);
         var bounds=first.getBoundingBox().inflate(4);
-        near(helper,helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class,bounds,net.minecraft.world.entity.animal.Cow::isBaby).size(),1);
+        var children=helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class,bounds,net.minecraft.world.entity.animal.Cow::isBaby);
+        near(helper,children.size(),1);near(helper,MobErosion.points(children.getFirst()),39.99/2);
         first.setAge(0);second.setAge(0);first.setInLove(null);MobErosion.add(first,.01);
         helper.assertTrue(first.getAge()>0 && !first.isInLove(),"crossing 40 immediately stops breeding");
         first.spawnChildFromBreeding(helper.getLevel(),second);second.spawnChildFromBreeding(helper.getLevel(),first);
@@ -128,6 +129,25 @@ public final class ErosionTransferGameTests {
         helper.runAfterDelay(2,() -> {
             helper.assertTrue(first.getAge()>0 && !first.isInLove() && villager.getAge()>0,"server ticks prevent renewed breeding");helper.succeed();
         });
+    }
+    @GameTest(template="empty",timeoutTicks=30) public static void offspringInheritsAverageErosion(GameTestHelper helper) {
+        var first=helper.spawn(EntityType.COW,new BlockPos(2,2,2));var second=helper.spawn(EntityType.COW,new BlockPos(3,2,2));
+        first.setNoAi(true);second.setNoAi(true);MobErosion.replace(first,18.5);MobErosion.replace(second,31.25);
+        first.setInLove(null);second.setInLove(null);first.spawnChildFromBreeding(helper.getLevel(),second);
+        var children=helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class,first.getBoundingBox().inflate(4),net.minecraft.world.entity.animal.Cow::isBaby);
+        near(helper,children.size(),1);var child=children.getFirst();double expected=(18.5+31.25)/2;
+        near(helper,MobErosion.points(child),expected);near(helper,MobErosion.points(first),18.5);near(helper,MobErosion.points(second),31.25);
+        near(helper,child.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER).amount(),AbundanceErosion.curve(expected).attackBonus());
+        helper.assertTrue(TemporaryAbundanceParticles.mobInterval(MobErosion.points(child))==3,"Inherited erosion drives the child's particle stage");
+        var saved=new net.minecraft.nbt.CompoundTag();child.saveWithoutId(saved);var loaded=EntityType.COW.create(helper.getLevel());loaded.load(saved);MobErosion.refresh(loaded);
+        near(helper,MobErosion.points(loaded),expected);near(helper,loaded.getMaxHealth(),child.getMaxHealth());
+        var canceled=new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first,second,loaded);canceled.setCanceled(true);
+        MobErosion.replace(loaded,3);MobErosion.breed(canceled);near(helper,MobErosion.points(loaded),3);
+        MobErosion.breed(new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first,second,null));
+        MobErosion.replace(first,0);MobErosion.replace(second,0);
+        MobErosion.breed(new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first,second,loaded));near(helper,MobErosion.points(loaded),0);
+        helper.assertTrue(loaded.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER)==null,"Zero-erosion parents produce a child without erosion modifiers");
+        helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=30) public static void attributesSaveAndReviveCooldown(GameTestHelper helper) {
         var cow=helper.spawn(EntityType.COW,new BlockPos(2,2,2));cow.setNoAi(true);

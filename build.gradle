@@ -51,6 +51,7 @@ configurations {
 
 dependencies {
     implementation "com.lowdragmc.ldlib2:ldlib2-neoforge-1.21.1:${ldlib2_version}:all"
+    compileOnly "maven.modrinth:jade:${jade_version}"
     localRuntime "maven.modrinth:jade:${jade_version}"
     compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
     localRuntime "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"

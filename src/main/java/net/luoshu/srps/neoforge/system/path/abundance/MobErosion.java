@@ -32,6 +32,7 @@ public final class MobErosion {
     public static final ResourceLocation MODIFIER=ResourceLocation.parse("srps:mob_erosion");
     private static final String POINTS="srps:mob_erosion",REVIVE="srps:mob_erosion_revive";
     private MobErosion() {}
+    public static int stage(double points) {return points>=MAX_POINTS?4:points>=80?3:points>=20?2:points>0?1:0;}
     public static double points(LivingEntity entity) {
         double value=entity.getPersistentData().getDouble(POINTS);
         return Double.isFinite(value)?Math.clamp(value,0,MAX_POINTS):0;
@@ -77,8 +78,11 @@ public final class MobErosion {
         if(!event.getEntity().level().isClientSide() && event.getEntity() instanceof LivingEntity living && !(living instanceof Player))
             TemporaryAbundanceParticles.tick(living);
     }
-    @SubscribeEvent public static void breed(BabyEntitySpawnEvent event) {
-        if(!event.getParentA().level().isClientSide() && (points(event.getParentA())>=40 || points(event.getParentB())>=40))event.setCanceled(true);
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void breed(BabyEntitySpawnEvent event) {
+        if(event.getParentA().level().isClientSide() || event.isCanceled())return;
+        double first=points(event.getParentA()),second=points(event.getParentB());
+        if(first>=40 || second>=40) {event.setCanceled(true);return;}
+        if(event.getChild()!=null)replace(event.getChild(),(first+second)/2);
     }
     private static void modifier(LivingEntity entity,Holder<Attribute> type,double amount) {
         var attribute=entity.getAttribute(type);if(attribute==null)return;

@@ -28,6 +28,9 @@ public final class AbundanceErosion {
     private static final java.util.Map<ServerPlayer,Long> DARKNESS_SENT=new java.util.WeakHashMap<>();
     public record Curve(double attackBonus,double speedLoss,double healingLoss,int durationTicks) {}
     private AbundanceErosion() {}
+    public static int stage(double points,boolean terminal) {
+        return terminal || points>=TERMINAL_THRESHOLD?4:points>=DARKNESS_THRESHOLD?3:points>=350?2:points>0?1:0;
+    }
     public static double fixedBase(long level) {return Math.round(ErosionState.MAX_LEVEL_BASE*100*Math.expm1(Math.clamp(level,0,100)*Math.log(2)/20)/31)/100.0;}
     public static String levelDescription(long level) {return String.format(java.util.Locale.ROOT,"侵蚀底值 %.2f · 本级 +%.2f",fixedBase(level),fixedBase(level)-fixedBase(level-1));}
     public static ErosionState syncLevel(ServerPlayer player) {

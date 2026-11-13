@@ -40,3 +40,10 @@ type="optional"
 versionRange="[${cloth_config_version},16)"
 ordering="AFTER"
 side="CLIENT"
+
+[[dependencies.${mod_id}]]
+modId="jade"
+type="optional"
+versionRange="[15.10.5,16)"
+ordering="AFTER"
+side="BOTH"

@@ -10,17 +10,15 @@ import net.minecraft.world.entity.LivingEntity;
 public final class TemporaryAbundanceParticles {
     private TemporaryAbundanceParticles() {}
     public static int interval(double points,boolean terminal) {
-        if(terminal || points>=AbundanceErosion.TERMINAL_THRESHOLD)return 1;
-        if(points>=AbundanceErosion.DARKNESS_THRESHOLD)return 2;
-        if(points>=350)return 3;
-        return points>0?80:0;
+        return interval(AbundanceErosion.stage(points,terminal));
     }
     public static void tick(ServerPlayer player,ErosionState state) {
         emit(player,interval(state.points(),state.terminal()));
     }
     public static int mobInterval(double points) {
-        return points>=100?1:points>=80?2:points>=20?3:points>0?80:0;
+        return interval(MobErosion.stage(points));
     }
+    private static int interval(int stage) {return switch(stage) {case 1 -> 80;case 2 -> 3;case 3 -> 2;case 4 -> 1;default -> 0;};}
     public static void tick(LivingEntity entity) {
         emit(entity,mobInterval(MobErosion.points(entity)));
     }
