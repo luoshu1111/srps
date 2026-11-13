@@ -121,10 +121,7 @@ Jade安装在服务端和客户端时，观察玩家或其他生物会显示一�
 
 兼容专项验证真实插件发现、观察其他玩家和普通生物的四档边界、状态文字与颜色、清零隐藏，以及移除Jade后的服务端启动；不代替客户端画面验收：
 
-```powershell
-.\build-local.ps1 -GradleArgs @('-I','tools/jade-check.init.gradle','runJadeCheck','--offline','--console=plain')
-.\build-local.ps1 -GradleArgs @('-I','tools/jade-check.init.gradle','runJadeCheck','-PwithoutJade','--offline','--console=plain')
-```
+专项启动脚本已清理，测试源码保留；运行前需配置对应测试开关和独立游戏目录。
 
 ## 临时丰饶粒子，后续删除
 
@@ -237,8 +234,6 @@ flowchart LR
 
 ```powershell
 .\build-local.ps1 build compileGameTestJava --offline --console=plain
-.\build-local.ps1 -GradleArgs @('-I','tools/erosion-check.init.gradle','runErosionCheck','--offline','--console=plain')
-.\build-local.ps1 -GradleArgs @('-I','tools/erosion-transfer-check.init.gradle','runErosionTransferCheck','--offline','--console=plain')
 ```
 
 节点及状态图标已检查生成预览；客户端 HUD、黑暗、托管视角与挥臂尚未实机视觉验收；没有操作桌面输入或抢占窗口。

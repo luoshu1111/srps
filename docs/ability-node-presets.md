@@ -11,10 +11,8 @@
 
 应用预设时，服务端重新检查命途开启状态、等级、技能档位和拓扑，不会购买技能或增加点数；检查失败保留当前配置。节点编辑仍自动保存当前图。
 
-客户端专项入口：
+客户端检查源码 `AbilityPresetUISmokeTest`：
 
-```powershell
-& .\build-local.ps1 @('runAbilityPresetCheck', '--offline', '--console=plain', '--init-script', 'tools/ability-preset-ui-check.init.gradle')
-```
+专项启动脚本已清理，测试源码保留；运行前需配置对应测试开关和独立游戏目录。
 
-检查使用独立的 `build/abilityPresetSmokeRun` 游戏目录，覆盖保存、复制、删除确认、粘贴导入、应用及图状态同步；分享操作会使用系统剪贴板。
+检查应使用独立游戏目录，覆盖保存、复制、删除确认、粘贴导入、应用及图状态同步；分享操作会使用系统剪贴板。

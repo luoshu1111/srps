@@ -112,20 +112,16 @@ PathUiSkin.registerTheme(ResourceLocation.parse("example:instrument"), new PathU
 
 `build/check` 继续执行 `verifyUiTheme`：页面 LSS 不得定义外观，`lss/themes/*.lss` 只允许外观属性，不得改变布局。`PathThemeChecks` 验证两个内置定义的 Codec、资源路径、缺省渲染器、非法 ID/RGB、反色隔离、透明度保留、背景/动效注册字段及旧定义默认值。
 
-新版原版皮肤的实机入口：
+新版原版皮肤检查源码 `ThemeUISmokeTest`：
 
-```powershell
-.\build-local.ps1 --init-script tools/theme-ui-check.init.gradle runThemeCheck --offline --console=plain
-```
+专项启动脚本已清理，测试源码保留；运行前需配置对应测试开关和独立游戏目录。
 
-该专项使用 `build/openingSmokeRun` 的开发存档，截图位于其中的 `screenshots/theme-*.png`。它通过游戏组件 API 操作，不移动系统鼠标、模拟系统按键或切换窗口焦点。覆盖新版原版皮肤的星图、外观面板和下拉列表、注册定义的实心/静态、档案、技能树、参数、临时 Java 配色主题的实时换肤与节点选择；断言换肤前后 Menu 和未确认滑块实例不变，随后确认参数仍能服务端保存。它不替代完整玩法回归，也不测试原皮肤。
+该专项应使用独立开发存档，截图位于游戏目录的 `screenshots/theme-*.png`。它通过游戏组件 API 操作，不移动系统鼠标、模拟系统按键或切换窗口焦点。覆盖新版原版皮肤的星图、外观面板和下拉列表、注册定义的实心/静态、档案、技能树、参数、临时 Java 配色主题的实时换肤与节点选择；断言换肤前后 Menu 和未确认滑块实例不变，随后确认参数仍能服务端保存。它不替代完整玩法回归，也不测试原皮肤。
 
 星图转场仅缩放星系内容，固定概览底板、标题底板和画布裁剪；描述框标题与费用共用居中标题行。正常预算数字读取主题 `.ability-interface-budget`、`.ability-tooltip-budget` 的文字色，状态警告色仍保留。
 
-原版主题转场专项：
+原版主题转场检查源码 `TransitionUISmokeTest`：
 
-```powershell
-.\build-local.ps1 --init-script tools/transition-ui-check.init.gradle runTransitionCheck '-PtransitionTheme=srps:vanilla' --offline --console=plain
-```
+专项启动脚本已清理，测试源码保留；运行前需配置对应测试开关和独立游戏目录。
 
 该专项覆盖两条命途往返、固定标题底板、描述框标题留白；仍通过游戏组件 API 操作，不控制系统输入。

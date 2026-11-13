@@ -93,15 +93,13 @@
 
 ## 验证
 
-`build` 包含注册/存档/网络、参数、组合路径、扫掠接触、独立冷却与无截断运动及 `verifyUiTheme` 检查。仅运行运动专项服务端验证：
+`build` 包含注册/存档/网络、参数、组合路径、扫掠接触、独立冷却与无截断运动及 `verifyUiTheme` 检查。运动检查源码为 `AbilityMovementGameTests`：
 
-```powershell
-.\build-local.ps1 -GradleArgs @('-I','tools/movement-check.init.gradle','runMovementCheck','--offline','--console=plain')
-```
+专项启动脚本已清理，测试源码保留；运行前需配置对应测试开关和独立游戏目录。
 
 专项使用独立测试命名空间，不启动客户端或控制桌面输入。客户端网络延迟下的手感与视觉仍需实机体验；服务器物理检查不替代这部分验收。
 
-目标位置方向专项使用 `tools/direction-check.init.gradle` 的 `runDirectionCheck`，覆盖真实多目标的聚拢、排斥、水平分量、叠加与设定模式、重合位置、范围外目标、权限保护和节点冷却。
+目标位置方向检查源码 `DirectionGameTests` 覆盖真实多目标的聚拢、排斥、水平分量、叠加与设定模式、重合位置、范围外目标、权限保护和节点冷却。
 
 ## 接口与费用
 

@@ -25,6 +25,8 @@ build/
 /run-data/
 /logs/
 /crash-reports/
+/config/
+/defaultconfigs/
 
 # Local Maven repository
 /repo/

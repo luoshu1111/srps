@@ -21,21 +21,13 @@ description: 绘制、扩充或重画 srps 触发器、条件、能力节点与�
 
 控件、选框、等级/档位状态与外层布局遵循 [统一 UI 规范](../srps-ui-style/SKILL.md)；所有列表类图标还必须遵循 [描述框防闪烁规范](../srps-list-tooltips/SKILL.md)，不能只验证基础贴图。
 
-每个节点只生成一张 16×16 PNG。普通、悬停和禁用的明暗由 `PathVisuals.pixelIcon` 统一着色，选中时统一绘制金色选框；不生成状态变体，不把选框画进图标。使用 [生成器](scripts/GenerateNodeIcons.java) 的统一基础色板。
+每个节点只生成一张 16×16 PNG。普通、悬停和禁用的明暗由 `PathVisuals.pixelIcon` 统一着色，选中时统一绘制金色选框；不生成状态变体，不把选框画进图标。沿用上文的统一基础色板。
 
 触发器读取 `textures/ui/ability_rules/` 单图；画布与条件槽共用的判定统一读取 `textures/ui/ability_nodes/`，不维护重复贴图，不生成无人消费的图集。新增节点资源按稳定标识命名。新增枚举时同时补全源稿和显示映射，不用不相关的默认图形掩盖漏项。
 
 ## 源稿和显示
 
-`scripts/GenerateNodeIcons.java` 保存逐像素源稿，字符 `.` 透明、`s` 阴影、`m` 中间色、`h` 高光、`a` 金色；四向一像素轮廓由生成器统一添加。删除节点时同步删除对应源稿和正式贴图，生成器的覆盖检查只读取现行模型。
-
-在仓库根目录运行 Java 21：
-
-```powershell
-java '-Djava.awt.headless=true' .agents/skills/srps-pixel-icons/scripts/GenerateNodeIcons.java .
-```
-
-输出基础 PNG 和 `assets-source/node-icons/preview.png`，节点不再逐图生成内容相同的 `.png.mcmeta`；预览只汇总现行规则单图，不改画它们。只修改源稿后重生成，勿单独编辑导出 PNG。
+直接维护正式基础 PNG；新增或删除节点时同步维护贴图与显示映射。`assets-source/node-icons/preview.png` 和 `assets-source/ability-rules/preview.png` 仅供视觉参考，以正式贴图为准。
 
 LDLib2 使用现有 `SpriteTexture.setSprite` 读取切片；绘制统一走 `PathVisuals.pixelIcon`。16×16 图形居中于当前按钮；布局、背景与点击范围由现有 Java/LSS 保持。图标不拦截鼠标，状态读取实际选择按钮（包含图标子按钮的父按钮），绘制时不要创建新贴图。
 

@@ -79,4 +79,4 @@ description: 新增或修改 srps 任意 UI 外观、组件或布局时使用，
 
 遵循 [验证技能](../srps-project-verification/SKILL.md) 的最小验证与桌面输入授权规则。普通配色、光源排列、文案及局部样式调整默认静态核对和适用编译，不启动游戏；`verifyUiTheme` 保留，编译通过不宣称已经实机验收。
 
-仅在确有必要且符合上述规则时使用客户端专项：`tools/selection-ui-check.init.gradle` 检查框选、移动和缩放；预设/下拉按需使用 `tools/ability-preset-ui-check.init.gradle` 的 `-PverifyPresetAndTooltip`。转场专项使用 `tools/transition-ui-check.init.gradle` 的 `runTransitionCheck`，在独立测试存档记录两种命途的进入和返回帧，并检测内容区大面积纯黑；该专项不移动系统鼠标，但启动游戏仍遵守上面的实机验证规则。这些是可选入口，不是每次 UI 修改的必跑清单，不因桌面输入失败自动重启游戏。
+仅在确有必要且符合上述规则时使用客户端检查源码：`SelectionUISmokeTest` 检查框选、移动和缩放，`AbilityPresetUISmokeTest` 检查预设，`TransitionUISmokeTest` 检查转场。专项启动脚本已清理；运行前按源码中的测试开关配置独立游戏目录。这些不是每次 UI 修改的必跑清单，不因桌面输入失败自动重启游戏。
