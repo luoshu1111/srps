@@ -37,7 +37,8 @@ public final class ErosionPossession {
     private static final class Control {
         final Zombie navigator;
         Path path;
-        int replan,attack;
+        int replan,attack,aligned;
+        LivingEntity aimedTarget;
         double vertical;
         Vec3 horizontal=Vec3.ZERO;
         boolean attacking;
@@ -59,6 +60,23 @@ public final class ErosionPossession {
         @Override protected boolean canPerformAttack(LivingEntity target) {return isTimeToAttack() && reaches(target);}
     }
     private ErosionPossession() {}
+    public static boolean inFront(Player player,net.minecraft.world.entity.Entity target) {
+        var direction=target.getBoundingBox().getCenter().subtract(player.getEyePosition());
+        var look=player.getLookAngle();
+        return look.x*direction.x+look.z*direction.z>0;
+    }
+    public static boolean lookingAt(Player player,LivingEntity target) {
+        var eye=player.getEyePosition();var direction=target.getBoundingBox().getCenter().subtract(eye);
+        return inFront(player,target) && player.getLookAngle().dot(direction.normalize())>=.999
+            && target.getBoundingBox().clip(eye,eye.add(player.getLookAngle().scale(player.entityInteractionRange()))).isPresent();
+    }
+    private static void face(ServerPlayer player,Vec3 direction) {
+        float desiredYaw=(float)(Math.atan2(-direction.x,direction.z)*180/Math.PI);
+        float desiredPitch=(float)(-Math.atan2(direction.y,direction.horizontalDistance())*180/Math.PI);
+        float yaw=net.minecraft.util.Mth.approachDegrees(player.getYRot(),desiredYaw,12);
+        player.setYRot(yaw);player.setYHeadRot(yaw);player.setYBodyRot(yaw);
+        player.setXRot(net.minecraft.util.Mth.approachDegrees(player.getXRot(),desiredPitch,12));
+    }
     public static void tick(ServerPlayer player) {
         if(!AbundanceErosion.terminal(player)) {CONTROLS.remove(player);return;}
         var control=CONTROLS.computeIfAbsent(player,Control::new);
@@ -98,21 +116,27 @@ public final class ErosionPossession {
         double acceleration=player.onGround()?SPEED*SPEED*.21600002/(friction*friction*friction):.02;
         control.horizontal=control.horizontal.add(horizontal.scale(acceleration*.98));
         player.setDeltaMovement(Vec3.ZERO);
-        if(horizontal.lengthSqr()>0) {
-            float desired=(float)(Math.atan2(-horizontal.x,horizontal.z)*180/Math.PI);
-            float yaw=net.minecraft.util.Mth.approachDegrees(player.getYRot(),desired,12);
-            player.setYRot(yaw);player.setYHeadRot(yaw);player.setYBodyRot(yaw);player.setXRot(0);
-        }
+        float previousYaw=player.getYRot(),previousPitch=player.getXRot();
         var before=player.position();
         player.move(MoverType.SELF,control.horizontal.add(0,control.vertical,0));
         var moved=player.position().subtract(before);
         control.horizontal=new Vec3(moved.x,0,moved.z).scale(drag);
         player.doCheckFallDamage(moved.x,moved.y,moved.z,player.onGround());
+        if(target!=null)face(player,target.getBoundingBox().getCenter().subtract(player.getEyePosition()));
+        else if(horizontal.lengthSqr()>0)face(player,horizontal);
         player.calculateEntityAnimation(false);
         player.serverLevel().getChunkSource().move(player);
+        if(player.getYRot()!=previousYaw || player.getXRot()!=previousPitch) {
+            player.serverLevel().getChunkSource().broadcast(player,new net.minecraft.network.protocol.game.ClientboundMoveEntityPacket.Rot(player.getId(),
+                (byte)net.minecraft.util.Mth.floor(player.getYRot()*256/360),(byte)net.minecraft.util.Mth.floor(player.getXRot()*256/360),player.onGround()));
+            player.serverLevel().getChunkSource().broadcast(player,new net.minecraft.network.protocol.game.ClientboundRotateHeadPacket(player,
+                (byte)net.minecraft.util.Mth.floor(player.getYHeadRot()*256/360)));
+        }
         if(player.connection!=null) {player.connection.resetPosition();ErosionPossessionSync.send(player);}
+        if(target!=control.aimedTarget) {control.aimedTarget=target;control.aligned=0;}
+        control.aligned=target!=null && lookingAt(player,target)?Math.min(3,control.aligned+1):0;
         if(control.attack>0)control.attack--;
-        if(target!=null && control.attack==0 && player.getAttackStrengthScale(0)>=1 && player.canInteractWithEntity(target,0) && player.hasLineOfSight(target)) {
+        if(target!=null && control.aligned>=3 && control.attack==0 && player.getAttackStrengthScale(0)>=1 && player.canInteractWithEntity(target,0) && player.hasLineOfSight(target)) {
             control.attack=Math.max(1,(int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));control.attacking=true;
             try {player.swing(InteractionHand.MAIN_HAND,true);player.attack(target);}
             finally {control.attacking=false;}
@@ -121,7 +145,7 @@ public final class ErosionPossession {
     @SubscribeEvent public static void attack(AttackEntityEvent event) {
         if(!AbundanceErosion.terminal(event.getEntity()))return;
         var control=CONTROLS.get(event.getEntity());
-        if(control==null || !control.attacking)event.setCanceled(true);
+        if(control==null || !control.attacking || !(event.getTarget() instanceof LivingEntity living) || !lookingAt(event.getEntity(),living))event.setCanceled(true);
     }
     @SubscribeEvent public static void use(LivingEntityUseItemEvent.Start event) {
         if(event.getEntity() instanceof Player player && AbundanceErosion.terminal(player))event.setCanceled(true);

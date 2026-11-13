@@ -28,6 +28,7 @@ public final class ErosionInput {
     }
     public static void receive(net.minecraft.world.entity.player.Player player,net.luoshu.srps.neoforge.network.ErosionPossessionSync pose) {
         owner=player;target=pose;steps=3;
+        player.setYRot(pose.yaw());player.setXRot(pose.pitch());player.setYHeadRot(pose.yaw());player.setYBodyRot(pose.yaw());
     }
     @SubscribeEvent public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         var player=Minecraft.getInstance().player;

@@ -40,8 +40,14 @@ public final class MobErosion {
         if(entity instanceof Player || entity.level().isClientSide() || !Double.isFinite(amount) || amount<0)
             throw new IllegalArgumentException("生物侵蚀增量无效");
         double before=points(entity),after=Math.min(MAX_POINTS,before+amount);
-        entity.getPersistentData().putDouble(POINTS,after);refresh(entity);
+        replace(entity,after);
         return after-before;
+    }
+    public static void replace(LivingEntity entity,double points) {
+        if(entity instanceof Player || entity.level().isClientSide() || !Double.isFinite(points) || points<0 || points>MAX_POINTS)
+            throw new IllegalArgumentException("生物侵蚀点数无效");
+        entity.getPersistentData().putDouble(POINTS,points);refresh(entity);
+        if(entity.getHealth()>entity.getMaxHealth())entity.setHealth(entity.getMaxHealth());
     }
     public static double speedModifier(double points) {return AbundanceErosion.curve(points).speedLoss()*(points>=80?1:-1);}
     public static int aggression(double points,boolean neutral,boolean hostile) {
@@ -66,6 +72,10 @@ public final class MobErosion {
     }
     @SubscribeEvent public static void tick(EntityTickEvent.Pre event) {
         if(!event.getEntity().level().isClientSide() && event.getEntity() instanceof AgeableMob mob)preventBreeding(mob);
+    }
+    @SubscribeEvent public static void particles(EntityTickEvent.Post event) {
+        if(!event.getEntity().level().isClientSide() && event.getEntity() instanceof LivingEntity living && !(living instanceof Player))
+            TemporaryAbundanceParticles.tick(living);
     }
     @SubscribeEvent public static void breed(BabyEntitySpawnEvent event) {
         if(!event.getParentA().level().isClientSide() && (points(event.getParentA())>=40 || points(event.getParentB())>=40))event.setCanceled(true);

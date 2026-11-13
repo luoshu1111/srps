@@ -10,6 +10,14 @@ import net.minecraft.nbt.NbtOps;
 // 验证侵蚀档位、曲线、延迟结算、存储和增量回血边界。
 public final class ErosionChecks {
     public static void run() {
+        check(TemporaryAbundanceParticles.interval(0,false)==0,"zero erosion has no particles");
+        check(TemporaryAbundanceParticles.interval(.01,false)==80 && TemporaryAbundanceParticles.interval(349.99,false)==80,"early erosion emits occasional bursts");
+        check(TemporaryAbundanceParticles.interval(350,false)==3 && TemporaryAbundanceParticles.interval(649.99,false)==3,"middle erosion replenishes before the shortest particle expires");
+        check(TemporaryAbundanceParticles.interval(650,false)==2 && TemporaryAbundanceParticles.interval(999.99,false)==2,"late erosion emits ten particles per second");
+        check(TemporaryAbundanceParticles.interval(1000,false)==1 && TemporaryAbundanceParticles.interval(1,true)==1,"terminal erosion keeps the original twenty particles per second even after withdrawal");
+        check(TemporaryAbundanceParticles.mobInterval(0)==0 && TemporaryAbundanceParticles.mobInterval(19.99)==80,"non-player early particles use the mob's hundred-point scale");
+        check(TemporaryAbundanceParticles.mobInterval(20)==3 && TemporaryAbundanceParticles.mobInterval(79.99)==3,"non-player middle particles stay present");
+        check(TemporaryAbundanceParticles.mobInterval(80)==2 && TemporaryAbundanceParticles.mobInterval(100)==1,"non-player late and full particle densities follow its own thresholds");
         var transfer=new PathAbilityDesign.Node("transfer",SrpsAbilityNodes.EROSION_TRANSFER,0,0);
         near(transfer.setting(),.1);check(transfer.configuration().exclusivePath()==SrpsPaths.ABUNDANCE,"transfer belongs only to abundance");
         check(transfer.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.INCOMPATIBLE,"transfer rejects other paths");

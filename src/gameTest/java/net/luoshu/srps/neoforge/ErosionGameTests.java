@@ -62,6 +62,62 @@ public final class ErosionGameTests {
     private static void near(GameTestHelper helper,double actual,double expected) {
         helper.assertTrue(Math.abs(actual-expected)<.0001,"Expected "+expected+", got "+actual);
     }
+    private static void attackOnce(GameTestHelper helper,ServerPlayer player,net.minecraft.world.entity.LivingEntity target) {
+        float health=target.getHealth();
+        for(int tick=0;tick<40 && target.getHealth()==health;tick++) {player.doTick();ErosionPossession.tick(player);}
+        helper.assertTrue(target.getHealth()<health,"Possession turns toward the target and then attacks");
+    }
+    @GameTest(template="empty",timeoutTicks=60) public static void entityCommandsAndParticlePackets(GameTestHelper helper) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var packets=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
+        var player=player(helper,new ArrayList<>(),true,packets::add);helper.getLevel().addNewPlayer(player);
+        var cow=helper.spawn(EntityType.COW,3,2,2);cow.setNoAi(true);
+        var commands=helper.getLevel().getServer().getCommands().getDispatcher();var source=player.createCommandSourceStack().withPermission(2);
+        String tag="erosion_"+UUID.randomUUID().toString().replace("-","");cow.addTag(tag);
+        commands.execute("srps erosion set 20 @e[tag="+tag+"]",source);near(helper,MobErosion.points(cow),20);
+        helper.assertTrue(commands.execute("srps erosion get @e[tag="+tag+"]",source)==1,"Entity selector queries non-player erosion");
+        packets.clear();cow.tickCount=3;MobErosion.particles(new net.neoforged.neoforge.event.tick.EntityTickEvent.Post(cow));
+        var particles=packets.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket).map(packet -> (net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket)packet).toList();
+        helper.assertTrue(particles.size()==1 && particles.getFirst().getParticle()==SrpsParticles.TEMPORARY_MARA.get(),"Non-player erosion sends the registered particle to observers");
+        var particle=particles.getFirst();
+        helper.assertTrue(particle.getY()>cow.getY() && particle.getY()<cow.getY()+cow.getBbHeight(),"Particles spawn above ground at body height");
+        double dx=particle.getX()-cow.getX(),dz=particle.getZ()-cow.getZ();
+        helper.assertTrue(dx*dx+dz*dz>cow.getBbWidth()*cow.getBbWidth()/4,"Particles spawn outside the body");
+        player.addTag(tag);double previous=AbundanceErosion.snapshot(player).points();boolean rejected=false;
+        try {commands.execute("srps erosion set 101 @e[tag="+tag+"]",source);}catch(com.mojang.brigadier.exceptions.CommandSyntaxException expected) {rejected=true;}
+        helper.assertTrue(rejected,"Mixed targets reject amounts beyond the mob limit before modifying anyone");
+        near(helper,MobErosion.points(cow),20);near(helper,AbundanceErosion.snapshot(player).points(),previous);player.removeTag(tag);
+        commands.execute("srps erosion set 0 @e[tag="+tag+"]",source);near(helper,MobErosion.points(cow),0);
+        helper.assertTrue(cow.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER)==null,"Clearing mob erosion removes its attributes");
+        packets.clear();MobErosion.particles(new net.neoforged.neoforge.event.tick.EntityTickEvent.Post(cow));
+        helper.assertTrue(packets.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket),"Cleared mobs stop emitting");
+        commands.execute("srps erosion set 350 @s",source);packets.clear();player.tickCount=3;AbundanceErosion.tick(new PlayerTickEvent.Post(player));
+        helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket),"Player erosion still emits through the same particle registry");
+        player.discard();helper.succeed();
+    }
+    @GameTest(template="empty",timeoutTicks=80) public static void terminalFacesBeforeAttack(GameTestHelper helper) {
+        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,net.minecraft.world.level.block.Blocks.STONE);
+        var packets=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
+        var player=player(helper,new ArrayList<>(),true,packets::add);helper.getLevel().addNewPlayer(player);
+        var cow=helper.spawn(EntityType.COW,4,2,2);cow.setNoAi(true);cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);cow.setHealth(1000);
+        cow.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);player.setYRot(90);player.setXRot(0);
+        AbundanceErosion.replace(player,1000,800);for(int tick=0;tick<30;tick++)player.doTick();
+        ErosionPossession.tick(player);near(helper,cow.getHealth(),1000);
+        helper.assertTrue(!ErosionPossession.inFront(player,cow),"Target behind the player is not attacked before turning");
+        attackOnce(helper,player,cow);
+        helper.assertTrue(ErosionPossession.lookingAt(player,cow),"Primary attack ray is aimed into the target");
+        near(helper,player.getYHeadRot(),player.getYRot());near(helper,player.yBodyRot,player.getYRot());
+        helper.assertTrue(player.getXRot()>0,"Player looks down toward the lower target's body");
+        int poseIndex=-1,swingIndex=-1;
+        for(int index=0;index<packets.size();index++) {
+            var packet=packets.get(index);
+            if(packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom && custom.payload() instanceof net.luoshu.srps.neoforge.network.ErosionPossessionSync pose) {
+                poseIndex=index;
+            }
+            if(packet instanceof net.minecraft.network.protocol.game.ClientboundAnimatePacket)swingIndex=index;
+        }
+        helper.assertTrue(poseIndex>=0 && swingIndex>poseIndex,"Owner receives target-facing pose before the attack animation");
+        player.discard();helper.succeed();
+    }
     @GameTest(template="empty",timeoutTicks=400) public static void complexThirtyBudget(GameTestHelper helper) {
         var darkness=new ArrayList<Integer>();var player=player(helper,darkness);var expected=new ErosionState[]{ErosionState.EMPTY.withLevel(100)};
         var filter=((EntityTypeFilterNode)ENTITY_TYPE_FILTER.definition()).configure(node("filter",ENTITY_TYPE_FILTER),1);
@@ -234,7 +290,7 @@ public final class ErosionGameTests {
         helper.assertTrue(packets.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundAnimatePacket),"No swing beyond the player's interaction range");
         player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE).setBaseValue(8);
         double damage=player.getAttributeValue(Attributes.ATTACK_DAMAGE)*net.luoshu.srps.neoforge.system.path.general.gameplay.PathCombat.attackMultiplier(player.getAttributeValue(SrpsAttributes.ATTACK));
-        ErosionPossession.tick(player);near(helper,cow.getHealth(),1000-damage);
+        attackOnce(helper,player,cow);near(helper,cow.getHealth(),1000-damage);
         helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundAnimatePacket),"Autonomous swing is sent to the controlling player's own client");
         helper.assertTrue(player.swinging,"Autonomous attack actually starts the arm animation");
         player.discard();helper.succeed();
@@ -272,7 +328,7 @@ public final class ErosionGameTests {
         double damage=4*net.luoshu.srps.neoforge.system.path.general.gameplay.PathCombat.attackMultiplier(player.getAttributeValue(SrpsAttributes.ATTACK));
         var cow=helper.spawn(EntityType.COW,3,2,2);cow.setNoAi(true);cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);cow.setHealth(1000);
         cow.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
-        ErosionPossession.tick(player);near(helper,cow.getHealth(),1000-damage);
+        attackOnce(helper,player,cow);near(helper,cow.getHealth(),1000-damage);
         var position=player.position();player.setHealth(0);player.die(player.damageSources().genericKill());
         helper.runAfterDelay(1,() -> {
             var remnants=helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class,new net.minecraft.world.phys.AABB(position,position).inflate(2),
@@ -294,8 +350,9 @@ public final class ErosionGameTests {
         sword.enchant(enchantments.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SWEEPING_EDGE),3);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
         var origin=helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5,2,2.5));player.setPos(origin);player.setYRot(-90);
-        var target=helper.spawn(EntityType.COW,3,2,2);var adjacent=helper.spawn(EntityType.COW,3,2,3);
+        var target=helper.spawn(EntityType.COW,3,2,2);var adjacent=helper.spawn(EntityType.COW,3,2,3);var behind=helper.spawn(EntityType.COW,2,2,4);
         target.setPos(origin.add(1,0,0));adjacent.setPos(origin.add(1,0,.7));
+        behind.setPos(origin.add(-.3,0,1.1));behind.setNoAi(true);behind.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);behind.setHealth(1000);
         for(var cow:List.of(target,adjacent)) {
             cow.setNoAi(true);cow.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
             cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);cow.setHealth(1000);
@@ -307,8 +364,9 @@ public final class ErosionGameTests {
         float raw=net.minecraft.world.item.enchantment.EnchantmentHelper.modifyDamage(helper.getLevel(),sword,target,player.damageSources().playerAttack(player),28);
         near(helper,raw,30);
         double damage=raw*net.luoshu.srps.neoforge.system.path.general.gameplay.PathCombat.attackMultiplier(player.getAttributeValue(SrpsAttributes.ATTACK));
-        ErosionPossession.tick(player);near(helper,target.getHealth(),1000-damage);
+        attackOnce(helper,player,target);near(helper,target.getHealth(),1000-damage);
         helper.assertTrue(adjacent.getHealth()<1000,"Native sword sweep and Sweeping Edge affect the adjacent creature");
+        near(helper,behind.getHealth(),1000);near(helper,behind.getDeltaMovement().lengthSqr(),0);
         for(int tick=1;tick<=cooldown;tick++) {
             int elapsed=tick;
             helper.runAfterDelay(tick,() -> {
