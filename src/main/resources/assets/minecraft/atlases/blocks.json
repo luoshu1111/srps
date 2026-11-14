@@ -3,6 +3,10 @@
     {
       "type": "minecraft:single",
       "resource": "srps:entities/erosion_branch"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "srps:entities/erosion_branch_static"
     }
   ]
 }

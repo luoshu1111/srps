@@ -23,23 +23,72 @@ final class ErosionBranchClearanceChecks {
     }
     private static ErosionBranchClearance importedBranch() {
         var vertices=new ErosionCrackLayer.SurfaceVertices();vertices.clear();var positions=new ArrayList<Vector3f>();
+        var textureU=new ArrayList<Float>();
+        java.util.Map<String,ErosionBranchClearance.Box> bounds;
+        try(var reader=new InputStreamReader(java.util.Objects.requireNonNull(ErosionBranchClearanceChecks.class.getResourceAsStream(
+            "/assets/srps/models/entity/erosion_branch.json")),StandardCharsets.UTF_8)) {
+            bounds=ErosionBranchClearance.branchBounds(reader);
+        }catch(java.io.IOException exception) {throw new AssertionError(exception);}
+        var names=new ArrayList<>(bounds.keySet());
+        float branchMaximum=Float.NEGATIVE_INFINITY;String object="",material="";int outlines=0,cores=0,leaves=0;
         try(var stream=ErosionBranchClearanceChecks.class.getResourceAsStream("/assets/srps/models/entity/erosion_branch.obj");
             var reader=new BufferedReader(new InputStreamReader(java.util.Objects.requireNonNull(stream),StandardCharsets.UTF_8))) {
             for(String line;(line=reader.readLine())!=null;) {
                 String[] parts=line.split("\\s+");
-                if(parts[0].equals("v"))positions.add(new Vector3f(Float.parseFloat(parts[1]),Float.parseFloat(parts[2]),Float.parseFloat(parts[3])));
-                if(parts[0].equals("f"))for(int i=1;i<=4;i++) {
-                    var point=positions.get(Integer.parseInt(parts[i].split("/")[0])-1);vertices.addVertex(point.x,point.y,point.z);
+                if(parts[0].equals("o")) {
+                    object=parts[1];if(object.startsWith("ginkgo_"))names.add(object);
+                    if(object.startsWith("negative_outline_"))outlines++;
+                    if(object.startsWith("branch_core_"))cores++;
+                    if(object.startsWith("ginkgo_"))leaves++;
+                }
+                if(parts[0].equals("v")) {
+                    var point=new Vector3f(Float.parseFloat(parts[1]),Float.parseFloat(parts[2]),Float.parseFloat(parts[3]));positions.add(point);
+                    if(object.startsWith("negative_outline_"))branchMaximum=Math.max(branchMaximum,point.y);
+                }
+                if(parts[0].equals("usemtl"))material=parts[1];
+                if(parts[0].equals("vt"))textureU.add(Float.parseFloat(parts[1]));
+                if(parts[0].equals("f")) {
+                    var face=new Vector3f[parts.length-1];var center=new Vector3f();boolean leaf=object.startsWith("ginkgo_");
+                    boolean leafUv=material.equals("static_solid");
+                    for(int i=1;i<parts.length;i++)leafUv&=textureU.get(Integer.parseInt(parts[i].split("/")[1])-1)<=34F/64+1E-6F;
+                    check(leafUv==leaf,"Only leaf quads occupy the left static region used by collision extraction");
+                    if(leaf) {for(int i=positions.size()-8;i<positions.size();i++)center.add(positions.get(i));center.div(8);}
+                    else center.set(bounds.get(object).center());
+                    for(int i=1;i<parts.length;i++) {
+                        var point=positions.get(Integer.parseInt(parts[i].split("/")[0])-1);face[i-1]=point;
+                        if(leaf)vertices.addVertex(point.x,point.y,point.z);
+                    }
+                    float winding=new Vector3f(face[1]).sub(face[0]).cross(new Vector3f(face[2]).sub(face[0])).dot(new Vector3f(face[0]).sub(center));
+                    check(object.startsWith("negative_outline_")?winding<0:winding>0,
+                        "Negative outlines face inward; solid branches and both sides of the leaves face outward");
+                    if(!leaf) {
+                        var centroid=new Vector3f();for(var point:face)centroid.add(point);centroid.div(face.length);
+                        String prefix=object.startsWith("negative_outline_")?"negative_outline_":"branch_core_";
+                        for(var entry:bounds.entrySet())if(entry.getKey().startsWith(prefix) && !entry.getKey().equals(object)) {
+                            var box=entry.getValue();var delta=new Vector3f(centroid).sub(box.center());boolean inside=true;
+                            for(int axis=0;axis<3;axis++)inside&=Math.abs(delta.dot(box.axes()[axis]))<box.half().get(axis)-1E-6F;
+                            check(!inside,"Clipped branch and outline surfaces never retain interior intersection faces");
+                        }
+                    }
                 }
             }
         }catch(java.io.IOException exception) {throw new AssertionError(exception);}
-        check(vertices.count==14*24,"Collision geometry includes every cube from the current imported branch");
+        check(outlines==14 && cores==14 && leaves==8*15 && vertices.count==120*24 && bounds.size()==28,
+            "Clipped surfaces preserve original branch bounds and eight complete fifteen-part leaves");
         float minimum=Float.POSITIVE_INFINITY,maximum=Float.NEGATIVE_INFINITY;
         for(var point:positions) {minimum=Math.min(minimum,point.y);maximum=Math.max(maximum,point.y);}
-        check(Math.abs(minimum)<1E-6F && Math.abs(maximum-1)<1E-6F,"The lowest branch vertex meets the skin without changing normalized height");
-        return new ErosionBranchClearance(ErosionBranchClearance.boxes(vertices));
+        check(Math.abs(minimum)<1E-6F && Math.abs(branchMaximum-1)<1E-6F && maximum>1 && maximum<1.25F,
+            "The branch keeps its original normalized height and skin contact while the leaves extend its tips");
+        var boxes=new ArrayList<>(bounds.values());boxes.addAll(ErosionBranchClearance.boxes(vertices));int[] attachments={4,5,8,10,13,7,11,12};
+        for(int i=0;i<attachments.length;i++) {
+            var stem=boxes.get(names.indexOf("ginkgo_"+(i+1)+"_15"));
+            var branch=boxes.get(names.indexOf(String.format(java.util.Locale.ROOT,"branch_core_%02d",attachments[i])));
+            check(stem.intersects(branch),"Each curved leaf stem intersects its solid branch instead of floating beside the negative outline");
+        }
+        return new ErosionBranchClearance(boxes);
     }
     static void run() {
+        materialChecks();
         var large=box(0,0,0,1,1,1);var inside=box(.3F,0,0,.1F,.1F,.1F);
         check(large.intersects(inside) && inside.intersects(large),"Fully contained geometry is detected even without crossing surface triangles");
         var bar=box(0,0,0,1,.05F,.05F);var crossing=bar.transform(new Matrix4f().rotateY((float)Math.PI/2));
@@ -97,6 +146,45 @@ final class ErosionBranchClearanceChecks {
         check(mesh.wrap(face,.5F,.5F,0,.5F).clearBranchPose(vertices,imported,ErosionBranchClearance.boxes(vertices))==null,
             "A branch on a non-player model cannot emerge through the neighboring solid part");
         System.out.println("Branch clearance checks passed: imported geometry, paired crack clearance, limb motion and head obstacles.");
+    }
+    private static void materialChecks() {
+        try(var material=ErosionBranchClearanceChecks.class.getResourceAsStream("/assets/srps/models/entity/erosion_branch.mtl");
+            var texture=ErosionBranchClearanceChecks.class.getResourceAsStream("/assets/srps/textures/entities/erosion_branch.png");
+            var staticTexture=ErosionBranchClearanceChecks.class.getResourceAsStream("/assets/srps/textures/entities/erosion_branch_static.png")) {
+            String mtl=new String(java.util.Objects.requireNonNull(material).readAllBytes(),StandardCharsets.UTF_8);
+            check(mtl.lines().filter(line -> line.startsWith("newmtl ")).count()==3,
+                "Static bark, caps and leaves share one material; animated cracks and outlines share one sprite");
+            check(mtl.lines().filter(line -> line.equals("Ka 1 1 1")).count()==3 && mtl.contains("neoforge_TintIndex 1"),
+                "All materials retain emissive lighting and only negative outlines select the translucent pass");
+            byte[] png=java.util.Objects.requireNonNull(texture).readAllBytes();
+            byte[] staticPng=java.util.Objects.requireNonNull(staticTexture).readAllBytes();
+            check(png.length+staticPng.length<4096,"Split static and animated textures together remain below 4 KiB");
+            var image=javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+            var still=javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(staticPng));
+            check(image.getWidth()==32 && image.getHeight()==48*16,"Animated cracks and glow use sixteen 32 by 48 frames");
+            check(still.getWidth()==64 && still.getHeight()==48,"Static bark, leaves and caps are stored once");
+            check(ErosionBranchClearanceChecks.class.getResource("/assets/srps/textures/entities/erosion_branch_static.png.mcmeta")==null,
+                "Static pixels are not uploaded as an animation");
+            var alpha=new java.util.HashSet<Integer>();var frames=new java.util.HashSet<Integer>();
+            for(int frame=0;frame<16;frame++) {
+                frames.add(java.util.Arrays.hashCode(image.getRGB(0,frame*48,32,48,null,0,32)));
+                for(int y=0;y<28;y++)for(int x=0;x<24;x++) {
+                    int crack=image.getRGB(x,y+frame*48),bark=still.getRGB(x+36,y+18);
+                    int crackAlpha=crack>>>24,barkAlpha=bark>>>24;
+                    check((crackAlpha==0 || crackAlpha==255) && crackAlpha+barkAlpha==255,
+                        "Static bark and moving cracks are complementary cutouts without overlapping or missing pixels");
+                    if(crackAlpha!=0)check((crack>>>8&255)>(crack>>>16&255) && (crack&255)>(crack>>>16&255),
+                        "The animated crack area contains only cyan pixels and no repeated bark");
+                    if(barkAlpha!=0)check((bark>>>16&255)>=(bark>>>8&255),"Bark pixels remain in the static yellow-white texture");
+                }
+                for(int y=0;y<46;y++)for(int x=24;x<32;x++) {
+                    int value=image.getRGB(x,y+frame*48)>>>24;
+                    alpha.add(value);check(value==166,"Negative outlines use uniform translucency without rasterized seam masks");
+                }
+            }
+            check(alpha.size()==1 && alpha.contains(166),"All outline faces share one small flow strip");
+            check(frames.size()==16,"Whole-branch glow advances through sixteen distinct frames");
+        }catch(java.io.IOException exception) {throw new AssertionError(exception);}
     }
     private static Vector3f point(ErosionCrackLayer.SurfaceVertices vertices,int index) {
         return new Vector3f(vertices.data[index*6],vertices.data[index*6+1],vertices.data[index*6+2]);

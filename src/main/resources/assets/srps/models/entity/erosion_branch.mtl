@@ -1,5 +1,18 @@
-newmtl branch
-Ka 0 0 0
+newmtl solid
+Ka 1 1 1
 Kd 1 1 1
 d 1
+map_Kd srps:entities/erosion_branch
+
+newmtl static_solid
+Ka 1 1 1
+Kd 1 1 1
+d 1
+map_Kd srps:entities/erosion_branch_static
+
+newmtl outline
+Ka 1 1 1
+Kd 1 1 1
+d 1
+neoforge_TintIndex 1
 map_Kd srps:entities/erosion_branch

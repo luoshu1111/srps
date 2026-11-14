@@ -109,6 +109,7 @@ public final class ErosionCrackChecks {
         }
     }
     public static void run() {
+        ErosionBranchMeshChecks.run();
         crossBlockChecks();
         branchChecks();
         pairedChecks();
@@ -116,6 +117,20 @@ public final class ErosionCrackChecks {
         var model=box(16,16,16);var pose=new PoseStack();var original=vertices(model,pose);
         var mesh=new ErosionCrackPatch.Mesh(original,new Matrix4f());
         var center=mesh.wrap(0,.5F,.5F,0,.4F);
+        for(int slot=0;slot<4;slot++) {
+            var search=mesh.new Search(123,slot);
+            int[] attempts={0};
+            for(int i=0;i<11;i++)check(search.advance(patch -> ++attempts[0]>=12)==null,"One growth step checks only one candidate");
+            var incremental=search.advance(patch -> ++attempts[0]>=12);int[] synchronousAttempts={0};
+            var synchronous=mesh.scatter(123,slot,patch -> ++synchronousAttempts[0]>=12);
+            check(draw(new ErosionCrackPatch[]{incremental},1,original).equals(draw(new ErosionCrackPatch[]{synchronous},1,original)),
+                "Spreading growth across frames preserves seeded placement and geometry");
+            var blocked=mesh.new Search(456,slot);
+            for(int i=0;i<47;i++)check(blocked.advance(patch -> false)==null,"Rejected placements remain pending until exhausted");
+            var emptyPatch=blocked.advance(patch -> false);
+            check(emptyPatch.fragments.isEmpty() && blocked.advance(patch -> {throw new AssertionError("Exhausted searches must stay cached");})==emptyPatch,
+                "Fully blocked growth terminates without an intersecting fallback or repeated searches");
+        }
         randomSizeChecks(mesh,original);
         check(center.fragments.size()==1 && near(area(mesh,center),.16F),"A small central patch covers only its local area");
         var edge=mesh.wrap(0,.98F,.5F,0,.4F);

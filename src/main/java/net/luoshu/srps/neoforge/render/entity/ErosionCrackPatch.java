@@ -204,17 +204,29 @@ final class ErosionCrackPatch {
             return patches;
         }
         ErosionCrackPatch scatter(long seed,int slot,Predicate<ErosionCrackPatch> exposed) {
-            if(totalArea==0)return new ErosionCrackPatch(List.of());
-            var random=new Random(seed^(slot+1)*0x9E3779B97F4A7C15L);var sizes=new Random(seed^0x4F1BBCDCBFA54001L);
-            for(int i=0;i<slot*2;i++)sizes.nextFloat();
-            float side=size*(.5F+sizes.nextFloat()*.5F),branchSize=side*.75F;
-            for(int attempt=0;attempt<48;attempt++) {
+            var search=new Search(seed,slot);ErosionCrackPatch result;
+            do {result=search.advance(exposed);}while(result==null);
+            return result;
+        }
+        final class Search {
+            private final Random random;
+            private final float side;
+            private int attempts;
+            private ErosionCrackPatch result;
+            Search(long seed,int slot) {
+                random=new Random(seed^(slot+1)*0x9E3779B97F4A7C15L);var sizes=new Random(seed^0x4F1BBCDCBFA54001L);
+                for(int i=0;i<slot*2;i++)sizes.nextFloat();
+                side=size*(.5F+sizes.nextFloat()*.5F);
+            }
+            ErosionCrackPatch advance(Predicate<ErosionCrackPatch> exposed) {
+                if(result!=null)return result;
+                if(totalArea==0)return result=new ErosionCrackPatch(List.of());
                 float target=random.nextFloat()*totalArea;int face=0;
                 while(face<areas.length-1 && (areas[face]==0 || target>=areas[face]))target-=areas[face++];
-                var patch=wrap(face,random.nextFloat(),random.nextFloat(),random.nextFloat()*(float)(Math.PI*2),side,branchSize);
-                if(exposed.test(patch))return patch;
+                var patch=wrap(face,random.nextFloat(),random.nextFloat(),random.nextFloat()*(float)(Math.PI*2),side,side*.75F);
+                if(exposed.test(patch))return result=patch;
+                return ++attempts>=48?result=new ErosionCrackPatch(List.of()):null;
             }
-            return new ErosionCrackPatch(List.of());
         }
         ErosionCrackPatch wrap(int face,float along,float across,float angle,float side) {
             return wrap(face,along,across,angle,side,side*.75F);

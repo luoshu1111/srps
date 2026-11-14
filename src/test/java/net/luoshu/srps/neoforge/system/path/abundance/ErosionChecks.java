@@ -10,6 +10,11 @@ import net.minecraft.nbt.NbtOps;
 // 验证侵蚀档位、曲线、延迟结算、存储和增量回血边界。
 public final class ErosionChecks {
     public static void run() {
+        var particleBudget=new ErosionParticles.Budget();
+        check(particleBudget.take(10,3)==3 && particleBudget.take(10,3)==1 && particleBudget.take(10,3)==0,
+            "Crowded erosion effects share a per-viewer tick budget");
+        check(particleBudget.take(11,3)==3 && new ErosionParticles.Budget().take(11,3)==3,
+            "Effect budgets reset each tick and remain independent for different viewers");
         var pursuit=new ErosionPossession.AttackProgress();
         var unreachable=java.util.UUID.randomUUID();var alternative=java.util.UUID.randomUUID();
         pursuit.target(unreachable);

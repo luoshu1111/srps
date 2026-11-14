@@ -1,13 +1,20 @@
 package net.luoshu.srps.neoforge.render.entity;
 
+import com.google.gson.JsonParser;
+import java.io.Reader;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 final class ErosionBranchClearance {
+    private static final ResourceLocation STATIC_TEXTURE=ResourceLocation.parse("srps:entities/erosion_branch_static");
     record Growth(Vector3f center,float radius,List<Box> boxes) {}
     record Box(Vector3f center,Vector3f[] axes,Vector3f half) {
         Box transform(Matrix4f matrix) {
@@ -19,9 +26,10 @@ final class ErosionBranchClearance {
             return new Box(matrix.transformPosition(new Vector3f(center)),directions,extents);
         }
         boolean intersects(Box other) {
-            var delta=new Vector3f(other.center).sub(center);
+            float dx=other.center.x-center.x,dy=other.center.y-center.y,dz=other.center.z-center.z;
             float radius=half.length()+other.half.length();
-            if(delta.lengthSquared()>radius*radius)return false;
+            if(dx*dx+dy*dy+dz*dz>radius*radius)return false;
+            var delta=new Vector3f(dx,dy,dz);
             for(var axis:axes)if(separated(other,delta,axis))return false;
             for(var axis:other.axes)if(separated(other,delta,axis))return false;
             var cross=new Vector3f();
@@ -57,16 +65,40 @@ final class ErosionBranchClearance {
         }
     }
     private final List<Box> branches;
+    final List<Box> outlines;
 
-    ErosionBranchClearance(List<Box> branches) {this.branches=List.copyOf(branches);}
+    ErosionBranchClearance(List<Box> branches) {this.branches=List.copyOf(branches);outlines=List.of();}
     ErosionBranchClearance(BakedModel model) {
         var vertices=new ErosionCrackLayer.SurfaceVertices();vertices.clear();
         for(var quad:model.getQuads(null,null,RandomSource.create(42))) {
+            if(!quad.getSprite().contents().name().equals(STATIC_TEXTURE))continue;
             int[] data=quad.getVertices();int stride=data.length/4;
+            float leafEnd=quad.getSprite().getU(34F/64)+1E-6F;boolean leaf=true;
+            for(int i=0;i<4;i++)leaf&=Float.intBitsToFloat(data[i*stride+4])<=leafEnd;
+            if(!leaf)continue;
             for(int i=0;i<4;i++)vertices.addVertex(Float.intBitsToFloat(data[i*stride]),
                 Float.intBitsToFloat(data[i*stride+1]),Float.intBitsToFloat(data[i*stride+2]));
         }
-        branches=boxes(vertices);
+        var result=new ArrayList<>(boxes(vertices));
+        try(var reader=Minecraft.getInstance().getResourceManager().getResourceOrThrow(
+            ResourceLocation.parse("srps:models/entity/erosion_branch.json")).openAsReader()) {
+            var bounds=branchBounds(reader);result.addAll(bounds.values());
+            outlines=bounds.entrySet().stream().filter(entry -> entry.getKey().startsWith("negative_outline_")).map(Map.Entry::getValue).toList();
+        }catch(java.io.IOException exception) {throw new IllegalStateException("Cannot load branch collision bounds",exception);}
+        branches=List.copyOf(result);
+    }
+    static Map<String,Box> branchBounds(Reader reader) {
+        var result=new LinkedHashMap<String,Box>();
+        var bounds=JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("branch_bounds");
+        for(var entry:bounds) {
+            var bound=entry.getAsJsonObject();var center=bound.getAsJsonArray("center");var half=bound.getAsJsonArray("half");
+            var axes=bound.getAsJsonArray("axes");var directions=new Vector3f[3];
+            for(int i=0;i<3;i++) {var axis=axes.get(i).getAsJsonArray();directions[i]=new Vector3f(axis.get(0).getAsFloat(),axis.get(1).getAsFloat(),axis.get(2).getAsFloat());}
+            result.put(bound.get("name").getAsString(),new Box(
+                new Vector3f(center.get(0).getAsFloat(),center.get(1).getAsFloat(),center.get(2).getAsFloat()),directions,
+                new Vector3f(half.get(0).getAsFloat(),half.get(1).getAsFloat(),half.get(2).getAsFloat())));
+        }
+        return result;
     }
     boolean clear(Matrix4f matrix,List<Box> body) {
         if(branches.isEmpty())return false;
