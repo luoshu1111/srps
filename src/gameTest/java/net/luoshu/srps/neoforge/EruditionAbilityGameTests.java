@@ -61,20 +61,19 @@ public final class EruditionAbilityGameTests {
         h.assertTrue(player.getHealth()==10,"Secondary erudition does not trigger");
         PathAbilityMovement.clear(player);h.succeed();
     }
-    @GameTest(template="empty") public static void exNihiloReadsExactCurrentErosion(GameTestHelper h) {
+    @GameTest(template="empty") public static void exNihiloPreservesNumberUntilDedicatedRead(GameTestHelper h) {
         var player=player(h);graph(player,SrpsTriggers.HIT,CONSTANT,EX_NIHILO,EX_NIHILO,STORE,HARM);
-        AbundanceErosion.replace(player,37.125,0);
-        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,999);
         var state=player.getData(SrpsPathData.CIRCUIT_STATE);
-        h.assertTrue(state.charge("n3",PathRewards.time(player))==37.125,"Read stored player erosion exactly, even after temporary effects expire");
-        h.assertTrue(AbundanceErosion.snapshot(player).points()==39.125,"Repeated reads do not re-add existing erosion; only downstream nodes contribute");
-        state.consume("n3");AbundanceErosion.replace(player,84.375,800);
+        for(double erosion:new double[]{37.125,84.375,0}) {
+            state.consume("n3");AbundanceErosion.replace(player,erosion,0);
+            PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,999);
+            h.assertTrue(state.charge("n3",PathRewards.time(player))==1,"Repeated generation preserves the incoming constant regardless of current erosion");
+            h.assertTrue(AbundanceErosion.snapshot(player).points()==erosion+2,"Only downstream nodes contribute without re-adding existing erosion");
+        }
+        graph(player,SrpsTriggers.HIT,EX_NIHILO,CURRENT_EROSION,STORE,HARM);
+        state.consume("n2");AbundanceErosion.replace(player,84.375,0);
         PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,999);
-        h.assertTrue(state.charge("n3",PathRewards.time(player))==84.375,"Each execution reads the latest value without rounding or caching");
-        state.consume("n3");AbundanceErosion.replace(player,0,0);
-        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,999);
-        h.assertTrue(state.charge("n3",PathRewards.time(player))==0,"Zero erosion replaces the incoming number with zero");
-        h.assertTrue(AbundanceErosion.snapshot(player).points()==1,"Failed downstream accumulation does not add erosion");
+        h.assertTrue(state.charge("n2",PathRewards.time(player))==8.4375,"Dedicated abundance reader supplies only ten percent of current erosion");
         h.succeed();
     }
     @GameTest(template="empty") public static void healthChangeWithGeneratedErosion(GameTestHelper h) {
