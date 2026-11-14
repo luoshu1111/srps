@@ -51,6 +51,9 @@ configurations {
 
 dependencies {
     implementation "com.lowdragmc.ldlib2:ldlib2-neoforge-1.21.1:${ldlib2_version}:all"
+    implementation("com.lowdragmc.photon:photon-neoforge-1.21.1:${photon_version}:all") {
+        transitive = false
+    }
     compileOnly "maven.modrinth:jade:${jade_version}"
     localRuntime "maven.modrinth:jade:${jade_version}"
     compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
@@ -145,6 +148,7 @@ def metadataProperties = [
     mod_authors: mod_authors,
     mod_description: mod_description,
     ldlib2_version: ldlib2_version,
+    photon_version: photon_version,
     cloth_config_version: cloth_config_version
 ]
 metadataProperties.putAll(platformMetadata)
