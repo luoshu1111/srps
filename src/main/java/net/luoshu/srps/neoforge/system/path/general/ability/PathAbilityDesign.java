@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ContentRegistry;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import com.mojang.serialization.Codec;
@@ -10,7 +11,6 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.network.codec.*;
 import net.minecraft.util.StringRepresentable;
 
-// 保存真实节点与有向连线，并将合法拓扑编译为可执行路径。
 public record PathAbilityDesign(Map<PathType,Graph> paths) {
     public static final class Kind implements StringRepresentable {
         public static final ContentRegistry<Kind> REGISTRY=new ContentRegistry<>(Kind::getSerializedName);
@@ -62,7 +62,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             Codec.BOOL.fieldOf("exclude_self").forGetter(RangeSettings::excludeSelf)
         ).apply(i,RangeSettings::new));
         public RangeSettings {
-            if(!Double.isFinite(radius) || radius<=0)throw new IllegalArgumentException("范围半径须为有效正数");
+            if(!Double.isFinite(radius) || radius<=0)throw Texts.error("srps.path_ability_design.text_12");
             radius=Math.min(radius,MAX_RADIUS);
         }
     }
@@ -72,7 +72,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public Node {
             Objects.requireNonNull(kind);Objects.requireNonNull(configuration);
             if(configuration.type()!=kind.definition().type() || id==null || !id.matches("[a-z0-9_.-]{1,48}") || id.startsWith("root.") || x< -500 || x>1500 || y< -500 || y>1200)
-                throw new IllegalArgumentException("节点数据无效");
+                throw Texts.error("srps.path_ability_design.text_11");
         }
         public Node(String id,Kind kind,int x,int y) {this(id,kind,x,y,kind.definition().defaults());}
         public Node(String id,Kind kind,int x,int y,int preset) {this(id,kind,x,y,preset,null);}
@@ -105,7 +105,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
 
     public record Edge(String from,String to) {
         public static final Codec<Edge> CODEC=RecordCodecBuilder.create(i -> i.group(Codec.STRING.fieldOf("from").forGetter(Edge::from),Codec.STRING.fieldOf("to").forGetter(Edge::to)).apply(i,Edge::new));
-        public Edge {if(from==null || to==null || from.length()>48 || to.length()>48)throw new IllegalArgumentException("连线端点无效");}
+        public Edge {if(from==null || to==null || from.length()>48 || to.length()>48)throw Texts.error("srps.path_ability_design.text_10");}
     }
     public record Route(int root,List<Node> steps) {
         public Route {steps=List.copyOf(steps);}
@@ -118,19 +118,19 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public Graph {
             nodes=List.copyOf(nodes);edges=List.copyOf(edges);
             if(nodes.size()>PathAbilityConfig.MAX_NODE_LIMIT || edges.size()>PathAbilityConfig.MAX_EDGE_LIMIT)
-                throw new IllegalArgumentException("节点图超过数据容量上限");
+                throw Texts.error("srps.path_ability_design.text_9");
             if(nodes.stream().map(Node::id).distinct().count()!=nodes.size() || new HashSet<>(edges).size()!=edges.size())
-                throw new IllegalArgumentException("节点或连线重复");
+                throw Texts.error("srps.path_ability_design.text_8");
         }
         public void validateSize(Graph previous,int nodeLimit,int edgeLimit) {
-            if(nodes.size()>Math.max(nodeLimit,previous.nodes().size()))throw new IllegalArgumentException("节点数量上限为"+nodeLimit);
-            if(edges.size()>Math.max(edgeLimit,previous.edges().size()))throw new IllegalArgumentException("连线数量上限为"+edgeLimit);
+            if(nodes.size()>Math.max(nodeLimit,previous.nodes().size()))throw Texts.error("srps.path_ability_design.text_7", nodeLimit);
+            if(edges.size()>Math.max(edgeLimit,previous.edges().size()))throw Texts.error("srps.path_ability_design.text_6", edgeLimit);
         }
         public Graph withoutConnections(String port,boolean output) {
             return new Graph(nodes,edges.stream().filter(edge -> !(output?edge.from():edge.to()).equals(port)).toList());
         }
         public Graph withoutConnection(Edge edge) {
-            if(!edges.contains(edge))throw new IllegalArgumentException("连线已变化，请重新选择");
+            if(!edges.contains(edge))throw Texts.error("srps.path_ability_design.text_5");
             return new Graph(nodes,edges.stream().filter(current -> !current.equals(edge)).toList());
         }
         public List<Route> compile(int slots) {
@@ -138,11 +138,11 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             var next=new HashMap<String,List<String>>();var incoming=new HashSet<String>();
             for(var edge:edges) {
                 boolean root=edge.from().matches("root\\.[0-4]");
-                if(!byId.containsKey(edge.to()) || !root && !byId.containsKey(edge.from()))throw new IllegalArgumentException("连线引用不存在的节点");
-                if(root && Integer.parseInt(edge.from().substring(5))>=slots)throw new IllegalArgumentException("来源接口尚未开放");
-                if(!incoming.add(edge.to()))throw new IllegalArgumentException("同一输入端口只接受一条线");
+                if(!byId.containsKey(edge.to()) || !root && !byId.containsKey(edge.from()))throw Texts.error("srps.path_ability_design.text_4");
+                if(root && Integer.parseInt(edge.from().substring(5))>=slots)throw Texts.error("srps.path_ability_design.text_3");
+                if(!incoming.add(edge.to()))throw Texts.error("srps.path_ability_design.text_2");
                 var outputs=next.computeIfAbsent(edge.from(),key -> new ArrayList<>());outputs.add(edge.to());
-                if(outputs.size()>2)throw new IllegalArgumentException("每个输出端口最多分为两路");
+                if(outputs.size()>2)throw Texts.error("srps.path_ability_design.text_1");
             }
             for(String id:byId.keySet())visit(id,next,new HashSet<>(),new HashSet<>());
             var result=new ArrayList<Route>();
@@ -151,7 +151,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         }
         private static void visit(String id,Map<String,List<String>> next,Set<String> visiting,Set<String> done) {
             if(done.contains(id))return;
-            if(!visiting.add(id))throw new IllegalArgumentException("技能图不能包含循环");
+            if(!visiting.add(id))throw Texts.error("srps.path_ability_circuits.text_24");
             for(String child:next.getOrDefault(id,List.of()))visit(child,next,visiting,done);
             visiting.remove(id);done.add(id);
         }

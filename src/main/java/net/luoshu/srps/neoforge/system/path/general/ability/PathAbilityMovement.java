@@ -16,7 +16,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-// 合并已确认的运动，按需查询接触，并维护有时限的承托面。
 @EventBusSubscriber(modid="srps")
 public final class PathAbilityMovement {
     public record Segment(AABB box,Vec3 movement) {}
@@ -144,7 +143,7 @@ public final class PathAbilityMovement {
         });
         long active=owned.size();
         var changes=new ArrayList<SupportChange>();double cost=0;
-        // double energy=net.luoshu.srps.neoforge.system.path.general.data.PathData.getImaginaryEnergy(owner);
+
         for(var target:targets) {
             if(!canAffect(owner,target) || target.isPassenger() || target.isShiftKeyDown())continue;
             double height=(filters & (1<<2))!=0?waterSurface(target):target.getY();
@@ -153,7 +152,7 @@ public final class PathAbilityMovement {
             if(exists && !old.owner().equals(owner.getUUID()) || !exists && active>=64)continue;
             long added=until-(exists?old.expires():now);
             double extra=added*.005;
-            // if(added<=0 || cost+extra>energy)continue;
+
             if(added<=0)continue;
             if(exists && (filters & (1<<2))==0 && target.getY()<=old.height()+.05)height=old.height();
             changes.add(new SupportChange(target,new Support(owner.getUUID(),path,height,until,filters)));cost+=extra;

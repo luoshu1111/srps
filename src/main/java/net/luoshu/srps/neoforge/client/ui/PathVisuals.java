@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.client.ui;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -18,7 +19,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Vector2f;
 
-// 按圆环04、圆环06与文字容器22重建独立描线、轨道与列表动效。
 @OnlyIn(Dist.CLIENT)
 public final class PathVisuals {
     private static final java.util.Map<PathType, ResourceLocation> LOGOS = new java.util.LinkedHashMap<>();
@@ -90,7 +90,7 @@ public final class PathVisuals {
                 for (int y = 0; y < pixels.getHeight(); y++) for (int x = 0; x < pixels.getWidth(); x++)
                     pixels.setPixelRGBA(x, y,logoPixel(pixels.getPixelRGBA(x,y),lightForeground));
                 return Minecraft.getInstance().getTextureManager().register("srps_path_" + key.elementId(), new DynamicTexture(pixels));
-            } catch (java.io.IOException e) { throw new IllegalStateException("Cannot load path icon " + source, e); }
+            } catch (java.io.IOException e) { throw new IllegalStateException(Texts.format("srps.path_visuals.text_1", source), e); }
         });
         var texture=SpriteTexture.of(id);
         return new IGuiTexture() {

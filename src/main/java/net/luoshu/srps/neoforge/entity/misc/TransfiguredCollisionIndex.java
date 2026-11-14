@@ -14,7 +14,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
-// 为幻化运动按两格网格筛选碰撞实体，保留原版碰撞条件与实时边界。
 @EventBusSubscriber(modid="srps")
 public final class TransfiguredCollisionIndex {
     private static final HashMap<ServerLevel,TransfiguredCollisionIndex> LEVELS=new HashMap<>();

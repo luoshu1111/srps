@@ -24,7 +24,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
-// 管理幻化方块的权限、持久化时限与有限次数的还原放置。
 public final class TransfiguredBlocks {
     private static final String DATA="srps:transfigure";
     private static final String FOLLOWER="srps:transfigure_part";

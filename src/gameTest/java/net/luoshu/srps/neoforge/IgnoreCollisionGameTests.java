@@ -21,7 +21,6 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-// 验证穿透、重力、免伤、实体传递及承托与到期恢复。
 @GameTestHolder("srps_phase")
 @PrefixGameTestTemplate(false)
 public final class IgnoreCollisionGameTests {
@@ -36,9 +35,9 @@ public final class IgnoreCollisionGameTests {
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
         PathAbilityCircuits.applyPreset(player,SrpsPaths.TRAILBLAZE,new PathAbilityDesign.Graph(nodes,edges),rules);
         PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
-        h.assertTrue(PhasingEntities.active(player),"Omitted entity defaults to self");
+        h.assertTrue(PhasingEntities.active(player),"omitted_entity_defaults_to_self");
         double y=player.getY();player.move(MoverType.SELF,new Vec3(0,-.5,0));
-        h.assertTrue(Math.abs(player.getY()-y)<.001,"Default self is provided to downstream support");
+        h.assertTrue(Math.abs(player.getY()-y)<.001,"default_self_is_provided_to_downstream_support");
         PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty")
@@ -60,7 +59,7 @@ public final class IgnoreCollisionGameTests {
         h.getLevel().setBlock(pos.east(),Blocks.STONE.defaultBlockState(),3);
         h.getLevel().setBlock(pos.east().above(),Blocks.STONE.defaultBlockState(),3);
         mob.setPos(Vec3.atBottomCenterOf(pos));mob.move(MoverType.SELF,new Vec3(3,-2,0));
-        h.assertTrue(Math.abs(mob.getY()-pos.getY()+2)<.001 && mob.getX()>pos.getX()+3,"Ordinary stone still permits phasing");
+        h.assertTrue(Math.abs(mob.getY()-pos.getY()+2)<.001 && mob.getX()>pos.getX()+3,"ordinary_stone_still_permits_phasing");
         h.succeed();
     }
     @GameTest(template="empty")
@@ -78,16 +77,16 @@ public final class IgnoreCollisionGameTests {
         h.getLevel().setBlock(pos.east().above(),Blocks.STONE.defaultBlockState(),3);
         PhasingEntities.apply(player,List.of(player),3);
         h.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
-            && custom.payload() instanceof net.luoshu.srps.neoforge.network.PathMovementSync.Phase phase && phase.ticks()==60),"Explicit duration synchronized");
+            && custom.payload() instanceof net.luoshu.srps.neoforge.network.PathMovementSync.Phase phase && phase.ticks()==60),"explicit_duration_synchronized");
         double destination=player.getX()+1;
         player.connection.handleMovePlayer(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(destination,player.getY(),player.getZ(),false));
-        h.assertTrue(Math.abs(player.getX()-destination)<.001,"Server accepts phased movement into a wall");
+        h.assertTrue(Math.abs(player.getX()-destination)<.001,"server_accepts_phased_movement_into_a_wall");
         h.getLevel().setBlock(pos.east().below(),Blocks.BARRIER.defaultBlockState(),3);
         double beforeY=player.getY();
         player.connection.handleMovePlayer(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(player.getX(),beforeY-2,player.getZ(),false));
-        h.assertTrue(Math.abs(player.getY()-beforeY)<.001,"Server rejects vertical packets crossing a barrier");
+        h.assertTrue(Math.abs(player.getY()-beforeY)<.001,"server_rejects_vertical_packets_crossing_a_barrier");
         player.connection.teleport(player.getX(),player.getY()+2,player.getZ(),0,0,Set.of());
-        h.assertTrue(!PhasingEntities.active(player),"Teleport clears phase state");
+        h.assertTrue(!PhasingEntities.active(player),"teleport_clears_phase_state");
         h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         h.succeed();
     }
@@ -99,7 +98,7 @@ public final class IgnoreCollisionGameTests {
         h.getLevel().setBlock(pos.below(),Blocks.STONE.defaultBlockState(),3);
         h.getLevel().setBlock(pos.east(),Blocks.STONE.defaultBlockState(),3);
         h.getLevel().setBlock(pos.east().above(),Blocks.STONE.defaultBlockState(),3);
-        h.assertTrue(PhasingEntities.apply(owner,List.of(mob),Double.NaN).isEmpty(),"Invalid duration rejected");
+        h.assertTrue(PhasingEntities.apply(owner,List.of(mob),Double.NaN).isEmpty(),"invalid_duration_rejected");
         PathRewards.unlock(owner,SrpsPaths.TRAILBLAZE);PathData.setLevel(owner,SrpsPaths.TRAILBLAZE,100);
         MainPathManager.select(owner,SrpsPaths.TRAILBLAZE);
         var nodes=List.of(new PathAbilityDesign.Node("other",OTHER,0,0),new PathAbilityDesign.Node("phase",IGNORE_COLLISION,0,0),
@@ -109,13 +108,13 @@ public final class IgnoreCollisionGameTests {
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
         PathAbilityCircuits.applyPreset(owner,SrpsPaths.TRAILBLAZE,new PathAbilityDesign.Graph(nodes,edges),rules);
         PathAbilityExecution.trigger(owner,SrpsTriggers.HIT,mob,1);
-        h.assertTrue(PhasingEntities.active(mob) && mob.getDeltaMovement().y>0,"Action passes affected entity downstream");
-        h.assertTrue(!mob.noPhysics && !mob.isNoGravity(),"Vanilla gravity and rendering state remain intact");
+        h.assertTrue(PhasingEntities.active(mob) && mob.getDeltaMovement().y>0,"action_passes_affected_entity_downstream");
+        h.assertTrue(!mob.noPhysics && !mob.isNoGravity(),"vanilla_gravity_and_rendering_state_remain_intact");
         double x=mob.getX(),y=mob.getY();
         mob.move(MoverType.SELF,new Vec3(1,-.5,0));
-        h.assertTrue(Math.abs(mob.getX()-x-1)<.001 && Math.abs(mob.getY()-y+.5)<.001,"Passes through wall and floor");
+        h.assertTrue(Math.abs(mob.getX()-x-1)<.001 && Math.abs(mob.getY()-y+.5)<.001,"passes_through_wall_and_floor");
         float health=mob.getHealth();mob.hurt(mob.damageSources().inWall(),5);mob.hurt(mob.damageSources().cramming(),5);
-        h.assertTrue(mob.getHealth()==health,"Wall suffocation and entity cramming are prevented");
+        h.assertTrue(mob.getHealth()==health,"wall_suffocation_and_entity_cramming_are_prevented");
         for(var source:List.of(mob.damageSources().fall(),mob.damageSources().generic(),mob.damageSources().inFire())) {
             mob.invulnerableTime=0;float before=mob.getHealth();mob.hurt(source,1);
             h.assertTrue(mob.getHealth()<before,"Other damage remains effective: "+source);
@@ -123,21 +122,21 @@ public final class IgnoreCollisionGameTests {
         mob.fallDistance=7;
         PhasingEntities.apply(owner,List.of(mob),.05);
         PhasingEntities.tick(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(mob));
-        h.assertTrue(mob.fallDistance==7,"Activation and ticking retain falling distance");
+        h.assertTrue(mob.fallDistance==7,"activation_and_ticking_retain_falling_distance");
         mob.fallDistance=0;
         mob.setDeltaMovement(Vec3.ZERO);owner.push(mob);
-        h.assertTrue(mob.getDeltaMovement().equals(Vec3.ZERO),"No entity push");
+        h.assertTrue(mob.getDeltaMovement().equals(Vec3.ZERO),"no_entity_push");
         PathAbilityMovement.support(owner,List.of(mob),2,0);
         y=mob.getY();mob.move(MoverType.SELF,new Vec3(0,-1,0));
-        h.assertTrue(Math.abs(mob.getY()-y)<.001,"Support still catches phased entity");
+        h.assertTrue(Math.abs(mob.getY()-y)<.001,"support_still_catches_phased_entity");
         mob.setShiftKeyDown(true);mob.move(MoverType.SELF,new Vec3(0,-.5,0));
-        h.assertTrue(mob.getY()<y-.4,"Releasing support resumes falling");
+        h.assertTrue(mob.getY()<y-.4,"releasing_support_resumes_falling");
         h.runAfterDelay(22,() -> {
-            h.assertTrue(!PhasingEntities.active(mob),"Default duration expires after one second");
+            h.assertTrue(!PhasingEntities.active(mob),"default_duration_expires_after_one_second");
             mob.setPos(Vec3.atBottomCenterOf(pos));mob.move(MoverType.SELF,new Vec3(0,-.5,0));
-            h.assertTrue(Math.abs(mob.getY()-pos.getY())<.001,"Floor collision restored");
+            h.assertTrue(Math.abs(mob.getY()-pos.getY())<.001,"floor_collision_restored");
             mob.invulnerableTime=0;float before=mob.getHealth();mob.hurt(mob.damageSources().inWall(),1);
-            h.assertTrue(mob.getHealth()<before,"Wall damage restored after expiry");
+            h.assertTrue(mob.getHealth()<before,"wall_damage_restored_after_expiry");
             h.succeed();
         });
     }

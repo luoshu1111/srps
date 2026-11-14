@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.data;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 
 import com.mojang.serialization.Codec;
@@ -9,7 +10,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-// 保存技能树开启状态和当前主命途。
 public record PathSelection(Set<PathType> unlocked, Optional<PathType> primary) {
     public static final PathSelection EMPTY = new PathSelection(Set.of(), Optional.empty());
     public static final Codec<PathSelection> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -29,12 +29,12 @@ public record PathSelection(Set<PathType> unlocked, Optional<PathType> primary) 
     }
 
     public PathSelection select(PathType path) {
-        if (!unlocked.contains(path)) throw new IllegalArgumentException("此命途尚未开启");
+        if (!unlocked.contains(path)) throw Texts.error("srps.path_selection.text_2");
         return new PathSelection(unlocked, Optional.of(path));
     }
 
     public PathSelection abandon(PathType path) {
-        if (primary.isEmpty() || primary.get() != path) throw new IllegalArgumentException("只能背离当前主命途");
+        if (primary.isEmpty() || primary.get() != path) throw Texts.error("srps.path_selection.text_1");
         return new PathSelection(unlocked, Optional.empty());
     }
 

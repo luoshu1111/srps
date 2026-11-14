@@ -9,7 +9,6 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trig
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow;
 
-// 根据当前连线的合法输入生成悬浮参数状态。
 public final class AbilityParameterFeedback {
     public record Parameter(String label,boolean available,boolean optional,boolean provided,boolean stacked) {
         public Parameter(String label,boolean available,boolean optional,boolean provided) {this(label,available,optional,provided,false);}
@@ -64,7 +63,7 @@ public final class AbilityParameterFeedback {
             node.kind().definition().stacks(node,parameter.label()))).toList(),List.copyOf(required));
     }
     public static boolean usesTrigger(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger) {
-        return trigger!=SrpsTriggers.NONE && usedDownstream(graph,source,"触发",List.of(),trigger,null);
+        return trigger!=SrpsTriggers.NONE && usedDownstream(graph,source,"srps.parameter.flow",List.of(),trigger,null);
     }
     public static List<Parameter> triggerParameters(PathAbilityDesign.Graph graph,String source,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule rule,boolean installed) {
         return triggerParameters(graph,source,rule,installed,null);
@@ -80,7 +79,7 @@ public final class AbilityParameterFeedback {
     }
     public static List<Parameter> triggerParameters(PathAbilityDesign.Graph graph,String source,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule rule,boolean installed,PathType path) {
         var trigger=rule.trigger();var provided=new ArrayList<Parameter>();
-        provided.addAll(providedParameters(installed && trigger!=SrpsTriggers.NONE && (!rule.modifiers().isEmpty() || usedDownstream(graph,source,"触发",List.of(),trigger,path)),"触发"));
+        provided.addAll(providedParameters(installed && trigger!=SrpsTriggers.NONE && (!rule.modifiers().isEmpty() || usedDownstream(graph,source,"srps.parameter.flow",List.of(),trigger,path)),"srps.parameter.flow"));
         for(var parameter:trigger.outputs())provided.addAll(providedParameters(installed && usesSourceParameter(graph,source,trigger,path,
             (node,flow) -> node.kind().definition().consumesTriggerParameter(node,flow,parameter),List.of(),
             new PathNodeFlow(trigger.pathParameters(path))),parameter.label()));

@@ -1,11 +1,11 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.minecraft.world.phys.Vec3;
 
-// 保存固定方向或目标位置，在动作执行时按目标解析方向。
 public record PathDirectionParameter(Vec3 vector,boolean positional,boolean horizontal,boolean reversed) {
     public PathDirectionParameter {
-        if(vector==null || !PathAbilityMovement.finite(vector))throw new IllegalArgumentException("方向无效");
+        if(vector==null || !PathAbilityMovement.finite(vector))throw Texts.error("srps.path_direction_parameter.text_1");
     }
     public static PathDirectionParameter fixed(Vec3 vector) {return new PathDirectionParameter(vector,false,false,false);}
     public static PathDirectionParameter toward(Vec3 position) {return new PathDirectionParameter(position,true,false,false);}

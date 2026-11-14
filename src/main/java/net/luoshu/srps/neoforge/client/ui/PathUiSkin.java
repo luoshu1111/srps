@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.client.ui;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -15,7 +16,6 @@ import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
-// 统一装配整套界面皮肤，通过 LDLib2 热换样式而保留控件、草稿和同步通道。
 public final class PathUiSkin {
     public enum Surface { PAGE_FRAME, PANEL_FRAME, BUTTON_FRAME }
     public interface Renderer {
@@ -23,7 +23,7 @@ public final class PathUiSkin {
         default void mount(UIElement decoration) {}
     }
     private static final ResourceLocation BASE=ResourceLocation.parse("srps:lss/path_theme.lss");
-    private static final PathUiTheme FALLBACK=new PathUiTheme("星穹",BASE,ResourceLocation.parse("srps:astral"));
+    private static final PathUiTheme FALLBACK=new PathUiTheme("srps.theme.astral",BASE,ResourceLocation.parse("srps:astral"));
     private static final Map<ResourceLocation,Renderer> RENDERERS=new LinkedHashMap<>();
     private static final Map<ResourceLocation,PathUiTheme> JAVA_THEMES=new LinkedHashMap<>();
     static {
@@ -63,11 +63,11 @@ public final class PathUiSkin {
     }
     public static void registerTheme(ResourceLocation id,PathUiTheme theme) {
         if(JAVA_THEMES.putIfAbsent(java.util.Objects.requireNonNull(id),java.util.Objects.requireNonNull(theme))!=null)
-            throw new IllegalArgumentException("UI theme already registered: "+id);
+            throw Texts.error("srps.path_ui_skin.text_2", id);
     }
     public static void registerRenderer(ResourceLocation id,Renderer renderer) {
         if(RENDERERS.putIfAbsent(id,java.util.Objects.requireNonNull(renderer))!=null)
-            throw new IllegalArgumentException("UI renderer already registered: "+id);
+            throw Texts.error("srps.path_ui_skin.text_1", id);
     }
     public static Map<ResourceLocation,PathUiTheme> themes() {
         var result=new LinkedHashMap<ResourceLocation,PathUiTheme>();

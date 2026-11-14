@@ -13,7 +13,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.joml.Vector2f;
 
-// 在测试存档验证星系公转、固定、命中与缩放，截图且不操作系统输入。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class GalaxyUISmokeTest {
     private static int ticks, stage = -1, wait, originalScale;
@@ -45,52 +44,52 @@ public final class GalaxyUISmokeTest {
                 before = center(screen);capture("galaxy-01-start");
             }
             case 1 -> {
-                require(before.distance(center(screen)) > 1, "Orbit did not move");
+                require(before.distance(center(screen)) > 1, "orbit_did_not_move");
                 capture("galaxy-02-rotating");
                 UiTestInteractions.click(screen,"galaxy-rotation");
-                require(!PathUiConfig.GALAXY_ROTATION.get(), "Fixed toggle did not respond");
+                require(!PathUiConfig.GALAXY_ROTATION.get(), "fixed_toggle_did_not_respond");
                 before = center(screen);
             }
             case 2 -> {
-                require(before.distance(center(screen)) < .01, "Fixed orbit drifted");
+                require(before.distance(center(screen)) < .01, "fixed_orbit_drifted");
                 capture("galaxy-03-fixed");
                 UiTestInteractions.click(screen,"galaxy-rotation");
-                require(PathUiConfig.GALAXY_ROTATION.get(), "Rotation did not resume");
+                require(PathUiConfig.GALAXY_ROTATION.get(), "rotation_did_not_resume");
                 UiTestInteractions.click(screen,"path-card-" + SrpsPaths.TRAILBLAZE.elementId());
-                require(PathConstellationTransition.active(), "Moving path could not be clicked");
+                require(PathConstellationTransition.active(), "moving_path_could_not_be_clicked");
             }
             case 3 -> {
-                require(screen.getMenu().getModularUI().select(".dossier").findAny().isPresent(), "Path dossier did not open");
+                require(screen.getMenu().getModularUI().select(".dossier").findAny().isPresent(), "path_dossier_did_not_open");
                 capture("galaxy-04-dossier");UiTestInteractions.click(screen,"path-back");
             }
             case 4 -> {
-                require(screen.getMenu().getModularUI().select(".constellation").findAny().isPresent(), "Return to galaxy failed");
+                require(screen.getMenu().getModularUI().select(".constellation").findAny().isPresent(), "return_to_galaxy_failed");
                 capture("galaxy-05-return");
                 UiTestInteractions.click(screen,"galaxy-rotation");
                 mc.options.guiScale().set(3);mc.resizeDisplay();
             }
             case 5 -> {
                 capture("galaxy-06-scale-3");
-                require(!PathUiConfig.GALAXY_ROTATION.get(), "Resize changed fixed preference");
+                require(!PathUiConfig.GALAXY_ROTATION.get(), "resize_changed_fixed_preference");
                 open();
             }
             case 6 -> {
-                require(!PathUiConfig.GALAXY_ROTATION.get(), "Reopening changed fixed preference");
+                require(!PathUiConfig.GALAXY_ROTATION.get(), "reopening_changed_fixed_preference");
                 capture("galaxy-07-reopened");
                 PathUiConfig.GALAXY_ROTATION.set(true);
                 System.setProperty("srps.ui.reducedMotion", "true");open();
             }
             case 7 -> {
-                require(!UiTestInteractions.element(screen,"galaxy-rotation").isActive(), "Reduced motion toggle is active");
+                require(!UiTestInteractions.element(screen,"galaxy-rotation").isActive(), "reduced_motion_toggle_is_active");
                 before = center(screen);
             }
             case 8 -> {
-                require(before.distance(center(screen)) < .01, "Reduced motion orbit drifted");
+                require(before.distance(center(screen)) < .01, "reduced_motion_orbit_drifted");
                 capture("galaxy-08-reduced-motion");
                 System.clearProperty("srps.ui.reducedMotion");
                 PathUiConfig.GALAXY_ROTATION.set(originalRotation);PathUiConfig.SPEC.save();
                 mc.options.guiScale().set(originalScale);
-                System.out.println("GALAXY CHECK PASSED: motion, fixed/resume, moving hit target, dossier/return, GUI scales 2/3, reopen, reduced motion");
+                System.out.println("galaxy_check_passed_motion_fixed_resume_moving_hit_target_dossier_return_gui_scales_2_3_reopen_reduced_motion");
                 mc.stop();
             }
         }

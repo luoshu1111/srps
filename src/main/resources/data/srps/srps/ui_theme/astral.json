@@ -1,5 +1,5 @@
 {
-  "name": "星穹",
+  "name": "srps.theme.astral",
   "stylesheet": "srps:lss/path_theme.lss",
   "renderer": "srps:astral",
   "solid_background": false,

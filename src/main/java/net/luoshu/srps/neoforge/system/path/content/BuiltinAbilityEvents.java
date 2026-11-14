@@ -7,7 +7,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 
-// 将内置伤害、移动和血量事件送入通用触发入口。
 @EventBusSubscriber(modid="srps")
 public final class BuiltinAbilityEvents {
     private record BlockInteraction(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event,

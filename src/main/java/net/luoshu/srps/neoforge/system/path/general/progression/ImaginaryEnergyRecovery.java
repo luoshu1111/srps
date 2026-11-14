@@ -8,7 +8,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-// 玩家虚数能每二十刻恢复一点，死亡重生后从零恢复。
 public final class ImaginaryEnergyRecovery {
     public static final int RECOVERY_INTERVAL_TICKS = 20;
     public static final double RECOVERY_PER_SECOND = 1;

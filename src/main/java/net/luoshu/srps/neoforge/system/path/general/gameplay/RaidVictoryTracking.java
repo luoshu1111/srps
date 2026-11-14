@@ -13,7 +13,6 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
-// 跟踪玩家附近袭击的胜利，并向原版认定的英雄分别派发命途通知。
 public final class RaidVictoryTracking {
     private static final Map<Raid, String> RAIDS = new IdentityHashMap<>();
     private RaidVictoryTracking() {}

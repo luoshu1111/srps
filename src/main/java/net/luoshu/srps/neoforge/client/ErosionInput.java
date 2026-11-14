@@ -8,7 +8,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 
-// 托管期间清空本地操作，菜单和聊天仍允许正常退出游戏。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class ErosionInput {
     private static net.minecraft.world.entity.player.Player owner;

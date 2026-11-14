@@ -1,11 +1,11 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.utils.HistoryStack;
 import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
 
-// 按编辑会话记录服务端快照，恢复时沿用当前解锁和节点图校验。
 public final class PathAbilityEditHistory {
     private static final Map<ServerPlayer,java.util.Map<PathType,HistoryStack<PathAbilityPresets.Snapshot>>> HISTORIES=new WeakHashMap<>();
     private PathAbilityEditHistory() {}
@@ -27,9 +27,9 @@ public final class PathAbilityEditHistory {
     public static PathAbilityDesign.Graph restore(ServerPlayer player,PathType path,boolean redo) {
         var history=history(player,path);var before=PathAbilityPresets.capture(player,path);
         if(!before.equals(history.getCurrent())) {
-            history.clear();history.record(before);throw new IllegalArgumentException("节点图已变化，历史记录已重置");
+            history.clear();history.record(before);throw Texts.error("srps.path_ability_edit_history.text_3");
         }
-        if(!(redo?history.redo():history.undo()))throw new IllegalArgumentException(redo?"没有可重做的操作":"没有可撤销的操作");
+        if(!(redo?history.redo():history.undo()))throw new IllegalArgumentException(redo?"srps.path_ability_edit_history.text_2":"srps.path_ability_edit_history.text_1");
         var target=history.getCurrent();
         try {
             if(layoutOnly(before,target))PathAbilityCircuits.restoreLayout(player,path,target.graph());

@@ -1,9 +1,9 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 
-// 保持内置节点当前档位与费用算法，公共图模型只访问注册契约。
 final class BuiltinNodeParameters {
     private final PathAbilityDesign.Node node;
     private final BuiltinNode kind;
@@ -53,21 +53,21 @@ final class BuiltinNodeParameters {
     }
     public String presetLabel() {
         if(kind==BuiltinNode.CONSTANT)return number(setting());
-        if(kind==BuiltinNode.RANGE)return number(range.radius())+"格 · "+(range.eventCenter()?"事件对方中心":"自身中心")+" · "+(range.excludeSelf()?"排除自己":"包含自己");
-        if(kind.terminal())return (kind==BuiltinNode.MOTION?kind.presets().get(node.motionMode())+" · ":"")+number(setting()*100)+"% · "+actionTier()+"档";
+        if(kind==BuiltinNode.RANGE)return Texts.format("srps.builtin_node_parameters.text_13", number(range.radius()), (range.eventCenter()?"srps.builtin_node_parameters.text_10":"srps.builtin_node_parameters.text_9"), (range.excludeSelf()?"srps.builtin_node_parameters.text_12":"srps.builtin_node_parameters.text_11"));
+        if(kind.terminal())return Texts.format("srps.builtin_node_parameters.text_8", (kind==BuiltinNode.MOTION?Texts.resolve(kind.presets().get(node.motionMode()))+" · ":""), number(setting()*100), actionTier());
         if(kind.presets().isEmpty())return "";
         if(preset<1000)return kind.presets().get(preset);
         return switch(kind) {
-            case COUNT -> number(setting())+"次";case STORE -> number(setting())+"点";case RANGE -> number(setting())+"格";case SUPPORT -> number(setting())+"秒";default -> number(setting()*100)+"%";
+            case COUNT -> Texts.format("srps.unit.times", number(setting()));case STORE -> Texts.format("srps.unit.points", number(setting()));case RANGE -> Texts.format("srps.unit.blocks", number(setting()));case SUPPORT -> Texts.format("srps.unit.seconds", number(setting()));default -> number(setting()*100)+"%";
         };
     }
     public String label() {
         if(kind==BuiltinNode.READ)return kind.label();
-        if(kind==BuiltinNode.CONSTANT)return kind.label()+"·"+presetLabel();
-        if(kind.discrete())return kind.label()+"·"+presetLabel();
+        if(kind==BuiltinNode.CONSTANT)return Texts.format("srps.builtin_node_parameters.format_2", kind.label(), presetLabel());
+        if(kind.discrete())return Texts.format("srps.builtin_node_parameters.format_1", kind.label(), presetLabel());
         if(preset==0)return kind.label();
         return switch(kind) {
-            case COUNT -> "每"+presetLabel()+"触发";case RATIO -> "取"+presetLabel();case STORE -> "积攒"+presetLabel();default -> kind.label();
+            case COUNT -> Texts.format("srps.builtin_node_parameters.text_3", presetLabel());case RATIO -> Texts.format("srps.builtin_node_parameters.text_2", presetLabel());case STORE -> Texts.format("srps.builtin_node_parameters.text_1", presetLabel());default -> kind.label();
         };
     }
 }

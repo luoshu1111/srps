@@ -19,7 +19,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.lwjgl.opengl.GL30;
 
-// 复用原生帧缓冲，以圆形边界衔接菜单与画布内的主题切换。
 @EventBusSubscriber(modid=SrpsNeoForge.MOD_ID,value=Dist.CLIENT)
 public final class PathPageTransition {
     private static TextureTarget snapshot;

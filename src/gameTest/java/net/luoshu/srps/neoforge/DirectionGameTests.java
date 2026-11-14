@@ -18,7 +18,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 
-// 验证范围内真实实体的逐目标方向、运动模式与原有保护。
 @GameTestHolder("srps_direction")
 @PrefixGameTestTemplate(false)
 public final class DirectionGameTests {
@@ -58,12 +57,12 @@ public final class DirectionGameTests {
                 if(horizontal)direction=direction.multiply(1,0,1);
                 var expected=direction.normalize().scale(repel?-1:1);
                 if(mode==0)expected=before.add(expected);
-                h.assertTrue(target.getDeltaMovement().distanceTo(expected)<1e-8,"Each target receives its own radial direction and motion mode");
+                h.assertTrue(target.getDeltaMovement().distanceTo(expected)<1e-8,"each_target_receives_its_own_radial_direction_and_motion_mode");
             }
-            for(var target:List.of(coincident,outside,protectedTarget))h.assertTrue(target.getDeltaMovement().distanceTo(before)<1e-8,"Coincident, outside and protected targets remain unchanged");
+            for(var target:List.of(coincident,outside,protectedTarget))h.assertTrue(target.getDeltaMovement().distanceTo(before)<1e-8,"coincident_outside_and_protected_targets_remain_unchanged");
             var first=west.getDeltaMovement();
             PathAbilityExecution.trigger(player,SrpsTriggers.HIT,west,1);
-            h.assertTrue(west.getDeltaMovement().distanceTo(first)<1e-8,"The motion node retains its cooldown");
+            h.assertTrue(west.getDeltaMovement().distanceTo(first)<1e-8,"the_motion_node_retains_its_cooldown");
             for(var target:targets)target.discard();
             PathAbilityMovement.clear(player);
         }

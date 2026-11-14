@@ -9,7 +9,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent;
 
-// 繁育命途只在出生成功后向喂食者发放奖励。
 public final class PropagationRewards {
     private PropagationRewards() {}
     public static void register(IEventBus bus) { bus.addListener(EventPriority.LOWEST, PropagationRewards::birth); }

@@ -1,9 +1,9 @@
 package net.luoshu.srps.neoforge.system.path.general;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.Codec;
 import net.minecraft.util.StringRepresentable;
 
-// 注册命途身份与定义，存档和网络均使用稳定标识。
 public final class PathType implements StringRepresentable {
     public static final ContentRegistry<PathType> REGISTRY=new ContentRegistry<>(PathType::getSerializedName);
     public static final Codec<PathType> CODEC=REGISTRY.codec();
@@ -14,7 +14,7 @@ public final class PathType implements StringRepresentable {
     public PathDefinition definition() {return definition;}
     public boolean enabled() {return definition.enabled();}
     public boolean acceptsNodesFrom(PathType owner) {return owner==null || owner==this || definition.abilityAccess().foreignExclusiveNodes();}
-    public void requireEnabled() {if(!enabled())throw new IllegalArgumentException("此命途暂时停用，正在重构");}
+    public void requireEnabled() {if(!enabled())throw Texts.error("srps.path_type.text_1");}
     @Override public String getSerializedName() {return id;}
     public String elementId() {return ContentRegistry.elementId(id);}
     public net.minecraft.resources.ResourceLocation resourceId() {return ContentRegistry.resourceId(id);}

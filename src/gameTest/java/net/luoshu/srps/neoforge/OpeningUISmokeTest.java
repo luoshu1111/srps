@@ -20,7 +20,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
-// 捕获多个菜单打开后的连续帧，验证首帧与稳定画面之间没有跳变。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class OpeningUISmokeTest {
     private static int ticks,stage=-1,frames,paletteCycle,paletteWait;
@@ -34,7 +33,7 @@ public final class OpeningUISmokeTest {
         if(!Boolean.getBoolean("srps.openingSmoke"))return;
         var mc=Minecraft.getInstance();
         if(failure!=null)throw new IllegalStateException(failure);
-        if(++ticks>1200)throw new IllegalStateException("Opening UI timeout");
+        if(++ticks>1200)throw new IllegalStateException("opening_ui_timeout");
         if(mc.player==null || mc.getSingleplayerServer()==null || ticks<100)return;
         if(frames>=30 && stage%4==3 && paletteCycle<2 && mc.screen instanceof ModularUIContainerScreen screen) {
             if(paletteWait++==0)movePointer(screen,"ability-add-node");
@@ -47,7 +46,7 @@ public final class OpeningUISmokeTest {
             if(stage<0)originalScale=mc.options.guiScale().get();
             if(++stage==8) {
                 mc.options.guiScale().set(originalScale);
-                System.out.println("Opening UI smoke completed: four menus, GUI scales 2/3, first-frame visibility, text and stable geometry");
+                System.out.println("opening_ui_smoke_completed_four_menus_gui_scales_2_3_first_frame_visibility_text_and_stable_geometry");
                 mc.stop();return;
             }
             frames=0;paletteCycle=0;awaiting=true;
@@ -72,7 +71,7 @@ public final class OpeningUISmokeTest {
         if(awaiting && current==mui)return;
         if(current!=mui) {current=mui;frames=0;awaiting=false;geometry.clear();}
         ++frames;
-        if(paletteCycle>0)require(mui.select("#ability-node-palette").findFirst().orElseThrow().isDisplayed(),"Palette closed after opening");
+        if(paletteCycle>0)require(mui.select("#ability-node-palette").findFirst().orElseThrow().isDisplayed(),"palette_closed_after_opening");
         java.util.stream.Stream.of(".path-card",".dossier",".path-actions button",".tree-toolbar button",".ability-toolbar button","#ability-node-palette","#graph-palette-scroll",".graph-choice")
             .flatMap(mui::select).filter(OpeningUISmokeTest::displayed).forEach(element -> {
                 require(element.isVisible() && element.getStyle().opacity()==1 && element.getStyle().color()>>>24==255,
@@ -108,9 +107,9 @@ public final class OpeningUISmokeTest {
         nativeApi.getFunction("SetForegroundWindow").invokeInt(new Object[]{handle});
         var physical=new com.sun.jna.platform.win32.WinDef.POINT((int)Math.round(point.x*window.getGuiScale()),(int)Math.round(point.y*window.getGuiScale()));
         physical.write();
-        require(nativeApi.getFunction("ClientToScreen").invokeInt(new Object[]{handle,physical})!=0,"Cannot locate palette button on screen");
+        require(nativeApi.getFunction("ClientToScreen").invokeInt(new Object[]{handle,physical})!=0,"cannot_locate_palette_button_on_screen");
         physical.read();
-        require(nativeApi.getFunction("SetCursorPos").invokeInt(new Object[]{physical.x,physical.y})!=0,"Cannot move pointer to palette button");
+        require(nativeApi.getFunction("SetCursorPos").invokeInt(new Object[]{physical.x,physical.y})!=0,"cannot_move_pointer_to_palette_button");
         UiTestInteractions.hover(screen,point);
     }
     private static void require(boolean condition,String message) {if(!condition)throw new IllegalStateException(message);}

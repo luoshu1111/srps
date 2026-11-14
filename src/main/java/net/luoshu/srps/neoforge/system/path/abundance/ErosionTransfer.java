@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.abundance;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import java.util.ArrayList;
 import java.util.List;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
@@ -7,7 +8,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
-// 每次接口独立分摊侵蚀，立即输出已知转移量并在后续分支结束后补足。
 public final class ErosionTransfer implements java.util.function.DoubleConsumer {
     private final ServerPlayer player;
     private final List<Share> shares=new ArrayList<>();
@@ -26,9 +26,9 @@ public final class ErosionTransfer implements java.util.function.DoubleConsumer 
             && entity.level()==player.level() && (!(entity instanceof ServerPlayer other) || PathAbilityExecution.canHarm(player,other));
     }
     public double add(List<Entity> targets,double ratio,double knownRaw) {
-        if(!Double.isFinite(ratio) || ratio<-.4 || ratio>1.6 || !Double.isFinite(knownRaw) || knownRaw<0)throw new IllegalArgumentException("转移比例或负荷无效");
+        if(!Double.isFinite(ratio) || ratio<-.4 || ratio>1.6 || !Double.isFinite(knownRaw) || knownRaw<0)throw Texts.error("srps.erosion_transfer.text_2");
         var living=targets.stream().filter(target -> accepts(player,target)).map(target -> (LivingEntity)target).distinct().toList();
-        if(living.isEmpty())throw new IllegalArgumentException("侵蚀转移需要其他存活生物");
+        if(living.isEmpty())throw Texts.error("srps.erosion_transfer.text_1");
         if(multiplier<0)multiplier=AbundanceErosion.snapshot(player).multiplier();
         double fraction=ratio<0?ratio:ratio*Math.max(0,1-shares.stream().mapToDouble(prior -> prior.fraction).sum());
         var share=new Share(living,fraction);shares.add(share);

@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.common;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
@@ -18,7 +19,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
-// 统一页面装配、状态绑定与服务端操作按钮。
 public final class PathUiSupport {
     private PathUiSupport() {}
     public static void open(ServerPlayer player,ResourceLocation id) {
@@ -99,11 +99,11 @@ public final class PathUiSupport {
         value.registerValueListener(v -> button.setActive(Boolean.TRUE.equals(v)));
         value.bind(DataBindingBuilder.boolS2C(condition).build());parent.addChild(value);
     }
-    public static Button action(Player player,String label,Consumer<ServerPlayer> operation,String[] message) {
+    public static Button action(Player player,String label,Consumer<ServerPlayer> operation,net.minecraft.network.chat.Component[] message) {
         return new Button().setText(label).setOnServerClick(event -> {
             if(event.button!=0 || !(player instanceof ServerPlayer target) || !target.isAlive() || target.isSpectator()) return;
-            try { operation.accept(target);message[0]=label+"完成"; }
-            catch(IllegalArgumentException | ArithmeticException exception) {message[0]=exception.getMessage();}
+            try { operation.accept(target);message[0]=Texts.component("srps.path_ui_support.text_1", label); }
+            catch(IllegalArgumentException | ArithmeticException exception) {message[0]=Texts.component(Texts.message(exception));}
         });
     }
 }

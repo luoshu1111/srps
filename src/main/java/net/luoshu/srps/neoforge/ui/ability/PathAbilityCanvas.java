@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
@@ -30,11 +31,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Vector2f;
 
-// 在共享画布中编辑来源规则并连接能力节点。
 public final class PathAbilityCanvas extends GraphView {
     private final Player player;
     private final PathType path;
-    private final String[] message;
+    private final net.minecraft.network.chat.Component[] message;
     private final CompoundTag snapshot;
     private final Card detector=new Card();
     private final UIElement editor=new UIElement();
@@ -68,10 +68,10 @@ public final class PathAbilityCanvas extends GraphView {
         float x,y;
         boolean moved;
     }
-    public PathAbilityCanvas(Player player,PathType path,String[] message) {
+    public PathAbilityCanvas(Player player,PathType path,net.minecraft.network.chat.Component[] message) {
         this(player,path,message,null);
     }
-    public PathAbilityCanvas(Player player,PathType path,String[] message,CompoundTag snapshot) {
+    public PathAbilityCanvas(Player player,PathType path,net.minecraft.network.chat.Component[] message,CompoundTag snapshot) {
         this.player=player;this.path=path;this.message=message;this.snapshot=snapshot;localHint.setText("");
         setId("ability-canvas");addClass("ability-canvas");
         graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.35f).maxScale(1.5f)
@@ -79,8 +79,8 @@ public final class PathAbilityCanvas extends GraphView {
         contentRoot.setAllowHitTest(false);contentRoot.layout(l -> l.width(1800).height(1400));
         if(snapshot!=null)graphViewStyle(s -> s.allowPan(false).allowZoom(false).minScale(.01f));
         if(!PathAbilitySources.supported(path)) {
-            message[0]="能力配置尚未开放，效果与组件待确认。";
-            var notice=new Label().setText("能力与词条待配置").addClass("ability-local-hint");
+            message[0]=Texts.component("srps.path_ability_canvas.text_25");
+            var notice=new Label().setText(Texts.component("srps.path_ability_canvas.text_24")).addClass("ability-local-hint");
             notice.setAllowHitTest(false);notice.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(12).top(12));
             addChild(notice);
             if(snapshot!=null)freeze(this);
@@ -91,8 +91,8 @@ public final class PathAbilityCanvas extends GraphView {
             if(!(player instanceof ServerPlayer server))return;
             try {
                 var rule=PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("rule")).getOrThrow(IllegalArgumentException::new);
-                PathAbilityEditHistory.edit(server,path,() -> PathAbilitySources.configureRule(server,path,tag.getInt("slot"),rule));message[0]="来源规则已保存";
-            } catch(IllegalArgumentException exception) {message[0]=exception.getMessage();}
+                PathAbilityEditHistory.edit(server,path,() -> PathAbilitySources.configureRule(server,path,tag.getInt("slot"),rule));message[0]=Texts.component("srps.path_ability_canvas.text_23");
+            } catch(IllegalArgumentException exception) {message[0]=Texts.component(Texts.message(exception));}
         });
         var wires=new UIElement() {
             @Override protected boolean isInsideTheScissorView(com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext context) {return true;}
@@ -121,7 +121,7 @@ public final class PathAbilityCanvas extends GraphView {
         buildEditor();
         graphEditor=new PathAbilityGraphEditor(this,player,path,message);
         localHint.setId("ability-local-hint");localHint.addClass("ability-local-hint");
-        localHint.setText("长按0.35秒框选 · Ctrl多选 · 拖动卡片移动 · 拖动空白平移");localHint.setAllowHitTest(false);
+        localHint.setText(Texts.component("srps.path_ability_canvas.text_22"));localHint.setAllowHitTest(false);
 
         if(player.level().isClientSide())PathVisuals.frame(this,false);
     }
@@ -146,7 +146,7 @@ public final class PathAbilityCanvas extends GraphView {
             if(!trigger.available(path))continue;
             if(triggerChoices.keySet().stream().anyMatch(t -> t.group().equals(trigger.group())))continue;
             var choice=new Button().setText("");choice.setId("ability-trigger-"+trigger.elementId());choice.addClass("ability-rule-choice");
-            choice.style(st -> st.tooltips(Component.literal(trigger.group().label())));
+            choice.style(st -> st.tooltips(Texts.component(trigger.group().label())));
             choice.setOnClick(e -> {if(e.button==0) {
                 if(!draftTrigger.group().equals(trigger.group())) {draftTrigger=trigger;draftSource=trigger.instantiate();}
                 refreshTriggerOptions();refreshRuleChoices();
@@ -159,7 +159,7 @@ public final class PathAbilityCanvas extends GraphView {
         editor.addChild(triggerPanel);
         triggerOptions.setDisplay(false);editor.addChild(triggerOptions);
         conditionPanel.addClass("tooltip-icon-list");
-        conditionPanel.addChild(new Label().setText("条件 · 最多三项").addClass("ability-editor-caption"));
+        conditionPanel.addChild(new Label().setText(Texts.component("srps.path_ability_canvas.text_21")).addClass("ability-editor-caption"));
         var values=PathAbilityRule.Condition.availableTypes().toArray(PathAbilityDesign.Kind[]::new);
         for(int i=0;i<values.length;i+=6) {
             var row=new UIElement().addClass("ability-icon-row");
@@ -172,7 +172,7 @@ public final class PathAbilityCanvas extends GraphView {
                 });
                 modifierChoices.put(modifier,button);
                 ruleTooltips.put(button,() -> conditionTooltip(draftModifiers.getOrDefault(modifier,new PathAbilityRule.Condition(modifier)),draftTrigger.available(path),false));
-                button.style(st -> st.tooltips(Component.literal(modifier.label())));button.addClass("ability-rule-choice");if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);fixedText(button);row.addChild(button);
+                button.style(st -> st.tooltips(Texts.component(modifier.label())));button.addClass("ability-rule-choice");if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);fixedText(button);row.addChild(button);
             }
             conditionPanel.addChild(row);
         }
@@ -190,9 +190,9 @@ public final class PathAbilityCanvas extends GraphView {
         if(player.level().isClientSide())PathVisuals.frame(editor,false);
         editorHint.addClass("ability-editor-hint");editorHint.setDisplay(false);editor.addChild(editorHint);
         var actions=ruleActions.addClass("ability-editor-row");
-        var confirm=new Button().setText("应用设置");confirm.setId("ability-link-confirm");confirm.addClass("ability-editor-choice");
+        var confirm=new Button().setText(Texts.component("srps.path_ability_canvas.text_20"));confirm.setId("ability-link-confirm");confirm.addClass("ability-editor-choice");
         confirm.setOnClick(e -> {if(e.button==0)submitConnection();});fixedText(confirm);
-        var cancel=new Button().setText("取消");cancel.setId("ability-link-cancel");cancel.addClass("ability-editor-choice");
+        var cancel=new Button().setText(Texts.component("srps.path_ability_canvas.text_18"));cancel.setId("ability-link-cancel");cancel.addClass("ability-editor-choice");
         cancel.setOnClick(e -> {if(e.button==0)closeEditor();});fixedText(cancel);
         actions.addChildren(confirm,cancel);editor.addChild(actions);addChild(editor);
     }
@@ -220,10 +220,10 @@ public final class PathAbilityCanvas extends GraphView {
             draftModifiers.put(kind,new PathAbilityRule.Condition(node));closeConditionSettings();refreshRuleChoices();
         },(button,preview) -> ruleTooltips.put(button,() -> conditionTooltip(new PathAbilityRule.Condition(preview.get()),draftTrigger.available(path),false))));
         var actions=new UIElement().addClass("ability-editor-row");
-        var remove=new Button().setText("移除判定");remove.addClass("ability-editor-choice");
+        var remove=new Button().setText(Texts.component("srps.path_ability_canvas.text_19"));remove.addClass("ability-editor-choice");
         remove.setId("ability-condition-remove");remove.setDisplay(draftModifiers.containsKey(kind));
         remove.setOnClick(e -> {if(e.button==0) {draftModifiers.remove(kind);closeConditionSettings();refreshRuleChoices();}});fixedText(remove);
-        var cancel=new Button().setText("取消");cancel.addClass("ability-editor-choice");cancel.setId("ability-condition-cancel");
+        var cancel=new Button().setText(Texts.component("srps.path_ability_canvas.text_18"));cancel.addClass("ability-editor-choice");cancel.setId("ability-condition-cancel");
         cancel.setOnClick(e -> {if(e.button==0)closeConditionSettings();});fixedText(cancel);
         if(player.level().isClientSide()) {PathVisuals.button(remove);PathVisuals.button(cancel);}
         actions.addChildren(remove,cancel);conditionSettings.addChild(actions);
@@ -264,7 +264,7 @@ public final class PathAbilityCanvas extends GraphView {
         closeConditionSettings();
         triggerPanel.setDisplay(trigger);conditionPanel.setDisplay(!trigger);
         refreshTriggerOptions();
-        editorTitle.setText("接口 "+(slot+1)+(trigger?" · 触发器":" · 条件"));
+        editorTitle.setText(Texts.component("srps.path_ability_canvas.text_17", (slot+1), (trigger?"srps.path_ability_canvas.text_16":"srps.path_ability_canvas.text_15")));
         var position=new Vector2f((detector.x+(trigger?26:92)-getOffsetX())*getScale(),(detector.y+47+slot*28-getOffsetY())*getScale());
         editor.layout(l -> l.left(position.x+6).top(Math.max(0,position.y)));
         editorPlacementTicks=3;
@@ -284,7 +284,7 @@ public final class PathAbilityCanvas extends GraphView {
                 boolean used=active && modifiers.equals(installed.modifiers()) && (!draft || draftTrigger==installed.trigger())
                     && (cell+1<installed.modifiers().size() || AbilityParameterFeedback.usesTrigger(PathAbilityCircuits.graph(player,path),PathAbilityDesign.rootId(slot),installed.trigger()));
                 return cell<modifiers.size()?conditionTooltip(modifiers.get(cell),active,used):
-                    new AbilityNodeTooltip.Content("空条件","点击选择生效条件",AbilityParameterFeedback.providedParameters(false,"触发"),AbilityParameterFeedback.parameters(active,"触发"),List.of());
+                    new AbilityNodeTooltip.Content("srps.path_ability_canvas.text_14","srps.path_ability_canvas.text_13",AbilityParameterFeedback.providedParameters(false,"srps.parameter.flow"),AbilityParameterFeedback.parameters(active,"srps.parameter.flow"),List.of());
             });
             if(!player.level().isClientSide())continue;
             socket.style(st -> st.overlayTexture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.texture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.Surface.PANEL_FRAME,socket,new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF596B79))));
@@ -320,10 +320,10 @@ public final class PathAbilityCanvas extends GraphView {
     }
 
     private AbilityNodeTooltip.Content conditionTooltip(PathAbilityRule.Condition modifier,boolean active,boolean used) {
-        var required=new ArrayList<>(AbilityParameterFeedback.parameters(active,"触发"));
+        var required=new ArrayList<>(AbilityParameterFeedback.parameters(active,"srps.parameter.flow"));
         required.addAll(AbilityParameterFeedback.pathRequirements(path,modifier.node(),active));
-        return new AbilityNodeTooltip.Content(modifier.displayName(),"按自身状态决定是否继续",AbilityParameterFeedback.providedParameters(used,"触发"),required,
-            modifier.kind()==SrpsAbilityNodes.JUMPING?List.of("起跳后至落地有效，直接下落不算跳跃"):List.of(),"费用 0","",0xFFD5E7EF);
+        return new AbilityNodeTooltip.Content(modifier.displayName(),"srps.path_ability_canvas.text_12",AbilityParameterFeedback.providedParameters(used,"srps.parameter.flow"),required,
+            modifier.kind()==SrpsAbilityNodes.JUMPING?List.of("srps.builtin_graph_node.text_33"):List.of(),"srps.path_ability_canvas.text_11","",0xFFD5E7EF);
     }
     private void submitConnection() {
         if(editingSlot<0)return;
@@ -331,7 +331,7 @@ public final class PathAbilityCanvas extends GraphView {
             var tag=new CompoundTag();tag.putInt("slot",editingSlot);
             tag.put("rule",PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,new PathAbilityRule(draftSource,List.copyOf(draftModifiers.values()))).getOrThrow());
             sendMessage("ability.rule",tag);closeEditor();
-        } catch(IllegalArgumentException exception) {editorHint.setText(exception.getMessage());editorHint.setDisplay(true);}
+        } catch(IllegalArgumentException exception) {editorHint.setText(Texts.message(exception));editorHint.setDisplay(true);}
     }
     private void closeEditor() {editor.setDisplay(false);closeConditionSettings();editingSlot=-1;localHint.setDisplay(true);}
     private void buildDetector() {
@@ -339,22 +339,22 @@ public final class PathAbilityCanvas extends GraphView {
         var box=detector.element;box.setId("detector-card");box.addClass("ability-detector-card");
         box.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(detector.x).top(detector.y).width(198).height(72));
         var title=new Label();title.setId("detector-header");title.addClass("ability-node-heading");
-        title.setText(path.displayName()+" · 技能接口");movable(box,detector);box.addChild(title);
+        title.setText(Texts.component("srps.path_ability_canvas.text_10", path.displayName()));movable(box,detector);box.addChild(title);
         var note=new Label();note.addClass("ability-node-note");
-        if(snapshot==null)note.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathData.getLevel(player,path)<20?"20级开放":"设为主命途生效")).build());
-        else note.setText(snapshot.getInt("level")<20?"20级开放":"设为主命途生效");
+        if(snapshot==null)note.bind(DataBindingBuilder.componentS2C(() -> Texts.component(PathData.getLevel(player,path)<20?"srps.path_ability_canvas.text_9":"srps.path_ability_canvas.text_8")).build());
+        else note.setText(snapshot.getInt("level")<20?"srps.path_ability_canvas.text_9":"srps.path_ability_canvas.text_8");
         box.addChild(note);
         var next=new Label();next.setId("ability-next-interface");next.addClass("ability-node-note");box.addChild(next);
         next.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(48).width(180).height(14));
-        if(snapshot==null)next.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathInterfaceGrowth.nextDescription(player,path))).build());
-        else next.setText(snapshot.getString("next"));
+        if(snapshot==null)next.bind(DataBindingBuilder.componentS2C(() -> Texts.component(PathInterfaceGrowth.nextDescription(player,path))).build());
+        else next.setText(Component.Serializer.fromJson(snapshot.getString("next"),player.registryAccess()));
         for(int i=0;i<5;i++) {
             final int slot=i;var row=new UIElement().addClass("tooltip-icon-list");row.setId("ability-interface-row-"+slot);row.setDisplay(false);socketRows.add(row);
             row.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(47+slot*28).width(198).height(22));
             var button=new Button();button.setId("ability-interface-"+slot);button.addClass("ability-interface");
             button.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(0).width(18).height(18));
-            button.setText("");button.style(st -> st.tooltips(Component.literal("设置触发时机")));button.setOnClick(e -> {if(e.button==0) {toggleRuleEditor(slot,button,true);}});fixedText(button);row.addChild(button);
-            var conditions=new Button().setText("");conditions.setId("ability-conditions-"+slot);conditions.addClass("ability-interface");conditions.style(st -> st.tooltips(Component.literal("设置生效条件")));
+            button.setText("");button.style(st -> st.tooltips(Texts.component("srps.path_ability_canvas.text_7")));button.setOnClick(e -> {if(e.button==0) {toggleRuleEditor(slot,button,true);}});fixedText(button);row.addChild(button);
+            var conditions=new Button().setText("");conditions.setId("ability-conditions-"+slot);conditions.addClass("ability-interface");conditions.style(st -> st.tooltips(Texts.component("srps.path_ability_canvas.text_6")));
             conditions.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(34).top(0).width(58).height(18));
             conditions.setOnClick(e -> {if(e.button==0) {toggleRuleEditor(slot,conditions,false);}});fixedText(conditions);row.addChild(conditions);buildRuleSlots(button,slot,true);buildRuleSlots(conditions,slot,false);
             var unlink=snapshot==null?PathUiSupport.action(player,"×",p -> PathAbilityEditHistory.edit(p,path,() -> PathAbilitySources.resetSource(p,path,slot)),message):new Button().setText("×");unlink.setId("ability-unlink-"+slot);
@@ -370,10 +370,10 @@ public final class PathAbilityCanvas extends GraphView {
                 double remaining=saved==null?PathAbilityCircuits.remaining(player,path,id):saved.getDouble("remaining");
                 int color=remaining<0?0xFF6464:remaining==0?0x72D69A:remaining<4?0xFFD36B:0xD5E7EF;
                 String progress=PathAbilityDesign.Node.number(capacity-remaining)+"/"+capacity;
-                var text=Component.literal(progress);
+                var text=Texts.component(progress);
                 if(remaining<4)text.withStyle(style -> style.withColor(color));
                 budget.setText(text);
-                port.style(st -> st.tooltips(Component.literal("接口 "+(slot+1)),Component.literal(progress),Component.literal("右键两次断开一条线")));
+                port.style(st -> st.tooltips(Texts.component("srps.path_ability_canvas.text_5", (slot+1)),Texts.component(progress),Texts.component("srps.path_ability_canvas.text_4")));
             };
             updateBudget.run();
             if(snapshot==null)budget.addEventListener(UIEvents.TICK,e -> updateBudget.run());
@@ -424,8 +424,8 @@ public final class PathAbilityCanvas extends GraphView {
     String pendingSource() {return pendingNode;}
     String selectedSource() {return selectedSource;}
     void chooseNodeOutput(String id) {if(!wireMoved)selectOutput(id);}
-    private void selectOutput(String id) {closeEditor();selectedSource=id;pendingNode=id;graphEditor.showPalette();localHint.setText("选择节点后左键放置，自动接线");}
-    void nodeAddedHint() {localHint.setText("拖动输出圆点连接新节点");}
+    private void selectOutput(String id) {closeEditor();selectedSource=id;pendingNode=id;graphEditor.showPalette();localHint.setText(Texts.component("srps.path_ability_canvas.text_3"));}
+    void nodeAddedHint() {localHint.setText(Texts.component("srps.path_ability_canvas.text_2"));}
     public void openNodePalette() {
         if(graphEditor==null)return;
         if(selectedSource==null && visibleSlots>0)selectOutput(PathAbilityDesign.rootId(0));else graphEditor.togglePalette();
@@ -532,7 +532,7 @@ public final class PathAbilityCanvas extends GraphView {
         if(graphEditor!=null && graphEditor.cancelPlacement())return true;
         if(graphEditor!=null && graphEditor.closePalette())return true;
         if(editingSlot>=0) {closeEditor();return true;}
-        if(pendingNode!=null || selectedSource!=null) {clearNodeWire();localHint.setText("已取消连线");return true;}
+        if(pendingNode!=null || selectedSource!=null) {clearNodeWire();localHint.setText(Texts.component("srps.path_ability_canvas.text_1"));return true;}
         if(graphEditor!=null && graphEditor.collapseNodes())return true;
         return false;
     }

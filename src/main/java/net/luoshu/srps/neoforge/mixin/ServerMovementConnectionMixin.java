@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// 传送清除运动样本，仅对仍生效的能力豁免原版悬空计时。
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ServerMovementConnectionMixin {
     @Shadow public ServerPlayer player;

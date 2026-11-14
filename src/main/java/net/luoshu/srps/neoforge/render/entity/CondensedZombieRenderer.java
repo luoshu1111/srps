@@ -15,7 +15,6 @@ import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 
-// 丰饶生物使用玩家皮肤与宽窄手臂模型，凝结召唤物保留破土起身。
 public final class CondensedZombieRenderer extends HumanoidMobRenderer<CondensedZombie,PlayerModel<CondensedZombie>> {
     private final PlayerModel<CondensedZombie> wide;
     private final PlayerModel<CondensedZombie> slim;

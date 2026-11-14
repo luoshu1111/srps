@@ -11,7 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.util.Mth;
 
-// 按侵蚀档位在周身随机位置播放 Photon 特效。
 public final class ErosionParticles {
     private static final ResourceLocation ID = ResourceLocation.parse("eff_yx_idle:eff_yx_idle");
     private static final WeakHashMap<ServerPlayer,Budget> BUDGETS=new WeakHashMap<>();

@@ -17,7 +17,6 @@ import snownee.jade.api.IWailaPlugin;
 import snownee.jade.api.WailaPlugin;
 import snownee.jade.api.config.IPluginConfig;
 
-// Jade 可选兼容通过服务端同步玩家与生物的魔阴身阶段，不依赖客户端持有目标侵蚀数据。
 @WailaPlugin
 public final class JadeErosionPlugin implements IWailaPlugin,IEntityComponentProvider,IServerDataProvider<EntityAccessor> {
     private static final ResourceLocation ID=ResourceLocation.parse("srps:erosion");

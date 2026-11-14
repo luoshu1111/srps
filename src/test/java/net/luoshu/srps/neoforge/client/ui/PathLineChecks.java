@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.joml.Vector2f;
 
-// 对照依赖原实现检查线段端点、宽度和渐变颜色。
 public final class PathLineChecks {
     public static void main(String[] args) {
         var random=new java.util.Random(64);
@@ -23,16 +22,16 @@ public final class PathLineChecks {
             RenderBufferUtils.drawColorLines(pose,consumer(oldVertices),List.of(new Vector2f(x,y),new Vector2f(ex,ey)),start,end,width);
             PathVisuals.lineVertices(consumer(newVertices),pose.last().pose(),x,y,ex,ey,width,start,end);
             if(oldVertices.isEmpty()) {
-                if(!newVertices.isEmpty())throw new AssertionError("Zero-length line gained geometry");
+                if(!newVertices.isEmpty())throw new AssertionError("zero_length_line_gained_geometry");
                 continue;
             }
-            if(oldVertices.size()!=5 || newVertices.size()!=4)throw new AssertionError("Unexpected vertex count");
+            if(oldVertices.size()!=5 || newVertices.size()!=4)throw new AssertionError("unexpected_vertex_count");
             int[] mapping={1,3,4,2};
             for(int v=0;v<4;v++)for(int c=0;c<7;c++)
                 if(Math.abs(oldVertices.get(mapping[v])[c]-newVertices.get(v)[c])>.0001f)
                     throw new AssertionError("Line geometry/color mismatch at "+i+":"+v+":"+c);
         }
-        System.out.println("Path line checks passed: 4096 horizontal, vertical, diagonal and zero-length lines match LDLib2 geometry/colors.");
+        System.out.println("path_line_checks_passed_4096_horizontal_vertical_diagonal_and_zero_length_lines_match_ldlib2_geometry_colors");
     }
     private static VertexConsumer consumer(List<float[]> vertices) {
         return (VertexConsumer)Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(),new Class<?>[]{VertexConsumer.class},(proxy,method,args) -> {

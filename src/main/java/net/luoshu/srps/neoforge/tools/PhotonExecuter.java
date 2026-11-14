@@ -13,7 +13,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.List;
 
-// 从服务端向追踪玩家发送实体或定点 Photon 特效。
 public final class PhotonExecuter {
     private static final Vec3 UNIT_SCALE = new Vec3(1, 1, 1);
 

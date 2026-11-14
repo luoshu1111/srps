@@ -19,18 +19,17 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-// 验证 Jade 可选加载、真实插件发现及观察其他玩家和生物时的服务端阶段与颜色。
 @GameTestHolder("srps_jade")
 @PrefixGameTestTemplate(false)
 public final class JadeErosionGameTests {
     @GameTest(template="empty",timeoutTicks=30) public static void optionalPluginAndStages(GameTestHelper helper) {
         var cow=helper.spawn(EntityType.COW,2,2,2);cow.setNoAi(true);
         if(Boolean.getBoolean("srps.testWithoutJade")) {
-            helper.assertTrue(!ModList.get().isLoaded("jade"),"Jade is absent from the actual server runtime");
-            MobErosion.replace(cow,80);helper.assertTrue(MobErosion.stage(MobErosion.points(cow))==3,"Erosion still works without Jade");
+            helper.assertTrue(!ModList.get().isLoaded("jade"),"jade_is_absent_from_the_actual_server_runtime");
+            MobErosion.replace(cow,80);helper.assertTrue(MobErosion.stage(MobErosion.points(cow))==3,"erosion_still_works_without_jade");
             helper.succeed();return;
         }
-        helper.assertTrue(ModList.get().isLoaded("jade"),"Jade is loaded for the compatibility test");
+        helper.assertTrue(ModList.get().isLoaded("jade"),"jade_is_loaded_for_the_compatibility_test");
         var observer=new FakePlayer(helper.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"JadeObserver"));
         var player=new FakePlayer(helper.getLevel(),new com.mojang.authlib.GameProfile(UUID.randomUUID(),"JadeTarget"));
         double[] mobPoints={0,.01,19.99,20,79.99,80,99.99,100,0};
@@ -52,19 +51,19 @@ public final class JadeErosionGameTests {
             var accessor=new snownee.jade.impl.EntityAccessorImpl.Builder().level(helper.getLevel()).player(observer)
                 .entity(() -> target).hit(() -> new net.minecraft.world.phys.EntityHitResult(target)).serverData(data).serverConnected(true).build();
             provider.appendServerData(data,accessor);
-            helper.assertTrue(data.getInt("srps:erosion_stage")==expected,"Server sends the viewed entity's stage rather than the observer's state");
+            helper.assertTrue(data.getInt("srps:erosion_stage")==expected,"server_sends_the_viewed_entity_s_stage_rather_than_the_observer_s_state");
             var received=new snownee.jade.impl.EntityAccessorImpl.Builder().from(accessor).serverData(data).build();
             List<Component> lines=new ArrayList<>();
             var tooltip=(snownee.jade.api.ITooltip)java.lang.reflect.Proxy.newProxyInstance(JadeErosionGameTests.class.getClassLoader(),new Class<?>[]{snownee.jade.api.ITooltip.class},
                 (proxy,method,args) -> {if(method.getName().equals("add") && args[0] instanceof Component line) {lines.add(line);return null;}throw new AssertionError(method.getName());});
             ((snownee.jade.api.IEntityComponentProvider)provider).appendTooltip(tooltip,received,null);
-            helper.assertTrue(lines.size()==(expected==0?0:1),"Healthy targets have no illness row; affected targets have exactly one");
+            helper.assertTrue(lines.size()==(expected==0?0:1),"healthy_targets_have_no_illness_row_affected_targets_have_exactly_one");
             if(expected==0)return;
             var label=(TranslatableContents)lines.getFirst().getContents();
             var name=(Component)label.getArgs()[0];
-            helper.assertTrue(label.getKey().equals("srps.erosion.status") && ((TranslatableContents)name.getContents()).getKey().equals("srps.erosion.stage."+expected),"Tooltip uses the localized stage name");
+            helper.assertTrue(label.getKey().equals("srps.erosion.status") && ((TranslatableContents)name.getContents()).getKey().equals("srps.erosion.stage."+expected),"tooltip_uses_the_localized_stage_name");
             int[] colors={0,0x55FF55,0xFFFF55,0xFF9900,0xFF5555};
-            helper.assertTrue(name.getStyle().getColor().getValue()==colors[expected],"Stage colors are green, yellow, orange and red");
+            helper.assertTrue(name.getStyle().getColor().getValue()==colors[expected],"stage_colors_are_green_yellow_orange_and_red");
         }
     }
 }

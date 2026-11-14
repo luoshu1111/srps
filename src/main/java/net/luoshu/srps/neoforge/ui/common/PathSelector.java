@@ -2,7 +2,6 @@ package net.luoshu.srps.neoforge.ui.common;
 
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
 
-// 为参数与预设下拉框统一根层弹出列表和选中状态。
 public final class PathSelector<T> extends Selector<T> {
     public PathSelector() {
         addClass("path-selector");

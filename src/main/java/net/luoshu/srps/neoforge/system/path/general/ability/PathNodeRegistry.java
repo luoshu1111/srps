@@ -5,7 +5,6 @@ import java.util.List;
 import net.luoshu.srps.neoforge.system.path.general.ContentRegistry;
 import net.minecraft.resources.ResourceLocation;
 
-// 按稳定标识注册节点类型，并在装配完成后冻结编解码目录。
 public final class PathNodeRegistry {
     private final ContentRegistry<PathNodeType<?>> types=new ContentRegistry<>(type -> type.id().toString());
     private final Codec<PathNodeType.Instance<?>> codec=types

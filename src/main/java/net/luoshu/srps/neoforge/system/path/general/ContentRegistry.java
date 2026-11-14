@@ -1,11 +1,11 @@
 package net.luoshu.srps.neoforge.system.path.general;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import java.util.*;
 import java.util.function.Function;
 
-// 用稳定标识装配内容，拒绝重复、未知标识和冻结后的写入。
 public final class ContentRegistry<T> {
     private final Map<String,T> entries=new LinkedHashMap<>();
     private final Function<T,String> id;
@@ -18,13 +18,13 @@ public final class ContentRegistry<T> {
     }
     public void checkRegistration(T value) {
         Objects.requireNonNull(value);String key=id.apply(value);
-        if(frozen)throw new IllegalStateException("Registry is frozen");
-        if(key==null || !key.matches("([a-z0-9_.-]+:)?[a-z0-9_./-]+"))throw new IllegalArgumentException("Invalid content id: "+key);
-        if(entries.keySet().stream().anyMatch(existing -> resourceId(existing).equals(resourceId(key))))throw new IllegalArgumentException("Duplicate content id: "+key);
+        if(frozen)throw new IllegalStateException("srps.content_registry.text_5");
+        if(key==null || !key.matches("([a-z0-9_.-]+:)?[a-z0-9_./-]+"))throw Texts.error("srps.content_registry.text_4", key);
+        if(entries.keySet().stream().anyMatch(existing -> resourceId(existing).equals(resourceId(key))))throw Texts.error("srps.content_registry.text_3", key);
     }
     public T require(String key) {
         var value=entries.get(key);
-        if(value==null)throw new IllegalArgumentException("Unknown content id: "+key);
+        if(value==null)throw Texts.error("srps.content_registry.text_2", key);
         return value;
     }
     public List<T> values() {return List.copyOf(entries.values());}
@@ -41,7 +41,7 @@ public final class ContentRegistry<T> {
     public Codec<T> codec(Codec<String> keys) {
         return keys.flatXmap(key -> {
             var value=entries.get(key);
-            return value==null?DataResult.error(() -> "Unknown content id: "+key):DataResult.success(value);
-        },value -> entries.get(id.apply(value))==value?DataResult.success(id.apply(value)):DataResult.error(() -> "Unregistered definition"));
+            return value==null?DataResult.error(() -> Texts.format("srps.content_registry.text_2", key)):DataResult.success(value);
+        },value -> entries.get(id.apply(value))==value?DataResult.success(id.apply(value)):DataResult.error(() -> "srps.content_registry.text_1"));
     }
 }

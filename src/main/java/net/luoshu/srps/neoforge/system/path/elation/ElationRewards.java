@@ -23,7 +23,6 @@ import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-// 欢愉命途独立处理新食物、蛋糕、烟花、点燃和雷击。
 public final class ElationRewards {
     private ElationRewards() {}
     public static void register(IEventBus bus) {

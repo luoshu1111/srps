@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 
 import net.luoshu.srps.neoforge.network.PathMovementSync;
@@ -23,7 +24,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
 
-// 执行共享前缀与独立分支上下文，分别约束战斗和运动输出。
 public final class PathAbilityExecution {
     private static final ResourceKey<DamageType> DAMAGE=ResourceKey.create(Registries.DAMAGE_TYPE,ResourceLocation.parse("srps:ability_result"));
     public static final class Frame {
@@ -99,7 +99,7 @@ public final class PathAbilityExecution {
         trigger(player,trigger,other,value,movement,Frame.empty());
     }
     public static void triggerBlock(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,net.minecraft.core.BlockPos pos) {
-        if(!trigger.hasPosition())throw new IllegalArgumentException("触发器不提供位置");
+        if(!trigger.hasPosition())throw Texts.error("srps.path_ability_execution.text_6");
         trigger(player,trigger,null,1,PathAbilityMovement.Sample.EMPTY,Frame.empty().withBlock(new PathBlockParameter(pos)));
     }
     private static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial) {
@@ -125,7 +125,7 @@ public final class PathAbilityExecution {
             var execution=new PathAbilityExecution(player,other,value,movement,path,trigger);
             for(var node:graph.nodes())if(used.contains(node.id()))execution.nodes.put(node.id(),node);
             for(var edge:graph.edges())if(used.contains(edge.to()))execution.next.computeIfAbsent(edge.from(),key -> new ArrayList<>()).add(edge.to());
-            state.status("已触发 · 等待条件或积攒");
+            state.status("srps.path_ability_execution.text_5");
             for(int root:roots) {
                 execution.root=root;
                 execution.settlement=new PathParameterSettlement(execution.pathParameters,PathData.getLevel(player,path),(parameter,points) -> {
@@ -138,10 +138,10 @@ public final class PathAbilityExecution {
             }
             execution.playerImpulses.forEach(PathMovementSync::sendImpulse);
             if(execution.spent>0) {
-                state.status("已生效 "+PathAbilityDesign.Node.number(execution.spent)+" · 虚数能消耗暂时停用");
-            } else if(execution.motionEnergy>0)state.status("运动已生效 · 虚数能消耗暂时停用");
-            if(execution.exhausted)state.status("本次执行达到步数上限，剩余目标已跳过");
-        } catch(IllegalArgumentException error) {state.status(error.getMessage());}
+                state.status(Texts.component("srps.path_ability_execution.text_4", PathAbilityDesign.Node.number(execution.spent)));
+            } else if(execution.motionEnergy>0)state.status("srps.path_ability_execution.text_3");
+            if(execution.exhausted)state.status("srps.path_ability_execution.text_1");
+        } catch(IllegalArgumentException error) {state.status(Texts.message(error));}
     }
 
     public void recordMotion(double energy) {motionEnergy+=energy;}
@@ -157,7 +157,7 @@ public final class PathAbilityExecution {
     public PathAbilityMovement.Sample movement() {return movement;}
     public boolean ready(String node) {return readyNodes.computeIfAbsent(node,id -> state.ready(id,now));}
     public void defer(PathAbilityDesign.Node node,Frame input,int ticks) {
-        if(ticks<20 || ticks>100)throw new IllegalArgumentException("等待时间必须为1至5秒");
+        if(ticks<20 || ticks>100)throw Texts.error("srps.path_ability_execution.text_2");
         int source=root;var level=player.level();
         var graph=PathAbilityCircuits.graph(player,path);
         var sources=player.getData(SrpsPathData.ABILITY_SOURCES);
@@ -172,8 +172,8 @@ public final class PathAbilityExecution {
                 state.validate(player,path,graph);
                 walk(node.id(),input);
                 playerImpulses.forEach(PathMovementSync::sendImpulse);
-                if(exhausted)state.status("本次执行达到步数上限，剩余目标已跳过");
-            } catch(IllegalArgumentException error) {state.status(error.getMessage());}
+                if(exhausted)state.status("srps.path_ability_execution.text_1");
+            } catch(IllegalArgumentException error) {state.status(Texts.message(error));}
             finally {deferredSettlement.release();}
         },deferredSettlement::release);
         if(scheduled)deferredSettlement.passed(node,input.pathParameters());else deferredSettlement.release();
@@ -241,7 +241,7 @@ public final class PathAbilityExecution {
             else damaged[0]=target.hurt(new DamageSource(player.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DAMAGE),player),(float)requested);
         });
         double actual=target instanceof LivingEntity living?Math.clamp(heal?living.getHealth()-before:before-living.getHealth(),0,requested):(damaged[0]?requested:0);
-        // PathData.addImaginaryEnergy(player,(requested-actual)*2);
+
         spent+=actual;
         return actual;
     }

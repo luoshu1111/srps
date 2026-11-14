@@ -7,7 +7,6 @@ import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
-// 访问实体命途数据，并在服务端修改后同步客户端。
 public final class PathData {
     private PathData() {}
 
@@ -60,10 +59,10 @@ public final class PathData {
 
     public static void set(Entity entity, PathState progress) {
         if (entity.level().isClientSide()) {
-            throw new IllegalStateException("Modify path progress on the server, not the client");
+            throw new IllegalStateException("srps.path_data.text_2");
         }
         if (entity.getServer() == null || !entity.getServer().isSameThread()) {
-            throw new IllegalStateException("Modify path progress on the server game thread");
+            throw new IllegalStateException("srps.path_data.text_1");
         }
         progress = PathUnlocks.apply(progress);
         entity.setData(SrpsPathData.PROGRESS, progress);

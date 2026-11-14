@@ -1,12 +1,11 @@
 package net.luoshu.srps.neoforge.client.ui;
 
-// 验证任意星图方位与缩放下的图标对齐，以及往返动画的阶段连续性。
 public final class PathTransitionChecks {
     public static void run() {
         for(float x:new float[]{-40,120,320,600})for(float y:new float[]{-30,80,240,500}) {
             float radius=PathPageTransition.radius(x,y,120,80,520,340);
             for(float cornerX:new float[]{120,520})for(float cornerY:new float[]{80,340})
-                if(radius<Math.hypot(x-cornerX,y-cornerY))throw new AssertionError("Circular reveal must reach every canvas corner");
+                if(radius<Math.hypot(x-cornerX,y-cornerY))throw new AssertionError("circular_reveal_must_reach_every_canvas_corner");
         }
         for(float scale:new float[]{.75f,1,1.6f})for(int position=0;position<12;position++) {
             double angle=position*Math.PI/6;
@@ -28,8 +27,8 @@ public final class PathTransitionChecks {
                 close(forward.starTextAlpha(),reverse.starTextAlpha());close(forward.detailTextAlpha(),reverse.detailTextAlpha());
                 if(forward.starTextAlpha()<0 || forward.starTextAlpha()>forward.starAlpha()+.001f
                     || forward.detailTextAlpha()<0 || forward.detailTextAlpha()>forward.detailAlpha()+.001f)
-                    throw new AssertionError("text opacity must fit inside the page opacity");
-                if(forward.zoom()<previousZoom || forward.detailAlpha()<previousAlpha)throw new AssertionError("transition must not reverse mid-flight");
+                    throw new AssertionError("text_opacity_must_fit_inside_the_page_opacity");
+                if(forward.zoom()<previousZoom || forward.detailAlpha()<previousAlpha)throw new AssertionError("transition_must_not_reverse_mid_flight");
                 previousZoom=forward.zoom();previousAlpha=forward.detailAlpha();
             }
         }
@@ -39,7 +38,7 @@ public final class PathTransitionChecks {
         close(PathConstellationTransition.motion(.5f,false).zoom(),.5f);
         var fade=PathConstellationTransition.motion(5f/7,false);
         close(fade.starAlpha(),.5f);close(fade.detailAlpha(),.5f);
-        if(fade.zoom()<=boundary.zoom() || fade.zoom()>=1)throw new AssertionError("zoom must continue during the crossfade");
+        if(fade.zoom()<=boundary.zoom() || fade.zoom()>=1)throw new AssertionError("zoom_must_continue_during_the_crossfade");
         var fadeBack=PathConstellationTransition.motion(2f/7,true);
         close(fadeBack.starAlpha(),.5f);close(fadeBack.detailAlpha(),.5f);
         close(fadeBack.zoom(),fade.zoom());

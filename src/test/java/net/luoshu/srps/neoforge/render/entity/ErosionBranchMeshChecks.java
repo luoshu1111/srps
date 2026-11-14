@@ -12,13 +12,12 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 
-// 对照原版顶点输出验证缓存渲染，并提供真实模型的无窗口提交基准。
 public final class ErosionBranchMeshChecks {
     public static void main(String[] args) throws Exception {
         net.luoshu.srps.neoforge.registry.SrpsRegistries.bootstrapContent();
         ErosionCrackChecks.run();
         net.luoshu.srps.neoforge.system.path.abundance.ErosionChecks.run();
-        System.out.println("Erosion geometry, growth and effect budget checks passed");
+        System.out.println("erosion_geometry_growth_and_effect_budget_checks_passed");
         if(args.length>0 && args[0].equals("benchmark"))benchmark();
     }
     static void run() {
@@ -42,13 +41,13 @@ public final class ErosionBranchMeshChecks {
                 for(var quad:quads)vanilla.putBulkData(pose.last(),quad,1,1,1,1,0x200010,OverlayTexture.NO_OVERLAY);
                 mesh.render(pose.last(),cached,0x200010);
                 try(var first=vanilla.buildOrThrow();var second=cached.buildOrThrow()) {
-                    if(!first.vertexBuffer().equals(second.vertexBuffer()))throw new AssertionError("Cached vertices must preserve positions, UV, normals, light and overlay byte for byte");
+                    if(!first.vertexBuffer().equals(second.vertexBuffer()))throw new AssertionError("cached_vertices_must_preserve_positions_uv_normals_light_and_overlay_byte_for_byte");
                 }
             }
         }
         if(ErosionCrackLayer.visibleBranches(4,255)!=4 || ErosionCrackLayer.visibleBranches(4,256)!=2
             || ErosionCrackLayer.visibleBranches(4,1024)!=1 || ErosionCrackLayer.visibleBranches(4,4096)!=0
-            || ErosionCrackLayer.visibleBranches(1,512)!=1)throw new AssertionError("Distance detail never exceeds erosion stage");
+            || ErosionCrackLayer.visibleBranches(1,512)!=1)throw new AssertionError("distance_detail_never_exceeds_erosion_stage");
     }
     static ErosionBranchMesh outlineLod() {
         try(var reader=new java.io.InputStreamReader(java.util.Objects.requireNonNull(ErosionBranchMeshChecks.class.getResourceAsStream(
@@ -63,7 +62,7 @@ public final class ErosionBranchMeshChecks {
                 var mesh=ErosionBranchMesh.outlineLod(boxes,sprite);var out=new BufferBuilder(memory,VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
                 mesh.render(new PoseStack().last(),out,0);
                 try(var built=out.buildOrThrow()) {
-                    if(boxes.size()!=14 || built.drawState().vertexCount()!=14*6*4)throw new AssertionError("LOD preserves all fourteen negative shells using 84 faces");
+                    if(boxes.size()!=14 || built.drawState().vertexCount()!=14*6*4)throw new AssertionError("lod_preserves_all_fourteen_negative_shells_using_84_faces");
                     var data=built.vertexBuffer();
                     for(int face=0;face<84;face++) {
                         var points=new org.joml.Vector3f[4];var center=new org.joml.Vector3f();
@@ -71,10 +70,10 @@ public final class ErosionBranchMeshChecks {
                             int at=(face*4+i)*36;points[i]=new org.joml.Vector3f(data.getFloat(at),data.getFloat(at+4),data.getFloat(at+8));center.add(points[i]);
                             float u=data.getFloat(at+16),v=data.getFloat(at+20);
                             if(u<24.5F/32-1E-6F || u>31.5F/32+1E-6F || v<.5F/48-1E-6F || v>45.5F/48+1E-6F)
-                                throw new AssertionError("LOD uses only the warm-white animated shell strip");
+                                throw new AssertionError("lod_uses_only_the_warm_white_animated_shell_strip");
                         }
                         var normal=new org.joml.Vector3f(points[1]).sub(points[0]).cross(new org.joml.Vector3f(points[2]).sub(points[0]));
-                        if(normal.dot(center.mul(.25F).sub(boxes.get(face/6).center()))>=0)throw new AssertionError("LOD shells retain inverted winding");
+                        if(normal.dot(center.mul(.25F).sub(boxes.get(face/6).center()))>=0)throw new AssertionError("lod_shells_retain_inverted_winding");
                     }
                 }
                 return mesh;
@@ -126,7 +125,7 @@ public final class ErosionBranchMeshChecks {
                     }
                     long elapsed=System.nanoTime()-start,bytes=bean.getThreadAllocatedBytes(thread)-allocated;
                     try(var built=out.buildOrThrow()) {
-                        if(built.drawState().vertexCount()!=branches*quads.size()*4)throw new AssertionError("All requested branch vertices must be submitted");
+                        if(built.drawState().vertexCount()!=branches*quads.size()*4)throw new AssertionError("all_requested_branch_vertices_must_be_submitted");
                     }
                     if(frame>=10) {times[frame-10]=elapsed;allocations[frame-10]=bytes;}
                 }

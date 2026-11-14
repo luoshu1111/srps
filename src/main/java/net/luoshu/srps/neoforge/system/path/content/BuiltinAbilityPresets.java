@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import java.util.*;
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
@@ -8,14 +9,13 @@ import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.Snapshot;
 import net.minecraft.server.level.ServerPlayer;
 
-// 定义内置试玩组合，通过通用预设服务一次性补入缺少的样例。
 public final class BuiltinAbilityPresets {
     private BuiltinAbilityPresets() {}
     public static Map<String,Snapshot> trialPresets() {
         var examples=new LinkedHashMap<String,Snapshot>();
-        examples.put("试用_吸血",trial(SrpsTriggers.HIT,List.of(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL),false));
-        examples.put("试用_反击",trial(SrpsTriggers.HURT,List.of(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.OTHER,SrpsAbilityNodes.HARM),false));
-        examples.put("试用_蓄力分流",trial(SrpsTriggers.HIT,List.of(SrpsAbilityNodes.COUNT,SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.STORE,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.OTHER,SrpsAbilityNodes.HARM),true));
+        examples.put(Texts.resolve("srps.builtin_ability_presets.text_3"),trial(SrpsTriggers.HIT,List.of(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL),false));
+        examples.put(Texts.resolve("srps.builtin_ability_presets.text_2"),trial(SrpsTriggers.HURT,List.of(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.OTHER,SrpsAbilityNodes.HARM),false));
+        examples.put(Texts.resolve("srps.builtin_ability_presets.text_1"),trial(SrpsTriggers.HIT,List.of(SrpsAbilityNodes.COUNT,SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.STORE,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.OTHER,SrpsAbilityNodes.HARM),true));
         return Collections.unmodifiableMap(examples);
     }
     private static Snapshot trial(PathAbilityRule.Trigger<?> trigger,List<PathAbilityDesign.Kind> kinds,boolean fork) {

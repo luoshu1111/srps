@@ -1,5 +1,5 @@
 {
-  "name": "原版",
+  "name": "srps.theme.vanilla",
   "stylesheet": "srps:lss/themes/vanilla.lss",
   "renderer": "srps:plain",
   "colors": {

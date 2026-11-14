@@ -7,7 +7,6 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 
-// 同一轮界面刷新共用接口归属与费用，避免逐连线重复遍历节点图。
 public final class AbilityGraphBudget {
     private final Map<String,Integer> roots=new HashMap<>();
     private final double[] remaining=new double[5];

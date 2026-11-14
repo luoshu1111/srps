@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.command;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityPresets;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
@@ -34,10 +35,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
-// 查询九命途与虚数能，并提供服务端管理员调试命令。
 public final class PathCommands {
     private static final DynamicCommandExceptionType INVALID_VALUE =
-        new DynamicCommandExceptionType(message -> Component.literal("srps: " + message));
+        new DynamicCommandExceptionType(message -> (Component)message);
 
     private PathCommands() {}
 
@@ -124,7 +124,7 @@ public final class PathCommands {
             }
             PathData.set(player,state);
         }
-        source.sendSuccess(() -> Component.literal((unlock?"已全开":"已锁定所有命途并重置等级、点数和技能配置")+"："+targets.size()+"名玩家"),true);
+        source.sendSuccess(() -> Texts.component("srps.path_commands.text_10", (unlock?"srps.path_commands.text_9":"srps.path_commands.text_8"), targets.size()),true);
         return targets.size();
     }
 
@@ -157,17 +157,15 @@ public final class PathCommands {
 
     private static int show(CommandSourceStack source, Entity entity) {
         PathState state = PathData.get(entity);
-        StringBuilder text = new StringBuilder(entity.getName().getString());
+        var text = entity.getName().copy();
         for (PathType path : PathType.enabledValues()) {
             PathProgress progress = state.progress(path);
-            text.append("\n").append(path.displayName()).append(" (").append(path.getSerializedName())
-                .append("): 命途点数=").append(progress.pathExp()).append(", level=").append(progress.level());
+            text.append(Texts.component("srps.command.path_status", path.displayName(), path.getSerializedName(), progress.pathExp(), progress.level()));
         }
-        text.append("\nImaginaryEnergy=").append(state.imaginaryEnergy())
-            .append(", MAX_ImaginaryEnergy=").append(state.maxImaginaryEnergy());
-        text.append("\n主命途=").append(state.selection().primary().map(PathType::displayName).orElse("未选择"));
-        text.append("\n已开启=").append(state.selection().unlocked());
-        source.sendSuccess(() -> Component.literal(text.toString()), false);
+        text.append(Texts.component("srps.command.energy_status", state.imaginaryEnergy(), state.maxImaginaryEnergy()));
+        text.append(Texts.component("srps.command.primary_status", state.selection().primary().map(PathType::displayName).orElse("srps.path_commands.text_5")));
+        text.append(Texts.component("srps.command.unlocked_status", Texts.list(", ", state.selection().unlocked().stream().map(PathType::displayName).toList())));
+        source.sendSuccess(() -> text, false);
         return 1;
     }
 
@@ -175,12 +173,12 @@ public final class PathCommands {
             java.util.function.Consumer<net.minecraft.server.level.ServerPlayer> action) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
         try {
-            if (!player.isAlive() || player.isSpectator()) throw new IllegalArgumentException("当前状态不能使用此能力");
+            if (!player.isAlive() || player.isSpectator()) throw Texts.error("srps.path_commands.text_3");
             action.accept(player);
         } catch (IllegalArgumentException | ArithmeticException exception) {
-            throw INVALID_VALUE.create(exception.getMessage());
+            throw INVALID_VALUE.create(Texts.message(exception));
         }
-        context.getSource().sendSuccess(() -> Component.literal("命途操作完成"), false);
+        context.getSource().sendSuccess(() -> Texts.component("srps.path_commands.text_2"), false);
         return 1;
     }
 
@@ -191,10 +189,10 @@ public final class PathCommands {
         try {
             for (Entity entity : entities) values.add(change.apply(entity));
         } catch (IllegalArgumentException | ArithmeticException exception) {
-            throw INVALID_VALUE.create(exception.getMessage());
+            throw INVALID_VALUE.create(Texts.message(exception));
         }
         for (int index = 0; index < entities.size(); index++) PathData.set(entities.get(index), values.get(index));
-        source.sendSuccess(() -> Component.literal("Updated path data for " + entities.size() + " entities"), true);
+        source.sendSuccess(() -> Texts.component("srps.path_commands.text_1", entities.size()), true);
         return entities.size();
     }
 }

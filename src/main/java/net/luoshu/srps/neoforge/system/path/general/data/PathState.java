@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.data;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.progression.PathGrowth;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 
@@ -12,7 +13,6 @@ import java.util.Map;
 import java.util.Objects;
 import net.minecraft.network.codec.StreamCodec;
 
-// 保存九命途独立进度、通用虚数能及技能树开启状态。
 public record PathState(Map<PathType, PathProgress> paths, double imaginaryEnergy,
                         double baseMaxImaginaryEnergy, PathSelection selection) {
     public static final double DEFAULT_MAX_IMAGINARY_ENERGY = 500;
@@ -20,7 +20,7 @@ public record PathState(Map<PathType, PathProgress> paths, double imaginaryEnerg
 
     private static final Codec<Double> ENERGY_CODEC = Codec.DOUBLE.validate(value ->
         Double.isFinite(value) && value >= 0 ? DataResult.success(value)
-            : DataResult.error(() -> "Imaginary energy must be finite and non-negative"));
+            : DataResult.error(() -> "srps.path_state.text_1"));
 
     public static final Codec<PathState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
         Codec.unboundedMap(PathType.CODEC, PathProgress.CODEC).fieldOf("paths").forGetter(PathState::paths),
@@ -58,7 +58,7 @@ public record PathState(Map<PathType, PathProgress> paths, double imaginaryEnerg
     public PathState withImaginaryEnergy(double amount) {
         validateEnergy(amount);
         if (amount > maxImaginaryEnergy()) {
-            throw new IllegalArgumentException("Imaginary energy exceeds its maximum");
+            throw Texts.error("srps.path_state.text_2");
         }
         return new PathState(paths, amount, baseMaxImaginaryEnergy, selection);
     }
@@ -77,7 +77,7 @@ public record PathState(Map<PathType, PathProgress> paths, double imaginaryEnerg
 
     private static void validateEnergy(double value) {
         if (!Double.isFinite(value) || value < 0) {
-            throw new IllegalArgumentException("Imaginary energy must be finite and non-negative");
+            throw Texts.error("srps.path_state.text_1");
         }
     }
 }

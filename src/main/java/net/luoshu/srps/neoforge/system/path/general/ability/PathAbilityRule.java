@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ContentRegistry;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import com.mojang.serialization.Codec;
@@ -11,14 +12,13 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.PathDefinition;
 import net.minecraft.world.entity.player.Player;
 
-// 保存接口触发器与共用判定节点的参数。
 public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifiers) {
     public static final class Trigger<P> implements StringRepresentable {
         public record Group(String id,String label) {}
         public record Instance<P>(Trigger<P> type,P parameters) {
             public Instance {type.parametersCodec.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,parameters).getOrThrow(IllegalArgumentException::new);}
             public void validateAvailable(PathType path) {
-                if(!type.available(path) || !type.allowed.test(parameters))throw new IllegalArgumentException("触发器归属或参数未开放");
+                if(!type.available(path) || !type.allowed.test(parameters))throw Texts.error("srps.path_ability_rule.text_6");
             }
             public boolean allowed() {return type.allowed.test(parameters);}
             public boolean accepts(double value) {return type.accepts.test(parameters,value);}
@@ -51,7 +51,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
             com.mojang.serialization.MapCodec<P> fields,P defaults,java.util.function.Predicate<P> allowed,java.util.function.BiPredicate<P,Double> accepts,Group group) {
             this.group=Objects.requireNonNull(group);
             this.id=Objects.requireNonNull(id);this.name=Objects.requireNonNull(name);this.owner=owner;this.outputs=List.copyOf(outputs);this.summary=Objects.requireNonNull(summary);this.details=List.copyOf(details);
-            if(outputs.stream().map(Parameter::id).distinct().count()!=outputs.size())throw new IllegalArgumentException("触发器输出参数重名");
+            if(outputs.stream().map(Parameter::id).distinct().count()!=outputs.size())throw Texts.error("srps.path_ability_rule.text_5");
             this.fields=Objects.requireNonNull(fields);this.parametersCodec=fields.codec();this.defaults=Objects.requireNonNull(defaults);
             this.allowed=Objects.requireNonNull(allowed);this.accepts=Objects.requireNonNull(accepts);
             instantiate();
@@ -80,8 +80,8 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
             return path!=null && available(path)?path.definition().parameters():List.of();
         }
         private String label(String id,String fallback) {return outputs.stream().filter(p -> p.id().equals(id)).map(Parameter::label).findFirst().orElse(fallback);}
-        public String valueLabel() {return label("event_value","事件数值");}
-        public String entityLabel() {return label("event_entity","事件中的任何生物");}
+        public String valueLabel() {return label("event_value","srps.parameter.event_value");}
+        public String entityLabel() {return label("event_entity","srps.parameter.event_entity");}
         public boolean hasEventValue() {return outputs.stream().anyMatch(p -> p.id().equals("event_value"));}
         public boolean hasEventEntity() {return outputs.stream().anyMatch(p -> p.id().equals("event_entity"));}
         public boolean hasPosition() {return outputs.stream().anyMatch(p -> p.type()==PathNodeType.ValueType.POSITION);}
@@ -103,13 +103,13 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
     public record Condition(PathAbilityDesign.Kind kind,PathNodeType.Instance<?> configuration) {
         public static List<PathAbilityDesign.Kind> availableTypes() {return PathAbilityDesign.Kind.availableTypes().stream().filter(PathAbilityDesign.Kind::judgment).toList();}
         public static final Codec<Condition> CODEC=PathAbilityDesign.Kind.CODEC.validate(kind -> kind.judgment()?com.mojang.serialization.DataResult.success(kind)
-            :com.mojang.serialization.DataResult.error(() -> "此节点不是判定节点")).dispatch("kind",Condition::kind,kind -> codec(kind,kind.definition()));
+            :com.mojang.serialization.DataResult.error(() -> "srps.path_ability_rule.text_4")).dispatch("kind",Condition::kind,kind -> codec(kind,kind.definition()));
         private static <P> com.mojang.serialization.MapCodec<Condition> codec(PathAbilityDesign.Kind kind,PathGraphNode<P> definition) {
             return definition.parametersCodec().xmap(parameters -> new Condition(kind,parameters),condition -> definition.type().instantiate(definition.parameters(condition.node())));
         }
         public Condition {
             Objects.requireNonNull(kind);
-            if(!kind.judgment())throw new IllegalArgumentException("此节点不是判定节点");
+            if(!kind.judgment())throw Texts.error("srps.path_ability_rule.text_4");
             new PathAbilityDesign.Node("condition",kind,0,0,configuration);
         }
         public Condition(PathAbilityDesign.Kind kind,int preset) {this(kind,kind.definition().numericConfiguration(preset,null));}
@@ -130,8 +130,8 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
     public PathAbilityRule {
         Objects.requireNonNull(source);modifiers=List.copyOf(modifiers);
         if(modifiers.size()>3 || modifiers.stream().map(Condition::kind).distinct().count()!=modifiers.size())
-            throw new IllegalArgumentException("每条分支至多三个不重复判定");
-        if(source.type()==SrpsTriggers.NONE && !modifiers.isEmpty())throw new IllegalArgumentException("请先选择触发器");
+            throw Texts.error("srps.path_ability_rule.text_3");
+        if(source.type()==SrpsTriggers.NONE && !modifiers.isEmpty())throw Texts.error("srps.path_ability_circuits.text_5");
     }
     public boolean matches(Player player) {return modifiers.stream().allMatch(m -> m.matches(player));}
     public boolean matches(Player player,PathType path) {
@@ -155,9 +155,9 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
     }
     public void validateAvailable() {
         if(!source.allowed() || trigger()!=SrpsTriggers.NONE && !Trigger.availableTypes().contains(trigger()) || modifiers.stream().anyMatch(c -> !Condition.availableTypes().contains(c.kind())))
-            throw new IllegalArgumentException("触发器或参数尚未开放");
+            throw Texts.error("srps.path_ability_rule.text_2");
     }
     public String summary() {
-        return trigger().displayName()+(modifiers.isEmpty()?" · 无条件":" → "+String.join(" + ",modifiers.stream().map(Condition::displayName).toList()));
+        return Texts.format("srps.path_ability_rule.format_1", trigger().displayName(), (modifiers.isEmpty()?"srps.path_ability_rule.text_1":" → "+Texts.join(" + ",modifiers.stream().map(Condition::displayName).toList())));
     }
 }

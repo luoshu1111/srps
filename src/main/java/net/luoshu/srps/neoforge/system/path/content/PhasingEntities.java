@@ -19,7 +19,6 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
-// 维护短期穿透状态，并同步物理参与者而不改变视角和重力。
 @EventBusSubscriber(modid="srps")
 public final class PhasingEntities {
     private record Phase(UUID owner,PathType path,long until) {}

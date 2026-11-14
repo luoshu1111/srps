@@ -28,7 +28,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.joml.Matrix4f;
 
-// 按侵蚀阶段在局部表面包裹裂缝，缓存落点并跟随模型顶点动画。
 @net.neoforged.fml.common.EventBusSubscriber(modid="srps",value=net.neoforged.api.distmarker.Dist.CLIENT)
 public final class ErosionCrackLayer<T extends LivingEntity,M extends EntityModel<T>> extends RenderLayer<T,M> {
     private static final ResourceLocation TEXTURE=ResourceLocation.parse("srps:textures/entities/erosion_crack.png");

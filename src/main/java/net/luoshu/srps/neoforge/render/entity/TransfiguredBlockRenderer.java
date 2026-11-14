@@ -22,7 +22,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-// 在同一插值位置绘制组合模型及原版方块实体模型。
 @net.neoforged.fml.common.EventBusSubscriber(modid="srps",value=net.neoforged.api.distmarker.Dist.CLIENT)
 public final class TransfiguredBlockRenderer extends EntityRenderer<TransfiguredBlockEntity> {
     private static final java.util.Map<RenderType,RenderType> BATCHES=batches();

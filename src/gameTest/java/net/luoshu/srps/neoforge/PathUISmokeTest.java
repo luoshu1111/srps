@@ -21,7 +21,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
-// 仅在专用开发启动参数下打开独立测试菜单并保存界面截图。
 @EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT)
 public final class PathUISmokeTest {
     private static int stage;
@@ -86,11 +85,11 @@ public final class PathUISmokeTest {
         } else if (stage == 5 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 60) {
             assertCursor(mc,173,217);
             if (screen.getMenu().getModularUI().select("#skill-tree-shell").count() != 1)
-                throw new IllegalStateException("Skill tree did not open as a separate menu");
+                throw new IllegalStateException("skill_tree_did_not_open_as_a_separate_menu");
             if (screen.getMenu().getModularUI().select(".level-node").count() != 100
                 || screen.getMenu().getModularUI().select(".major-node").count() != 10
                 || screen.getMenu().getModularUI().select("#tree-specialty-affix").count() != 1)
-                throw new IllegalStateException("Skill tree node structure is incomplete");
+                throw new IllegalStateException("skill_tree_node_structure_is_incomplete");
             Screenshot.grab(mc.gameDirectory, "paths-skill-tree.png", mc.getMainRenderTarget(), message -> {});
             var debugCanvas=screen.getMenu().getModularUI().select("#path-tree-canvas",net.luoshu.srps.neoforge.ui.tree.PathTreeCanvas.class).findFirst().orElseThrow();
             var currentNode=screen.getMenu().getModularUI().select("#skill-level-10").findFirst().orElseThrow();
@@ -106,7 +105,7 @@ public final class PathUISmokeTest {
             ticks = 0;
         } else if (stage == 6 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 40) {
             if (PathData.getLevel(mc.player, SrpsPaths.DESTRUCTION) != 11 || PathData.getPathExp(mc.player, SrpsPaths.DESTRUCTION) != 479)
-                throw new IllegalStateException("Menu upgrade RPC or attachment sync failed");
+                throw new IllegalStateException("menu_upgrade_rpc_or_attachment_sync_failed");
             Screenshot.grab(mc.gameDirectory, "paths-upgraded.png", mc.getMainRenderTarget(), message -> {});
             var canvas = screen.getMenu().getModularUI().select("#path-tree-canvas", net.luoshu.srps.neoforge.ui.tree.PathTreeCanvas.class).findFirst().orElseThrow();
             dragOffset = canvas.getOffsetX();
@@ -119,25 +118,25 @@ public final class PathUISmokeTest {
             ticks = 0;
         } else if (stage == 9 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 20) {
             var canvas = screen.getMenu().getModularUI().select("#path-tree-canvas", net.luoshu.srps.neoforge.ui.tree.PathTreeCanvas.class).findFirst().orElseThrow();
-            if (canvas.getOffsetX() <= dragOffset) throw new IllegalStateException("Real mouse drag did not pan skill tree");
+            if (canvas.getOffsetX() <= dragOffset) throw new IllegalStateException("real_mouse_drag_did_not_pan_skill_tree");
             Screenshot.grab(mc.gameDirectory,"paths-dragged.png",mc.getMainRenderTarget(),message -> {});
             click(screen,"#tree-end");stage=10;ticks=0;
         } else if (stage == 10 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 20) {
             var canvas = screen.getMenu().getModularUI().select("#path-tree-canvas", net.luoshu.srps.neoforge.ui.tree.PathTreeCanvas.class).findFirst().orElseThrow();
-            if (canvas.getOffsetX() < 1700) throw new IllegalStateException("Could not navigate to level 100");
+            if (canvas.getOffsetX() < 1700) throw new IllegalStateException("could_not_navigate_to_level_100");
             Screenshot.grab(mc.gameDirectory,"paths-level-100.png",mc.getMainRenderTarget(),message -> {});
             rightClickBack(screen);stage=7;ticks=0;
         } else if (stage == 7 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 40) {
             if (screen.getMenu().getModularUI().select(".skill-tree").findAny().isPresent())
-                throw new IllegalStateException("Returning to path management retained embedded skill tree");
+                throw new IllegalStateException("returning_to_path_management_retained_embedded_skill_tree");
             if(screen.getMenu().getModularUI().select("#path-page-destruction").findAny().isEmpty())
-                throw new IllegalStateException("Right click returned to the wrong path");
+                throw new IllegalStateException("right_click_returned_to_the_wrong_path");
             Screenshot.grab(mc.gameDirectory, "paths-return.png", mc.getMainRenderTarget(), message -> {});
             rightClickBack(screen);stage=22;
             ticks = 0;
         } else if(stage==22 && ticks>25 && mc.screen instanceof ModularUIContainerScreen screen) {
             if(screen.getMenu().getModularUI().select(".constellation").findAny().isEmpty())
-                throw new IllegalStateException("Right click did not return from detail to overview");
+                throw new IllegalStateException("right_click_did_not_return_from_detail_to_overview");
             stage=8;ticks=0;
         } else if (stage == 8 && ticks > 20) {
             openTestPath(mc,PathType.values()[pathIndex]);stage=11;ticks=0;
@@ -148,7 +147,7 @@ public final class PathUISmokeTest {
                 throw new IllegalStateException("Unlock condition count incorrect for "+path);
             if(path==SrpsPaths.NIHILITY && screen.getMenu().getModularUI().select(".unlock-description",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class)
                 .anyMatch(label -> label.getText().getString().contains("625")))
-                throw new IllegalStateException("Nihility still displays point fallback");
+                throw new IllegalStateException("nihility_still_displays_point_fallback");
             var actions=screen.getMenu().getModularUI().select(".path-actions").findFirst().orElseThrow();
             var left=screen.getMenu().getModularUI().select("#info-unlock").findFirst().orElseThrow();
             var right=screen.getMenu().getModularUI().select("#info-sources").findFirst().orElseThrow();
@@ -163,7 +162,7 @@ public final class PathUISmokeTest {
             var unlock=screen.getMenu().getModularUI().select("#unlock-scroll").findFirst().orElseThrow();
             var scroll=screen.getMenu().getModularUI().select("#point-sources-scroll",com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView.class).findFirst().orElseThrow();
             if(unlock.isDisplayed() || !scroll.isDisplayed() || scroll.viewPort.getContentHeight()<5)
-                throw new IllegalStateException("Information button did not switch visible content");
+                throw new IllegalStateException("information_button_did_not_switch_visible_content");
             Screenshot.grab(mc.gameDirectory,"dossier-sources-"+PathType.values()[pathIndex].getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
             double mouseX=scroll.viewPort.getContentX()+scroll.viewPort.getContentWidth()/2;
             double mouseY=scroll.viewPort.getContentY()+scroll.viewPort.getContentHeight()/2;
@@ -176,22 +175,22 @@ public final class PathUISmokeTest {
         } else if (stage == 19 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 5) {
             var scroll=screen.getMenu().getModularUI().select("#point-sources-scroll",com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView.class).findFirst().orElseThrow();
             if(scroll.getContainerHeight()>scroll.viewPort.getContentHeight()+1 && scroll.verticalScroller.getValue()<=0)
-                throw new IllegalStateException("Point source overflow cannot scroll");
+                throw new IllegalStateException("point_source_overflow_cannot_scroll");
             Screenshot.grab(mc.gameDirectory,"dossier-sources-scrolled-"+PathType.values()[pathIndex].getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
             click(screen,"#info-unlock");
             stage=21;ticks=0;
         } else if (stage == 21 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 5) {
             var scroll=screen.getMenu().getModularUI().select("#point-sources-scroll").findFirst().orElseThrow();
             if(!screen.getMenu().getModularUI().select("#unlock-scroll").findFirst().orElseThrow().isDisplayed() || scroll.isDisplayed())
-                throw new IllegalStateException("Could not switch back to unlock conditions");
+                throw new IllegalStateException("could_not_switch_back_to_unlock_conditions");
             click(screen,"#open-skill-tree-"+PathType.values()[pathIndex].getSerializedName());stage=12;ticks=0;
         } else if (stage == 12 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 25) {
-            if(screen.getMenu().getModularUI().select(".level-node").count()!=100) throw new IllegalStateException("Missing path skill nodes");
+            if(screen.getMenu().getModularUI().select(".level-node").count()!=100) throw new IllegalStateException("missing_path_skill_nodes");
             click(screen,"#skill-level-50");stage=15;ticks=0;
         } else if (stage == 15 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 5) {
             var inspector=screen.getMenu().getModularUI().select(".node-inspector",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class).findFirst().orElseThrow();
             String description=inspector.getText().getString();
-            if(!description.contains("行迹节点") || description.contains("通用天赋") || description.contains("生命上限 +4"))
+            if(!description.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_skill_tree_u_i.text_6")) || description.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_19")) || description.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_18")))
                 throw new IllegalStateException("Retired milestone rewards remain: "+description);
             Screenshot.grab(mc.gameDirectory,"tree-"+PathType.values()[pathIndex].getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
             click(screen,"#skill-level-10");stage=26;ticks=0;
@@ -199,15 +198,15 @@ public final class PathUISmokeTest {
             var inspector=screen.getMenu().getModularUI().select(".node-inspector",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class).findFirst().orElseThrow();
             var path=PathType.values()[pathIndex];
             String text=inspector.getText().getString();
-            if((path==SrpsPaths.TRAILBLAZE && !text.contains("开拓的萌芽")) || (path==SrpsPaths.PRESERVATION && !text.contains("存护意志"))
-                || text.contains("单体繁殖") || text.contains("啃食") || text.contains("召唤虫子"))
+            if((path==SrpsPaths.TRAILBLAZE && !text.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.srps_paths.text_8"))) || (path==SrpsPaths.PRESERVATION && !text.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.srps_paths.text_54")))
+                || text.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_16")) || text.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_15")) || text.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_14")))
                 throw new IllegalStateException("Level ten talent description incorrect: "+text);
             Screenshot.grab(mc.gameDirectory,"tree-front-talent-"+path.getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
             click(screen,"#skill-level-1");stage=16;ticks=0;
         } else if (stage == 16 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 5) {
             var inspector=screen.getMenu().getModularUI().select(".node-inspector",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class).findFirst().orElseThrow();
             if(!inspector.getText().getString().contains(PathGrowth.smallNode(PathType.values()[pathIndex],1).description()))
-                throw new IllegalStateException("Small node display differs from server reward");
+                throw new IllegalStateException("small_node_display_differs_from_server_reward");
             Screenshot.grab(mc.gameDirectory,"tree-small-"+PathType.values()[pathIndex].getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
             if(++pathIndex<PathType.values().length) {stage=8;ticks=0;}
             else {mc.options.guiScale().set(2);mc.resizeDisplay();stage=13;ticks=0;}
@@ -216,7 +215,7 @@ public final class PathUISmokeTest {
                 var root=resized.getMenu().getModularUI().ui.rootElement;
                 if(root.getPositionX()<0 || root.getPositionY()<0 || root.getPositionX()+root.getSizeWidth()>mc.getWindow().getGuiScaledWidth()+1
                     || root.getPositionY()+root.getSizeHeight()>mc.getWindow().getGuiScaledHeight()+1)
-                    throw new IllegalStateException("Resized UI exceeds screen bounds");
+                    throw new IllegalStateException("resized_ui_exceeds_screen_bounds");
             }
             Screenshot.grab(mc.gameDirectory,"tree-gui-scale-2.png",mc.getMainRenderTarget(),message -> {});
             mc.options.guiScale().set(3);mc.resizeDisplay();stage=14;ticks=0;
@@ -232,33 +231,33 @@ public final class PathUISmokeTest {
             click(screen,"#skill-tree-upgrade");stage=18;ticks=0;
         } else if(stage==18 && ticks>25 && mc.screen instanceof ModularUIContainerScreen screen) {
             var status=screen.getMenu().getModularUI().select(".menu-status",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class).findFirst().orElseThrow();
-            if(!status.getText().getString().equals("命途点数不足：升至9级需要17点，当前5.0点")
+            if(!status.getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_10"))
                 || PathData.getLevel(mc.player,SrpsPaths.HUNT)!=8 || PathData.getPathExp(mc.player,SrpsPaths.HUNT)!=5)
                 throw new IllegalStateException("Insufficient points error or atomic rejection incorrect: "+status.getText().getString());
             Screenshot.grab(mc.gameDirectory,"paths-upgrade-insufficient.png",mc.getMainRenderTarget(),message -> {});
             rightClickBack(screen);stage=23;ticks=0;
         } else if(stage==23 && ticks>25 && mc.screen instanceof ModularUIContainerScreen screen) {
             if(screen.getMenu().getModularUI().select("#path-page-hunt").findAny().isEmpty())
-                throw new IllegalStateException("Right click did not restore hunt detail");
+                throw new IllegalStateException("right_click_did_not_restore_hunt_detail");
             rightClickBack(screen);stage=24;ticks=0;
         } else if(stage==24 && ticks>25 && mc.screen instanceof ModularUIContainerScreen screen) {
             if(screen.getMenu().getModularUI().select(".constellation").findAny().isEmpty())
-                throw new IllegalStateException("Right click did not restore overview");
+                throw new IllegalStateException("right_click_did_not_restore_overview");
             rightClickBack(screen);stage=25;ticks=0;
         } else if(stage==25 && ticks>25) {
             if(mc.screen!=null || mc.player.containerMenu!=mc.player.inventoryMenu)
-                throw new IllegalStateException("Right click on overview did not close the menu");
+                throw new IllegalStateException("right_click_on_overview_did_not_close_the_menu");
             var vanilla=new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player);
             var unrelated=new net.neoforged.neoforge.client.event.ScreenEvent.MouseButtonPressed.Pre(vanilla,10,10,1);
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(unrelated);
-            if(unrelated.isCanceled()) throw new IllegalStateException("Right click intercepted unrelated inventory");
-            System.out.println("UI smoke completed: path details, skill trees, scrolling and navigation verified.");
+            if(unrelated.isCanceled()) throw new IllegalStateException("right_click_intercepted_unrelated_inventory");
+            System.out.println("ui_smoke_completed_path_details_skill_trees_scrolling_and_navigation_verified");
             mc.stop();
         }
     }
     private static void assertCursor(Minecraft mc,double x,double y) {
         if(Boolean.getBoolean("srps.uiSmoke.ignoreCursor")) {
-            System.out.println("UI smoke: cursor assertions explicitly disabled; validating information tabs and scrolling.");
+            System.out.println("ui_smoke_cursor_assertions_explicitly_disabled_validating_information_tabs_and_scrolling");
             return;
         }
         double[] actualX={0},actualY={0};
@@ -281,6 +280,6 @@ public final class PathUISmokeTest {
     private static void rightClickBack(ModularUIContainerScreen screen) {
         var event=new net.neoforged.neoforge.client.event.ScreenEvent.MouseButtonPressed.Pre(screen,20,20,1);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
-        if(!event.isCanceled()) throw new IllegalStateException("Path right click was not consumed");
+        if(!event.isCanceled()) throw new IllegalStateException("path_right_click_was_not_consumed");
     }
 }

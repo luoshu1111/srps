@@ -8,7 +8,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
-// 为界面检查提供组件定位、缩放坐标和输入辅助。
 public final class UiTestInteractions {
     private static int panAttempts;
     private UiTestInteractions() {}

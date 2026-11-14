@@ -21,7 +21,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
-// 独立验证悬浮窗跟随不触发布局，以及详情切换和内容变化复用文字组件。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class TooltipUISmokeTest {
     private interface Keyboard extends com.sun.jna.win32.StdCallLibrary {
@@ -29,8 +28,8 @@ public final class TooltipUISmokeTest {
         boolean PostMessageW(com.sun.jna.Pointer window,int message,com.sun.jna.platform.win32.WinDef.WPARAM keys,com.sun.jna.platform.win32.WinDef.LPARAM position);
         void keybd_event(byte key,byte scan,int flags,com.sun.jna.Pointer extra);
     }
-    private static final AbilityNodeTooltip.Content CONTENT=new AbilityNodeTooltip.Content("节点参数","悬浮窗性能回归检查",
-        net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"触发","数字"),net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"触发"),List.of("第一行详情","第二行详情"));
+    private static final AbilityNodeTooltip.Content CONTENT=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_57","srps.tooltip_u_i_smoke_test.text_56",
+        net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"srps.parameter.flow","srps.parameter.number"),net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"srps.parameter.flow"),List.of("srps.tooltip_u_i_smoke_test.text_55","srps.tooltip_u_i_smoke_test.text_54"));
     private static AbilityNodeTooltip.Content content=CONTENT;
     private static UIElement root,node;
     private static ModularUI ui;
@@ -48,27 +47,27 @@ public final class TooltipUISmokeTest {
             if(mc.screen==null || mc.getOverlay()!=null || ticks<60)return;
             originalScale=mc.options.guiScale().get();mc.options.guiScale().set(2);
             root=new UIElement();root.layout(l -> l.width(400).height(280));
-            node=new Button().setText("悬浮测试节点");node.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(20).top(20).width(100).height(30));
+            node=new Button().setText("srps.tooltip_u_i_smoke_test.text_52");node.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(20).top(20).width(100).height(30));
             root.addChild(node);
-            var fallback=new Button().setText("普通提示");fallback.setId("tooltip-fallback");
+            var fallback=new Button().setText("srps.tooltip_u_i_smoke_test.text_30");fallback.setId("tooltip-fallback");
             fallback.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(20).top(80).width(100).height(30));
-            fallback.style(s -> s.tooltips(Component.literal("普通提示"),Component.literal("动态文本")));root.addChild(fallback);
-            var neighbor=new Button().setText("相邻节点");neighbor.setId("tooltip-neighbor");
+            fallback.style(s -> s.tooltips(net.luoshu.srps.neoforge.i18n.Texts.component("srps.tooltip_u_i_smoke_test.text_30"),net.luoshu.srps.neoforge.i18n.Texts.component("srps.tooltip_u_i_smoke_test.text_51")));root.addChild(fallback);
+            var neighbor=new Button().setText("srps.tooltip_u_i_smoke_test.text_16");neighbor.setId("tooltip-neighbor");
             neighbor.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(124).top(20).width(24).height(30));
-            neighbor.style(s -> s.tooltips(Component.literal("相邻节点")));root.addChild(neighbor);
-            var below=new Button().setText("下方节点");below.setId("tooltip-below");
+            neighbor.style(s -> s.tooltips(net.luoshu.srps.neoforge.i18n.Texts.component("srps.tooltip_u_i_smoke_test.text_16")));root.addChild(neighbor);
+            var below=new Button().setText("srps.tooltip_u_i_smoke_test.text_15");below.setId("tooltip-below");
             below.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(20).top(56).width(100).height(18));
-            below.style(s -> s.tooltips(Component.literal("下方节点")));root.addChild(below);
+            below.style(s -> s.tooltips(net.luoshu.srps.neoforge.i18n.Texts.component("srps.tooltip_u_i_smoke_test.text_15")));root.addChild(below);
             var card=new UIElement();card.setId("tooltip-skill-card");
             card.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(170).top(20).width(160).height(100));
-            card.style(s -> s.tooltips(Component.literal("技能卡片")));
+            card.style(s -> s.tooltips(net.luoshu.srps.neoforge.i18n.Texts.component("srps.tooltip_u_i_smoke_test.text_50")));
             var list=new UIElement().addClass("tooltip-icon-list");list.setId("tooltip-tier-list");
             list.layout(l -> l.width(150).height(90));card.addChild(list);root.addChild(card);
             for(int i=0;i<3;i++) {
                 int tier=i;
                 var icon=new Button().setText("");icon.setId("tooltip-tier-"+tier);
                 icon.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(tier==1?42:0).top(tier==2?42:0).width(22).height(22));
-                icon.style(s -> s.tooltips(Component.literal("档位 "+tier)));list.addChild(icon);
+                icon.style(s -> s.tooltips(net.luoshu.srps.neoforge.i18n.Texts.component("srps.test.tier",tier)));list.addChild(icon);
             }
             AbilityNodeTooltip.install(root,e -> e==node?content:null);
             ui=ModularUI.of(UI.of(root,StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
@@ -81,7 +80,7 @@ public final class TooltipUISmokeTest {
             switch(stage) {
                 case 1 -> {
                     hover(node);render();root.screenTick();render();
-                    require(panel().isDisplayed(),"Tooltip did not open");bounds();
+                    require(panel().isDisplayed(),"tooltip_did_not_open");bounds();
                     double configuredScale=PathUiConfig.SUB_UI_SCALE.get();
                     try {
                         for(double value:List.of(.5,1.0,2.0)) {
@@ -89,7 +88,7 @@ public final class TooltipUISmokeTest {
                             hover(node);root.screenTick();render();bounds();
                             float expected=Math.min((float)value*.8f,Math.min((root.getSizeWidth()-12)/panel().getSizeWidth(),
                                 (root.getSizeHeight()-12)/panel().getSizeHeight()));
-                            require(Math.abs(panel().getStyle().transform2D().scale().x-expected)<.001f,"Tooltip scale configuration ignored");
+                            require(Math.abs(panel().getStyle().transform2D().scale().x-expected)<.001f,"tooltip_scale_configuration_ignored");
                         }
                     } finally {PathUiConfig.SUB_UI_SCALE.set(configuredScale);}
                     hover(node);root.screenTick();render();
@@ -97,7 +96,7 @@ public final class TooltipUISmokeTest {
                     listMovement();hover(node);root.screenTick();render();
                     parameterRows=List.copyOf(element("ability-tooltip-provided").getChildren());
                     detailRows=List.copyOf(element("ability-tooltip-details").getChildren());
-                    require(detailRows.size()==2,"Detail labels not prepared");
+                    require(detailRows.size()==2,"detail_labels_not_prepared");
                     long start=System.nanoTime();
                     for(int i=0;i<300;i++) {
                         float x=node.getPositionX()+10+i%60*.1f,y=node.getPositionY()+10;
@@ -111,9 +110,9 @@ public final class TooltipUISmokeTest {
                         styles();
                         var after=panel().getStyle().transform2D().translate();
                         require(Math.abs(beforeX-after.resolveX(panel().getSizeWidth()))<.01f
-                            && Math.abs(beforeY-after.resolveY(panel().getSizeHeight()))<.01f,"Pointer event and tick disagree on tooltip position");
+                            && Math.abs(beforeY-after.resolveY(panel().getSizeHeight()))<.01f,"pointer_event_and_tick_disagree_on_tooltip_position");
                         while(ui.getStyleEngine().requireCalculate())ui.getStyleEngine().calculateStyle();
-                        require(!ui.getTaffyTree().isDirty(root.getNodeId()),"Pointer movement dirtied layout");
+                        require(!ui.getTaffyTree().isDirty(root.getNodeId()),"pointer_movement_dirtied_layout");
                     }
                     System.out.println("Tooltip regression: 300 pointer moves, zero dirty layouts, "+(System.nanoTime()-start)/1_000_000.0+" ms");
                     edgeMovement();
@@ -121,41 +120,41 @@ public final class TooltipUISmokeTest {
                 }
                 case 2 -> {
                     if(!Screen.hasShiftDown() && ticks<60) {shift(true);return;}
-                    require(Screen.hasShiftDown(),"Native Shift input missing");hover(node);root.screenTick();render();
-                    require(element("ability-tooltip-details").isDisplayed(),"Shift details missing");reused();bounds();shift(false);
+                    require(Screen.hasShiftDown(),"native_shift_input_missing");hover(node);root.screenTick();render();
+                    require(element("ability-tooltip-details").isDisplayed(),"shift_details_missing");reused();bounds();shift(false);
                 }
                 case 3 -> {
-                    require(!Screen.hasShiftDown(),"Shift release missing");hover(node);root.screenTick();render();
-                    require(!element("ability-tooltip-details").isDisplayed(),"Details did not collapse");reused();
-                    content=new AbilityNodeTooltip.Content("内容更新","动态状态",net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"生物"),List.of(),List.of("更新后的详情"));
+                    require(!Screen.hasShiftDown(),"shift_release_missing");hover(node);root.screenTick();render();
+                    require(!element("ability-tooltip-details").isDisplayed(),"details_did_not_collapse");reused();
+                    content=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_38","srps.tooltip_u_i_smoke_test.text_37",net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"srps.entity_type_filter_node.text_8"),List.of(),List.of("srps.tooltip_u_i_smoke_test.text_36"));
                     root.screenTick();render();
-                    require(element("ability-tooltip-provided").getChildren().getFirst()==parameterRows.getFirst(),"Content update replaced labels");
-                    require(((Label)parameterRows.get(1).getChildren().get(1)).getText().getString().equals("1、生物"),"Parameters did not update");
-                    require(!parameterRows.get(2).isDisplayed() && !element("ability-tooltip-required").isDisplayed(),"Obsolete parameters remain visible");
-                    require(element("ability-tooltip-details").getChildren().getFirst()==detailRows.getFirst(),"Content update replaced detail label");
+                    require(element("ability-tooltip-provided").getChildren().getFirst()==parameterRows.getFirst(),"content_update_replaced_labels");
+                    require(((Label)parameterRows.get(1).getChildren().get(1)).getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.tooltip_u_i_smoke_test.text_34")),"parameters_did_not_update");
+                    require(!parameterRows.get(2).isDisplayed() && !element("ability-tooltip-required").isDisplayed(),"obsolete_parameters_remain_visible");
+                    require(element("ability-tooltip-details").getChildren().getFirst()==detailRows.getFirst(),"content_update_replaced_detail_label");
                     hover(element("tooltip-fallback"));root.screenTick();render();
-                    require(((Label)element("ability-tooltip-title")).getText().getString().equals("普通提示"),"Fallback tooltip missing");
+                    require(((Label)element("ability-tooltip-title")).getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.tooltip_u_i_smoke_test.text_30")),"fallback_tooltip_missing");
                     ui.refreshHoveredElement(root.getPositionX()+350,root.getPositionY()+250);root.screenTick();render();
-                    require(!panel().isDisplayed(),"Tooltip did not hide");
+                    require(!panel().isDisplayed(),"tooltip_did_not_hide");
                     mc.options.guiScale().set(3);mc.resizeDisplay();
                 }
                 case 4 -> {
                     listMovement();
                     content=CONTENT;hover(node);root.screenTick();render();root.screenTick();render();bounds();
                     root.layout(l -> l.height(232));
-                    content=new AbilityNodeTooltip.Content("长详情节点","带可调参数的完整效果说明",net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"无"),net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"触发","数字","生物"),
-                        java.util.stream.IntStream.range(0,12).mapToObj(i -> "详情 "+(i+1)+"：保留效果、当前参数、使用条件以及末尾需求参数，检查长文本边界。").toList());
+                    content=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_27","srps.tooltip_u_i_smoke_test.text_26",net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"srps.path_menu.text_23"),net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"srps.parameter.flow","srps.parameter.number","srps.entity_type_filter_node.text_8"),
+                        java.util.stream.IntStream.range(0,12).mapToObj(i -> net.luoshu.srps.neoforge.i18n.Texts.format("srps.test.long_description",i+1)).toList());
                     shift(true);
                 }
                 case 5 -> {
                     if(!Screen.hasShiftDown() && ticks<60) {shift(true);return;}
-                    require(Screen.hasShiftDown(),"Long tooltip Shift input missing");
+                    require(Screen.hasShiftDown(),"long_tooltip_shift_input_missing");
                     hover(node);root.screenTick();render();root.screenTick();render();bounds();
-                    require(element("ability-tooltip-details").isDisplayed(),"Long details missing");
+                    require(element("ability-tooltip-details").isDisplayed(),"long_details_missing");
                     var required=element("ability-tooltip-required");
-                    require(required.getChildren().stream().filter(UIElement::isDisplayed).count()==4,"Long tooltip lost required parameters");
+                    require(required.getChildren().stream().filter(UIElement::isDisplayed).count()==4,"long_tooltip_lost_required_parameters");
                     shift(false);
-                    System.out.println("Tooltip UI passed: seamless horizontal/vertical gaps, immediate switching, hidden source cleanup, no layout on pointer movement, pooled labels, native Shift, dynamic parameters, fallback, hide, GUI scales 2/3.");
+                    System.out.println("tooltip_ui_passed_seamless_horizontal_vertical_gaps_immediate_switching_hidden_source_cleanup_no_layout_on_pointer_movement_pooled_labels_native_shift_dynamic_parameters_fallback_hide_gui_scales_2_3");
                     mc.options.guiScale().set(originalScale);mc.stop();return;
                 }
                 default -> throw new IllegalStateException("Unknown tooltip stage "+stage);
@@ -164,8 +163,8 @@ public final class TooltipUISmokeTest {
         } catch(Throwable error) {shift(false);mc.options.guiScale().set(originalScale);throw error;}
     }
     private static void reused() {
-        require(element("ability-tooltip-provided").getChildren().equals(parameterRows),"Shift rebuilt parameter labels");
-        require(element("ability-tooltip-details").getChildren().equals(detailRows),"Shift rebuilt detail labels");
+        require(element("ability-tooltip-provided").getChildren().equals(parameterRows),"shift_rebuilt_parameter_labels");
+        require(element("ability-tooltip-details").getChildren().equals(detailRows),"shift_rebuilt_detail_labels");
     }
     private static void gapMovement() {
         for(var target:List.of(element("tooltip-neighbor"),element("tooltip-below"))) {
@@ -179,17 +178,17 @@ public final class TooltipUISmokeTest {
                     require(panel().isDisplayed(),"Tooltip flickered in node gap: horizontal="+horizontal+", forward="+forward+", step="+i+", hovered="+(ui.getLastHoveredElement()==null?null:ui.getLastHoveredElement().getStructurePath())+", mouse="+ui.getLastMouseX()+","+ui.getLastMouseY()+", node="+node.getPositionX()+","+node.getPositionY()+", target="+target.getPositionX()+","+target.getPositionY()+", title="+((Label)element("ability-tooltip-title")).getText().getString());
                 }
                 hover(forward?target:node);root.screenTick();render();
-                String expected=forward?horizontal?"相邻节点":"下方节点":content.title();
-                require(((Label)element("ability-tooltip-title")).getText().getString().equals(expected),"Neighbor tooltip did not switch immediately");
+                String expected=forward?horizontal?"srps.tooltip_u_i_smoke_test.text_16":"srps.tooltip_u_i_smoke_test.text_15":content.title();
+                require(((Label)element("ability-tooltip-title")).getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve(expected)),"neighbor_tooltip_did_not_switch_immediately");
             }
         }
         hover(node);root.screenTick();render();
         move(node.getPositionX()-7,node.getPositionY()+10);root.screenTick();render();
-        require(!panel().isDisplayed(),"Tooltip remained outside retention margin");
+        require(!panel().isDisplayed(),"tooltip_remained_outside_retention_margin");
         hover(node);root.screenTick();render();
         node.setDisplay(false);render();
         move(node.getPositionX()+102,node.getPositionY()+10);root.screenTick();render();
-        require(!panel().isDisplayed(),"Hidden node retained tooltip");
+        require(!panel().isDisplayed(),"hidden_node_retained_tooltip");
         node.setDisplay(true);render();hover(node);root.screenTick();render();
     }
     private static void styles() {while(ui.getStyleEngine().requireCalculate())ui.getStyleEngine().calculateStyle();}
@@ -199,27 +198,27 @@ public final class TooltipUISmokeTest {
             var second=element(vertical?"tooltip-tier-2":"tooltip-tier-1");
             for(boolean forward:List.of(true,false)) {
                 hover(forward?first:second);root.screenTick();render();
-                String expected="档位 "+(forward?0:vertical?2:1);
+                String expected=net.luoshu.srps.neoforge.i18n.Texts.format("srps.test.tier",(forward?0:vertical?2:1));
                 for(int i=0;i<3;i++) {
                     move(first.getPositionX()+(vertical?10:32),first.getPositionY()+(vertical?32:10));root.screenTick();render();
-                    require(panel().isDisplayed(),"Expanded skill list flickered in wide gap");
-                    require(((Label)element("ability-tooltip-title")).getText().getString().equals(expected),"List gap fell back to parent card");
+                    require(panel().isDisplayed(),"expanded_skill_list_flickered_in_wide_gap");
+                    require(((Label)element("ability-tooltip-title")).getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve(expected)),"list_gap_fell_back_to_parent_card");
                 }
                 hover(forward?second:first);root.screenTick();render();
-                require(((Label)element("ability-tooltip-title")).getText().getString().equals("档位 "+(forward?vertical?2:1:0)),"Tier switch was delayed");
+                require(((Label)element("ability-tooltip-title")).getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.format("srps.test.tier",(forward?vertical?2:1:0))),"tier_switch_was_delayed");
             }
         }
         hover(first);root.screenTick();render();
         move(first.getPositionX()+32,first.getPositionY()+10);
         for(int i=0;i<4;i++) {root.screenTick();render();}
-        require(!panel().isDisplayed(),"List gap retention never expired");
+        require(!panel().isDisplayed(),"list_gap_retention_never_expired");
         hover(first);root.screenTick();render();element("tooltip-tier-list").setDisplay(false);render();root.screenTick();render();
-        require(!panel().isDisplayed() || !((Label)element("ability-tooltip-title")).getText().getString().startsWith("档位"),"Collapsed list retained tier description");
+        require(!panel().isDisplayed() || !((Label)element("ability-tooltip-title")).getText().getString().startsWith(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.tooltip_u_i_smoke_test.text_6")),"collapsed_list_retained_tier_description");
         element("tooltip-tier-list").setDisplay(true);render();hover(first);root.screenTick();render();
         var popup=new UIElement();popup.setId("graph-parameter-popup");root.addChild(popup);root.screenTick();render();
-        require(!panel().isDisplayed(),"Parameter popup did not clear retained tooltip");popup.setDisplay(false);
+        require(!panel().isDisplayed(),"parameter_popup_did_not_clear_retained_tooltip");popup.setDisplay(false);
         move(root.getPositionX()+350,root.getPositionY()+250);root.screenTick();render();
-        require(!panel().isDisplayed(),"Tooltip remained after leaving list");
+        require(!panel().isDisplayed(),"tooltip_remained_after_leaving_list");
     }
     private static void edgeMovement() {
         float edgeX=root.getSizeWidth()-panel().getSizeWidth()-18,edgeY=root.getSizeHeight()-panel().getSizeHeight()-18;
@@ -232,7 +231,7 @@ public final class TooltipUISmokeTest {
                 ui.getWidget().mouseMoved(screen.x,screen.y);styles();
                 var translation=panel().getStyle().transform2D().translate();
                 float current=horizontal?translation.resolveX(panel().getSizeWidth()):translation.resolveY(panel().getSizeHeight());
-                if(i>0)require(Math.abs(current-last)<2,"Tooltip flipped repeatedly at menu edge");
+                if(i>0)require(Math.abs(current-last)<2,"tooltip_flipped_repeatedly_at_menu_edge");
                 last=current;bounds();
             }
         }
@@ -242,7 +241,7 @@ public final class TooltipUISmokeTest {
         var p=panel();var t=p.getStyle().transform2D().translate();
         float x=p.getLayoutX()+t.resolveX(p.getSizeWidth()),y=p.getLayoutY()+t.resolveY(p.getSizeHeight());
         var scale=p.getStyle().transform2D().scale();
-        require(x>=0 && y>=0 && x+p.getSizeWidth()*scale.x<=root.getSizeWidth()+1 && y+p.getSizeHeight()*scale.y<=root.getSizeHeight()+1,"Tooltip escaped menu bounds");
+        require(x>=0 && y>=0 && x+p.getSizeWidth()*scale.x<=root.getSizeWidth()+1 && y+p.getSizeHeight()*scale.y<=root.getSizeHeight()+1,"tooltip_escaped_menu_bounds");
     }
     private static void hover(UIElement target) {move(target.getPositionX()+10,target.getPositionY()+10);}
     private static void move(float x,float y) {

@@ -144,7 +144,6 @@ final class ErosionCrackPatch {
         output.addVertex(x+nx*.001F,y+ny*.001F,z+nz*.001F,-1,u,v,OverlayTexture.NO_OVERLAY,LightTexture.FULL_BRIGHT,nx,ny,nz);
     }
 
-    // 从局部落点展开相接表面，统一尺度裁出纸片，再以顶点权重固定到动画模型。
     static final class Mesh {
         private record Position(int x,int y,int z) {
             Position(Vector3f point) {this(Math.round(point.x*10000),Math.round(point.y*10000),Math.round(point.z*10000));}

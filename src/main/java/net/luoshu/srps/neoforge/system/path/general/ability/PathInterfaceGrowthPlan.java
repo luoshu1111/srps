@@ -1,22 +1,22 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 
-// 按命途定义升级奖励权重及成长分支的稳定标识、位置和收益权重。
 public record PathInterfaceGrowthPlan(List<Upgrade> upgrades,List<Branch> branches) {
     public record Upgrade(int level,int weight) {
         public Upgrade {
-            if(level<21 || level>100 || weight<=0)throw new IllegalArgumentException("升级费用成长方案无效");
+            if(level<21 || level>100 || weight<=0)throw Texts.error("srps.path_interface_growth_plan.text_6");
         }
     }
     public record Branch(String id,int level,int weight,int offsetX,int y) {
         public Branch {
             if(id==null || !id.matches("[a-z0-9_.-]{1,64}") || level<20 || level>100 || weight<=0)
-                throw new IllegalArgumentException("费用成长分支方案无效");
+                throw Texts.error("srps.path_interface_growth_plan.text_5");
         }
         public int x() {return 24+24*(level-1)+offsetX;}
     }
@@ -25,15 +25,15 @@ public record PathInterfaceGrowthPlan(List<Upgrade> upgrades,List<Branch> branch
         IntStream.range(0,9).mapToObj(index -> new Branch("growth_"+(index+1),20+index*10,1,54,195)).toList());
     public PathInterfaceGrowthPlan {
         upgrades=List.copyOf(upgrades);branches=List.copyOf(branches);
-        if(upgrades.isEmpty() || branches.isEmpty())throw new IllegalArgumentException("费用成长方案不能为空");
+        if(upgrades.isEmpty() || branches.isEmpty())throw Texts.error("srps.path_interface_growth_plan.text_4");
         int previous=20,total=0;
         for(var upgrade:upgrades) {
-            if(upgrade.level()<previous)throw new IllegalArgumentException("升级成长必须按等级排序");
+            if(upgrade.level()<previous)throw Texts.error("srps.path_interface_growth_plan.text_3");
             previous=upgrade.level();total=Math.addExact(total,upgrade.weight());
         }
         previous=20;total=0;var ids=new HashSet<String>();
         for(var branch:branches) {
-            if(branch.level()<previous || !ids.add(branch.id()))throw new IllegalArgumentException("成长分支须按等级排序且标识唯一");
+            if(branch.level()<previous || !ids.add(branch.id()))throw Texts.error("srps.path_interface_growth_plan.text_2");
             previous=branch.level();total=Math.addExact(total,branch.weight());
         }
     }
@@ -43,7 +43,7 @@ public record PathInterfaceGrowthPlan(List<Upgrade> upgrades,List<Branch> branch
         for(var upgrade:upgrades) {total+=upgrade.weight();if(level>=upgrade.level())earned+=upgrade.weight();}
         return (int)(4L*limit*earned/total);
     }
-    public Branch branch(String id) {return branches.stream().filter(branch -> branch.id().equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("费用成长分支不存在"));}
+    public Branch branch(String id) {return branches.stream().filter(branch -> branch.id().equals(id)).findFirst().orElseThrow(() -> Texts.error("srps.path_interface_growth_plan.text_1"));}
     public int cumulative(String id,int limit,boolean include) {
         branch(id);long total=0,before=0;boolean found=false;
         for(var branch:branches) {

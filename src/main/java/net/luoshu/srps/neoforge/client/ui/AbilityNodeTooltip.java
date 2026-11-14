@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.client.ui;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
@@ -21,13 +22,12 @@ import org.joml.Vector2f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-// 用命途面板的断线边框与分区文字显示节点参数和按住 Shift 的详情。
 @OnlyIn(Dist.CLIENT)
 public final class AbilityNodeTooltip {
     private static final float HOVER_MARGIN=6;
     public record Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details,Component cost,String progress,int budgetColor,PathType path,PathNodeAffinities.Status affinity,PathType exclusivePath) {
         public Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details,String cost,String progress,int budgetColor) {
-            this(title,summary,provided,required,details,Component.literal(cost),progress,budgetColor,null,PathNodeAffinities.Status.GOOD,null);
+            this(title,summary,provided,required,details,Texts.component(cost),progress,budgetColor,null,PathNodeAffinities.Status.GOOD,null);
         }
         public Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details) {
             this(title,summary,provided,required,details,"","",0xFFD5E7EF);
@@ -131,35 +131,35 @@ public final class AbilityNodeTooltip {
                 var logo=PathVisuals.logo(content.path());
                 affinityIcon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) ->
                     logo.draw(g,mx,my,x+4,y+4,w-8,h-8,pt));
-                var status=Component.literal("相性："+affinity.label());
+                var status=Texts.component("srps.ability_node_tooltip.text_9", affinity.label());
                 if(affinity.color()>=0)status.withStyle(style -> style.withColor(affinity.color()));
                 affinityStatus.setText(status);
                 display(affinityFee,affinity!=PathNodeAffinities.Status.GOOD);
-                if(affinity!=PathNodeAffinities.Status.GOOD)affinityFee.setText(Component.literal(affinity==PathNodeAffinities.Status.INCOMPATIBLE?"无法使用":"费用+"+PathAbilityDesign.Node.number(affinity.extraPercent())+"%")
+                if(affinity!=PathNodeAffinities.Status.GOOD)affinityFee.setText(Texts.component(affinity==PathNodeAffinities.Status.INCOMPATIBLE?"srps.ability_node_tooltip.text_8":Texts.format("srps.ability_node_tooltip.text_7", PathAbilityDesign.Node.number(affinity.extraPercent())))
                     .withStyle(style -> style.withColor(affinity.color())));
             }
             cost.setText(content.cost());display(cost,!content.cost().getString().isEmpty());
             int budgetColor=content.budgetColor()&0xFFFFFF;
-            var budgetText=Component.literal(content.progress());
+            var budgetText=Texts.component(content.progress());
             if(budgetColor!=0xD5E7EF)budgetText.withStyle(style -> style.withColor(budgetColor));
             progress.setText(budgetText);
             display(progress,!content.progress().isEmpty());
             boolean incompatible=content.path()!=null && content.affinity()==PathNodeAffinities.Status.INCOMPATIBLE;
-            text(incompatibility,incompatible?"此节点为"+content.exclusivePath().displayName()+"专属":"");
+            text(incompatibility,incompatible?Texts.format("srps.ability_node_tooltip.text_6", content.exclusivePath().displayName()):"");
             display(incompatibility,incompatible);
             display(footer,incompatible || !content.progress().isEmpty());
-            title.setText(Component.literal(content.title()).withStyle(style -> style.withBold(pathInfo)));
-            summary.setText(Component.literal(content.summary()).withStyle(style -> style.withBold(pathInfo && !shift)));
+            title.setText(Texts.component(content.title()).withStyle(style -> style.withBold(pathInfo)));
+            summary.setText(Texts.component(content.summary()).withStyle(style -> style.withBold(pathInfo && !shift)));
             display(summary,!content.summary().isBlank());
-            if(shown==null || !shown.provided().equals(content.provided()))parameterLines(provided,"提供参数：",content.provided(),"ability-tooltip-provided");
-            if(shown==null || !shown.required().equals(content.required()))parameterLines(required,"需求参数：",content.required(),"ability-tooltip-required");
+            if(shown==null || !shown.provided().equals(content.provided()))parameterLines(provided,"srps.ability_node_tooltip.text_5",content.provided(),"ability-tooltip-provided");
+            if(shown==null || !shown.required().equals(content.required()))parameterLines(required,"srps.ability_node_tooltip.text_4",content.required(),"ability-tooltip-required");
             display(parameters,content.path()!=null || !content.provided().isEmpty() || !content.required().isEmpty() || !content.progress().isEmpty());
             if(shown==null || !shown.details().equals(content.details()))lines(details,content.details(),"ability-tooltip-copy");
             display(hint,!content.details().isEmpty());
         }
         if(changed || expanded!=shift) {
             display(details,shift && !content.details().isEmpty());
-            text(hint,shift?"松开 Shift 收起详情":"按住 Shift 查看详情");
+            text(hint,shift?"srps.ability_node_tooltip.text_3":"srps.ability_node_tooltip.text_2");
         }
         shown=content;expanded=shift;
         float width=Math.min(shift?(root.getSizeHeight()<260?320:254):210,Math.max(1,root.getSizeWidth()-12));
@@ -243,7 +243,7 @@ public final class AbilityNodeTooltip {
             for(String status:List.of("valid","missing","optional")) {
                 if(status.equals(value.status()))dot.addClass("parameter-"+status);else dot.removeClass("parameter-"+status);
             }
-            text((Label)row.getChildren().get(1),(i+1)+"、"+value.label()+(value.optional()?"（可选）":""));
+            text((Label)row.getChildren().get(1),Texts.format("srps.ability_node_tooltip.format_1", (i+1), value.label(), (value.optional()?"srps.ability_node_tooltip.text_1":"")));
             display(row.getChildren().get(2),value.stacked());
         }
     }

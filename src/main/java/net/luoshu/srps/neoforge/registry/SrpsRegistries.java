@@ -5,7 +5,6 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.neoforged.bus.api.IEventBus;
 
-// 统一装配各类对象注册与属性初始化。
 public final class SrpsRegistries {
     private SrpsRegistries() {}
     public static void bootstrapContent() {

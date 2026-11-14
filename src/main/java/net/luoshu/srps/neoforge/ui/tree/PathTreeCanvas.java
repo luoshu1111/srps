@@ -4,7 +4,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphView;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
-// 支持拖动、滚轮缩放和边界约束的命途技能画布。
 public final class PathTreeCanvas extends GraphView {
     public static final float TREE_WIDTH=2620;
     private int focusedLevel=1;

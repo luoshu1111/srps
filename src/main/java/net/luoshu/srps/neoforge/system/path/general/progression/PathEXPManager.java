@@ -1,11 +1,11 @@
 package net.luoshu.srps.neoforge.system.path.general.progression;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.data.PathProgress;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.world.entity.Entity;
 
-// 按指定命途增加或扣除实体的命途点数。
 public final class PathEXPManager {
     private PathEXPManager() {}
 
@@ -26,7 +26,7 @@ public final class PathEXPManager {
 
     private static void requireNonNegative(double amount) {
         if (!Double.isFinite(amount) || amount < 0) {
-            throw new IllegalArgumentException("amount must be finite and non-negative");
+            throw Texts.error("srps.path_e_x_p_manager.text_1");
         }
     }
 }

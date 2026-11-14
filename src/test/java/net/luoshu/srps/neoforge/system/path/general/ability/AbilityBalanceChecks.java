@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
-// 离线核对各档位及六十秒输出包络，生成可复查的平衡报告。
 public final class AbilityBalanceChecks {
     private AbilityBalanceChecks() {}
     public static void run() {
@@ -20,12 +19,12 @@ public final class AbilityBalanceChecks {
         }
         for(var kind:PathAbilityDesign.Kind.availableTypes())for(int index=0;index<kind.presets().size();index++) {
             var node=PathAbilityDesign.Node.module("probe",kind,0,0).withPreset(index);
-            check(Double.isFinite(node.setting()) && node.setting()>0,"Invalid parameter domain");
-            if(kind==SrpsAbilityNodes.RATIO)check(node.setting()<=2,"Ratio preset exceeded amplification cap");
+            check(Double.isFinite(node.setting()) && node.setting()>0,"invalid_parameter_domain");
+            if(kind==SrpsAbilityNodes.RATIO)check(node.setting()<=2,"ratio_preset_exceeded_amplification_cap");
         }
         var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
         var constant=PathAbilityDesign.Node.module("constant",SrpsAbilityNodes.CONSTANT,0,0);
-        check(constant.kind().configurable() && !constant.kind().discrete(),"Constant has its own numeric slider");
+        check(constant.kind().configurable() && !constant.kind().discrete(),"constant_has_its_own_numeric_slider");
         for(int value=1;value<=20;value++) {
             var node=constant.withPreset(value-1);
             near(value,node.setting(),"Constant output");
@@ -35,21 +34,21 @@ public final class AbilityBalanceChecks {
             }catch(Exception error) {throw new AssertionError(error);}
             var heal=PathAbilityDesign.Node.module("heal",SrpsAbilityNodes.HEAL,0,0);
             var graph=new PathAbilityDesign.Graph(List.of(node,heal),List.of(new PathAbilityDesign.Edge("root.0",node.id()),new PathAbilityDesign.Edge(node.id(),heal.id())));
-            check(graph.compile(1).size()==1,"Constant supplies an action without movement input");
+            check(graph.compile(1).size()==1,"constant_supplies_an_action_without_movement_input");
             var snapshot=new PathAbilityPresets.Snapshot(graph,Collections.nCopies(5,PathAbilityRule.DEFAULT));
-            check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"Constant survives sharing");
+            check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"constant_survives_sharing");
             var design=PathAbilityDesign.EMPTY.with(path,graph);var buffer=io.netty.buffer.Unpooled.buffer();
             try {
                 PathAbilityDesign.STREAM_CODEC.encode(buffer,design);
-                check(PathAbilityDesign.STREAM_CODEC.decode(buffer).equals(design),"Constant survives network roundtrip");
+                check(PathAbilityDesign.STREAM_CODEC.decode(buffer).equals(design),"constant_survives_network_roundtrip");
             }finally {buffer.release();}
         }
         double[] actionExtra={0,0,0,0,0,.5,1.3,2.58,4.63,7.9};
         for(var kind:PathAbilityDesign.Kind.availableTypes())if(kind.terminal()) {
             var initial=PathAbilityDesign.Node.module("action",kind,0,0);
             if(initial.actionTier()==0)continue;
-            check(initial.actionTier()==5 && initial.setting()==1,"Action starts at 100 percent");
-            check(initial.initialTarget()==(kind==SrpsAbilityNodes.HARM?SrpsAbilityNodes.OTHER:SrpsAbilityNodes.SELF),"Action initial target");
+            check(initial.actionTier()==5 && initial.setting()==1,"action_starts_at_100_percent");
+            check(initial.initialTarget()==(kind==SrpsAbilityNodes.HARM?SrpsAbilityNodes.OTHER:SrpsAbilityNodes.SELF),"action_initial_target");
             near(kind==SrpsAbilityNodes.SUPPORT?2:1,initial.actionValue(null),"Missing input uses initial number");
             near(0,initial.actionValue(0.0),"Explicit zero overrides initial number");
             for(int tier=1;tier<=10;tier++) {
@@ -65,7 +64,7 @@ public final class AbilityBalanceChecks {
                 PathAbilityDesign.Graph.validateRoute(kind==SrpsAbilityNodes.MOTION?List.of(direction,node):List.of(node));
                 var graph=new PathAbilityDesign.Graph(List.of(node),List.of());
                 var snapshot=new PathAbilityPresets.Snapshot(graph,Collections.nCopies(5,PathAbilityRule.DEFAULT));
-                check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"Every action tier survives sharing");
+                check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"every_action_tier_survives_sharing");
             }
         }
         var ratio=PathAbilityDesign.Node.module("ratio",SrpsAbilityNodes.RATIO,0,0);
@@ -74,9 +73,9 @@ public final class AbilityBalanceChecks {
         double previous=0;
         for(int preset=1000;preset<=2000;preset++) {
             var node=ratio.withPreset(preset);double base=2*Math.max(.5,node.setting()/.2);
-            check(node.cost()>=previous,"Ratio cost never falls as strength increases");previous=node.cost();
+            check(node.cost()>=previous,"ratio_cost_never_falls_as_strength_increases");previous=node.cost();
             if(node.setting()<=1)near(Math.round(base*100)/100.0,node.cost(),"Ratio at or below 100 percent retains its cost");
-            else check(node.cost()+1e-8>=base,"Amplification never becomes cheaper than the old curve");
+            else check(node.cost()+1e-8>=base,"amplification_never_becomes_cheaper_than_the_old_curve");
         }
         near(28.37,ratio.withPreset(2000).cost(path),"Ratio surcharge is not multiplied by affinity");
         var motion=PathAbilityDesign.Node.module("motion",SrpsAbilityNodes.MOTION,0,0);
@@ -84,15 +83,15 @@ public final class AbilityBalanceChecks {
         var read=PathAbilityDesign.Node.module("read",SrpsAbilityNodes.READ,0,0);
         double maximumAction=motion.withActionTier(10).cost(path)+direction.cost(path)+read.cost(path)+ratio.cost(path);
         double combined=motion.withActionTier(7).cost(path)+direction.cost(path)+read.cost(path)+ratio.withPreset(1700).cost(path);
-        check(maximumAction<30 && combined<30,"Full-strength motion and combined 140 percent builds fit a default mature interface");
-        check(motion.withActionTier(6).cost(path)+direction.cost(path)+read.cost(path)+ratio.cost(path)<=12,"First amplified tier remains affordable on the initial interface");
+        check(maximumAction<30 && combined<30,"full_strength_motion_and_combined_140_percent_builds_fit_a_default_mature_interface");
+        check(motion.withActionTier(6).cost(path)+direction.cost(path)+read.cost(path)+ratio.cost(path)<=12,"first_amplified_tier_remains_affordable_on_the_initial_interface");
         duplicateActionChecks();
         var report=Map.of("sixtySecondEnvelopes",simulations);
         try {
             var target=Path.of("build/reports/ability-balance/balance.json");Files.createDirectories(target.getParent());
             Files.writeString(target,new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(report));
-        }catch(java.io.IOException error) {throw new AssertionError("Could not write balance report",error);}
-        System.out.println("Ability balance checks passed: independent node cooldowns and uncapped outputs.");
+        }catch(java.io.IOException error) {throw new AssertionError("could_not_write_balance_report",error);}
+        System.out.println("ability_balance_checks_passed_independent_node_cooldowns_and_uncapped_outputs");
     }
     private static void duplicateActionChecks() {
         var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;

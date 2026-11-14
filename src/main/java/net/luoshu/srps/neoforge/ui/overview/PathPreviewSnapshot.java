@@ -12,8 +12,6 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-
-// 进入档案时截取服务端数据，以既有图形和坐标显示不可编辑的局部预览。
 public final class PathPreviewSnapshot {
     private PathPreviewSnapshot() {}
     public static CompoundTag capture(Player player,PathType path,boolean tree) {
@@ -29,7 +27,7 @@ public final class PathPreviewSnapshot {
             tag.put("branches",branches);
         } else if(PathAbilitySources.supported(path)) {
             tag.put("graph",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,PathAbilityCircuits.graph(player,path)).getOrThrow());
-            tag.putString("next",PathInterfaceGrowth.nextDescription(player,path));
+            tag.putString("next",net.minecraft.network.chat.Component.Serializer.toJson(PathInterfaceGrowth.nextDescription(player,path),player.registryAccess()));
             var slots=new ListTag();
             for(int i=0;i<PathInterfaceGrowth.slotCount(player,path);i++) {
                 var slot=new CompoundTag();slot.put("rule",PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,PathAbilitySources.rule(player,path,i)).getOrThrow());
@@ -45,7 +43,7 @@ public final class PathPreviewSnapshot {
     public static void show(UIElement view,Player player,PathType path,boolean tree,CompoundTag data) {
         if(!data.contains("level"))return;
         view.clearAllChildren();
-        var canvas=tree?PathSkillTreeUI.create(player,path,java.util.List.of(),data):new PathAbilityCanvas(player,path,new String[]{""},data);
+        var canvas=tree?PathSkillTreeUI.create(player,path,java.util.List.of(),data):new PathAbilityCanvas(player,path,new net.minecraft.network.chat.Component[]{net.minecraft.network.chat.Component.empty()},data);
         canvas.addClass("path-snapshot-canvas");
         view.addChild(canvas);
     }

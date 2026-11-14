@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.tree;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
@@ -21,12 +22,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 
-// 按命途成长方案显示接口分支及购买反馈。
 public final class PathInterfaceBranches extends UIElement {
     private final Player player;
     private final PathTreeCanvas canvas;
     private final CompoundTag snapshot;
-    private final String[] message={"接口成长分支按顺序购买。"};
+    private final net.minecraft.network.chat.Component[] message={Texts.component("srps.path_interface_branches.text_6")};
     private final List<Link> links=new ArrayList<>();
     private record Link(float x1,float y1,float x2,float y2) {}
     private PathInterfaceBranches(UIElement root,PathTreeCanvas canvas,Player player,PathType path,CompoundTag snapshot) {
@@ -40,14 +40,14 @@ public final class PathInterfaceBranches extends UIElement {
         int index=0;
         for(var branch:PathInterfaceGrowthPlan.forPath(path).branches()) {
             var saved=snapshot==null?null:snapshot.getList("branches",Tag.TAG_COMPOUND).getCompound(index++);
-            var grow=snapshot==null?PathUiSupport.action(player,"解锁费用成长",p -> PathInterfaceGrowth.purchase(p,path,branch.id()),message):new Button();
+            var grow=snapshot==null?PathUiSupport.action(player,"srps.path_interface_branches.text_5",p -> PathInterfaceGrowth.purchase(p,path,branch.id()),message):new Button();
             grow.setId("tree-buy-interface-"+branch.id());
             var growth=glyph(grow,() -> {
                 int limit=PathAbilityConfig.interfaceCapacityLimit();
                 int amount=saved==null?PathInterfaceGrowthPlan.forPath(path).amount(branch.id(),limit):saved.getInt("amount");
                 int grant=saved==null?PathInterfaceGrowth.branchGrant(player,path,branch.id()):saved.getInt("grant");
-                return "接口费用 ＋"+(grant>0?grant:amount)+"\n"+(amount==0?"本档无需购买":(saved==null?PathInterfaceGrowth.owned(player,path,branch.id()):saved.getBoolean("owned"))?"已解锁":
-                    (grant==0?amount:grant)*PathInterfaceGrowth.PRICE+"点 · "+branch.level()+"级");
+                return Texts.format("srps.path_interface_branches.text_4", (grant>0?grant:amount), (amount==0?"srps.path_interface_branches.text_3":(saved==null?PathInterfaceGrowth.owned(player,path,branch.id()):saved.getBoolean("owned"))?"srps.path_interface_branches.text_2":
+                    Texts.format("srps.path_interface_branches.text_1", (grant==0?amount:grant)*PathInterfaceGrowth.PRICE, branch.level())));
             },() -> (snapshot==null?PathData.getLevel(player,path):snapshot.getInt("level"))>=branch.level(),
                 () -> saved==null?PathInterfaceGrowth.owned(player,path,branch.id()):saved.getBoolean("owned"),() -> false,108);
             if(snapshot==null)PathUiSupport.enabled(this,grow,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)>=branch.level()
@@ -57,7 +57,7 @@ public final class PathInterfaceBranches extends UIElement {
         }
         if(snapshot==null) {
             var feedback=new Label();feedback.setId("tree-branch-status");feedback.addClass("branch-feedback");
-            feedback.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0])).build());root.addChild(feedback);
+            feedback.bind(DataBindingBuilder.componentS2C(() -> Texts.component(message[0])).build());root.addChild(feedback);
         }
         for(var branch:PathInterfaceGrowthPlan.forPath(path).branches()) {
             float x=24+24*(branch.level()-1);links.add(new Link(x,135,branch.x(),branch.y()));

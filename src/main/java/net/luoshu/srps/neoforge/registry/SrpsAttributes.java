@@ -8,7 +8,6 @@ import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-// 集中注册独立攻击、防御与虚数能恢复属性。
 public final class SrpsAttributes {
     public static final DeferredRegister<Attribute> ATTRIBUTES = DeferredRegister.create(Registries.ATTRIBUTE, SrpsNeoForge.MOD_ID);
     public static final DeferredHolder<Attribute, Attribute> ATTACK = ATTRIBUTES.register("path_attack",

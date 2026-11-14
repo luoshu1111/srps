@@ -5,7 +5,6 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 
 import net.minecraft.server.level.ServerPlayer;
 
-// 服务端统一处理主命途选择与放弃。
 public final class MainPathManager {
     private MainPathManager() {}
     public static void select(ServerPlayer player, PathType path) {

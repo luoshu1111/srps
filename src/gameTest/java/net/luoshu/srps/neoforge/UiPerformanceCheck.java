@@ -20,7 +20,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 
-// 在独立测试存档测量六十四节点的静止与平移缩放帧耗时。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class UiPerformanceCheck {
     private static int ticks,stage;
@@ -74,7 +73,7 @@ public final class UiPerformanceCheck {
             canvas.setScale(.35f);canvas.setOffsetX(-440);canvas.setOffsetY(280);
             transform();
             if(canvas.getContentWidth()<1280*.35f || canvas.getContentHeight()<480*.35f)
-                throw new IllegalStateException("Viewport must show all 64 nodes");
+                throw new IllegalStateException("viewport_must_show_all_64_nodes");
             stage=2;ticks=0;return;
         }
         if(stage==2 && ticks==20) {
@@ -84,11 +83,11 @@ public final class UiPerformanceCheck {
             com.lowdragmc.lowdraglib2.gui.ui.event.UIEventDispatcher.dispatchEvent(command,true,true,true);
         }
         if(stage==2 && ticks==40) {
-            if(canvas.select(".graph-selected").count()!=64)throw new IllegalStateException("Select all lost nodes");
+            if(canvas.select(".graph-selected").count()!=64)throw new IllegalStateException("select_all_lost_nodes");
             canvas.collapseAll();
         }
         if(stage==2 && ticks>=100) {
-            if(canvas.select(".graph-selected").findAny().isPresent())throw new IllegalStateException("Selection did not clear");
+            if(canvas.select(".graph-selected").findAny().isPresent())throw new IllegalStateException("selection_did_not_clear");
             stage=3;ticks=0;previous=0;frames.clear();
         }
         if(stage==3 && ticks>=200) {

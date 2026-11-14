@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.client.ui;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
@@ -14,7 +15,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-// 倾斜星盘的粒子、透视投影与命途公转，共享同一可暂停时钟。
 @OnlyIn(Dist.CLIENT)
 public final class PathGalaxy {
     private static final double TURN_SPEED = Math.PI / 120;
@@ -42,13 +42,13 @@ public final class PathGalaxy {
             center.getChildren().forEach(child -> child.setAllowHitTest(false));
         });
         PathVisuals.actionIcon(rotation,"rotation",() -> rotating() ? 1 : 0);
-        rotation.style(style -> style.tooltips(net.minecraft.network.chat.Component.literal(rotating() ? "固定星系" : "旋转星系")));
+        rotation.style(style -> style.tooltips(Texts.component(rotating() ? "srps.path_galaxy.text_2" : "srps.path_galaxy.text_1")));
         rotation.setActive(!PathUiSkin.reducedMotion());
         rotation.setOnClick(event -> {
             if (event.button != 0) return;
             PathUiConfig.GALAXY_ROTATION.set(!PathUiConfig.GALAXY_ROTATION.get());
             PathUiConfig.SPEC.save();
-            rotation.style(style -> style.tooltips(net.minecraft.network.chat.Component.literal(rotating() ? "固定星系" : "旋转星系")));
+            rotation.style(style -> style.tooltips(Texts.component(rotating() ? "srps.path_galaxy.text_2" : "srps.path_galaxy.text_1")));
             lastFrame = System.nanoTime();
         });
         canvas.addEventListener(UIEvents.LAYOUT_CHANGED, event -> positionCards());

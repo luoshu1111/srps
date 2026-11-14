@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
 
-// 只对页面内容应用原生透明图层与变换，外框保留原位，星图图标逐帧旋转。
 @EventBusSubscriber(modid=SrpsNeoForge.MOD_ID,value=Dist.CLIENT)
 public final class PathConstellationTransition {
     public record Bounds(float x,float y,float width,float height) {

@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// 仅在服务端保存个人首次记录和能力冷却，死亡后保留。
 public record PathHistory(Map<String, Set<String>> discoveries, Map<String, Long> counters) {
     public static final PathHistory EMPTY = new PathHistory(Map.of(), Map.of());
     private static final Codec<Set<String>> IDS = Codec.STRING.listOf().xmap(Set::copyOf, List::copyOf);

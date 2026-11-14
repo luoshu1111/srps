@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.abundance;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -14,7 +15,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 
-// 管理员按实体选择器查询和设定侵蚀，累积倍率仍仅适用于玩家。
 public final class ErosionCommands {
     private ErosionCommands() {}
     public static LiteralArgumentBuilder<CommandSourceStack> root() {
@@ -33,21 +33,21 @@ public final class ErosionCommands {
     }
     private static List<LivingEntity> living(Collection<? extends Entity> entities) throws CommandSyntaxException {
         var targets=entities.stream().filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();
-        if(targets.isEmpty())throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(Component.literal("未选中玩家或生物")).create();
+        if(targets.isEmpty())throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(Texts.component("srps.erosion_commands.text_11")).create();
         return targets;
     }
     private static int update(CommandSourceStack source,Collection<? extends Entity> entities,double value,boolean rate) throws CommandSyntaxException {
-        if(!Double.isFinite(value))throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(Component.literal("数值必须有限")).create();
+        if(!Double.isFinite(value))throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(Texts.component("srps.erosion_commands.text_10")).create();
         var targets=living(entities);
         if(!rate && value>MobErosion.MAX_POINTS && targets.stream().anyMatch(entity -> !(entity instanceof ServerPlayer)))
-            throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(Component.literal("普通生物侵蚀上限为100，本次未修改任何目标")).create();
+            throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(Texts.component("srps.erosion_commands.text_9")).create();
         for(var entity:targets) {
             if(entity instanceof ServerPlayer player) {
                 if(rate)AbundanceErosion.multiplier(player,value);
                 else AbundanceErosion.replace(player,value,AbundanceErosion.curve(value).durationTicks());
             } else MobErosion.replace(entity,value);
         }
-        source.sendSuccess(() -> Component.literal((rate?"侵蚀累积倍率已设为 "+value:"累计侵蚀已更新，玩家保留等级底值")+" · "+targets.size()+"个目标"),true);
+        source.sendSuccess(() -> Texts.component("srps.erosion_commands.text_8", (rate?Texts.component("srps.erosion_commands.text_7", value):"srps.erosion_commands.text_6"), targets.size()),true);
         if(!rate)show(source,targets);
         return targets.size();
     }
@@ -55,13 +55,15 @@ public final class ErosionCommands {
         var targets=living(entities);
         for(var entity:targets) {
             if(!(entity instanceof ServerPlayer player)) {
-                source.sendSuccess(() -> Component.literal(String.format(java.util.Locale.ROOT,"%s · 生物侵蚀 %.6f / 100",entity.getScoreboardName(),MobErosion.points(entity))),false);
+                source.sendSuccess(() -> Texts.component("srps.erosion_commands.text_5",entity.getName(),String.format(java.util.Locale.ROOT,"%.6f",MobErosion.points(entity))),false);
                 continue;
             }
             var state=AbundanceErosion.syncLevel(player);long now=PathRewards.time(player);
-            source.sendSuccess(() -> Component.literal(String.format(java.util.Locale.ROOT,"%s · 累计侵蚀 %.6f · 等级底值 %.2f · 节点累积 %.6f · 近期负荷 %.2f 点/秒 · 倍率 %.3f · %s",
-                player.getScoreboardName(),state.points(),state.levelBase(),Math.max(0,state.points()-state.levelBase()),state.workloadAt(now)/60,state.multiplier(),
-                state.terminal()?(AbundanceErosion.terminal(player)?"终末":"回光返照"):state.activePoints(now)>0?"效果生效中":"效果休止")),false);
+            source.sendSuccess(() -> Texts.component("srps.erosion_commands.text_4",
+                player.getName(),String.format(java.util.Locale.ROOT,"%.6f",state.points()),String.format(java.util.Locale.ROOT,"%.2f",state.levelBase()),
+                String.format(java.util.Locale.ROOT,"%.6f",Math.max(0,state.points()-state.levelBase())),String.format(java.util.Locale.ROOT,"%.2f",state.workloadAt(now)/60),
+                String.format(java.util.Locale.ROOT,"%.3f",state.multiplier()),
+                Texts.component(state.terminal()?(AbundanceErosion.terminal(player)?"srps.erosion_commands.text_3":"effect.srps.last_reprieve"):state.activePoints(now)>0?"srps.erosion_commands.text_2":"srps.erosion_commands.text_1")),false);
         }
         return targets.size();
     }

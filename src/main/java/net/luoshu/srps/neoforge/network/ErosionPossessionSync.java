@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 托管位置由服务端单向同步，不复用玩家移动请求或传送确认序号。
 public record ErosionPossessionSync(double x,double y,double z,float yaw,float pitch) implements CustomPacketPayload {
     public static final Type<ErosionPossessionSync> TYPE=new Type<>(ResourceLocation.parse("srps:erosion_possession"));
     public static final StreamCodec<RegistryFriendlyByteBuf,ErosionPossessionSync> CODEC=StreamCodec.composite(

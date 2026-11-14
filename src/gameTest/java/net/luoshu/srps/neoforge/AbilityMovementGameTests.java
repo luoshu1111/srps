@@ -25,7 +25,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 
-// 验证真实运动钩子、物理承托、集合筛选与服务端运动预算。
 @GameTestHolder("srps_movement")
 @PrefixGameTestTemplate(false)
 public final class AbilityMovementGameTests {
@@ -89,17 +88,17 @@ public final class AbilityMovementGameTests {
     }
     @GameTest(template="empty") public static void jumpJudgmentClearsOnLandingAndTeleport(GameTestHelper h) {
         var player=player(h);player.setOnGround(false);player.setDeltaMovement(0,-.2,0);
-        h.assertTrue(!PathAbilityMovement.jumping(player),"Falling does not start a jump");
+        h.assertTrue(!PathAbilityMovement.jumping(player),"falling_does_not_start_a_jump");
         player.setOnGround(true);player.jumpFromGround();player.setOnGround(false);
-        h.assertTrue(PathAbilityMovement.jumping(player),"Actual jump event starts the judgment");
+        h.assertTrue(PathAbilityMovement.jumping(player),"actual_jump_event_starts_the_judgment");
         player.setDeltaMovement(0,-.2,0);
-        h.assertTrue(PathAbilityMovement.jumping(player),"The descending part of a jump remains active");
+        h.assertTrue(PathAbilityMovement.jumping(player),"the_descending_part_of_a_jump_remains_active");
         h.runAfterDelay(1,() -> {
             player.setOnGround(true);
-            h.assertTrue(!PathAbilityMovement.jumping(player),"Landing ends the judgment");
+            h.assertTrue(!PathAbilityMovement.jumping(player),"landing_ends_the_judgment");
             player.jumpFromGround();player.setOnGround(false);connection(h,player);
             player.connection.teleport(player.getX()+2,player.getY(),player.getZ(),0,0);
-            h.assertTrue(!PathAbilityMovement.jumping(player),"Teleport clears jump state");
+            h.assertTrue(!PathAbilityMovement.jumping(player),"teleport_clears_jump_state");
             PathAbilityMovement.clear(player);h.succeed();
         });
     }
@@ -107,46 +106,46 @@ public final class AbilityMovementGameTests {
         var player=player(h);graph(player,SrpsTriggers.MOVE);
         var judgment=node(SPRINTING,1);var before=PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE);
         double budget=PathAbilityCircuits.remaining(player,SrpsPaths.TRAILBLAZE,"root.0");
-        h.assertTrue(PathAbilityCircuits.canConnect(player,SrpsPaths.TRAILBLAZE,"root.0",judgment),"First judgment is selectable");
+        h.assertTrue(PathAbilityCircuits.canConnect(player,SrpsPaths.TRAILBLAZE,"root.0",judgment),"first_judgment_is_selectable");
         PathAbilityEditHistory.begin(player,SrpsPaths.TRAILBLAZE);
         PathAbilityEditHistory.edit(player,SrpsPaths.TRAILBLAZE,() -> PathAbilityCircuits.place(player,SrpsPaths.TRAILBLAZE,"root.0",judgment));
         var installed=PathAbilitySources.rule(player,SrpsPaths.TRAILBLAZE,0);
-        h.assertTrue(installed.modifiers().equals(List.of(new PathAbilityRule.Condition(SPRINTING,1))),"First judgment keeps its parameters in the condition slot");
-        h.assertTrue(PathAbilityCircuits.graph(player,SrpsPaths.TRAILBLAZE).equals(before.graph()),"Automatic condition leaves no graph node or edge");
+        h.assertTrue(installed.modifiers().equals(List.of(new PathAbilityRule.Condition(SPRINTING,1))),"first_judgment_keeps_its_parameters_in_the_condition_slot");
+        h.assertTrue(PathAbilityCircuits.graph(player,SrpsPaths.TRAILBLAZE).equals(before.graph()),"automatic_condition_leaves_no_graph_node_or_edge");
         near(h,PathAbilityCircuits.remaining(player,SrpsPaths.TRAILBLAZE,"root.0"),budget,"Automatic condition is free");
         PathAbilityEditHistory.restore(player,SrpsPaths.TRAILBLAZE,false);
-        h.assertTrue(PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).equals(before),"Undo restores the source and graph together");
+        h.assertTrue(PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).equals(before),"undo_restores_the_source_and_graph_together");
         PathAbilityEditHistory.restore(player,SrpsPaths.TRAILBLAZE,true);
-        h.assertTrue(PathAbilitySources.rule(player,SrpsPaths.TRAILBLAZE,0).equals(installed),"Redo restores the condition");
+        h.assertTrue(PathAbilitySources.rule(player,SrpsPaths.TRAILBLAZE,0).equals(installed),"redo_restores_the_condition");
         PathAbilityCircuits.place(player,SrpsPaths.TRAILBLAZE,"root.0",judgment.withPreset(0));
-        h.assertTrue(PathAbilitySources.rule(player,SrpsPaths.TRAILBLAZE,0).modifiers().equals(List.of(new PathAbilityRule.Condition(SPRINTING))),"Selecting the same judgment updates it without duplicating slots");
+        h.assertTrue(PathAbilitySources.rule(player,SrpsPaths.TRAILBLAZE,0).modifiers().equals(List.of(new PathAbilityRule.Condition(SPRINTING))),"selecting_the_same_judgment_updates_it_without_duplicating_slots");
         graph(player,SrpsTriggers.MOVE,node(CONSTANT,0),node(HEAL,0));
         PathAbilityCircuits.place(player,SrpsPaths.TRAILBLAZE,"constant",judgment);
-        h.assertTrue(PathAbilityCircuits.graph(player,SrpsPaths.TRAILBLAZE).nodes().contains(judgment),"A downstream judgment remains a graph node");
-        h.assertTrue(PathAbilitySources.rule(player,SrpsPaths.TRAILBLAZE,0).modifiers().isEmpty(),"A downstream judgment does not change source conditions");
+        h.assertTrue(PathAbilityCircuits.graph(player,SrpsPaths.TRAILBLAZE).nodes().contains(judgment),"a_downstream_judgment_remains_a_graph_node");
+        h.assertTrue(PathAbilitySources.rule(player,SrpsPaths.TRAILBLAZE,0).modifiers().isEmpty(),"a_downstream_judgment_does_not_change_source_conditions");
         var snapshot=PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE);
-        h.assertTrue(!PathAbilityCircuits.canConnect(player,SrpsPaths.TRAILBLAZE,"root.1",node(JUMPING,0)),"Missing trigger blocks automatic installation");
+        h.assertTrue(!PathAbilityCircuits.canConnect(player,SrpsPaths.TRAILBLAZE,"root.1",node(JUMPING,0)),"missing_trigger_blocks_automatic_installation");
         boolean rejected=false;
         try {PathAbilityCircuits.place(player,SrpsPaths.TRAILBLAZE,"root.1",node(JUMPING,0));}
         catch(IllegalArgumentException expected) {rejected=true;}
-        h.assertTrue(rejected && PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).equals(snapshot),"Rejected installation leaves graph and rules unchanged");
+        h.assertTrue(rejected && PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).equals(snapshot),"rejected_installation_leaves_graph_and_rules_unchanged");
         PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void connectedJudgmentMovesIntoInterfaceAtomically(GameTestHelper h) {
         var player=player(h);var judgment=node(JUMPING,0);var heal=node(HEAL,0);
         graph(player,judgment,heal);var before=PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE);
         double remaining=PathAbilityCircuits.remaining(player,SrpsPaths.TRAILBLAZE,"root.0");
-        h.assertTrue(PathAbilityCircuits.canConnect(player,SrpsPaths.TRAILBLAZE,"root.0",judgment),"Existing first judgment can move into its interface");
+        h.assertTrue(PathAbilityCircuits.canConnect(player,SrpsPaths.TRAILBLAZE,"root.0",judgment),"existing_first_judgment_can_move_into_its_interface");
         PathAbilityEditHistory.begin(player,SrpsPaths.TRAILBLAZE);
         PathAbilityEditHistory.edit(player,SrpsPaths.TRAILBLAZE,() -> PathAbilityCircuits.connectConfigured(player,SrpsPaths.TRAILBLAZE,"root.0",judgment.id(),judgment.withPreset(1)));
         var installed=PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE);
-        h.assertTrue(installed.graph().nodes().equals(List.of(heal)) && installed.graph().edges().equals(List.of(new PathAbilityDesign.Edge("root.0",heal.id()))),"Moving judgment removes it and reconnects its downstream node");
-        h.assertTrue(installed.rules().getFirst().modifiers().equals(List.of(new PathAbilityRule.Condition(JUMPING,1))),"Reconnect keeps confirmed parameters");
+        h.assertTrue(installed.graph().nodes().equals(List.of(heal)) && installed.graph().edges().equals(List.of(new PathAbilityDesign.Edge("root.0",heal.id()))),"moving_judgment_removes_it_and_reconnects_its_downstream_node");
+        h.assertTrue(installed.rules().getFirst().modifiers().equals(List.of(new PathAbilityRule.Condition(JUMPING,1))),"reconnect_keeps_confirmed_parameters");
         near(h,PathAbilityCircuits.remaining(player,SrpsPaths.TRAILBLAZE,"root.0"),remaining+judgment.cost(SrpsPaths.TRAILBLAZE),"Removed graph judgment releases its fee");
         PathAbilityEditHistory.restore(player,SrpsPaths.TRAILBLAZE,false);
-        h.assertTrue(PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).equals(before),"Undo restores node, edges and conditions together");
+        h.assertTrue(PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).equals(before),"undo_restores_node_edges_and_conditions_together");
         PathAbilityEditHistory.restore(player,SrpsPaths.TRAILBLAZE,true);
-        h.assertTrue(PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).equals(installed),"Redo restores the entire conversion");
+        h.assertTrue(PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).equals(installed),"redo_restores_the_entire_conversion");
         graph(player,judgment,heal);
         var rules=new ArrayList<>(PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).rules());rules.set(1,new PathAbilityRule(SrpsTriggers.MOVE,List.of()));
         var a=heal.relocated("a",0,0);var b=heal.relocated("b",0,0);
@@ -154,11 +153,11 @@ public final class AbilityMovementGameTests {
             new PathAbilityDesign.Edge(judgment.id(),heal.id()),new PathAbilityDesign.Edge("root.1",a.id()),new PathAbilityDesign.Edge("root.1",b.id())));
         PathAbilityCircuits.applyPreset(player,SrpsPaths.TRAILBLAZE,full,rules);
         var snapshot=PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE);
-        h.assertTrue(!PathAbilityCircuits.canConnect(player,SrpsPaths.TRAILBLAZE,"root.1",judgment),"Downstream edges cannot overflow interface fanout");
+        h.assertTrue(!PathAbilityCircuits.canConnect(player,SrpsPaths.TRAILBLAZE,"root.1",judgment),"downstream_edges_cannot_overflow_interface_fanout");
         boolean rejected=false;
         try {PathAbilityCircuits.connect(player,SrpsPaths.TRAILBLAZE,"root.1",judgment.id());}
         catch(IllegalArgumentException expected) {rejected=true;}
-        h.assertTrue(rejected && PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).equals(snapshot),"Invalid conversion does not partially remove a node or install a condition");
+        h.assertTrue(rejected && PathAbilityPresets.capture(player,SrpsPaths.TRAILBLAZE).equals(snapshot),"invalid_conversion_does_not_partially_remove_a_node_or_install_a_condition");
         PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void actionDefaultsAndOverrides(GameTestHelper h) {
@@ -205,7 +204,7 @@ public final class AbilityMovementGameTests {
         near(h,player.getHealth(),health+.1,"Both actual moves combine into one event");
         near(h,PathData.getImaginaryEnergy(player),100,"Merged event consumes no energy");
         player.getData(SrpsPathData.CIRCUIT_STATE).status("sentinel");flush(player);
-        h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().equals("sentinel"),"No stale movement retrigger");
+        h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().equals("sentinel"),"no_stale_movement_retrigger");
         PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void blockedMovementAndTeleportAreIgnored(GameTestHelper h) {
@@ -214,7 +213,7 @@ public final class AbilityMovementGameTests {
         player.setPos(wall.getX()-player.getBbWidth()/2.0,wall.getY(),wall.getZ()+.5);
         player.getData(SrpsPathData.CIRCUIT_STATE).status("sentinel");
         player.move(MoverType.SELF,new Vec3(.5,0,0));flush(player);
-        h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().equals("sentinel"),"Fully blocked motion must not trigger");
+        h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().equals("sentinel"),"fully_blocked_motion_must_not_trigger");
         connection(h,player);
         player.setKnownMovement(new Vec3(.1,0,0));
         player.connection.teleport(player.getX(),player.getY()+2,player.getZ(),0,0,Set.of());flush(player);
@@ -228,14 +227,14 @@ public final class AbilityMovementGameTests {
         flush(player);near(h,player.getHealth(),before+.06,"Accepted network movement must trigger exactly once");
         player.getData(SrpsPathData.CIRCUIT_STATE).status("sentinel");
         player.connection.handleMovePlayer(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(player.getX()+1000,player.getY(),player.getZ(),false));
-        flush(player);h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().equals("sentinel"),"Rejected movement must not trigger");
+        flush(player);h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().equals("sentinel"),"rejected_movement_must_not_trigger");
         PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);h.succeed();
     }
     @GameTest(template="empty") public static void serverVehicleMovementIncludesPassengers(GameTestHelper h) {
         var player=new ServerPlayer(h.getLevel().getServer(),h.getLevel(),new GameProfile(UUID.randomUUID(),"MovementRider"),net.minecraft.server.level.ClientInformation.createDefault());
         connection(h,player);prepare(h,player);h.getLevel().addNewPlayer(player);
         var boat=h.spawn(EntityType.BOAT,new BlockPos(1,3,1));
-        h.assertTrue(player.startRiding(boat,true),"Test rider must mount");
+        h.assertTrue(player.startRiding(boat,true),"test_rider_must_mount");
         graph(player,node(READ,0),node(RATIO,0),node(SELF,0),node(HEAL,0));float before=player.getHealth();
         boat.move(MoverType.SELF,new Vec3(.4,0,0));flush(player);
         near(h,player.getHealth(),before+.08,"Vehicle physical movement must reach rider trigger");
@@ -248,7 +247,7 @@ public final class AbilityMovementGameTests {
         player.setKnownMovement(new Vec3(0,1.99,0));flush(player);
         var impulses=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).toList();
-        h.assertTrue(impulses.size()==1,"Motion sends an impulse with zero energy");
+        h.assertTrue(impulses.size()==1,"motion_sends_an_impulse_with_zero_energy");
         near(h,impulses.getFirst().apply(new Vec3(0,1.99,0)).length(),2.99,"Acceleration has no custom speed limit");
         near(h,PathData.getImaginaryEnergy(player),0,"Capped motion consumes no energy");
         PathAbilityMovement.clear(player);h.succeed();
@@ -267,12 +266,12 @@ public final class AbilityMovementGameTests {
         player.setKnownMovement(new Vec3(.4,-.3,0));flush(player);
         var impulses=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).toList();
-        h.assertTrue(impulses.size()==1,"Branches send exactly one movement impulse");
+        h.assertTrue(impulses.size()==1,"branches_send_exactly_one_movement_impulse");
         h.assertTrue(sent.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket),
-            "Do not send absolute velocity alongside relative movement");
+            "do_not_send_absolute_velocity_alongside_relative_movement");
         var impulse=impulses.getFirst();near(h,impulse.y(),.4,"Both branches retain full effect");
         near(h,PathData.getImaginaryEnergy(player),100,"Combined impulse consumes no energy");
-        h.assertTrue(player.getDeltaMovement().equals(original) && !player.hurtMarked,"Do not schedule a second vanilla velocity overwrite");
+        h.assertTrue(player.getDeltaMovement().equals(original) && !player.hurtMarked,"do_not_schedule_a_second_vanilla_velocity_overwrite");
         var current=new Vec3(-.12,-.0784,.07);var after=impulse.apply(current);
         near(h,after.x,current.x,"Retain the client's newer strafe direction");
         near(h,after.y,current.y+.4,"Retain gravity while adding the impulse");
@@ -286,7 +285,7 @@ public final class AbilityMovementGameTests {
         near(h,PathData.getImaginaryEnergy(player),0,"Support works without energy and does not refund it");
         player.move(MoverType.SELF,new Vec3(0,-.5,0));
         near(h,player.getY(),height,"Air support must physically stop descent");
-        h.assertTrue(player.onGround(),"Support participates in ground collision");
+        h.assertTrue(player.onGround(),"support_participates_in_ground_collision");
         PathAbilityCircuits.save(player,SrpsPaths.TRAILBLAZE,PathAbilityDesign.Graph.EMPTY);
         player.move(MoverType.SELF,new Vec3(0,-.5,0));near(h,player.getY(),height-.5,"Editing removes physical support");
         PathAbilityMovement.clear(player);h.succeed();
@@ -326,7 +325,7 @@ public final class AbilityMovementGameTests {
         graph(player,node(READ,0),node(RATIO,0),node(RANGE,2),node(FILTER,0),node(HARM,0));
         float hitBefore=hit.getHealth(),missBefore=miss.getHealth();
         player.move(MoverType.SELF,new Vec3(3,0,0));flush(player);
-        h.assertTrue(hit.getHealth()<hitBefore,"Swept contact must reach existing damage result");
+        h.assertTrue(hit.getHealth()<hitBefore,"swept_contact_must_reach_existing_damage_result");
         near(h,miss.getHealth(),missBefore,"Range is not contact");
         PathAbilityMovement.clear(player);h.succeed();
     }
@@ -337,7 +336,7 @@ public final class AbilityMovementGameTests {
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         double total=first.getDeltaMovement().length()+second.getDeltaMovement().length();
         near(h,total,2,"All targets receive full motion");
-        h.assertTrue(first.getDeltaMovement().y>0 && second.getDeltaMovement().y>0,"Both group members must move");
+        h.assertTrue(first.getDeltaMovement().y>0 && second.getDeltaMovement().y>0,"both_group_members_must_move");
         graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         near(h,first.getDeltaMovement().length()+second.getDeltaMovement().length(),total,"Editing cannot reset node cooldown");
@@ -351,11 +350,11 @@ public final class AbilityMovementGameTests {
             item.setDeltaMovement(Vec3.ZERO);h.getLevel().addFreshEntity(item);items.add(item);
         }
         var selected=PathAbilityExecution.rangeTargets(player,player,12,false);
-        h.assertTrue(selected.containsAll(items) && selected.contains(player),"Range truncated or excluded nonliving entities/self");
-        h.assertTrue(!PathAbilityExecution.rangeTargets(player,player,12,true).contains(player),"Exclude-self option ignored");
+        h.assertTrue(selected.containsAll(items) && selected.contains(player),"range_truncated_or_excluded_nonliving_entities_self");
+        h.assertTrue(!PathAbilityExecution.rangeTargets(player,player,12,true).contains(player),"exclude_self_option_ignored");
         var center=items.getFirst();center.setPos(player.getX()+10,player.getY(),player.getZ());
-        h.assertTrue(PathAbilityExecution.rangeTargets(player,center,1,true).contains(center),"Event-center query excluded center");
-        h.assertTrue(!PathAbilityExecution.rangeTargets(player,player,1,true).contains(center),"Self-center query used event center");
+        h.assertTrue(PathAbilityExecution.rangeTargets(player,center,1,true).contains(center),"event_center_query_excluded_center");
+        h.assertTrue(!PathAbilityExecution.rangeTargets(player,player,1,true).contains(center),"self_center_query_used_event_center");
         center.setPos(player.getX()+1,player.getY(),player.getZ());
         graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);

@@ -16,7 +16,6 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
-// 毁灭命途的击杀、挖掘与手动点燃奖励。
 public final class DestructionRewards {
     private DestructionRewards() {}
     public static void register(IEventBus bus) {

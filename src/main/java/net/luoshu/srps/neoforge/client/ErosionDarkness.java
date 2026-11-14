@@ -13,7 +13,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
-// 以独立短期脉冲驱动原版黑暗光照与距离雾，不创建状态效果。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class ErosionDarkness {
     private record Pulse(long start,long end) {}

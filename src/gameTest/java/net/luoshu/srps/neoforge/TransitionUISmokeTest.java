@@ -17,7 +17,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
-// 在独立测试存档中逐帧记录两种命途的往返转场，不移动系统鼠标。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class TransitionUISmokeTest {
     private static int ticks,stage=-1,wait,shot;
@@ -52,34 +51,34 @@ public final class TransitionUISmokeTest {
         if(stage==0 && wait==8)UiTestInteractions.hover(screen,UiTestInteractions.center(screen,UiTestInteractions.element(screen,"path-card-"+SrpsPaths.TRAILBLAZE.elementId())));
         if(stage==0 && wait==20) {
             var tooltip=UiTestInteractions.element(screen,"ability-node-tooltip");
-            if(!tooltip.isDisplayed())throw new IllegalStateException("Star tooltip did not appear");
+            if(!tooltip.isDisplayed())throw new IllegalStateException("star_tooltip_did_not_appear");
             var title=UiTestInteractions.element(screen,"ability-tooltip-title");var header=title.getParent();
             if(title.getPositionY()<header.getPositionY()+2 || title.getPositionY()+title.getSizeHeight()>header.getPositionY()+header.getSizeHeight()-2)
-                throw new IllegalStateException("Tooltip title has no vertical inset");
+                throw new IllegalStateException("tooltip_title_has_no_vertical_inset");
             capture("transition-tooltip");
         }
         if(wait<24)return;
         capture("transition-stable-"+stage);
         if(stage==4) {
-            if(!fadedControl)throw new IllegalStateException("Galaxy control never faded during the text transition");
+            if(!fadedControl)throw new IllegalStateException("galaxy_control_never_faded_during_the_text_transition");
             net.luoshu.srps.neoforge.config.PathUiConfig.THEME.set(originalTheme);
-            stage=5;System.out.println("TRANSITION CHECK: both paths entered and returned; square control toggled and faded; screenshots saved");mc.stop();return;
+            stage=5;System.out.println("transition_check_both_paths_entered_and_returned_square_control_toggled_and_faded_screenshots_saved");mc.stop();return;
         }
         if(stage==0) {
             var control=UiTestInteractions.element(screen,"galaxy-rotation");
             if(control.getSizeWidth()!=control.getSizeHeight() || control.getChildren().stream().anyMatch(child -> child instanceof com.lowdragmc.lowdraglib2.gui.ui.elements.Label))
-                throw new IllegalStateException("Galaxy control must be a square icon without text");
+                throw new IllegalStateException("galaxy_control_must_be_a_square_icon_without_text");
             boolean previousRotation=net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get();
             UiTestInteractions.click(screen,"galaxy-rotation");
-            if(net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get()==previousRotation)throw new IllegalStateException("Square control did not toggle");
+            if(net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get()==previousRotation)throw new IllegalStateException("square_control_did_not_toggle");
             UiTestInteractions.click(screen,"galaxy-rotation");
-            if(net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get()!=previousRotation)throw new IllegalStateException("Square control did not restore rotation");
+            if(net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get()!=previousRotation)throw new IllegalStateException("square_control_did_not_restore_rotation");
             var overlay=control.getStyle().overlayTexture();
             control.getStyle().overlayTexture((graphics,mx,my,x,y,w,h,pt) -> {
                 int opacity=control.getStyle().color()>>>24;
                 if(PathConstellationTransition.active() && opacity>0 && opacity<255) {
                     var glyph=control.getChildren().stream().filter(child -> child.hasClass("path-action-glyph")).findFirst().orElseThrow();
-                    if((glyph.getStyle().color()>>>24)!=opacity)throw new IllegalStateException("Control border and glyph faded separately");
+                    if((glyph.getStyle().color()>>>24)!=opacity)throw new IllegalStateException("control_border_and_glyph_faded_separately");
                     fadedControl=true;
                 }
                 overlay.draw(graphics,mx,my,x,y,w,h,pt);

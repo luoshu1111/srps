@@ -14,7 +14,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-// 贪饕命途独立记录食物、物品、方块和生物类型的新发现。
 public final class VoracityRewards {
     private VoracityRewards() {}
     public static void register(IEventBus bus) {

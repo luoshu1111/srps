@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// 在原版碰撞求解中加入承托面，并收集非网络移动的实际结果。
 @Mixin(Entity.class)
 public abstract class EntityMovementMixin {
     @Unique private Vec3 srps$resolved=Vec3.ZERO;

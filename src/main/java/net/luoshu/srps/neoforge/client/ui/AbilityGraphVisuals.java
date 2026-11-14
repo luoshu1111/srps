@@ -5,7 +5,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.*;
 
-// 中间节点沿用现有图标语言，图形只表示运算职责而不承载执行逻辑。
 @OnlyIn(Dist.CLIENT)
 public final class AbilityGraphVisuals {
     private AbilityGraphVisuals() {}

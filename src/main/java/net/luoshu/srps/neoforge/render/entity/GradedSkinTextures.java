@@ -9,7 +9,6 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
-// 缓存按目标色重映射的皮肤贴图，资源重载时释放显存与像素副本。
 public final class GradedSkinTextures {
     private record Key(ResourceLocation source,int color) {}
     private static final Map<Key,ResourceLocation> CACHE=new HashMap<>();

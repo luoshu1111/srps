@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
@@ -26,10 +27,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Vector2f;
 
-// 在原画布直接增删可拖动中间节点，所有端口连线写入同一技能图。
 public final class PathAbilityGraphEditor {
     private enum Category {
-        PROCESS("处理"),NUMBER("数字"),TARGET("目标"),JUDGMENT("判定"),ACTION("动作"),ALL("全部");
+        PROCESS("srps.path_ability_graph_editor.text_49"),NUMBER("srps.parameter.number"),TARGET("srps.path_ability_graph_editor.text_48"),JUDGMENT("srps.path_ability_graph_editor.text_47"),ACTION("srps.path_ability_graph_editor.text_46"),ALL("srps.path_ability_graph_editor.text_45");
         final String name;
         Category(String name) {this.name=name;}
     }
@@ -45,7 +45,7 @@ public final class PathAbilityGraphEditor {
     private final ScrollerView paletteScroll=new ScrollerView();
     private final Label emptyHint=new Label();
     private final Label finishPreview=new Label();
-    private final Button finishButton=new Button().setText("补齐");
+    private final Button finishButton=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_20"));
     private PathAbilityDesign.Graph finishExpected;
     private String finishSource;
     private String finishSignature="";
@@ -78,10 +78,10 @@ public final class PathAbilityGraphEditor {
     private PathAbilityDesign.Edge pendingDisconnect;
     private UIElement parameterPopup;
     private PathAbilitySelection selection;
-    public PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,String[] message) {
+    public PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,net.minecraft.network.chat.Component[] message) {
         this(canvas,player,path,message,null);
     }
-    PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,String[] message,CompoundTag snapshot) {
+    PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,net.minecraft.network.chat.Component[] message,CompoundTag snapshot) {
         this.canvas=canvas;this.player=player;this.path=path;this.snapshot=snapshot;
         if(snapshot!=null) {
             rendered=PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,snapshot.getCompound("graph")).getOrThrow();
@@ -112,16 +112,16 @@ public final class PathAbilityGraphEditor {
                         var ids=new HashSet<String>();
                         for(var id:tag.getList("ids",Tag.TAG_STRING))ids.add(id.getAsString());
                         int dx=tag.getInt("dx"),dy=tag.getInt("dy");
-                        if(Math.abs((long)dx)>2000 || Math.abs((long)dy)>1700)throw new IllegalArgumentException("移动超出画布范围");
+                        if(Math.abs((long)dx)>2000 || Math.abs((long)dy)>1700)throw Texts.error("srps.path_ability_graph_editor.text_44");
                         PathAbilityCircuits.editSelection(server,path,ids,dx,dy,tag.getBoolean("remove"));
                     }
                     case "finish" -> PathAbilityCircuits.finish(server,path,tag.getString("from"),PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("expected")).getOrThrow(IllegalArgumentException::new),tag.getString("signature"));
                     case "setting" -> PathAbilityCircuits.configurePreset(server,path,tag.getString("id"),PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("node")).getOrThrow(IllegalArgumentException::new));
-                    default -> throw new IllegalArgumentException("未知图操作");
+                    default -> throw Texts.error("srps.path_ability_graph_editor.text_43");
                 }
                 });
-                message[0]=tag.getString("operation").startsWith("disconnect")?"连线已断开":tag.getString("operation").equals("connect")?"已连好":tag.getString("operation").equals("move")?"位置已保存":"节点已更新";
-            } catch(IllegalArgumentException exception) {message[0]=exception.getMessage();}
+                message[0]=Texts.component(tag.getString("operation").startsWith("disconnect")?"srps.path_ability_graph_editor.text_42":tag.getString("operation").equals("connect")?"srps.path_ability_graph_editor.text_41":tag.getString("operation").equals("move")?"srps.path_ability_graph_editor.text_40":"srps.path_ability_graph_editor.text_39");
+            } catch(IllegalArgumentException exception) {message[0]=Texts.component(Texts.message(exception));}
         });
         buildPalette();
         refresh();
@@ -134,8 +134,8 @@ public final class PathAbilityGraphEditor {
             try {
                 var restored=PathAbilityEditHistory.restore(server,path,tag.getBoolean("redo"));
                 var response=new CompoundTag();response.put("graph",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,restored).getOrThrow());
-                channel.sendMessage("ability.restored",response);message[0]=tag.getBoolean("redo")?"已重做":"已撤销";
-            } catch(IllegalArgumentException error) {message[0]=error.getMessage();}
+                channel.sendMessage("ability.restored",response);message[0]=Texts.component(tag.getBoolean("redo")?"srps.path_ability_graph_editor.text_38":"srps.path_ability_graph_editor.text_37");
+            } catch(IllegalArgumentException error) {message[0]=Texts.component(Texts.message(error));}
         });
         channel.onMessage("ability.restored",tag -> {
             if(!player.level().isClientSide())return;
@@ -207,17 +207,17 @@ public final class PathAbilityGraphEditor {
         palette.style(s -> s.zIndex(PathUiLayers.PALETTE));
         palette.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(244));
         var header=new UIElement().addClass("graph-palette-header");
-        var title=new Label().setText("节点");title.setId("graph-palette-title");title.addClass("graph-palette-title");header.addChild(title);
+        var title=new Label().setText(Texts.component("srps.path_ability_graph_editor.text_36"));title.setId("graph-palette-title");title.addClass("graph-palette-title");header.addChild(title);
         canvas.dragPopup(title,palette,"node-palette");
         search.setId("graph-palette-search");search.addClass("graph-search");search.setAnyString();
-        search.textFieldStyle(st -> st.fontSize(7).placeholder(Component.literal("搜索名字或用途")));
+        search.textFieldStyle(st -> st.fontSize(7).placeholder(Texts.component("srps.path_ability_graph_editor.text_35")));
         search.setTextResponder(value -> {query=value.strip().toLowerCase(Locale.ROOT);choiceGraph=null;refreshChoices();});header.addChild(search);
-        var clear=new Button().setText("清空");clear.setId("graph-search-clear");clear.addClass("graph-search-clear");
+        var clear=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_34"));clear.setId("graph-search-clear");clear.addClass("graph-search-clear");
         clear.setOnClick(e -> {if(e.button==0)search.setText("");});header.addChild(clear);
         finishButton.setId("graph-finish");finishButton.addClass("graph-finish");
-        finishButton.style(s -> s.tooltips(Component.literal("预览后确认补齐")));
+        finishButton.style(s -> s.tooltips(Texts.component("srps.path_ability_graph_editor.text_33")));
         finishButton.setOnClick(e -> {if(e.button==0)finish();});header.addChild(finishButton);
-        var close=new Button().setText("x");close.setId("graph-palette-close");close.addClass("graph-palette-close");
+        var close=new Button().setText(Texts.component("srps.symbol.close"));close.setId("graph-palette-close");close.addClass("graph-palette-close");
         close.setOnClick(e -> {if(e.button==0)closePalette();});header.addChild(close);palette.addChild(header);
         var tabs=categoryBar;tabs.setId("graph-categories");tabs.addClass("graph-categories");
         for(var value:Category.values()) {
@@ -225,9 +225,9 @@ public final class PathAbilityGraphEditor {
             button.setOnClick(e -> {if(e.button==0) {category=value;choiceGraph=null;refreshChoices();}});categoryButtons.put(value,button);tabs.addChild(button);
         }
         palette.addChild(tabs);
-        var blocked=new Button().setText("查看不可接");blocked.setId("graph-show-unavailable");blocked.addClass("graph-show-unavailable");
-        blocked.setOnClick(e -> {if(e.button==0) {showUnavailable=!showUnavailable;blocked.setText(showUnavailable?"只看可接":"查看不可接");choiceGraph=null;refreshChoices();}});
-        var compatible=new Button().setText("相容");compatible.setId("graph-show-compatible");compatible.addClass("graph-show-compatible");
+        var blocked=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_31"));blocked.setId("graph-show-unavailable");blocked.addClass("graph-show-unavailable");
+        blocked.setOnClick(e -> {if(e.button==0) {showUnavailable=!showUnavailable;blocked.setText(showUnavailable?"srps.path_ability_graph_editor.text_32":"srps.path_ability_graph_editor.text_31");choiceGraph=null;refreshChoices();}});
+        var compatible=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_30"));compatible.setId("graph-show-compatible");compatible.addClass("graph-show-compatible");
         compatible.setOnClick(e -> {if(e.button==0) {
             compatibleOnly=!compatibleOnly;
             if(compatibleOnly) {category=Category.ALL;compatible.addClass("selected-category");}
@@ -251,7 +251,7 @@ public final class PathAbilityGraphEditor {
     private Button choiceButton(Category group,String id,String name,String hint) {
         var button=new Button().setText("");button.setId(id);button.addClass("graph-choice");button.addClass("ability-square");
         var icon=new Button().setText("");icon.addClass("ability-square");icon.addClass("graph-choice-icon");icon.setAllowHitTest(false);button.addChild(icon);
-        button.style(st -> st.tooltips(Component.literal(name),Component.literal(hint)));
+        button.style(st -> st.tooltips(Texts.component(name),Texts.component(hint)));
         if(player.level().isClientSide())button.style(st -> st.overlayTexture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.texture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.Surface.PANEL_FRAME,button,new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF3A4D5D))));
         paletteScroll.addScrollViewChild(button);choiceCategories.put(button,group);choiceNames.put(button,name+" "+hint);return button;
     }
@@ -285,14 +285,14 @@ public final class PathAbilityGraphEditor {
             boolean available=PathAbilityCircuits.canConnect(player,path,source,node);
             boolean shown=compatibleOnly?node.affinity(path)==PathNodeAffinities.Status.GOOD:available || showUnavailable;
             var group=choiceCategories.get(entry.getKey());
-            shown&=(category==Category.ALL || category==group) && (query.isBlank() || (choiceNames.get(entry.getKey())+" "+description(node.kind())).toLowerCase(Locale.ROOT).contains(query));
+            shown&=(category==Category.ALL || category==group) && (query.isBlank() || (Texts.format("srps.path_ability_graph_editor.format_3", choiceNames.get(entry.getKey()), description(node.kind()))).toLowerCase(Locale.ROOT).contains(query));
             entry.getKey().setDisplay(shown);entry.getKey().setActive(available);
             choiceIssues.put(entry.getKey(),available || !shown?"":PathAbilityCircuits.unavailable(player,path,source,node));
             if(shown)count++;
         }
         paletteTitleText(count);
         for(var entry:categoryButtons.entrySet()) {if(entry.getKey()==category)entry.getValue().addClass("selected-category");else entry.getValue().removeClass("selected-category");}
-        emptyHint.setText(compatibleOnly?"没有匹配的相容节点":source==null?"从接口右边的圆点开始":"没有可接项：试试补齐、清空搜索或换个输出点");emptyHint.setDisplay(count==0);
+        emptyHint.setText(compatibleOnly?"srps.path_ability_graph_editor.text_29":source==null?"srps.path_ability_graph_editor.text_28":"srps.path_ability_graph_editor.text_27");emptyHint.setDisplay(count==0);
         paletteScroll.verticalScroller.setValue(0f);
     }
     private void refresh() {
@@ -346,18 +346,18 @@ public final class PathAbilityGraphEditor {
         }
         var remove=new Button().setText("×");remove.addClass("graph-remove");remove.setId("graph-remove-"+node.id());
         if(player.level().isClientSide())PathVisuals.button(remove);
-        remove.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.kind().terminal()?204:64).top(node.kind().terminal()?5:1).width(12).height(12));remove.style(st -> st.tooltips(Component.literal("删除节点及相连的线")));
+        remove.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.kind().terminal()?204:64).top(node.kind().terminal()?5:1).width(12).height(12));remove.style(st -> st.tooltips(Texts.component("srps.path_ability_graph_editor.text_26")));
         remove.setOnClick(e -> {if(e.button==0)operation("remove",node.id());});body.addChild(remove);
         var input=new Button().setText("");input.addClass("ability-port");input.setId("graph-in-"+node.id());
         input.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(2).top(27).width(10).height(10));body.addChild(input);
-        input.style(st -> st.tooltips(Component.literal("拖入连线 · 右键两次断开")));
+        input.style(st -> st.tooltips(Texts.component("srps.path_ability_graph_editor.text_25")));
 
         input.setOnClick(e -> {if(e.button==0 && canvas.pendingSource()!=null)connect(canvas.pendingSource(),node.id());});
         input.addEventListener(UIEvents.MOUSE_DOWN,e -> disconnectPort(node.id(),false,e));
         input.addEventListener(UIEvents.DRAG_PERFORM,e -> {if(e.dragHandler.draggingObject instanceof PathAbilityCanvas.Connection link) {connect(link.node(),node.id());e.stopPropagation();}});
         {
             var output=new Button().setText("");output.addClass("ability-port");output.setId("graph-out-"+node.id());
-            output.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).right(2).top(27).width(10).height(10));output.style(st -> st.tooltips(Component.literal("左键添加或拖线 · 右键两次断开一条线")));
+            output.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).right(2).top(27).width(10).height(10));output.style(st -> st.tooltips(Texts.component("srps.path_ability_graph_editor.text_24")));
             output.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==1)disconnectPort(node.id(),true,e);else canvas.beginNodeWire(output,node.id(),e);});
             output.addEventListener(UIEvents.MOUSE_UP,e -> {if(e.button==0)canvas.chooseNodeOutput(node.id());});
             output.addEventListener(UIEvents.TICK,e -> {
@@ -389,7 +389,7 @@ public final class PathAbilityGraphEditor {
         body.addClass("graph-action-node");
         var summary=new Label().setText(description(node.kind())).addClass("ability-node-note").addClass("graph-action-details");summary.setAllowHitTest(false);
         String setting=node.presetLabel();
-        var state=new Label().setText((setting.isEmpty()?"":setting+" · ")+"占用费用 "+PathAbilityDesign.Node.number(nodeCost(node))).addClass("ability-node-note").addClass("graph-action-details");state.setAllowHitTest(false);
+        var state=new Label().setText(Texts.component("srps.path_ability_graph_editor.text_23", (setting.isEmpty()?"":Texts.resolve(setting)+" · "), PathAbilityDesign.Node.number(nodeCost(node)))).addClass("ability-node-note").addClass("graph-action-details");state.setAllowHitTest(false);
         body.addChildren(summary,state);
     }
     public Vector2f position(String id,boolean output) {var card=cards.get(id);return card==null?null:new Vector2f(card.x+(output?card.width-7:7),card.y+32);}
@@ -433,12 +433,12 @@ public final class PathAbilityGraphEditor {
         clearPendingDisconnect();
         pendingDisconnect=graph.edges().stream().filter(edge -> (output?edge.from():edge.to()).equals(id)).findFirst().orElse(null);
         if(pendingDisconnect==null) {
-            canvas.placementHint("此端口未连接");return;
+            canvas.placementHint("srps.path_ability_graph_editor.text_22");return;
         }
         String from=pendingDisconnect.from();
         canvas.selectId(from.startsWith("root.")?"ability-port-"+from.substring(5):"graph-out-"+from).forEach(port -> port.addClass("disconnect-pending"));
         canvas.selectId("graph-in-"+pendingDisconnect.to()).forEach(port -> port.addClass("disconnect-pending"));
-        canvas.placementHint("再次右键红色连接点断开此线");
+        canvas.placementHint("srps.path_ability_graph_editor.text_21");
     }
     boolean clearPendingDisconnect() {
         if(pendingDisconnect==null)return false;
@@ -477,12 +477,12 @@ public final class PathAbilityGraphEditor {
     }
     public boolean paletteHovered() {return paletteOpen && palette.isSelfOrChildHover();}
     public boolean closePalette() {boolean was=paletteOpen;paletteOpen=false;palette.setDisplay(false);resetFinish();return was;}
-    private void resetFinish() {finishExpected=null;finishSource=null;finishSignature="";finishPreview.setDisplay(false);finishButton.setText("补齐");}
+    private void resetFinish() {finishExpected=null;finishSource=null;finishSignature="";finishPreview.setDisplay(false);finishButton.setText(Texts.component("srps.path_ability_graph_editor.text_20"));}
     private void previewFinish() {
         var source=canvas.selectedSource();var additions=PathAbilityCircuits.completion(player,path,source).filter(nodes -> !nodes.isEmpty());if(additions.isEmpty())return;
         finishSource=source;finishExpected=PathAbilityCircuits.graph(player,path);finishSignature=PathAbilityCircuits.completionSignature(additions.get());
-        finishPreview.setText("将补："+String.join(" → ",additions.get().stream().map(n -> n.kind().label()).toList()));
-        finishPreview.setDisplay(true);finishButton.setText("确认");finishButton.setActive(true);
+        finishPreview.setText(Texts.component("srps.path_ability_graph_editor.text_19", Texts.join(" → ",additions.get().stream().map(n -> n.kind().label()).toList())));
+        finishPreview.setDisplay(true);finishButton.setText(Texts.component("srps.path_ability_graph_editor.text_18"));finishButton.setActive(true);
     }
     private void finish() {
         if(finishExpected==null) {
@@ -493,7 +493,7 @@ public final class PathAbilityGraphEditor {
         tag.put("expected",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,finishExpected).getOrThrow());channel.sendMessage("ability.graph",tag);closePalette();canvas.clearNodeWire();
     }
     private void paletteTitleText(int count) {
-        palette.select("#graph-palette-title",Label.class).findFirst().ifPresent(title -> title.setText("节点  "+count));
+        palette.select("#graph-palette-title",Label.class).findFirst().ifPresent(title -> title.setText(Texts.component("srps.path_ability_graph_editor.text_17", count)));
     }
     private void beginPlacement(PathAbilityDesign.Node node,UIEvent event) {
         String source=canvas.selectedSource();
@@ -503,7 +503,7 @@ public final class PathAbilityGraphEditor {
             chooseParameters(node,value -> {
                 var tag=new CompoundTag();tag.putString("operation","place");tag.putString("from",source);
                 tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,value).getOrThrow());channel.sendMessage("ability.graph",tag);
-                canvas.placementHint("判定已接入接口条件槽");
+                canvas.placementHint("srps.path_ability_graph_editor.text_16");
             },true,source);
             return;
         }
@@ -519,7 +519,7 @@ public final class PathAbilityGraphEditor {
         }
         preview.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).width(nodeWidth(node.kind())).height(66));
         if(player.level().isClientSide())AbilityGraphVisuals.exclusive(preview,node);
-        preview.setDisplay(true);updatePreview(event.x,event.y);canvas.placementHint("移动鼠标选位置，左键放下并接线，右键取消");
+        preview.setDisplay(true);updatePreview(event.x,event.y);canvas.placementHint("srps.path_ability_graph_editor.text_15");
     }
     private void updatePreview(float x,float y) {
         if(placing==null)return;
@@ -530,23 +530,23 @@ public final class PathAbilityGraphEditor {
     private void place() {
         if(placing==null)return;
         var template=placing;String source=placingSource;
-        if(!PathAbilityCircuits.canConnect(player,path,source,template)) {cancelPlacement();canvas.placementHint("这里已经接不了它了，请重新选择");return;}
+        if(!PathAbilityCircuits.canConnect(player,path,source,template)) {cancelPlacement();canvas.placementHint("srps.path_ability_graph_editor.text_14");return;}
         String id="node-"+UUID.randomUUID().toString().replace("-","").substring(0,12);
         var node=template.relocated(id,(int)previewX,(int)previewY);
         placing=null;placingSource=null;preview.setDisplay(false);
         java.util.function.Consumer<PathAbilityDesign.Node> submit=preset -> {
             var configured=preset;
             var tag=new CompoundTag();tag.putString("operation","place");tag.putString("from",source);tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,configured).getOrThrow());channel.sendMessage("ability.graph",tag);
-            canvas.clearNodeWire();canvas.placementHint("已放下并接好，点右边的圆点继续添加");
+            canvas.clearNodeWire();canvas.placementHint("srps.path_ability_graph_editor.text_13");
         };
         if(!node.kind().configurable())submit.accept(node);else chooseParameters(node,submit,false,source);
     }
     private void chooseParameters(PathAbilityDesign.Node node,java.util.function.Consumer<PathAbilityDesign.Node> submit,boolean interfaceCondition,String source) {
-        closeParameterPopup();closePalette();canvas.clearNodeWire();canvas.placementHint("选择参数，确认后完成连接");
+        closeParameterPopup();closePalette();canvas.clearNodeWire();canvas.placementHint("srps.path_ability_graph_editor.text_12");
         parameterPopup=new UIElement().addClass("ability-link-editor");parameterPopup.setId("graph-parameter-popup");
         parameterPopup.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(220));
         parameterPopup.style(st -> st.zIndex(PathUiLayers.PARAMETERS));
-        var title=new Label().setText(node.label()+(interfaceCondition?" · 接口条件":" · 连接参数")).addClass("ability-editor-title");parameterPopup.addChild(title);
+        var title=new Label().setText(Texts.component("srps.path_ability_graph_editor.format_2", node.label(), (interfaceCondition?"srps.path_ability_graph_editor.text_11":"srps.path_ability_graph_editor.text_10"))).addClass("ability-editor-title");parameterPopup.addChild(title);
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
         var settings=PathAbilityNodeSettings.create(node,value -> interfaceCondition?0:nodeCost(value),value -> {submit.accept(value);closeParameterPopup();},
             (button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),source)));
@@ -554,7 +554,7 @@ public final class PathAbilityGraphEditor {
         settings.select(".ability-slider").forEach(slider -> slider.setId(slider.hasClass("motion-tier-slider")?"graph-connection-tier-slider":"graph-connection-slider"));
         settings.select("#graph-setting-confirm-"+node.id()).forEach(button -> button.setId("graph-connection-confirm"));
         parameterPopup.addChild(settings);
-        var cancel=new Button().setText("取消连接");cancel.setId("graph-parameter-cancel");cancel.addClass("ability-editor-choice");
+        var cancel=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_9"));cancel.setId("graph-parameter-cancel");cancel.addClass("ability-editor-choice");
         if(player.level().isClientSide())PathVisuals.button(cancel);
         cancel.setOnClick(e -> {if(e.button==0)closeParameterPopup();});parameterPopup.addChild(cancel);
         parameterPopup.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);
@@ -567,7 +567,7 @@ public final class PathAbilityGraphEditor {
     }
 
     public boolean cancelPlacement() {
-        if(placing==null)return false;placing=null;placingSource=null;preview.setDisplay(false);canvas.placementHint("已取消放置");return true;
+        if(placing==null)return false;placing=null;placingSource=null;preview.setDisplay(false);canvas.placementHint("srps.path_ability_graph_editor.text_8");return true;
     }
     public void attachTooltips(UIElement root) {
         root.addEventListener(UIEvents.MOUSE_DOWN,event -> {if(event.button!=1)clearPendingDisconnect();},true);
@@ -591,10 +591,10 @@ public final class PathAbilityGraphEditor {
             var issue=choiceIssues.getOrDefault(element,"");
             if(!node.configuration().available(path))issue="";
             boolean interfaceCondition=choiceIssues.containsKey(element) && PathAbilityCircuits.interfaceJudgment(source,node);
-            var fee=Component.literal(PathAbilityDesign.Node.number(interfaceCondition?0:nodeCost(node)));
+            var fee=Texts.component(PathAbilityDesign.Node.number(interfaceCondition?0:nodeCost(node)));
             var affinity=node.affinity(path);
             if(affinity.color()>=0)fee.withStyle(style -> style.withColor(affinity.color()));
-            return new AbilityNodeTooltip.Content(basic.title(),basic.summary()+(interfaceCondition?" · 接入接口条件槽":"")+(issue.isEmpty()?"":" · 不可接："+issue),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity,node.configuration().exclusivePath());
+            return new AbilityNodeTooltip.Content(basic.title(),Texts.format("srps.path_ability_graph_editor.format_1", basic.summary(), (interfaceCondition?"srps.path_ability_graph_editor.text_7":""), (issue.isEmpty()?"":Texts.format("srps.path_ability_graph_editor.text_6", issue))),basic.provided(),basic.required(),basic.details(),fee,progress,progressColor(budgetId),path,affinity,node.configuration().exclusivePath());
         });
     }
     private AbilityNodeTooltip.Content settingTooltip(PathAbilityDesign.Node node,String source) {
@@ -612,12 +612,12 @@ public final class PathAbilityGraphEditor {
         details.addAll(kind.definition().details(node));
         if(kind.terminal()) {
             double multiplier=PathAbilityCircuits.duplicateMultiplier(PathAbilityCircuits.graph(player,path),node);
-            details.add("同类第"+(int)((multiplier-1)*2+1)+"个 · 费用×"+PathAbilityDesign.Node.number(multiplier));
+            details.add(Texts.format("srps.path_ability_graph_editor.text_5", (int)((multiplier-1)*2+1), PathAbilityDesign.Node.number(multiplier)));
             if(node.actionTier()>0) {
-                details.add(node.presetLabel()+" · 每档20%，最高200%");
-                details.add("低于100%返还费用；超过后首档加"+PathAbilityDesign.Node.number(PathAbilityConfig.skillTierExtraCost())+"，后续每档加价增至1.6倍");
+                details.add(Texts.format("srps.path_ability_graph_editor.text_4", node.presetLabel()));
+                details.add(Texts.format("srps.path_ability_graph_editor.text_3", PathAbilityDesign.Node.number(PathAbilityConfig.skillTierExtraCost())));
             }
-            if(node.initialTarget()!=null)details.add("初始："+node.initialTarget().label()+" · 数字"+PathAbilityDesign.Node.number(node.initialValue())+"，可由参数覆盖");
+            if(node.initialTarget()!=null)details.add(Texts.format("srps.path_ability_graph_editor.text_2", node.initialTarget().label(), PathAbilityDesign.Node.number(node.initialValue())));
         }
         return new AbilityNodeTooltip.Content(node.label(),summary,parameters.provided(),parameters.required(),List.copyOf(details));
     }
@@ -625,8 +625,8 @@ public final class PathAbilityGraphEditor {
     private static Component[] nodeTooltips(PathAbilityDesign.Kind kind) {
         String name=kind.label();
         if(kind==SrpsAbilityNodes.HEAL || kind==SrpsAbilityNodes.HARM)
-            return new Component[]{Component.literal(name),Component.literal(description(kind)),Component.literal("虚数能消耗暂时停用；节点独立冷却1秒"),Component.literal("不同节点冷却互不影响")};
-        return new Component[]{Component.literal(name),Component.literal(description(kind))};
+            return new Component[]{Texts.component(name),Texts.component(description(kind)),Texts.component("srps.builtin_graph_node.text_23"),Texts.component("srps.path_ability_graph_editor.text_1")};
+        return new Component[]{Texts.component(name),Texts.component(description(kind))};
     }
     private static String description(PathAbilityDesign.Kind kind) {return kind.definition().description();}
 }

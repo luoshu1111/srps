@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.abundance;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import java.util.Comparator;
 import java.util.EnumSet;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
@@ -29,7 +30,6 @@ import net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
-// 非玩家侵蚀保存百点上限、属性增益、阶段攻击行为与复活冷却。
 @EventBusSubscriber(modid="srps")
 public final class MobErosion {
     public static final double MAX_POINTS=100;
@@ -76,14 +76,14 @@ public final class MobErosion {
     }
     public static double add(LivingEntity entity,double amount) {
         if(entity instanceof Player || entity.level().isClientSide() || !Double.isFinite(amount) || amount<0)
-            throw new IllegalArgumentException("生物侵蚀增量无效");
+            throw Texts.error("srps.mob_erosion.text_2");
         double before=points(entity),after=Math.min(MAX_POINTS,before+amount);
         replace(entity,after);
         return after-before;
     }
     public static void replace(LivingEntity entity,double points) {
         if(entity instanceof Player || entity.level().isClientSide() || !Double.isFinite(points) || points<0 || points>MAX_POINTS)
-            throw new IllegalArgumentException("生物侵蚀点数无效");
+            throw Texts.error("srps.mob_erosion.text_1");
         entity.getPersistentData().putDouble(POINTS,points);refresh(entity);
         if(entity.getHealth()>entity.getMaxHealth())entity.setHealth(entity.getMaxHealth());
     }

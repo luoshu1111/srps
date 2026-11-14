@@ -2,7 +2,6 @@ package net.luoshu.srps.neoforge.config;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-// 命途界面的客户端尺寸偏好，与原版界面缩放共同生效。
 public final class PathUiConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.DoubleValue SCALE;

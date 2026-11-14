@@ -23,7 +23,7 @@ assets/example/textures/gui/steel_panel.png
 
 ```json
 {
-  "name": "钢铁",
+  "name": "example.theme.steel",
   "stylesheet": "example:lss/themes/steel.lss",
   "renderer": "srps:plain",
   "solid_background": true,
@@ -102,7 +102,7 @@ PathUiSkin.registerRenderer(ResourceLocation.parse("example:instrument"), new Pa
     }
 });
 PathUiSkin.registerTheme(ResourceLocation.parse("example:instrument"), new PathUiTheme(
-    "仪表台", ResourceLocation.parse("example:lss/themes/instrument.lss"),
+    "example.theme.instrument", ResourceLocation.parse("example:lss/themes/instrument.lss"),
     ResourceLocation.parse("example:instrument"), Map.of(), List.of(), true, false));
 ```
 

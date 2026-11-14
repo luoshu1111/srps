@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 
-// 保留内置节点的数字预设和范围存档字段。
 public record BuiltinNodeSettings(int preset,java.util.Optional<PathAbilityDesign.RangeSettings> range) {
     public BuiltinNodeSettings(int preset) {this(preset,java.util.Optional.empty());}
     public static final BuiltinNodeSettings DEFAULT=new BuiltinNodeSettings(0);

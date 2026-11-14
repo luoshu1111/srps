@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
@@ -9,14 +10,13 @@ import java.util.Objects;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.resources.ResourceLocation;
 
-// 定义节点职责、具名端口和独立于画布的类型化参数。
 public final class PathNodeType<P> {
     public enum Role { TRIGGER, REGISTRAR, MODIFIER, RESULT }
     public enum ValueType { FLOW, BOOLEAN, NUMBER, ENTITY, ENTITIES, VECTOR, BLOCK, POSITION, PATH_PARAMETER }
 
     public record Port(String name,ValueType type,boolean optional) {
         public Port {
-            if(name==null || !name.matches("[a-z][a-z0-9_]{0,47}"))throw new IllegalArgumentException("Invalid port name");
+            if(name==null || !name.matches("[a-z][a-z0-9_]{0,47}"))throw Texts.error("srps.path_node_type.text_2");
             Objects.requireNonNull(type);
         }
     }
@@ -26,7 +26,7 @@ public final class PathNodeType<P> {
         public boolean available(PathType path) {return exclusivePath()==null || path!=null && path.acceptsNodesFrom(exclusivePath());}
         public void validateAvailable(PathType path) {
             var owner=exclusivePath();
-            if(!available(path))throw new IllegalArgumentException("此节点为"+owner.displayName()+"专属");
+            if(!available(path))throw Texts.error("srps.ability_node_tooltip.text_6", owner.displayName());
         }
         public Instance {
             Objects.requireNonNull(type);Objects.requireNonNull(parameters);
@@ -57,7 +57,7 @@ public final class PathNodeType<P> {
 
     private static List<Port> ports(List<Port> ports) {
         var copy=List.copyOf(ports);var names=new HashSet<String>();
-        for(var port:copy)if(!names.add(port.name()))throw new IllegalArgumentException("Duplicate port: "+port.name());
+        for(var port:copy)if(!names.add(port.name()))throw Texts.error("srps.path_node_type.text_1", port.name());
         return copy;
     }
 

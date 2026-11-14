@@ -12,7 +12,6 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
-// 注册命途进度、来源配置、节点图与执行预算。
 public final class SrpsPathData {
     private static final DeferredRegister<AttachmentType<?>> TYPES =
         DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SrpsNeoForge.MOD_ID);
@@ -43,7 +42,7 @@ public final class SrpsPathData {
     public static final Supplier<AttachmentType<java.util.Map<String,Double>>> SUMMON_EROSION_RETURNS = TYPES.register("summon_erosion_returns",
         () -> AttachmentType.builder(() -> java.util.Map.<String,Double>of()).serialize(com.mojang.serialization.Codec.unboundedMap(
             com.mojang.serialization.Codec.STRING,com.mojang.serialization.Codec.doubleRange(0,1000).validate(value -> Double.isFinite(value)
-                ?com.mojang.serialization.DataResult.success(value):com.mojang.serialization.DataResult.error(() -> "返还侵蚀无效")))).build());
+                ?com.mojang.serialization.DataResult.success(value):com.mojang.serialization.DataResult.error(() -> "srps.srps_path_data.text_1")))).build());
 
     public static final Supplier<AttachmentType<PathAbilitySourceConfig>> ABILITY_SOURCES = TYPES.register("path_ability_sources",
         () -> AttachmentType.builder(() -> PathAbilitySourceConfig.EMPTY).serialize(PathAbilitySourceConfig.CODEC)

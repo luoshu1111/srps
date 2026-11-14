@@ -1,6 +1,5 @@
 package net.luoshu.srps.neoforge.render.entity;
 
-// 按原像素亮度映射目标色的连续明暗色阶，保留 ABGR 像素透明度。
 public final class SkinColorGrade {
     private SkinColorGrade() {}
     public static int map(int abgr,int targetRgb) {

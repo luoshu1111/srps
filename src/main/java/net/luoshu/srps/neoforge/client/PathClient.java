@@ -11,7 +11,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import org.lwjgl.glfw.GLFW;
 
-// 注册客户端命途界面快捷键和虚数能HUD。
 @EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class PathClient {
     public static final KeyMapping OPEN = new KeyMapping("key.srps.paths", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.srps");

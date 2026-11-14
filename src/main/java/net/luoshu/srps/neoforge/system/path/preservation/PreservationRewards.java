@@ -13,7 +13,6 @@ import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
-// 存护命途独立处理放置、护甲、格挡和袭击胜利。
 public final class PreservationRewards {
     private PreservationRewards() {}
     public static void register(IEventBus bus) {

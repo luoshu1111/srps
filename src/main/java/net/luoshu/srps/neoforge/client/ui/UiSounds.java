@@ -16,7 +16,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 
-// 统一播放本地玩家分类的页面与按钮声音。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class UiSounds {
     private static Screen page;

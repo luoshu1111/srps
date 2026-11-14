@@ -18,7 +18,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 
-// 验证血量写入钩子、实际增量、专属归属与次生治疗隔离。
 @GameTestHolder("srps_abundance")
 @PrefixGameTestTemplate(false)
 public final class AbundanceAbilityGameTests {

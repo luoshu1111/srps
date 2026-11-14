@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 
@@ -12,7 +13,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-// 校验来源规则和使用资格，清理切换后的执行状态。
 @EventBusSubscriber(modid="srps")
 public final class PathAbilitySources {
     private PathAbilitySources() {}
@@ -28,11 +28,11 @@ public final class PathAbilitySources {
             && (!path.definition().abilityAccess().primaryOnly() || state.selection().primary().orElse(null)==path);
     }
     private static void validate(ServerPlayer player,PathType path) {
-        if(player.getServer()==null || !player.getServer().isSameThread())throw new IllegalArgumentException("请在服务端操作");
-        if(!supported(path))throw new IllegalArgumentException("此命途的能力节点尚未开放");
-        if(!player.isAlive() || player.isSpectator())throw new IllegalArgumentException("当前无法配置能力");
+        if(player.getServer()==null || !player.getServer().isSameThread())throw Texts.error("srps.path_ability_sources.text_4");
+        if(!supported(path))throw Texts.error("srps.path_ability_sources.text_3");
+        if(!player.isAlive() || player.isSpectator())throw Texts.error("srps.path_ability_sources.text_2");
         if(!PathData.get(player).selection().unlocked().contains(path) || PathData.getLevel(player,path)<20)
-            throw new IllegalArgumentException("达到20级后开放检测节点");
+            throw Texts.error("srps.path_ability_sources.text_1");
     }
     public static void configureRule(ServerPlayer player,PathType path,int index,PathAbilityRule rule) {
         validate(player,path);validateSlot(player,path,index);Objects.requireNonNull(rule).validateAvailable(path);
@@ -50,7 +50,7 @@ public final class PathAbilitySources {
         PathAbilityCircuits.commit(player,path,graph);
     }
     private static void validateSlot(Player player,PathType path,int index) {
-        if(index<0 || index>=PathInterfaceGrowth.slotCount(player,path))throw new IllegalArgumentException("此接口尚未开放");
+        if(index<0 || index>=PathInterfaceGrowth.slotCount(player,path))throw Texts.error("srps.path_ability_circuits.text_4");
     }
     public static void clearRuntime(ServerPlayer player,PathType path) {player.getData(SrpsPathData.CIRCUIT_STATE).clearPath(path);PathAbilityMovement.clearOwned(player,path);}
     public static void refresh(ServerPlayer player) {

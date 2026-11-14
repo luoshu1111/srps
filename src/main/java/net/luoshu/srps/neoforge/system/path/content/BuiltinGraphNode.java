@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
@@ -14,7 +15,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
-// 现有节点内容实现，通过图节点契约向公共编辑器和执行器提供行为。
 public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     private final BuiltinNode builtin;
     public BuiltinGraphNode(BuiltinNode builtin,PathType owner) {
@@ -25,7 +25,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             int preset=settings.preset();
             boolean valid=preset>=0 && preset<(kind==BuiltinNode.CONSTANT?20:kind.terminal()?(kind==BuiltinNode.MOTION?2:1)*10:Math.max(1,kind.presets().size()))
                 || !kind.terminal() && !kind.presets().isEmpty() && !kind.discrete() && preset>=1000 && preset<=kind.maximumPreset();
-            return valid?com.mojang.serialization.DataResult.success(settings):com.mojang.serialization.DataResult.error(() -> "节点参数无效");
+            return valid?com.mojang.serialization.DataResult.success(settings):com.mojang.serialization.DataResult.error(() -> "srps.builtin_graph_node.text_67");
         });
         return new PathNodeType<>(ResourceLocation.fromNamespaceAndPath("srps",kind.getSerializedName()),role(kind),codec,BuiltinNodeSettings.DEFAULT,
             List.of(new PathNodeType.Port("in",PathNodeType.ValueType.FLOW,false)),List.of(new PathNodeType.Port("next",PathNodeType.ValueType.FLOW,false)),
@@ -77,30 +77,30 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     @Override public double initialValue() {return builtin==BuiltinNode.SUPPORT?2:1;}
     @Override public Kind initialTarget() {return builtin==BuiltinNode.HARM?SrpsAbilityNodes.OTHER:SrpsAbilityNodes.SELF;}
     @Override public boolean matches(Player player,PathAbilityDesign.Node node) {
-        boolean active=switch(builtin) {case SNEAKING -> player.isShiftKeyDown();case SPRINTING -> player.isSprinting();case JUMPING -> PathAbilityMovement.jumping(player);default -> throw new IllegalArgumentException("不是判定节点");};
+        boolean active=switch(builtin) {case SNEAKING -> player.isShiftKeyDown();case SPRINTING -> player.isSprinting();case JUMPING -> PathAbilityMovement.jumping(player);default -> throw Texts.error("srps.builtin_graph_node.text_66");};
         return node.preset()==0?active:!active;
     }
     @Override public void validateSource(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger) {
-        if(builtin==BuiltinNode.HARM && trigger==SrpsTriggers.NONE)throw new IllegalArgumentException("伤害需要有效触发器");
-        if(builtin==BuiltinNode.EVENT_VALUE && !trigger.hasEventValue())throw new IllegalArgumentException("此节点需要事件数值");
-        if((builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE && node.range().eventCenter() && !flow.position && !trigger.hasPosition()) && !trigger.hasEventEntity())throw new IllegalArgumentException("此节点需要事件中的任何生物");
+        if(builtin==BuiltinNode.HARM && trigger==SrpsTriggers.NONE)throw Texts.error("srps.builtin_graph_node.text_65");
+        if(builtin==BuiltinNode.EVENT_VALUE && !trigger.hasEventValue())throw Texts.error("srps.builtin_graph_node.text_64");
+        if((builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE && node.range().eventCenter() && !flow.position && !trigger.hasPosition()) && !trigger.hasEventEntity())throw Texts.error("srps.builtin_graph_node.text_63");
         if((builtin==BuiltinNode.READ && node.preset()==0 || builtin==BuiltinNode.FILTER && node.preset()==0)
-            && trigger!=SrpsTriggers.MOVE)throw new IllegalArgumentException("此参数需要移动触发");
+            && trigger!=SrpsTriggers.MOVE)throw Texts.error("srps.builtin_graph_node.text_62");
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
         switch(builtin) {
             case EVENT_VALUE,READ,CONSTANT -> {flow.value=true;flow.stores=0;}
-            case RATIO -> {if(!flow.value)throw new IllegalArgumentException("取比例需要数字");}
+            case RATIO -> {if(!flow.value)throw Texts.error("srps.builtin_graph_node.text_61");}
             case STORE -> {
-                if(!flow.value)throw new IllegalArgumentException("积攒需要数字");
-                if(++flow.stores>1)throw new IllegalArgumentException("同一数字不能重复积攒");
+                if(!flow.value)throw Texts.error("srps.builtin_graph_node.text_60");
+                if(++flow.stores>1)throw Texts.error("srps.builtin_graph_node.text_59");
             }
             case SELF,OTHER,RANGE -> flow.target=node.kind();
-            case FILTER -> {if(flow.target==null)throw new IllegalArgumentException("筛选前先选择生物");}
+            case FILTER -> {if(flow.target==null)throw Texts.error("srps.builtin_graph_node.text_58");}
             case COUNT,SNEAKING,SPRINTING,JUMPING -> {}
             case HEAL,HARM,MOTION,SUPPORT -> {
-                if(node.kind()==SrpsAbilityNodes.MOTION && !flow.direction)throw new IllegalArgumentException("施加运动需要方向");
-                if(node.kind()==SrpsAbilityNodes.HARM && flow.target==SrpsAbilityNodes.SELF)throw new IllegalArgumentException("不能伤害自己");
+                if(node.kind()==SrpsAbilityNodes.MOTION && !flow.direction)throw Texts.error("srps.builtin_graph_node.text_57");
+                if(node.kind()==SrpsAbilityNodes.HARM && flow.target==SrpsAbilityNodes.SELF)throw Texts.error("srps.builtin_graph_node.text_56");
                 flow.value=true;flow.stores=0;
             }
         }
@@ -112,7 +112,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case CONSTANT -> value=node.setting();
             case READ -> value=(double)(switch(node.preset()) {
                 case 0 -> context.movement().distance();case 1 -> context.player().getHealth();
-                case 2 -> context.player().getMaxHealth()-context.player().getHealth();default -> throw new IllegalArgumentException("读取模式无效");
+                case 2 -> context.player().getMaxHealth()-context.player().getHealth();default -> throw Texts.error("srps.builtin_graph_node.text_55");
             });
             case RATIO -> value=value*node.setting();
             case COUNT -> {if(!context.state().count(node.id(),(int)node.setting()))return null;}
@@ -160,7 +160,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 if(charge!=null)context.state().consume(charge,value);
                 charge=null;targets=input.targets();
             }
-            default -> throw new IllegalArgumentException("节点尚未接入执行");
+            default -> throw Texts.error("srps.builtin_graph_node.text_54");
         }
         if(builtin==BuiltinNode.EVENT_VALUE || builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT)charge=null;
         if(builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE)filters=0;
@@ -168,55 +168,55 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
     private static String description(BuiltinNode kind) {
         return switch(kind) {
-            case SNEAKING -> "按自身下蹲状态决定是否继续";
-            case SPRINTING -> "按自身疾跑状态决定是否继续";
-            case JUMPING -> "按自身跳跃状态决定是否继续";
-            case COUNT -> "每触发3次，继续1次";
-            case EVENT_VALUE -> "读取触发事件的数值";
-            case RATIO -> "按比例缩放数字，可调至200%";
-            case STORE -> "攒满2点再释放，10秒不用会清空";
-            case SELF -> "选择自己";
-            case OTHER -> "选择触发事件提供的任何生物";
-            case HEAL -> "给选中的生物回血";
-            case HARM -> "伤害选中的生物，不伤队友";
-            case READ -> "读取自身速度、生命或损失生命";
-            case CONSTANT -> "提供固定数字";
-            case RANGE -> "选取周围的任何生物";
-            case FILTER -> "按接触、介质或下方碰撞筛选生物";
-            case MOTION -> "向目标叠加或设定运动";
-            case SUPPORT -> "在目标脚下形成临时承托面";
-            default -> throw new IllegalArgumentException("节点尚未开放");
+            case SNEAKING -> "srps.builtin_graph_node.text_53";
+            case SPRINTING -> "srps.builtin_graph_node.text_52";
+            case JUMPING -> "srps.builtin_graph_node.text_51";
+            case COUNT -> "srps.builtin_graph_node.text_50";
+            case EVENT_VALUE -> "srps.builtin_graph_node.text_31";
+            case RATIO -> "srps.builtin_graph_node.text_49";
+            case STORE -> "srps.builtin_graph_node.text_48";
+            case SELF -> "srps.builtin_graph_node.text_47";
+            case OTHER -> "srps.builtin_graph_node.text_46";
+            case HEAL -> "srps.builtin_graph_node.text_45";
+            case HARM -> "srps.builtin_graph_node.text_44";
+            case READ -> "srps.builtin_graph_node.text_43";
+            case CONSTANT -> "srps.builtin_graph_node.text_42";
+            case RANGE -> "srps.builtin_graph_node.text_41";
+            case FILTER -> "srps.builtin_graph_node.text_40";
+            case MOTION -> "srps.builtin_graph_node.text_39";
+            case SUPPORT -> "srps.builtin_graph_node.text_38";
+            default -> throw Texts.error("srps.builtin_graph_node.text_10");
         };
     }
     @Override public String summary(PathAbilityDesign.Node node) {return switch(builtin) {
-            case COUNT -> "每触发"+node.presetLabel()+"，继续一次";
-            case RATIO -> "数字乘以"+node.presetLabel();
-            case STORE -> "攒满"+node.presetLabel()+"再释放";
+            case COUNT -> Texts.format("srps.builtin_graph_node.text_37", node.presetLabel());
+            case RATIO -> Texts.format("srps.builtin_graph_node.text_36", node.presetLabel());
+            case STORE -> Texts.format("srps.builtin_graph_node.text_35", node.presetLabel());
             default -> description(builtin);
         };}
     @Override public List<String> details(PathAbilityDesign.Node node) {
         var details=new ArrayList<String>();
         switch(builtin) {
-            case SNEAKING,SPRINTING -> details.add("当前判定："+node.presetLabel());
-            case JUMPING -> {details.add("当前判定："+node.presetLabel());details.add("起跳后至落地有效，直接下落不算跳跃");}
-            case COUNT -> details.add("分叉不重复计数");
-            case EVENT_VALUE -> details.add("读取触发事件的数值");
-            case RATIO -> {details.add("数字乘以比例，分叉不分摊");details.add("超过100%追加递增费用");}
-            case STORE -> {details.add("10秒未使用则清空");details.add("未生效时保留积攒；修改参数或连线会清空");}
-            case SELF -> details.add("选择自己；接伤害不会伤到自己");
-            case OTHER -> {details.add("事件中的任何生物无效时不生效");details.add("不伤队友，不绕过服务器PVP规则");}
+            case SNEAKING,SPRINTING -> details.add(Texts.format("srps.builtin_graph_node.text_34", node.presetLabel()));
+            case JUMPING -> {details.add(Texts.format("srps.builtin_graph_node.text_34", node.presetLabel()));details.add("srps.builtin_graph_node.text_33");}
+            case COUNT -> details.add("srps.builtin_graph_node.text_32");
+            case EVENT_VALUE -> details.add("srps.builtin_graph_node.text_31");
+            case RATIO -> {details.add("srps.builtin_graph_node.text_30");details.add("srps.builtin_graph_node.text_29");}
+            case STORE -> {details.add("srps.builtin_graph_node.text_28");details.add("srps.builtin_graph_node.text_27");}
+            case SELF -> details.add("srps.builtin_graph_node.text_26");
+            case OTHER -> {details.add("srps.builtin_graph_node.text_25");details.add("srps.builtin_graph_node.text_24");}
             case HEAL,HARM -> {
-                details.add("虚数能消耗暂时停用；节点独立冷却1秒");
-                details.add("每个目标获得完整效果数字");
-                details.add("成功后输出实际效果数字");
+                details.add("srps.builtin_graph_node.text_23");
+                details.add("srps.builtin_graph_node.text_22");
+                details.add("srps.builtin_graph_node.text_21");
             }
-            case READ -> {details.add("读取本刻移动距离、自身生命或损失生命");details.add("速度单位为格/刻");}
-            case CONSTANT -> details.add("默认1，最大20；每增加1，费用增加0.5");
-            case RANGE -> details.add("按所选中心与半径选择已加载的任何生物，可选排除自己");
-            case FILTER -> details.add("保留符合接触、水中、水面或下方碰撞条件的目标");
-            case MOTION -> {details.add("强度乘入效果数字");details.add("每个动作节点独立冷却1秒，目标不分摊效果");details.add("虚数能消耗暂时停用");}
-            case SUPPORT -> {details.add("默认持续2秒，移动可续期，下蹲解除");details.add("虚数能消耗暂时停用；水面筛选随目标复查");}
-            default -> throw new IllegalArgumentException("节点尚未开放");
+            case READ -> {details.add("srps.builtin_graph_node.text_20");details.add("srps.builtin_graph_node.text_19");}
+            case CONSTANT -> details.add("srps.builtin_graph_node.text_18");
+            case RANGE -> details.add("srps.builtin_graph_node.text_17");
+            case FILTER -> details.add("srps.builtin_graph_node.text_16");
+            case MOTION -> {details.add("srps.builtin_graph_node.text_15");details.add("srps.builtin_graph_node.text_14");details.add("srps.builtin_graph_node.text_13");}
+            case SUPPORT -> {details.add("srps.builtin_graph_node.text_12");details.add("srps.builtin_graph_node.text_11");}
+            default -> throw Texts.error("srps.builtin_graph_node.text_10");
         }
         return List.copyOf(details);
     }
@@ -232,45 +232,45 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         boolean value=state.value,direction=state.direction;var target=state.target;
         var required=new ArrayList<Requirement>();
         switch(builtin) {
-            case COUNT,SELF,CONSTANT,SNEAKING,SPRINTING,JUMPING -> required.add(new Requirement("触发",flow,false));
+            case COUNT,SELF,CONSTANT,SNEAKING,SPRINTING,JUMPING -> required.add(new Requirement("srps.parameter.flow",flow,false));
             case RANGE -> {
-                required.add(new Requirement("触发",flow,false));
+                required.add(new Requirement("srps.parameter.flow",flow,false));
                 boolean position=state.position || flow && trigger.hasPosition();
-                required.add(new Requirement("位置",position,true));
+                required.add(new Requirement("srps.parameter.position",position,true));
                 if(node.range().eventCenter() && !position)required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));
             }
-            case READ -> required.add(new Requirement(node.preset()==0?"运动速度":"触发",flow && (node.preset()!=0 || trigger==SrpsTriggers.MOVE),false));
-            case OTHER -> {required.add(new Requirement("触发",flow,false));required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));}
+            case READ -> required.add(new Requirement(node.preset()==0?"srps.srps_triggers.text_10":"srps.parameter.flow",flow && (node.preset()!=0 || trigger==SrpsTriggers.MOVE),false));
+            case OTHER -> {required.add(new Requirement("srps.parameter.flow",flow,false));required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));}
             case EVENT_VALUE -> required.add(new Requirement(trigger.valueLabel(),flow && trigger.hasEventValue(),false));
-            case RATIO,STORE -> required.add(new Requirement("数字",value,false));
+            case RATIO,STORE -> required.add(new Requirement("srps.parameter.number",value,false));
             case FILTER -> {
-                required.add(new Requirement("任何生物",target!=null,false));
-                if(node.preset()==0)required.add(new Requirement("运动轨迹",flow && trigger==SrpsTriggers.MOVE,false));
+                required.add(new Requirement("srps.parameter.entities",target!=null,false));
+                if(node.preset()==0)required.add(new Requirement("srps.builtin_graph_node.text_9",flow && trigger==SrpsTriggers.MOVE,false));
             }
             case HEAL,HARM,MOTION,SUPPORT -> {
-                required.add(new Requirement("数字",value,true));
-                if(node.kind()==SrpsAbilityNodes.MOTION)required.add(new Requirement("方向",direction,false));
-                required.add(new Requirement("任何生物",target!=null && (node.kind()!=SrpsAbilityNodes.HARM || target!=SrpsAbilityNodes.SELF),true));
+                required.add(new Requirement("srps.parameter.number",value,true));
+                if(node.kind()==SrpsAbilityNodes.MOTION)required.add(new Requirement("srps.parameter.direction",direction,false));
+                required.add(new Requirement("srps.parameter.entities",target!=null && (node.kind()!=SrpsAbilityNodes.HARM || target!=SrpsAbilityNodes.SELF),true));
                 if(target==null && node.initialTarget()==SrpsAbilityNodes.OTHER)
                     required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));
-                required.add(new Requirement("虚数能",energy,false));
+                required.add(new Requirement("srps.parameter.energy",energy,false));
             }
         }
         return List.copyOf(required);
     }
     @Override public List<String> provided(PathAbilityDesign.Node node) {return switch(builtin) {
-            case COUNT,SNEAKING,SPRINTING,JUMPING -> List.of("触发");
-            case SELF,OTHER,RANGE,FILTER -> List.of("任何生物");
-            case HEAL,HARM,MOTION,SUPPORT -> List.of("触发","实际效果数字");
-            default -> List.of("数字");
+            case COUNT,SNEAKING,SPRINTING,JUMPING -> List.of("srps.parameter.flow");
+            case SELF,OTHER,RANGE,FILTER -> List.of("srps.parameter.entities");
+            case HEAL,HARM,MOTION,SUPPORT -> List.of("srps.parameter.flow","srps.parameter.result_number");
+            default -> List.of("srps.parameter.number");
         };}
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {
         return switch(parameter) {
-            case "触发" -> true;
-            case "数字","实际效果数字" -> builtin==BuiltinNode.RATIO || builtin==BuiltinNode.STORE || terminal();
-            case "任何生物" -> builtin==BuiltinNode.FILTER || terminal();
-            case "方向" -> builtin==BuiltinNode.MOTION;
-            case "位置" -> builtin==BuiltinNode.RANGE;
+            case "srps.parameter.flow" -> true;
+            case "srps.parameter.number","srps.parameter.result_number" -> builtin==BuiltinNode.RATIO || builtin==BuiltinNode.STORE || terminal();
+            case "srps.parameter.entities" -> builtin==BuiltinNode.FILTER || terminal();
+            case "srps.parameter.direction" -> builtin==BuiltinNode.MOTION;
+            case "srps.parameter.position" -> builtin==BuiltinNode.RANGE;
             default -> false;
         };
     }
@@ -286,17 +286,17 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {
         return switch(parameter) {
-            case "数字","实际效果数字" -> builtin==BuiltinNode.EVENT_VALUE || builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT || terminal();
-            case "任何生物" -> builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE;
+            case "srps.parameter.number","srps.parameter.result_number" -> builtin==BuiltinNode.EVENT_VALUE || builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT || terminal();
+            case "srps.parameter.entities" -> builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE;
             default -> false;
         };
     }
 
     @Override public String parameterText(PathAbilityDesign.Node node) {
-        if(builtin==BuiltinNode.RANGE)return "范围半径 "+PathAbilityDesign.Node.number(node.range().radius())+"格";
-        if(builtin==BuiltinNode.CONSTANT)return "常数 "+node.presetLabel();
-        if(terminal())return "强度 "+PathAbilityDesign.Node.number(node.setting()*100)+"% · "+node.actionTier()+"档";
-        return "参数 "+node.presetLabel()+(discrete()?"":" · "+PathAbilityDesign.Node.number(node.setting()/reset(node).setting())+"倍");
+        if(builtin==BuiltinNode.RANGE)return Texts.format("srps.block_range_node.text_9", PathAbilityDesign.Node.number(node.range().radius()));
+        if(builtin==BuiltinNode.CONSTANT)return Texts.format("srps.builtin_graph_node.text_8", node.presetLabel());
+        if(terminal())return Texts.format("srps.builtin_graph_node.text_7", PathAbilityDesign.Node.number(node.setting()*100), node.actionTier());
+        return Texts.format("srps.builtin_graph_node.text_6", node.presetLabel(), (discrete()?"":Texts.format("srps.builtin_graph_node.text_5", PathAbilityDesign.Node.number(node.setting()/reset(node).setting()))));
     }
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         var result=new ArrayList<Control>();var choices=new ArrayList<Option>();
@@ -307,9 +307,9 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 n -> builtin==BuiltinNode.MOTION?n.withMotion(preset,n.actionTier()):n.withPreset(preset)));
         }
         if(builtin==BuiltinNode.RANGE) {
-            choices.add(new Option("graph-range-center","目标中心",n -> n.range().eventCenter(),n ->
+            choices.add(new Option("graph-range-center","srps.builtin_graph_node.text_4",n -> n.range().eventCenter(),n ->
                 n.withRange(new PathAbilityDesign.RangeSettings(n.range().radius(),!n.range().eventCenter(),n.range().excludeSelf()))));
-            choices.add(new Option("graph-range-exclude","排除自身",n -> n.range().excludeSelf(),n ->
+            choices.add(new Option("graph-range-exclude","srps.builtin_graph_node.text_3",n -> n.range().excludeSelf(),n ->
                 n.withRange(new PathAbilityDesign.RangeSettings(n.range().radius(),n.range().eventCenter(),!n.range().excludeSelf()))));
         }
         if(!choices.isEmpty())result.add(new Choice(choices));
@@ -333,12 +333,12 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
 
     @Override public int motionMode(PathAbilityDesign.Node node) {return builtin==BuiltinNode.MOTION?node.preset()%2:0;}
     @Override public PathAbilityDesign.Node withActionTier(PathAbilityDesign.Node node,int tier) {
-        if(!terminal() || tier<1 || tier>PathAbilityDesign.Node.MAX_ACTION_TIER)throw new IllegalArgumentException("动作档位无效");
+        if(!terminal() || tier<1 || tier>PathAbilityDesign.Node.MAX_ACTION_TIER)throw Texts.error("srps.builtin_graph_node.text_2");
         int index=tier==5?0:tier<5?tier:tier-1;
         return node.withPreset(builtin==BuiltinNode.MOTION?index*2+node.motionMode():index);
     }
     @Override public PathAbilityDesign.Node withMotion(PathAbilityDesign.Node node,int mode,int tier) {
-        if(builtin!=BuiltinNode.MOTION || mode<0 || mode>1)throw new IllegalArgumentException("运动模式无效");
+        if(builtin!=BuiltinNode.MOTION || mode<0 || mode>1)throw Texts.error("srps.builtin_graph_node.text_1");
         return node.withPreset(mode).withActionTier(tier);
     }
     @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {

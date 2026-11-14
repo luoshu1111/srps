@@ -1,6 +1,5 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
-// 路线编译与参数反馈共用的逐节点数据流状态。
 public final class PathNodeFlow {
     public java.util.List<net.luoshu.srps.neoforge.system.path.general.PathDefinition.Parameter> parameters=java.util.List.of();
     public PathNodeFlow() {}

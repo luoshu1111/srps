@@ -10,7 +10,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.event.entity.living.*;
 
-// 丰饶命途处理金制食物、图腾和有效治疗。
 public final class AbundanceRewards {
     private AbundanceRewards() {}
     public static void register(IEventBus bus) {

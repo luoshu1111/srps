@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// 调整侵蚀中的正向回血，并将服务端实际血量差值送入事件入口。
 @Mixin(LivingEntity.class)
 public abstract class LivingHealthChangeMixin {
     @Unique private float srps$healthBefore;

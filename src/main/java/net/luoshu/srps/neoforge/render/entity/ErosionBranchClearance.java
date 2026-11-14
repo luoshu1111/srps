@@ -84,7 +84,7 @@ final class ErosionBranchClearance {
             ResourceLocation.parse("srps:models/entity/erosion_branch.json")).openAsReader()) {
             var bounds=branchBounds(reader);result.addAll(bounds.values());
             outlines=bounds.entrySet().stream().filter(entry -> entry.getKey().startsWith("negative_outline_")).map(Map.Entry::getValue).toList();
-        }catch(java.io.IOException exception) {throw new IllegalStateException("Cannot load branch collision bounds",exception);}
+        }catch(java.io.IOException exception) {throw new IllegalStateException("srps.erosion_branch_clearance.text_1",exception);}
         branches=List.copyOf(result);
     }
     static Map<String,Box> branchBounds(Reader reader) {

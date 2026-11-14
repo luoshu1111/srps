@@ -6,7 +6,6 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-// 注册原版状态栏显示的命途效果。
 public final class SrpsMobEffects {
     public static final DeferredRegister<MobEffect> EFFECTS=DeferredRegister.create(Registries.MOB_EFFECT,"srps");
     public static final DeferredHolder<MobEffect,MobEffect> LAST_REPRIEVE=EFFECTS.register("last_reprieve",

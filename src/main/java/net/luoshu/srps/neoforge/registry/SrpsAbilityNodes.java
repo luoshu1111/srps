@@ -5,7 +5,6 @@ import net.luoshu.srps.neoforge.system.path.content.BuiltinNode;
 import net.luoshu.srps.neoforge.system.path.content.BuiltinGraphNode;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 
-// 装配图节点定义，新增内容通过同一注册入口接入编解码和执行。
 public final class SrpsAbilityNodes {
     public static final PathNodeRegistry REGISTRY=PathAbilityDesign.Kind.TYPES;
     private SrpsAbilityNodes() {}

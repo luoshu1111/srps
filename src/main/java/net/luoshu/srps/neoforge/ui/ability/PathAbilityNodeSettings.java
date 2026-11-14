@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
@@ -12,7 +13,6 @@ import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 import java.util.function.ToDoubleFunction;
 
-// 用滑块预览节点参数与费用，确认后提交服务端校验。
 public final class PathAbilityNodeSettings {
     private PathAbilityNodeSettings() {}
     record Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change,Consumer<Button> decorate) {
@@ -29,7 +29,7 @@ public final class PathAbilityNodeSettings {
             var current=draft[0];
             value.setText(definition.parameterText(current));
             double difference=nodeCost.applyAsDouble(current)-nodeCost.applyAsDouble(definition.reset(node));
-            cost.setText("占用费用 "+PathAbilityDesign.Node.number(nodeCost.applyAsDouble(current))+" · "+(difference<0?"返还 "+PathAbilityDesign.Node.number(-difference):difference>0?"额外消耗 "+PathAbilityDesign.Node.number(difference):"默认费用"));
+            cost.setText(Texts.component("srps.path_ability_node_settings.text_5", PathAbilityDesign.Node.number(nodeCost.applyAsDouble(current)), (difference<0?Texts.component("srps.path_ability_node_settings.text_4", PathAbilityDesign.Node.number(-difference)):difference>0?Texts.component("srps.path_ability_node_settings.text_3", PathAbilityDesign.Node.number(difference)):"srps.path_ability_node_settings.text_2")));
             displayedCost[0]=nodeCost.applyAsDouble(current);
         };
         panel.addEventListener(UIEvents.TICK,e -> {if(displayedCost[0]!=nodeCost.applyAsDouble(draft[0]))update.run();});
@@ -47,7 +47,7 @@ public final class PathAbilityNodeSettings {
                 },number.marks(),number.labels()));
             }
         }
-        var apply=new Button().setText("应用参数");apply.setId("graph-setting-confirm-"+node.id());apply.addClass("ability-editor-choice");
+        var apply=new Button().setText(Texts.component("srps.path_ability_node_settings.text_1"));apply.setId("graph-setting-confirm-"+node.id());apply.addClass("ability-editor-choice");
         if(net.neoforged.fml.loading.FMLEnvironment.dist.isClient())net.luoshu.srps.neoforge.client.ui.PathVisuals.button(apply);
         apply.setOnClick(e -> {if(e.button==0)save.accept(draft[0]);});
         panel.addChildren(cost,apply);panel.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);update.run();return panel;

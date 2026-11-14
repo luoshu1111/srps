@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.tree;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.luoshu.srps.neoforge.ui.overview.PathMenu;
@@ -19,7 +20,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
-// 每条命途的技能树独立打开菜单，并返回原命途档案。
 public final class PathSkillTreeMenu {
     private PathSkillTreeMenu() {}
     private static ResourceLocation id(PathType path) { return path.resourceId().withPath("skill_tree_"+path.resourceId().getPath()); }
@@ -28,32 +28,31 @@ public final class PathSkillTreeMenu {
     }
     public static void open(ServerPlayer player, PathType path) {
         path.requireEnabled();
-        if (!PathData.get(player).selection().unlocked().contains(path)) throw new IllegalArgumentException("此命途尚未开启，无法打开技能树");
+        if (!PathData.get(player).selection().unlocked().contains(path)) throw Texts.error("srps.path_skill_tree_menu.text_6");
         PathUiSupport.open(player, id(path));
     }
     public static ModularUI create(Player player, PathType path) {
         path.requireEnabled();
         var root = new UIElement().setId("skill-tree-shell");
-        var message = new String[] {"分支按顺序解锁；连线请进入能力编辑。"};
-        var title = new Label().setText(path.displayName() + " · 升级和技能树解锁");
+        var message = new net.minecraft.network.chat.Component[] {Texts.component("srps.path_skill_tree_menu.text_5")};
+        var title = new Label().setText(Texts.component("srps.path_skill_tree_menu.text_4", path.displayName()));
         title.addClass("tree-heading");
         var info = new Label();
         info.addClass("tree-summary");
-        info.bind(DataBindingBuilder.componentS2C(() -> Component.literal("等级 " + PathData.getLevel(player, path)
-            + "/100\n命途点数 " + PathUiSupport.points(PathData.getPathExp(player, path)))).build());
+        info.bind(DataBindingBuilder.componentS2C(() -> Texts.component("srps.path_skill_tree_menu.text_3", PathData.getLevel(player, path), PathUiSupport.points(PathData.getPathExp(player, path)))).build());
         var tools = new UIElement().addClass("tree-toolbar");
-        var back = PathUiSupport.action(player, "返回命途菜单", target -> PathMenu.open(target, path), message);
+        var back = PathUiSupport.action(player, "srps.path_skill_tree_menu.text_2", target -> PathMenu.open(target, path), message);
         back.setId("skill-tree-back");
         if(player.level().isClientSide()) {
             net.luoshu.srps.neoforge.client.ui.PathPageTransition.back(back,path,"tree");
             net.luoshu.srps.neoforge.client.ui.PathPageTransition.destination(root,path,"tree");
         }
-        var upgrade = PathUiSupport.action(player, "提升等级", target -> {
-            if (!PathData.get(target).selection().unlocked().contains(path)) throw new IllegalArgumentException("此命途尚未开启");
+        var upgrade = PathUiSupport.action(player, "srps.path_skill_tree_menu.text_1", target -> {
+            if (!PathData.get(target).selection().unlocked().contains(path)) throw Texts.error("srps.path_selection.text_2");
             PathLeveling.upgrade(target, path);
         }, message);
         upgrade.setId("skill-tree-upgrade");
-        var abilities=PathUiSupport.action(player,"命途能力编辑",target -> PathAbilityMenu.open(target,path),message);
+        var abilities=PathUiSupport.action(player,"srps.path_menu.text_1",target -> PathAbilityMenu.open(target,path),message);
         abilities.setId("skill-tree-ability-editor");abilities.addClass("ability-navigation");
         tools.addChildren(back, upgrade, abilities);
         PathUiSupport.enabled(tools,upgrade,() -> PathData.get(player).selection().unlocked().contains(path)
@@ -61,7 +60,7 @@ public final class PathSkillTreeMenu {
         PathUiSupport.enabled(tools,abilities,() -> PathData.get(player).selection().unlocked().contains(path));
         var status = new Label();
         status.addClass("menu-status");
-        status.bind(DataBindingBuilder.componentS2C(() -> Component.literal(message[0])).build());
+        status.bind(DataBindingBuilder.componentS2C(() -> Texts.component(message[0])).build());
         var header=new UIElement().addClass("tree-header");header.addChild(title);
         var workspace=tree(player,path);
         var sidebar=new UIElement().addClass("tree-sidebar");

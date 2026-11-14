@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.gameplay;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
@@ -16,7 +17,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.projectile.Projectile;
 
-// 提供奖励倍率、个人去重和击杀归属的共用操作。
 public final class PathRewards {
     private PathRewards() {}
 
@@ -26,7 +26,7 @@ public final class PathRewards {
 
     public static double amount(PathSelection selection, PathType path, double base, double cap) {
         if (!Double.isFinite(base) || base < 0 || !Double.isFinite(cap) || cap < 0)
-            throw new IllegalArgumentException("Invalid reward amount");
+            throw Texts.error("srps.path_rewards.text_1");
         return Math.min(cap, BigDecimal.valueOf(base).multiply(BigDecimal.valueOf(selection.multiplier(path))).doubleValue());
     }
 

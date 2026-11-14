@@ -1,12 +1,12 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
 import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.network.codec.*;
 
-// 独立保存五个来源接口的触发器和条件。
 public record PathAbilitySourceConfig(Map<PathType,List<PathAbilityRule>> paths) {
     public static final int SLOT_COUNT=5;
     public static final PathAbilitySourceConfig EMPTY=new PathAbilitySourceConfig(Map.of());
@@ -17,7 +17,7 @@ public record PathAbilitySourceConfig(Map<PathType,List<PathAbilityRule>> paths)
     public PathAbilitySourceConfig {
         var copy=new java.util.LinkedHashMap<PathType,List<PathAbilityRule>>();
         paths.forEach((path,rules) -> {
-            if(rules.size()!=SLOT_COUNT)throw new IllegalArgumentException("来源配置需要五个接口");
+            if(rules.size()!=SLOT_COUNT)throw Texts.error("srps.path_ability_source_config.text_1");
             rules.forEach(PathAbilityRule::validateAvailable);copy.put(path,List.copyOf(rules));
         });
         paths=Map.copyOf(copy);

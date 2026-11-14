@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.nihility;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.data.PathProgress;
@@ -8,23 +9,22 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 
 import net.minecraft.server.level.ServerPlayer;
 
-// 虚无吞没指定命途点数，折损一半并按输出命途点数扣除生命。
 public final class NihilityConversion {
     private NihilityConversion() {}
     public static double output(double input) {
         if (!Double.isFinite(input) || input <= 0 || input > PathProgress.MAX_PATH_EXP)
-            throw new IllegalArgumentException("请输入有效的正数命途点数");
-        if (input % 100 != 0) throw new IllegalArgumentException("转化命途点数须为 100 的整数倍");
+            throw Texts.error("srps.nihility_conversion.text_5");
+        if (input % 100 != 0) throw Texts.error("srps.nihility_conversion.text_4");
         return input * 0.5;
     }
     public static float healthCost(double output) { return (float) (output / 10.0 * 2); }
     public static void convert(ServerPlayer player, PathType source, double input) {
         SrpsPaths.NIHILITY.requireEnabled();
-        if (source == SrpsPaths.NIHILITY) throw new IllegalArgumentException("不能吞没虚无自身");
+        if (source == SrpsPaths.NIHILITY) throw Texts.error("srps.nihility_conversion.text_3");
         PathState state = PathData.get(player);
-        if (!state.selection().unlocked().contains(SrpsPaths.NIHILITY)) throw new IllegalArgumentException("虚无命途尚未开启");
+        if (!state.selection().unlocked().contains(SrpsPaths.NIHILITY)) throw Texts.error("srps.nihility_conversion.text_2");
         double gain = output(input);
-        if (gain < 1) throw new IllegalArgumentException("转化后的命途点数不足1点");
+        if (gain < 1) throw Texts.error("srps.nihility_conversion.text_1");
         var reduced = state.progress(source).add(-input);
         var increased = state.progress(SrpsPaths.NIHILITY).add(gain);
         PathData.set(player, state.withProgress(source, reduced).withProgress(SrpsPaths.NIHILITY, increased));

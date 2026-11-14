@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.client.ui;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
@@ -10,11 +11,10 @@ import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.minecraft.resources.ResourceLocation;
 
-// 所有命途页面共用客户端主题面板，不关闭 Menu 或重建编辑草稿。
 public final class PathThemeSettings {
     private PathThemeSettings() {}
     public static void install(UIElement shell) {
-        var open=new Button().setText("外观");open.setId("path-theme-settings");open.addClass("path-theme-settings").addClass("transition-with-text");
+        var open=new Button().setText(Texts.component("srps.path_theme_settings.text_5"));open.setId("path-theme-settings");open.addClass("path-theme-settings").addClass("transition-with-text");
         open.setOnClick(event -> {if(event.button==0)show(shell);});
         shell.addChild(open);PathVisuals.button(open);
     }
@@ -22,12 +22,12 @@ public final class PathThemeSettings {
         var ui=shell.getModularUI();
         var existing=ui.select("#path-theme-dialog").findFirst().orElse(null);
         if(existing instanceof Dialog dialog)return dialog;
-        var dialog=new Dialog();dialog.setId("path-theme-dialog");dialog.setTitle("界面外观");
+        var dialog=new Dialog();dialog.setId("path-theme-dialog");dialog.setTitle(Texts.format("srps.path_theme_settings.text_4"));
         dialog.style(s -> s.zIndex(PathUiLayers.PRESETS));
         var choices=PathUiSkin.themes();
         var selector=new PathSelector<ResourceLocation>();selector.setId("path-theme-selector");
         selector.setCandidates(choices.keySet().stream().filter(id -> PathUiSkin.available(choices.get(id))).toList());
-        selector.setCandidateUIProvider(id -> new Label().setText(id==null?"选择主题":choices.get(id).name()).addClass("path-selector-option"));
+        selector.setCandidateUIProvider(id -> new Label().setText(id==null?"srps.path_theme_settings.text_3":choices.get(id).name()).addClass("path-selector-option"));
         selector.setSelected(choices.entrySet().stream().filter(entry -> entry.getValue().equals(PathUiSkin.current()))
             .map(java.util.Map.Entry::getKey).findFirst().orElse(net.luoshu.srps.neoforge.registry.SrpsUiThemes.DEFAULT),false);
         selector.setOnValueChanged(id -> {
@@ -37,8 +37,8 @@ public final class PathThemeSettings {
         });
         dialog.contentContainer.addChild(selector);
         if(!choices.containsKey(ResourceLocation.tryParse(PathUiConfig.THEME.get())) || !PathUiSkin.available(choices.getOrDefault(ResourceLocation.tryParse(PathUiConfig.THEME.get()),PathUiSkin.current())))
-            dialog.contentContainer.addChild(new Label().setText("所选主题不可用，暂用星穹").addClass("muted"));
-        var close=new Button().setText("完成");close.setId("path-theme-done");close.setOnClick(event -> {if(event.button==0)dialog.close();});
+            dialog.contentContainer.addChild(new Label().setText(Texts.component("srps.path_theme_settings.text_2")).addClass("muted"));
+        var close=new Button().setText(Texts.component("srps.path_theme_settings.text_1"));close.setId("path-theme-done");close.setOnClick(event -> {if(event.button==0)dialog.close();});
         dialog.buttonContainer.addChild(close);
         PathUiSupport.decorateButtons(dialog);PathVisuals.frame(dialog.overlay,false);
         dialog.show(ui);return dialog;

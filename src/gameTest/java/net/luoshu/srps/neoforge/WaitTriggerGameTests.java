@@ -16,7 +16,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 
-// 验证跨 tick 的真实效果、源接口冷却和编辑后的任务取消。
 @GameTestHolder("srps_wait")
 @PrefixGameTestTemplate(false)
 public final class WaitTriggerGameTests {
@@ -36,25 +35,25 @@ public final class WaitTriggerGameTests {
         var graph=new PathAbilityDesign.Graph(nodes,edges);
         PathAbilityCircuits.applyPreset(player,SrpsPaths.ABUNDANCE,graph,rules);
         PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,2);
-        h.assertTrue(player.getHealth()==4,"Wait does not execute its result immediately");
+        h.assertTrue(player.getHealth()==4,"wait_does_not_execute_its_result_immediately");
         h.runAfterDelay(19,() -> {
             PathAbilitySources.tick(new PlayerTickEvent.Post(player));
-            h.assertTrue(player.getHealth()==4,"Result remains suspended before twenty ticks");
+            h.assertTrue(player.getHealth()==4,"result_remains_suspended_before_twenty_ticks");
         });
         h.runAfterDelay(20,() -> {
             PathAbilitySources.tick(new PlayerTickEvent.Post(player));
-            h.assertTrue(player.getHealth()==6,"Continuation preserves event value and target");
+            h.assertTrue(player.getHealth()==6,"continuation_preserves_event_value_and_target");
             PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,5);
         });
         h.runAfterDelay(39,() -> PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,5));
         h.runAfterDelay(40,() -> {
             PathAbilitySources.tick(new PlayerTickEvent.Post(player));
-            h.assertTrue(player.getHealth()==6,"Source rejects events during cooldown");
+            h.assertTrue(player.getHealth()==6,"source_rejects_events_during_cooldown");
             PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,3);
         });
         h.runAfterDelay(60,() -> {
             PathAbilitySources.tick(new PlayerTickEvent.Post(player));
-            h.assertTrue(player.getHealth()==9,"Source resumes at the twenty-tick cooldown boundary");
+            h.assertTrue(player.getHealth()==9,"source_resumes_at_the_twenty_tick_cooldown_boundary");
         });
         h.runAfterDelay(80,() -> {
             PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,5);
@@ -62,8 +61,8 @@ public final class WaitTriggerGameTests {
         });
         h.runAfterDelay(100,() -> {
             PathAbilitySources.tick(new PlayerTickEvent.Post(player));
-            h.assertTrue(player.getHealth()==9,"Editing cancels the old continuation");
-            h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).sourceReady(SrpsPaths.ABUNDANCE,0,PathRewards.time(player)),"Canceled work does not lock its source");
+            h.assertTrue(player.getHealth()==9,"editing_cancels_the_old_continuation");
+            h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).sourceReady(SrpsPaths.ABUNDANCE,0,PathRewards.time(player)),"canceled_work_does_not_lock_its_source");
             h.succeed();
         });
     }

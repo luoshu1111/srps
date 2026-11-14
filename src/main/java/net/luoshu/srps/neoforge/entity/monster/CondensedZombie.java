@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.entity.monster;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -32,7 +33,6 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-// 丰饶生物共用玩家皮肤，以遗骸状态区分死亡化身与限时凝结召唤。
 public final class CondensedZombie extends Zombie {
     public static final int EMERGE_TICKS=40;
     public static final int LIFETIME_TICKS=1200;
@@ -137,9 +137,9 @@ public final class CondensedZombie extends Zombie {
         return summon(owner,count,position,true);
     }
     public static List<Entity> summon(ServerPlayer owner,int count,Vec3 position,boolean returnsErosion) {
-        if(count<1 || count>5)throw new IllegalArgumentException("凝结档位无效");
+        if(count<1 || count>5)throw Texts.error("srps.condensed_zombie.text_2");
         var center=position==null?owner.position():position;
-        if(!net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityMovement.finite(center))throw new IllegalArgumentException("召唤位置无效");
+        if(!net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityMovement.finite(center))throw Texts.error("srps.condensed_zombie.text_1");
         var level=owner.serverLevel();var result=new ArrayList<Entity>();
         if(!owner.isAlive() || owner.isSpectator())return result;
         for(int radius=position==null?2:0;radius<=5 && result.size()<count;radius++)for(int step=0;step<(radius==0?1:16) && result.size()<count;step++) {

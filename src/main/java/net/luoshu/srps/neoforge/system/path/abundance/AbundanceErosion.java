@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.abundance;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.network.ErosionDarknessSync;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
@@ -19,7 +20,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-// 侵蚀统一管理曲线、权威状态和属性，修改入口可供后续转移与篡改使用。
 @EventBusSubscriber(modid="srps")
 public final class AbundanceErosion {
     public static final ResourceLocation MODIFIER=ResourceLocation.parse("srps:erosion");
@@ -32,7 +32,7 @@ public final class AbundanceErosion {
         return terminal || points>=TERMINAL_THRESHOLD?4:points>=DARKNESS_THRESHOLD?3:points>=350?2:points>0?1:0;
     }
     public static double fixedBase(long level) {return Math.round(ErosionState.MAX_LEVEL_BASE*100*Math.expm1(Math.clamp(level,0,100)*Math.log(2)/20)/31)/100.0;}
-    public static String levelDescription(long level) {return String.format(java.util.Locale.ROOT,"侵蚀底值 %.2f · 本级 +%.2f",fixedBase(level),fixedBase(level)-fixedBase(level-1));}
+    public static String levelDescription(long level) {return Texts.format("srps.abundance_erosion.text_8",String.format(java.util.Locale.ROOT,"%.2f",fixedBase(level)),String.format(java.util.Locale.ROOT,"%.2f",fixedBase(level)-fixedBase(level-1)));}
     public static ErosionState syncLevel(ServerPlayer player) {
         requireServer(player);
         var previous=snapshot(player);var current=previous.withLevel(PathData.getLevel(player,SrpsPaths.ABUNDANCE));
@@ -50,7 +50,7 @@ public final class AbundanceErosion {
         return 1-(double)(tier.baseline()-tier.current())/(tier.baseline()-tier.minimum());
     }
     public static Curve curve(double points) {
-        if(!Double.isFinite(points) || points<0)throw new IllegalArgumentException("侵蚀点数无效");
+        if(!Double.isFinite(points) || points<0)throw Texts.error("srps.abundance_erosion.text_7");
         double p=Math.min(points,ErosionState.MAX_POINTS),cube=p*p*p;
         return new Curve(.85*-Math.expm1(-p/100),.55*cube/(cube+125000000),.8*cube/(cube+91125000),
             p==0?0:(int)Math.round(20*Math.min(40,12+.04*p)));
@@ -60,7 +60,7 @@ public final class AbundanceErosion {
     }
     public static double activePoints(ServerPlayer player) {return snapshot(player).activePoints(PathRewards.time(player));}
     public static ErosionState accumulate(ErosionState state,double raw,long now,long level) {
-        if(!Double.isFinite(raw) || raw<0 || now<0)throw new IllegalArgumentException("侵蚀结算无效");
+        if(!Double.isFinite(raw) || raw<0 || now<0)throw Texts.error("srps.abundance_erosion.text_6");
         state=state.withLevel(level);
         if(raw==0)return state;
         double workload=Math.min(ErosionState.MAX_WORKLOAD,state.workloadAt(now)+raw);
@@ -73,12 +73,12 @@ public final class AbundanceErosion {
         requireServer(player);player.setData(SrpsPathData.EROSION,snapshot(player).withMultiplier(value));
     }
     private static void requireServer(ServerPlayer player) {
-        if(player.getServer()==null || !player.getServer().isSameThread())throw new IllegalArgumentException("请在服务端修改侵蚀");
+        if(player.getServer()==null || !player.getServer().isSameThread())throw Texts.error("srps.abundance_erosion.text_5");
     }
     public static void replace(ServerPlayer player,double points,int durationTicks) {
         requireServer(player);
         if(!Double.isFinite(points) || points<0 || points>ErosionState.MAX_POINTS || durationTicks<0 || durationTicks>800)
-            throw new IllegalArgumentException("侵蚀点数或持续时间无效");
+            throw Texts.error("srps.abundance_erosion.text_4");
         var previous=syncLevel(player);
         points=Math.max(points,previous.levelBase());
         var state=new ErosionState(points,points==0 || durationTicks==0?0:PathRewards.time(player)+durationTicks,
@@ -94,7 +94,7 @@ public final class AbundanceErosion {
         add(player,points,1);
     }
     public static void queueSummonReturn(net.minecraft.server.level.ServerLevel level,java.util.UUID owner,double points) {
-        if(!Double.isFinite(points) || points<0)throw new IllegalArgumentException("返还侵蚀无效");
+        if(!Double.isFinite(points) || points<0)throw Texts.error("srps.srps_path_data.text_1");
         if(points==0)return;
         var world=level.getServer().overworld();
         var returns=new java.util.HashMap<>(world.getData(SrpsPathData.SUMMON_EROSION_RETURNS));
@@ -113,7 +113,7 @@ public final class AbundanceErosion {
     }
     public static double withdraw(ServerPlayer player,double points) {
         requireServer(player);
-        if(!Double.isFinite(points) || points<0)throw new IllegalArgumentException("侵蚀扣除量无效");
+        if(!Double.isFinite(points) || points<0)throw Texts.error("srps.abundance_erosion.text_3");
         var previous=syncLevel(player);double actual=Math.min(points,Math.max(0,previous.points()-previous.levelBase()));
         if(actual==0)return 0;
         var state=new ErosionState(previous.points()-actual,previous.expires(),previous.terminal(),previous.workload(),previous.updated(),previous.multiplier(),previous.levelBase());
@@ -122,8 +122,8 @@ public final class AbundanceErosion {
         return actual;
     }
     public static void add(ServerPlayer player,double points,double multiplier) {
-        if(!Double.isFinite(points) || points<0)throw new IllegalArgumentException("侵蚀增量无效");
-        if(!Double.isFinite(multiplier) || multiplier<0 || multiplier>ErosionState.MAX_MULTIPLIER)throw new IllegalArgumentException("侵蚀倍率无效");
+        if(!Double.isFinite(points) || points<0)throw Texts.error("srps.abundance_erosion.text_2");
+        if(!Double.isFinite(multiplier) || multiplier<0 || multiplier>ErosionState.MAX_MULTIPLIER)throw Texts.error("srps.abundance_erosion.text_1");
         if(points==0)return;
         requireServer(player);
         var current=syncLevel(player);var state=accumulate(current.withMultiplier(multiplier),points,PathRewards.time(player),PathData.getLevel(player,SrpsPaths.ABUNDANCE)).withMultiplier(current.multiplier());

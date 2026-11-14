@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.MapCodec;
 import java.util.Arrays;
 import java.util.List;
@@ -13,10 +14,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
-// 按实体逐个取得相对方块，为每个目标生成独立下游上下文。
 public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
     public enum Mode implements StringRepresentable {
-        BELOW("below","脚下"),ABOVE("above","头顶"),LOOK("look","看向"),FRONT("front","前方"),BACK("back","后方"),LEFT("left","左方"),RIGHT("right","右方");
+        BELOW("below","srps.entity_block_node.text_14"),ABOVE("above","srps.entity_block_node.text_13"),LOOK("look","srps.entity_block_node.text_12"),FRONT("front","srps.entity_block_node.text_11"),BACK("back","srps.entity_block_node.text_10"),LEFT("left","srps.entity_block_node.text_9"),RIGHT("right","srps.entity_block_node.text_8");
         private final String id,label;
         Mode(String id,String label) {this.id=id;this.label=label;}
         @Override public String getSerializedName() {return id;}
@@ -26,7 +26,7 @@ public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
         super(new PathNodeType<>(ResourceLocation.parse("srps:entity_block"),PathNodeType.Role.REGISTRAR,FIELDS.codec(),Mode.BELOW,
             List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,true)),
             List.of(new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,false),new PathNodeType.Port("block",PathNodeType.ValueType.BLOCK,false))),
-            FIELDS,"获取任何生物的方块","逐个获取目标附近的方块，未选择时取自己",Category.TARGET);
+            FIELDS,"srps.entity_block_node.text_7","srps.entity_block_node.text_6",Category.TARGET);
     }
     public static BlockPos resolve(Entity target,Mode mode) {
         var box=target.getBoundingBox();
@@ -37,7 +37,7 @@ public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
         if(mode==Mode.BELOW)return BlockPos.containing(target.getX(),box.minY-.001,target.getZ());
         if(mode==Mode.ABOVE)return BlockPos.containing(target.getX(),Math.ceil(box.maxY),target.getZ());
         Direction front=target.getDirection();
-        Direction direction=switch(mode) {case FRONT -> front;case BACK -> front.getOpposite();case LEFT -> front.getCounterClockWise();case RIGHT -> front.getClockWise();default -> throw new IllegalArgumentException("方块方向无效");};
+        Direction direction=switch(mode) {case FRONT -> front;case BACK -> front.getOpposite();case LEFT -> front.getCounterClockWise();case RIGHT -> front.getClockWise();default -> throw Texts.error("srps.entity_block_node.text_5");};
         return BlockPos.containing(direction==Direction.EAST?Math.ceil(box.maxX):direction==Direction.WEST?Math.floor(box.minX)-1:target.getX(),
             box.minY,direction==Direction.SOUTH?Math.ceil(box.maxZ):direction==Direction.NORTH?Math.floor(box.minZ)-1:target.getZ());
     }
@@ -46,7 +46,7 @@ public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
         flow.position=true;flow.block=true;
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
-        if(input.targets().size()>1)throw new IllegalArgumentException("多个目标须逐个执行");
+        if(input.targets().size()>1)throw Texts.error("srps.entity_block_node.text_4");
         var target=input.targets().isEmpty()?context.player():input.targets().getFirst();
         if(!target.isAlive() || target.level()!=context.player().level())return null;
         var pos=resolve(target,parameters(node));
@@ -58,14 +58,14 @@ public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
         return () -> input.targets().stream().map(target -> execute(context,node,input.withTargets(List.of(target)))).filter(java.util.Objects::nonNull).iterator();
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
-        return List.of(new Requirement("触发",connected,false),new Requirement("任何生物",flow.target!=null,true));
+        return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.entities",flow.target!=null,true));
     }
-    @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("位置","方块");}
-    @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("任何生物");}
-    @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("位置") || parameter.equals("方块");}
+    @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.position","srps.parameter.block");}
+    @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.entities");}
+    @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.position") || parameter.equals("srps.parameter.block");}
     @Override public String parameterText(PathAbilityDesign.Node node) {return parameters(node).label;}
     @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("每个目标分别执行下游，保留对应目标","前后左右随目标朝向变化","看向取视线5格内方块，未命中跳过");
+        return List.of("srps.entity_block_node.text_3","srps.entity_block_node.text_2","srps.entity_block_node.text_1");
     }
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new Choice(Arrays.stream(Mode.values()).map(mode -> new Option("side-"+mode.id,mode.label,n -> parameters(n)==mode,n -> configure(n,mode))).toList()));

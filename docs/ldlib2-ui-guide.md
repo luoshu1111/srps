@@ -53,8 +53,8 @@ import net.minecraft.resources.ResourceLocation;
 private static ModularUI createPreviewUI() {
     var root = new UIElement().setId("srps-preview");
     root.addChildren(
-        new Label().setText("命途预览"),
-        new Button().setText("查看").addClass("srps-action")
+        new Label().setText("example.path.preview"),
+        new Button().setText("example.path.view").addClass("srps-action")
     );
     var manager = StylesheetManager.INSTANCE;
     var base = manager.getStylesheetSafe(StylesheetManager.MC);

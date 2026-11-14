@@ -9,7 +9,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-// 开拓命途记录个人新群系与新维度奖励。
 public final class TrailblazeRewards {
     private TrailblazeRewards() {}
     public static void register(IEventBus bus) {

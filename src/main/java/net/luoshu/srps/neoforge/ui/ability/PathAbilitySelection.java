@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -12,7 +13,6 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Vector2f;
 
-// 空白长按框选与整组拖动共用画布坐标，快速拖动保留即时平移。
 public final class PathAbilitySelection {
     private final PathAbilityCanvas canvas;
     private final Player player;
@@ -46,7 +46,7 @@ public final class PathAbilitySelection {
         toolbar.style(s -> s.zIndex(60));
         delete.setId("graph-selection-delete");delete.layout(l -> l.width(116).height(20));
         delete.setOnClick(e -> {if(e.button==0)deleteSelected();});
-        var cancel=new Button().setText("取消");cancel.setId("graph-selection-clear");cancel.layout(l -> l.width(48).height(20));cancel.setOnClick(e -> {if(e.button==0)clear();});
+        var cancel=new Button().setText(Texts.component("srps.path_ability_canvas.text_18"));cancel.setId("graph-selection-clear");cancel.layout(l -> l.width(48).height(20));cancel.setOnClick(e -> {if(e.button==0)clear();});
         toolbar.addChildren(delete,cancel);toolbar.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);canvas.addChild(toolbar);
         if(player.level().isClientSide()) {
             canvas.setFocusable(true);
@@ -119,18 +119,18 @@ public final class PathAbilitySelection {
             return card==null?n:n.relocated(n.id(),Math.round(card.getLayoutX()),Math.round(card.getLayoutY()));
         }).toList(),graph.edges().stream().filter(e -> ids.contains(e.from()) && ids.contains(e.to())).toList());
         net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(CLIPBOARD_PREFIX+PathAbilityDesign.Graph.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,copied).getOrThrow());
-        pasteSequence=0;canvas.placementHint("已复制 "+copied.nodes().size()+" 个节点及内部连线");
+        pasteSequence=0;canvas.placementHint(Texts.format("srps.path_ability_selection.text_8", copied.nodes().size()));
     }
     private void paste() {
         try {
             var mc=net.minecraft.client.Minecraft.getInstance();var text=mc.keyboardHandler.getClipboard();
             if(!text.startsWith(CLIPBOARD_PREFIX))return;
             if(active!=null || canvas.draggedNode()!=null)canvas.getModularUI().getDragHandler().stopDrag(null);
-            if(text.length()>65536)throw new IllegalArgumentException("剪贴板内容过大");
+            if(text.length()>65536)throw Texts.error("srps.path_ability_selection.text_7");
             var source=PathAbilityDesign.Graph.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,com.google.gson.JsonParser.parseString(text.substring(CLIPBOARD_PREFIX.length()))).getOrThrow(IllegalArgumentException::new);
             var originals=source.nodes();
-            if(originals.stream().anyMatch(n -> !PathAbilityDesign.Kind.availableTypes().contains(n.kind())))throw new IllegalArgumentException("剪贴板包含已退役节点");
-            if(originals.isEmpty())throw new IllegalArgumentException("剪贴板没有节点");
+            if(originals.stream().anyMatch(n -> !PathAbilityDesign.Kind.availableTypes().contains(n.kind())))throw Texts.error("srps.path_ability_selection.text_6");
+            if(originals.isEmpty())throw Texts.error("srps.path_ability_selection.text_5");
             var ui=canvas.getModularUI();
             var point=canvas.contentRoot.worldToLocalLayoutOffset(new Vector2f(ui.getLastMouseX(),ui.getLastMouseY()));
             if(!canvas.isMouseOverContent(ui.getLastMouseX(),ui.getLastMouseY()))point=new Vector2f(canvas.getOffsetX()+canvas.getContentWidth()/canvas.getScale()/2,canvas.getOffsetY()+canvas.getContentHeight()/canvas.getScale()/2);
@@ -142,8 +142,8 @@ public final class PathAbilitySelection {
             var nodes=originals.stream().map(n -> n.relocated(ids.get(n.id()),n.x()+dx,n.y()+dy)).toList();
             var edges=source.edges().stream().filter(e -> ids.containsKey(e.from()) && ids.containsKey(e.to())).map(e -> new PathAbilityDesign.Edge(ids.get(e.from()),ids.get(e.to()))).toList();
             editor.paste(new PathAbilityDesign.Graph(nodes,edges));pasteSequence=(pasteSequence+1)%20;
-            canvas.placementHint("已提交粘贴，保留参数与内部连线");
-        } catch(RuntimeException error) {canvas.placementHint("无法粘贴："+(error.getMessage()==null?"剪贴板数据无效":error.getMessage()));}
+            canvas.placementHint("srps.path_ability_selection.text_4");
+        } catch(RuntimeException error) {canvas.placementHint(Texts.format("srps.path_ability_selection.text_3", Texts.message(error)));}
     }
     void pasted(PathAbilityDesign.Graph graph) {pastedIds=graph.nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());pasteWait=100;}
     static boolean isDragArea(UIElement card,UIElement target) {
@@ -215,7 +215,7 @@ public final class PathAbilitySelection {
             border.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(-2).top(-2).right(-2).bottom(-2));
             border.style(s -> s.zIndex(40).overlayTexture(new ColorBorderTexture(1,0xFFE8CC92)));element(id).addChild(border);borders.put(id,border);
         }
-        delete.setText("删除所选 ("+selected.size()+")");toolbar.setDisplay(!selected.isEmpty());
+        delete.setText(Texts.component("srps.path_ability_selection.text_1", selected.size()));toolbar.setDisplay(!selected.isEmpty());
     }
     private void clearSelected() {selected.clear();update();}
     boolean clear() {boolean had=!selected.isEmpty();clearSelected();return had;}

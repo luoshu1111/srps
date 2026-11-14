@@ -28,7 +28,6 @@ import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
-// 终末侵蚀以原版寻路驱动玩家身体，服务端控制攻击并在确认死亡后生成遗骸。
 @EventBusSubscriber(modid="srps")
 public final class ErosionPossession {
     public static final double SPEED=Math.sqrt(.06);

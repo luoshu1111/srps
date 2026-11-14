@@ -18,7 +18,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 
-// 验证真实接口分摊、非玩家阶段攻击、存档与死亡复活冷却。
 @GameTestHolder("srps_erosion_transfer")
 @PrefixGameTestTemplate(false)
 public final class ErosionTransferGameTests {
@@ -118,16 +117,16 @@ public final class ErosionTransferGameTests {
         var children=helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class,bounds,net.minecraft.world.entity.animal.Cow::isBaby);
         near(helper,children.size(),1);near(helper,MobErosion.points(children.getFirst()),39.99/2);
         first.setAge(0);second.setAge(0);first.setInLove(null);MobErosion.add(first,.01);
-        helper.assertTrue(first.getAge()>0 && !first.isInLove(),"crossing 40 immediately stops breeding");
+        helper.assertTrue(first.getAge()>0 && !first.isInLove(),"crossing_40_immediately_stops_breeding");
         first.spawnChildFromBreeding(helper.getLevel(),second);second.spawnChildFromBreeding(helper.getLevel(),first);
         near(helper,helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class,bounds,net.minecraft.world.entity.animal.Cow::isBaby).size(),1);
         var villager=helper.spawn(EntityType.VILLAGER,new BlockPos(2,2,3));villager.setNoAi(true);MobErosion.add(villager,40);
-        helper.assertTrue(villager.getAge()>0,"villager breeding is also blocked");
+        helper.assertTrue(villager.getAge()>0,"villager_breeding_is_also_blocked");
         var baby=helper.spawn(EntityType.PIG,new BlockPos(3,2,3));baby.setBaby(true);MobErosion.add(baby,40);
-        helper.assertTrue(baby.isBaby(),"breeding restriction does not turn juveniles into adults");
+        helper.assertTrue(baby.isBaby(),"breeding_restriction_does_not_turn_juveniles_into_adults");
         first.setAge(0);first.setInLove(null);villager.setAge(0);
         helper.runAfterDelay(2,() -> {
-            helper.assertTrue(first.getAge()>0 && !first.isInLove() && villager.getAge()>0,"server ticks prevent renewed breeding");helper.succeed();
+            helper.assertTrue(first.getAge()>0 && !first.isInLove() && villager.getAge()>0,"server_ticks_prevent_renewed_breeding");helper.succeed();
         });
     }
     @GameTest(template="empty",timeoutTicks=30) public static void offspringInheritsAverageErosion(GameTestHelper helper) {
@@ -138,7 +137,7 @@ public final class ErosionTransferGameTests {
         near(helper,children.size(),1);var child=children.getFirst();double expected=(18.5+31.25)/2;
         near(helper,MobErosion.points(child),expected);near(helper,MobErosion.points(first),18.5);near(helper,MobErosion.points(second),31.25);
         near(helper,child.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER).amount(),AbundanceErosion.curve(expected).attackBonus());
-        helper.assertTrue(ErosionParticles.interval(MobErosion.stage(child))==80 && ErosionParticles.count(MobErosion.stage(child))==4,"Inherited erosion drives the child's particle stage");
+        helper.assertTrue(ErosionParticles.interval(MobErosion.stage(child))==80 && ErosionParticles.count(MobErosion.stage(child))==4,"inherited_erosion_drives_the_child_s_particle_stage");
         var saved=new net.minecraft.nbt.CompoundTag();child.saveWithoutId(saved);var loaded=EntityType.COW.create(helper.getLevel());loaded.load(saved);MobErosion.refresh(loaded);
         near(helper,MobErosion.points(loaded),expected);near(helper,loaded.getMaxHealth(),child.getMaxHealth());
         var canceled=new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first,second,loaded);canceled.setCanceled(true);
@@ -146,24 +145,24 @@ public final class ErosionTransferGameTests {
         MobErosion.breed(new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first,second,null));
         MobErosion.replace(first,0);MobErosion.replace(second,0);
         MobErosion.breed(new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first,second,loaded));near(helper,MobErosion.points(loaded),0);
-        helper.assertTrue(loaded.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER)==null,"Zero-erosion parents produce a child without erosion modifiers");
+        helper.assertTrue(loaded.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER)==null,"zero_erosion_parents_produce_a_child_without_erosion_modifiers");
         helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=30) public static void attributesSaveAndReviveCooldown(GameTestHelper helper) {
         var cow=helper.spawn(EntityType.COW,new BlockPos(2,2,2));cow.setNoAi(true);
         double health=cow.getMaxHealth(),speed=cow.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        MobErosion.add(cow,60);helper.assertTrue(cow.getMaxHealth()>health && cow.getAttributeValue(Attributes.MOVEMENT_SPEED)<speed,"erosion adds max health and slows mobs");
-        MobErosion.add(cow,20);helper.assertTrue(cow.getAttributeValue(Attributes.MOVEMENT_SPEED)>speed,"80 points boosts speed");
+        MobErosion.add(cow,60);helper.assertTrue(cow.getMaxHealth()>health && cow.getAttributeValue(Attributes.MOVEMENT_SPEED)<speed,"erosion_adds_max_health_and_slows_mobs");
+        MobErosion.add(cow,20);helper.assertTrue(cow.getAttributeValue(Attributes.MOVEMENT_SPEED)>speed,"80_points_boosts_speed");
         MobErosion.add(cow,500);near(helper,MobErosion.points(cow),100);
-        cow.hurt(cow.damageSources().genericKill(),10000);helper.assertTrue(cow.isAlive(),"100 erosion revives lethal damage");near(helper,cow.getHealth(),cow.getMaxHealth()/2);
+        cow.hurt(cow.damageSources().genericKill(),10000);helper.assertTrue(cow.isAlive(),"100_erosion_revives_lethal_damage");near(helper,cow.getHealth(),cow.getMaxHealth()/2);
         var saved=new net.minecraft.nbt.CompoundTag();cow.saveWithoutId(saved);var loaded=EntityType.COW.create(helper.getLevel());loaded.load(saved);MobErosion.refresh(loaded);
         near(helper,MobErosion.points(loaded),100);near(helper,loaded.getMaxHealth(),cow.getMaxHealth());
         var death=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(loaded,loaded.damageSources().genericKill());MobErosion.death(death);
-        helper.assertTrue(!death.isCanceled(),"revive cooldown survives saving");
+        helper.assertTrue(!death.isCanceled(),"revive_cooldown_survives_saving");
         loaded.getPersistentData().putLong("srps:mob_erosion_revive",helper.getLevel().getServer().overworld().getGameTime());
         var ready=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(loaded,loaded.damageSources().genericKill());MobErosion.death(ready);
-        helper.assertTrue(ready.isCanceled(),"revive becomes ready at the cooldown boundary");
-        cow.invulnerableTime=0;cow.hurt(cow.damageSources().genericKill(),10000);helper.assertTrue(!cow.isAlive(),"second lethal hit during cooldown kills");helper.succeed();
+        helper.assertTrue(ready.isCanceled(),"revive_becomes_ready_at_the_cooldown_boundary");
+        cow.invulnerableTime=0;cow.hurt(cow.damageSources().genericKill(),10000);helper.assertTrue(!cow.isAlive(),"second_lethal_hit_during_cooldown_kills");helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=30) public static void cappedTargetKeepsEqualShareAndRateSnapshot(GameTestHelper helper) {
         var player=player(helper);var first=helper.spawn(EntityType.COW,new BlockPos(2,2,3));var second=helper.spawn(EntityType.PIG,new BlockPos(3,2,3));
@@ -182,22 +181,22 @@ public final class ErosionTransferGameTests {
         var pig=helper.spawn(EntityType.PIG,new BlockPos(2,2,3));pig.setNoAi(true);
         var player=player(helper);var other=player(helper);
         MobErosion.replace(cow,80);MobErosion.replace(peer,99);MobErosion.replace(pig,99);
-        helper.assertTrue(!MobErosion.canAttack(cow,peer),"Same-stage same-type mobs are excluded even with different point totals");
-        helper.assertTrue(MobErosion.canAttack(cow,pig),"Same-stage different types remain valid targets");
-        MobErosion.replace(peer,79);helper.assertTrue(MobErosion.canAttack(cow,peer),"Lower-stage members of the same type remain valid targets");
-        MobErosion.replace(pig,100);helper.assertTrue(!MobErosion.canAttack(cow,pig),"Higher-stage different types are excluded");
+        helper.assertTrue(!MobErosion.canAttack(cow,peer),"same_stage_same_type_mobs_are_excluded_even_with_different_point_totals");
+        helper.assertTrue(MobErosion.canAttack(cow,pig),"same_stage_different_types_remain_valid_targets");
+        MobErosion.replace(peer,79);helper.assertTrue(MobErosion.canAttack(cow,peer),"lower_stage_members_of_the_same_type_remain_valid_targets");
+        MobErosion.replace(pig,100);helper.assertTrue(!MobErosion.canAttack(cow,pig),"higher_stage_different_types_are_excluded");
         AbundanceErosion.replace(player,1000,800);AbundanceErosion.replace(other,1000,800);
-        helper.assertTrue(!MobErosion.canAttack(cow,player),"Mobs still respect a player's higher erosion stage");
-        helper.assertTrue(MobErosion.canAttack(player,other),"Players may attack other players at the same erosion stage");
-        helper.assertTrue(MobErosion.canAttack(player,pig),"Terminal player and full-erosion mob share a stage but have different types");
+        helper.assertTrue(!MobErosion.canAttack(cow,player),"mobs_still_respect_a_player_s_higher_erosion_stage");
+        helper.assertTrue(MobErosion.canAttack(player,other),"players_may_attack_other_players_at_the_same_erosion_stage");
+        helper.assertTrue(MobErosion.canAttack(player,pig),"terminal_player_and_full_erosion_mob_share_a_stage_but_have_different_types");
         AbundanceErosion.replace(other,650,800);
-        helper.assertTrue(MobErosion.canAttack(player,other) && MobErosion.canAttack(other,player),"Player attacks ignore erosion stage in either direction");
-        cow.setTarget(player);helper.assertTrue(cow.getTarget()==null,"Native target assignment cannot bypass higher-stage protection");
-        MobErosion.replace(peer,80);cow.setTarget(peer);helper.assertTrue(cow.getTarget()==null,"Native target assignment cannot bypass same-type protection");
+        helper.assertTrue(MobErosion.canAttack(player,other) && MobErosion.canAttack(other,player),"player_attacks_ignore_erosion_stage_in_either_direction");
+        cow.setTarget(player);helper.assertTrue(cow.getTarget()==null,"native_target_assignment_cannot_bypass_higher_stage_protection");
+        MobErosion.replace(peer,80);cow.setTarget(peer);helper.assertTrue(cow.getTarget()==null,"native_target_assignment_cannot_bypass_same_type_protection");
         cow.setTarget(pig);MobErosion.replace(pig,79);cow.setTarget(pig);
-        helper.assertTrue(cow.getTarget()==pig,"Native target assignment still accepts lower stages");
+        helper.assertTrue(cow.getTarget()==pig,"native_target_assignment_still_accepts_lower_stages");
         MobErosion.replace(pig,100);MobErosion.tick(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(cow));
-        helper.assertTrue(cow.getTarget()==null,"A target gaining a higher stage is released immediately");
+        helper.assertTrue(cow.getTarget()==null,"a_target_gaining_a_higher_stage_is_released_immediately");
         helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=80) public static void erodedMobFleesHigherStage(GameTestHelper helper) {
@@ -207,7 +206,7 @@ public final class ErosionTransferGameTests {
         double distance=cow.distanceToSqr(stronger);float health=stronger.getHealth();
         helper.runAfterDelay(40,() -> {
             helper.assertTrue(cow.distanceToSqr(stronger)>distance+4,"Eroded mob navigates away from a higher-stage entity: distance="+cow.distanceToSqr(stronger)+", cow="+cow.position()+", threat="+stronger.position()+", path="+cow.getNavigation().getPath());
-            near(helper,stronger.getHealth(),health);helper.assertTrue(cow.getTarget()==null,"Avoidance takes priority over attacking");
+            near(helper,stronger.getHealth(),health);helper.assertTrue(cow.getTarget()==null,"avoidance_takes_priority_over_attacking");
             cow.discard();stronger.discard();helper.succeed();
         });
     }
@@ -216,7 +215,7 @@ public final class ErosionTransferGameTests {
         var player=player(helper,true);player.setPos(player.getX()+.5,player.getY(),player.getZ()+.5);
         for(int tick=0;tick<65;tick++)player.tick();helper.getLevel().addNewPlayer(player);
         var wolf=helper.spawn(EntityType.WOLF,new BlockPos(3,2,2));double attack=wolf.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        MobErosion.add(wolf,40);helper.assertTrue(wolf.getAttributeValue(Attributes.ATTACK_DAMAGE)>attack,"erosion increases native attack attribute");
+        MobErosion.add(wolf,40);helper.assertTrue(wolf.getAttributeValue(Attributes.ATTACK_DAMAGE)>attack,"erosion_increases_native_attack_attribute");
         helper.runAfterDelay(20,() -> {
             helper.assertTrue(player.getHealth()<player.getMaxHealth(),"40-point neutral mob attacks player without provocation: target="+wolf.getTarget()+", distance="+wolf.distanceTo(player));
             player.discard();helper.succeed();
@@ -232,7 +231,7 @@ public final class ErosionTransferGameTests {
         helper.runAfterDelay(25,() -> {
             helper.assertTrue(pig.getHealth()<before,"20-point passive mob retaliates: distance="+cow.distanceTo(pig)+", target="+cow.getTarget()+", attacker="+cow.getLastHurtByMob()+", noAi="+cow.isNoAi());cow.setLastHurtByMob(null);MobErosion.add(cow,60);
             var second=helper.spawn(EntityType.COW,new BlockPos(2,2,3));second.setNoAi(true);pig.discard();
-            helper.runAfterDelay(25,() -> {helper.assertTrue(second.getHealth()<second.getMaxHealth(),"80-point mob attacks its own species without provocation");helper.succeed();});
+            helper.runAfterDelay(25,() -> {helper.assertTrue(second.getHealth()<second.getMaxHealth(),"80_point_mob_attacks_its_own_species_without_provocation");helper.succeed();});
         });
     }
 }

@@ -1,10 +1,10 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.Codec;
 import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 
-// 按图节点保存积蓄与计数，并按节点独立记录动作冷却。
 public final class PathAbilityCircuitState {
     public record Charge(double amount,long expires) {}
     public static final Codec<PathAbilityCircuitState> CODEC=Codec.unboundedMap(Codec.STRING,Codec.LONG).xmap(PathAbilityCircuitState::restore,s -> Map.copyOf(s.cooldowns));
@@ -15,7 +15,7 @@ public final class PathAbilityCircuitState {
     private final List<Pending> pending=new ArrayList<>();
     private final Map<String,Long> sourceCooldowns=new HashMap<>();
     private PathType path;
-    private String status="等待触发";
+    private net.minecraft.network.chat.Component status=Texts.component("srps.wait_trigger_node.text_8");
     private PathAbilityDesign.Graph compiledGraph;
     private int compiledSlots=-1;
     private List<PathAbilityDesign.Route> routes=List.of();
@@ -33,7 +33,7 @@ public final class PathAbilityCircuitState {
     public boolean ready(String node,long now) {return now>=Math.max(cooldowns.getOrDefault(key(node),Long.MIN_VALUE),cooldowns.getOrDefault(node,Long.MIN_VALUE));}
     public void cooldown(String node,long now) {cooldown(node,now,20);}
     public void cooldown(String node,long now,int ticks) {
-        if(ticks<=0)throw new IllegalArgumentException("冷却时间必须为正数");
+        if(ticks<=0)throw Texts.error("srps.path_ability_circuit_state.text_2");
         cooldowns.put(key(node),Math.addExact(now,ticks));
     }
     public List<PathAbilityDesign.Route> routes(PathAbilityDesign.Graph graph,int slots) {
@@ -43,7 +43,7 @@ public final class PathAbilityCircuitState {
     public void activate(PathType active) {if(path!=active) {path=active;validatedGraph=null;}}
     public void clear() {
         charges.clear();counts.clear();var canceled=List.copyOf(pending);pending.clear();
-        canceled.forEach(task -> task.cancel().run());sourceCooldowns.clear();status="等待触发";
+        canceled.forEach(task -> task.cancel().run());sourceCooldowns.clear();status=Texts.component("srps.wait_trigger_node.text_8");
     }
     public void clearPath(PathType changed) {
         String prefix=changed.getSerializedName()+":";
@@ -52,7 +52,7 @@ public final class PathAbilityCircuitState {
         var canceled=pending.stream().filter(task -> task.path()==changed).toList();pending.removeAll(canceled);
         canceled.forEach(task -> task.cancel().run());
         sourceCooldowns.keySet().removeIf(id -> id.startsWith(prefix));
-        if(path==changed) {validatedGraph=null;status="等待触发";}
+        if(path==changed) {validatedGraph=null;status=Texts.component("srps.wait_trigger_node.text_8");}
     }
     private String key(String id) {return path==null?id:path.getSerializedName()+":"+id;}
     public boolean sourceReady(PathType path,int root,long now) {
@@ -62,7 +62,7 @@ public final class PathAbilityCircuitState {
         return defer(path,root,due,resume,() -> {});
     }
     public boolean defer(PathType path,int root,long due,Runnable resume,Runnable cancel) {
-        if(pending.size()>=128) {status("等待队列已满");return false;}
+        if(pending.size()>=128) {status("srps.path_ability_circuit_state.text_1");return false;}
         pending.add(new Pending(path,root,due,resume,cancel));return true;
     }
     public void resume(long now) {
@@ -94,6 +94,7 @@ public final class PathAbilityCircuitState {
     private static PathAbilityCircuitState restore(Map<String,Long> cooldowns) {
         var state=new PathAbilityCircuitState();state.cooldowns.putAll(cooldowns);return state;
     }
-    public void status(String message) {status=message;}
-    public String status() {return status;}
+    public void status(String key) {status=Texts.component(key);}
+    public void status(net.minecraft.network.chat.Component message) {status=message;}
+    public net.minecraft.network.chat.Component status() {return status;}
 }

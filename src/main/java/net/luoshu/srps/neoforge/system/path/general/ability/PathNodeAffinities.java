@@ -1,14 +1,14 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import java.util.*;
 import java.util.function.Predicate;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 
-// 以可叠加的概念规则扩展节点相性，不允许客户端声明相性来绕过费用。
 public final class PathNodeAffinities {
     public enum Status {
-        GOOD("良好",-1),POOR("不良",0xFFD36B),CONFLICT("冲突",0xFF6464),INCOMPATIBLE("不兼容",0xFF6464);
+        GOOD("srps.path_node_affinities.text_5",-1),POOR("srps.path_node_affinities.text_4",0xFFD36B),CONFLICT("srps.path_node_affinities.text_3",0xFF6464),INCOMPATIBLE("srps.path_node_affinities.text_2",0xFF6464);
         private final String label;
         private final int color;
         Status(String label,int color) {this.label=label;this.color=color;}
@@ -24,7 +24,7 @@ public final class PathNodeAffinities {
     }
     public static synchronized AutoCloseable register(PathType path,String concept,Status status,Predicate<PathAbilityDesign.Node> matches) {
         Objects.requireNonNull(path);Objects.requireNonNull(status);Objects.requireNonNull(matches);
-        if(concept==null || concept.isBlank())throw new IllegalArgumentException("相性概念不能为空");
+        if(concept==null || concept.isBlank())throw Texts.error("srps.path_node_affinities.text_1");
         var rule=new Rule(concept,status,matches);
         RULES.computeIfAbsent(path,key -> new ArrayList<>()).add(rule);
         return () -> {synchronized(PathNodeAffinities.class) {RULES.get(path).remove(rule);}};

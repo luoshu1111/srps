@@ -5,7 +5,6 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import static net.luoshu.srps.neoforge.UiTestInteractions.*;
 
-// 保留节点图界面检查共用的悬浮操作辅助。
 public final class AbilityGraphUISmokeTest {
     private interface WindowsKeyboard extends com.sun.jna.win32.StdCallLibrary {
         boolean SetForegroundWindow(com.sun.jna.Pointer window);
@@ -26,8 +25,8 @@ public final class AbilityGraphUISmokeTest {
         var handle=new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window.getWindow()));keyboard.SetForegroundWindow(handle);
         var physical=new CursorPoint();physical.x=(int)Math.round(point.x*window.getGuiScale());physical.y=(int)Math.round(point.y*window.getGuiScale());
         long packed=(physical.x&0xffffL)|((physical.y&0xffffL)<<16);
-        require(keyboard.ClientToScreen(handle,physical) && keyboard.SetCursorPos(physical.x,physical.y),"Could not move native pointer to tooltip node");
-        require(keyboard.PostMessageW(handle,0x0200,new com.sun.jna.platform.win32.WinDef.WPARAM(0),new com.sun.jna.platform.win32.WinDef.LPARAM(packed)),"Could not post tooltip pointer move");
+        require(keyboard.ClientToScreen(handle,physical) && keyboard.SetCursorPos(physical.x,physical.y),"could_not_move_native_pointer_to_tooltip_node");
+        require(keyboard.PostMessageW(handle,0x0200,new com.sun.jna.platform.win32.WinDef.WPARAM(0),new com.sun.jna.platform.win32.WinDef.LPARAM(packed)),"could_not_post_tooltip_pointer_move");
         hover(screen,point);element(screen,"ability-shell").screenTick();
     }
     private static void require(boolean passed,String message) {if(!passed)throw new AssertionError(message);}

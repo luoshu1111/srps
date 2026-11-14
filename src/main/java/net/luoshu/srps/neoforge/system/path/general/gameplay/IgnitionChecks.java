@@ -9,7 +9,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
-// 核对玩家手动点燃TNT或苦力怕是否成功。
 public final class IgnitionChecks {
     private IgnitionChecks() {}
 

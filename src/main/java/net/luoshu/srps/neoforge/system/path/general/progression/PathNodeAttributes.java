@@ -16,7 +16,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
-// 按命途独立刷新属性修饰符，重登和重生时重建等级加成。
 @EventBusSubscriber(modid = "srps")
 public final class PathNodeAttributes {
     private PathNodeAttributes() {}

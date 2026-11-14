@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import java.util.List;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
@@ -8,7 +9,6 @@ import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
-// 将升级与购买成长依次分配给接口，满额自动开放下一接口并保留既有开放记录。
 public final class PathInterfaceGrowth {
     public static final int PRICE=10;
     public record View(List<Integer> capacities,int count) {
@@ -20,7 +20,7 @@ public final class PathInterfaceGrowth {
     }
     public static View project(long level,int purchased,int retained,int limit,PathInterfaceGrowthPlan plan) {
         if(limit<1 || limit>1000 || purchased<0 || purchased>5000 || retained<0 || retained>5)
-            throw new IllegalArgumentException("接口成长参数无效");
+            throw Texts.error("srps.path_interface_growth.text_8");
         if(level<20)return new View(List.of(0,0,0,0,0),0);
         long growth=Math.min(12,limit)+plan.upgradeGrowth(level,limit)+Math.min(purchased,branchBudget(limit));
         var capacities=new java.util.ArrayList<Integer>();int count=1;
@@ -72,17 +72,17 @@ public final class PathInterfaceGrowth {
         });
     }
     public static void purchase(ServerPlayer player,PathType path,String id) {
-        if(player.getServer()==null || !player.getServer().isSameThread())throw new IllegalArgumentException("请在服务端操作");
+        if(player.getServer()==null || !player.getServer().isSameThread())throw Texts.error("srps.path_ability_sources.text_4");
         if(!player.isAlive() || player.isSpectator() || !PathAbilitySources.supported(path)
             || !PathData.get(player).selection().unlocked().contains(path) || PathData.getLevel(player,path)<20)
-            throw new IllegalArgumentException("达到20级并开启命途后可提升接口费用");
+            throw Texts.error("srps.path_interface_growth.text_7");
         int level=PathInterfaceGrowthPlan.forPath(path).branch(id).level();
         int amount=branchGrant(player,path,id);
-        if(PathData.getLevel(player,path)<level)throw new IllegalArgumentException("达到"+level+"级后可解锁此费用成长分支");
-        if(amount<=0)throw new IllegalArgumentException("请依次解锁尚未完成的费用成长分支");
+        if(PathData.getLevel(player,path)<level)throw Texts.error("srps.path_interface_growth.text_6", level);
+        if(amount<=0)throw Texts.error("srps.path_interface_growth.text_5");
         int cost=amount*PRICE;
         double points=PathData.getPathExp(player,path);
-        if(!Double.isFinite(points) || points<cost)throw new IllegalArgumentException("命途点数不足：需要"+cost+"点");
+        if(!Double.isFinite(points) || points<cost)throw Texts.error("srps.path_interface_growth.text_4", cost);
         reconcile(player);
         var progress=player.getData(SrpsPathData.INTERFACE_PROGRESS);var entry=progress.entry(path);
         var next=new PathInterfaceProgress.Entry(entry.purchased()+amount,entry.unlocked());
@@ -90,10 +90,10 @@ public final class PathInterfaceGrowth {
         player.setData(SrpsPathData.INTERFACE_PROGRESS,progress.with(path,next));reconcile(player);
         PathAbilitySources.clearRuntime(player,path);PathAbilitySources.refresh(player);
     }
-    public static String nextDescription(Player player,PathType path) {
+    public static net.minecraft.network.chat.Component nextDescription(Player player,PathType path) {
         var view=view(player,path);
-        if(view.count()==0)return "20级开放首个接口";
-        if(view.count()>=5)return "全部接口已开放 · 上限"+PathAbilityConfig.interfaceCapacityLimit();
-        return "接口"+view.count()+"达到"+PathAbilityConfig.interfaceCapacityLimit()+"点开放下一接口";
+        if(view.count()==0)return Texts.component("srps.path_interface_growth.text_3");
+        if(view.count()>=5)return Texts.component("srps.path_interface_growth.text_2", PathAbilityConfig.interfaceCapacityLimit());
+        return Texts.component("srps.path_interface_growth.text_1", view.count(), PathAbilityConfig.interfaceCapacityLimit());
     }
 }

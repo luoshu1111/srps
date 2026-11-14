@@ -28,7 +28,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-// 在正常主世界验证两个八格立方体经完整节点链路同时幻化、聚拢及还原。
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class TransfigurePerformanceCheck {
     private static final String WORLD="srps-transfigure-normal";
@@ -47,7 +46,7 @@ public final class TransfigurePerformanceCheck {
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(!enabled())return;
         var mc=Minecraft.getInstance();
-        if(failure!=null)throw new IllegalStateException("Transfigure benchmark failed",failure);
+        if(failure!=null)throw new IllegalStateException("transfigure_benchmark_failed",failure);
         if(++ticks>3600)throw new IllegalStateException("Transfigure benchmark timeout at "+stage);
         if(stage==-2 && mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
             stage=-1;ticks=0;
@@ -57,7 +56,7 @@ public final class TransfigurePerformanceCheck {
             mc.options.framerateLimit().set(260);mc.options.enableVsync().set(false);mc.options.pauseOnLostFocus=false;
             mc.options.renderDistance().set(12);mc.options.simulationDistance().set(8);mc.options.entityShadows().set(true);
             if(java.nio.file.Files.exists(mc.gameDirectory.toPath().resolve("saves/"+WORLD+"/level.dat")))
-                mc.createWorldOpenFlows().openWorld(WORLD,() -> {throw new IllegalStateException("Cannot open normal benchmark world");});
+                mc.createWorldOpenFlows().openWorld(WORLD,() -> {throw new IllegalStateException("cannot_open_normal_benchmark_world");});
             else mc.createWorldOpenFlows().createFreshLevel(WORLD,new net.minecraft.world.level.LevelSettings("Transfigure normal world",GameType.CREATIVE,false,
                 net.minecraft.world.Difficulty.NORMAL,true,new net.minecraft.world.level.GameRules(),net.minecraft.world.level.WorldDataConfiguration.DEFAULT),
                 new net.minecraft.world.level.levelgen.WorldOptions(123456789L,true,false),net.minecraft.world.level.levelgen.presets.WorldPresets::createNormalWorldDimensions,mc.screen);
@@ -69,7 +68,7 @@ public final class TransfigurePerformanceCheck {
             mc.getSingleplayerServer().execute(() -> {
                 try {
                     var player=mc.getSingleplayerServer().getPlayerList().getPlayer(id);var level=player.serverLevel();
-                    if(!(level.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator))throw new IllegalStateException("Benchmark requires normal terrain");
+                    if(!(level.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator))throw new IllegalStateException("benchmark_requires_normal_terrain");
                     var spawn=level.getSharedSpawnPos();
                     int x=spawn.getX(),z=spawn.getZ()-24,y=0;
                     var fixture=mc.gameDirectory.toPath().resolve("transfigure-normal-origin.txt");
@@ -156,7 +155,7 @@ public final class TransfigurePerformanceCheck {
         if(!enabled() || startTime<0 || finished)return;
         serverTimes.add((System.nanoTime()-tickStart)/1e6);
         if(casters.getFirst().serverLevel().getGameTime()-startTime>=110) {
-            if(!casters.getFirst().serverLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,area()).isEmpty())failure=new IllegalStateException("Blocks did not expire");
+            if(!casters.getFirst().serverLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,area()).isEmpty())failure=new IllegalStateException("blocks_did_not_expire");
             finished=true;
         }
     }
@@ -185,7 +184,7 @@ public final class TransfigurePerformanceCheck {
         if(sorted[(int)((sorted.length-1)*.95)]>1000.0/60 || server[(int)((server.length-1)*.95)]>50)
             throw new IllegalStateException("Dense transfigure misses 60 FPS / 20 TPS p95 target: "+result);
     }
-    // 仅专项启动时安装渲染计时代理。
+
     @EventBusSubscriber(modid="srps",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
     public static final class Renderers {
         @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)

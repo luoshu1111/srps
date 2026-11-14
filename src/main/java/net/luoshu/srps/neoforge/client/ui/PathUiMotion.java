@@ -7,7 +7,6 @@ import com.lowdragmc.lowdraglib2.math.interpolate.Eases;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-// 客户端交互反馈与沿参考连接线运行的亮点，不驱动任何游戏数值。
 @OnlyIn(Dist.CLIENT)
 public final class PathUiMotion {
     private static final double[][] ROUTE = {{0.006, 0.077}, {0.292, 0.077}, {0.372, 0.65},

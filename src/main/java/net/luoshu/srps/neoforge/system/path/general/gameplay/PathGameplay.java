@@ -4,7 +4,6 @@ import net.luoshu.srps.neoforge.system.path.propagation.*;
 import net.luoshu.srps.neoforge.system.path.voracity.*;
 import net.neoforged.bus.api.IEventBus;
 
-// 集中注册各命途自己的奖励类及公共成功状态核对。
 public final class PathGameplay {
     private PathGameplay() {}
     public static void register(IEventBus bus) {

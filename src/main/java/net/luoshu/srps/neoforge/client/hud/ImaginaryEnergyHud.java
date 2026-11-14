@@ -6,7 +6,6 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.resources.ResourceLocation;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 
-// 独立绘制玩家共享虚数能条。
 public final class ImaginaryEnergyHud {
     private ImaginaryEnergyHud() {}
     public static void render(GuiGraphics graphics, DeltaTracker delta) {

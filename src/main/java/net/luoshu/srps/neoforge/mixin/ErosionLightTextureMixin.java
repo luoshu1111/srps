@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// 将侵蚀强度合入原版黑暗光照，保留原版脉动、夜视和无障碍设置。
 @Mixin(LightTexture.class)
 public abstract class ErosionLightTextureMixin {
     @Inject(method="getDarknessGamma",at=@At("RETURN"),cancellable=true)

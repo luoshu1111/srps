@@ -18,15 +18,14 @@ import org.joml.Vector3f;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
 
-// 在隐藏的 OpenGL 上下文中验证显卡缓存与原版变换的颜色和位置一致。
 public final class ErosionBranchGpuChecks {
     public static void main(String[] args) throws Exception {
-        if(!glfwInit())throw new AssertionError("Cannot initialize hidden OpenGL verification");
+        if(!glfwInit())throw new AssertionError("cannot_initialize_hidden_opengl_verification");
         glfwDefaultWindowHints();glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);glfwWindowHint(GLFW_FOCUSED,GLFW_FALSE);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,2);
         glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);
         long window=glfwCreateWindow(64,64,"srps hidden shader check",0,0);
-        if(window==0) {glfwTerminate();throw new AssertionError("Cannot create hidden OpenGL context");}
+        if(window==0) {glfwTerminate();throw new AssertionError("cannot_create_hidden_opengl_context");}
         try {
             glfwMakeContextCurrent(window);org.lwjgl.opengl.GL.createCapabilities();RenderSystem.initRenderThread();
             try(var zip=new java.util.zip.ZipFile(args[0]);var pack=new PathPackResources(new PackLocationInfo("srps-check",
@@ -67,9 +66,9 @@ public final class ErosionBranchGpuChecks {
                     if(Math.abs(expected[i]-actual[i])>2)throw new AssertionError("GPU transform changed raster output at byte "+i+": "+expected[i]+" vs "+actual[i]);
                     if(i%4==3 && expected[i]>0)visible++;
                 }
-                if(visible<100)throw new AssertionError("Shader check must render visible geometry");
+                if(visible<100)throw new AssertionError("shader_check_must_render_visible_geometry");
             }
-            if(glGetError()!=GL_NO_ERROR)throw new AssertionError("OpenGL reported an error");
+            if(glGetError()!=GL_NO_ERROR)throw new AssertionError("opengl_reported_an_error");
             System.out.println("GPU shader checks passed: native JSON/import loading, transforms, light, overlay, fog and raster output; "+glGetString(GL_RENDERER));
             benchmark(cached);
         } finally {glDeleteTextures(texture);}

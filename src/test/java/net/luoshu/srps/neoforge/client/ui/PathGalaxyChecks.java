@@ -2,11 +2,10 @@ package net.luoshu.srps.neoforge.client.ui;
 
 import org.joml.Vector3f;
 
-// 验证星系投影边界、任意命途数量与暂停时钟。
 public final class PathGalaxyChecks {
     public static void run() {
         if (PathGalaxy.advance(3, false) != 0 || PathGalaxy.advance(3, true) != .1
-            || PathGalaxy.advance(-1, true) != 0) throw new AssertionError("Galaxy clock must pause and clamp stalls");
+            || PathGalaxy.advance(-1, true) != 0) throw new AssertionError("galaxy_clock_must_pause_and_clamp_stalls");
         var point = new Vector3f();
         for (int count : new int[]{1, 2, 9, 16, 24}) {
             for (float width : new float[]{220, 394, 624}) for (float height : new float[]{145, 260}) {
@@ -21,6 +20,6 @@ public final class PathGalaxyChecks {
         PathGalaxy.project(394, 180, 1, Math.PI / 2, 0, point);
         float front = point.z;
         PathGalaxy.project(394, 180, 1, -Math.PI / 2, 0, point);
-        if (front <= point.z) throw new AssertionError("Near paths must be larger than distant paths");
+        if (front <= point.z) throw new AssertionError("near_paths_must_be_larger_than_distant_paths");
     }
 }

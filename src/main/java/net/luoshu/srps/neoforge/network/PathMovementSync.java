@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.network;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityMovement;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -12,7 +13,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// 同步批准的短期承托面与增量运动，保留客户端原版物理。
 public record PathMovementSync(double height,int ticks,int filters) implements CustomPacketPayload {
     public static final Type<PathMovementSync> TYPE=new Type<>(ResourceLocation.parse("srps:movement_support"));
     public static final StreamCodec<RegistryFriendlyByteBuf,PathMovementSync> CODEC=StreamCodec.composite(
@@ -63,7 +63,7 @@ public record PathMovementSync(double height,int ticks,int filters) implements C
         public Impulse(double x,double y,double z) {this(x,y,z,false);}
         public Impulse {
             if(!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
-                throw new IllegalArgumentException("运动增量无效");
+                throw Texts.error("srps.path_movement_sync.text_1");
         }
         public Type<? extends CustomPacketPayload> type() {return TYPE;}
         public Vec3 apply(Vec3 current) {
