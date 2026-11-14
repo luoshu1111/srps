@@ -8,6 +8,7 @@ import net.luoshu.srps.neoforge.network.ErosionPossessionSync;
 import net.luoshu.srps.neoforge.registry.SrpsAttributes;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks;
+import net.luoshu.srps.neoforge.tools.PhotonExecuter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -242,13 +243,8 @@ public final class ErosionPossession {
         }
     }
     private static void deathParticles(net.minecraft.server.level.ServerLevel level,Vec3 position) {
-        var origin=BlockPos.containing(position);
-        var effect=new com.lowdragmc.photon.command.BlockEffectCommand();
-        effect.setLocation(net.minecraft.resources.ResourceLocation.parse("eff_yx_death:eff_yx_death"));
-        effect.setPos(origin);
-        effect.setOffset(position.add(0,2,0).subtract(Vec3.atCenterOf(origin)));
-        effect.setAllowMulti(true);
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingChunk(level,new net.minecraft.world.level.ChunkPos(origin),effect);
+        PhotonExecuter.WorldFx.execute(level,
+            net.minecraft.resources.ResourceLocation.parse("eff_yx_death:eff_yx_death"),position.add(0,2,0));
     }
     private static void inherit(Zombie zombie,net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> type,double value) {
         var attribute=zombie.getAttribute(type);

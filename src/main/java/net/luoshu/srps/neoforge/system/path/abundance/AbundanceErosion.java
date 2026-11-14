@@ -163,7 +163,7 @@ public final class AbundanceErosion {
             var state=syncLevel(player);
             if(state.equals(ErosionState.EMPTY))return;
             refresh(player,state);
-            TemporaryAbundanceParticles.tick(player,state);
+            ErosionParticles.tick(player);
         }
     }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {

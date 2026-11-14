@@ -45,10 +45,6 @@ public final class PathClient {
         for(var skin:event.getSkins())net.luoshu.srps.neoforge.render.entity.ErosionCrackLayer.attach(event.getSkin(skin));
     }
     @SubscribeEvent
-    public static void particles(RegisterParticleProvidersEvent event) {
-        event.registerSpriteSet(net.luoshu.srps.neoforge.registry.SrpsParticles.TEMPORARY_MARA.get(),TemporaryMaraParticle::provider);
-    }
-    @SubscribeEvent
     public static void keys(RegisterKeyMappingsEvent event) { event.register(OPEN); }
     @SubscribeEvent
     public static void hud(RegisterGuiLayersEvent event) {

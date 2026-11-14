@@ -61,14 +61,17 @@ public final class ErosionChecks {
         }
         var summonFlow=new PathNodeFlow();condensation.kind().definition().advance(condensation,summonFlow);
         check(summonFlow.target==SrpsAbilityNodes.CONDENSATION && !summonFlow.value,"summons supply entities without overwriting the number");
-        check(TemporaryAbundanceParticles.interval(0,false)==0,"zero erosion has no particles");
-        check(TemporaryAbundanceParticles.interval(.01,false)==80 && TemporaryAbundanceParticles.interval(349.99,false)==80,"early erosion emits occasional bursts");
-        check(TemporaryAbundanceParticles.interval(350,false)==3 && TemporaryAbundanceParticles.interval(649.99,false)==3,"middle erosion replenishes before the shortest particle expires");
-        check(TemporaryAbundanceParticles.interval(650,false)==2 && TemporaryAbundanceParticles.interval(999.99,false)==2,"late erosion emits ten particles per second");
-        check(TemporaryAbundanceParticles.interval(1000,false)==1 && TemporaryAbundanceParticles.interval(1,true)==1,"terminal erosion keeps the original twenty particles per second even after withdrawal");
-        check(TemporaryAbundanceParticles.mobInterval(0)==0 && TemporaryAbundanceParticles.mobInterval(19.99)==80,"non-player early particles use the mob's hundred-point scale");
-        check(TemporaryAbundanceParticles.mobInterval(20)==3 && TemporaryAbundanceParticles.mobInterval(79.99)==3,"non-player middle particles stay present");
-        check(TemporaryAbundanceParticles.mobInterval(80)==2 && TemporaryAbundanceParticles.mobInterval(100)==1,"non-player late and full particle densities follow its own thresholds");
+        check(ErosionParticles.interval(0,false)==0 && ErosionParticles.count(0,false)==0,"zero erosion has no effects");
+        check(ErosionParticles.interval(.01,false)==80 && ErosionParticles.interval(349.99,false)==80 && ErosionParticles.count(.01,false)==2,"stage one plays two effects every four seconds");
+        check(ErosionParticles.interval(350,false)==80 && ErosionParticles.interval(649.99,false)==80 && ErosionParticles.count(350,false)==4,"stage two plays four effects every four seconds");
+        check(ErosionParticles.interval(650,false)==40 && ErosionParticles.interval(999.99,false)==40 && ErosionParticles.count(650,false)==3,"stage three plays three effects every two seconds");
+        check(ErosionParticles.interval(1000,false)==20 && ErosionParticles.interval(1,true)==20 && ErosionParticles.count(1,true)==3,"terminal erosion plays three effects each second even after withdrawal");
+        double[] mobPoints={0,.01,19.99,20,79.99,80,99.99,100};
+        int[] intervals={0,80,80,80,80,40,40,20},counts={0,2,2,4,4,3,3,3};
+        for(int i=0;i<mobPoints.length;i++) {
+            int stage=MobErosion.stage(mobPoints[i]);
+            check(ErosionParticles.interval(stage)==intervals[i] && ErosionParticles.count(stage)==counts[i],"mob Photon timing and counts follow mob thresholds");
+        }
         var transfer=new PathAbilityDesign.Node("transfer",SrpsAbilityNodes.EROSION_TRANSFER,0,0);
         near(transfer.setting(),.1);check(transfer.configuration().exclusivePath()==SrpsPaths.ABUNDANCE,"transfer belongs only to abundance");
         check(transfer.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.INCOMPATIBLE,"transfer rejects other paths");

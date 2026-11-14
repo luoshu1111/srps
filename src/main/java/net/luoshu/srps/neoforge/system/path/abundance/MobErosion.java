@@ -129,7 +129,7 @@ public final class MobErosion {
     }
     @SubscribeEvent public static void particles(EntityTickEvent.Post event) {
         if(!event.getEntity().level().isClientSide() && event.getEntity() instanceof LivingEntity living && !(living instanceof Player))
-            TemporaryAbundanceParticles.tick(living);
+            ErosionParticles.tick(living);
     }
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void breed(BabyEntitySpawnEvent event) {
         if(event.getParentA().level().isClientSide() || event.isCanceled())return;

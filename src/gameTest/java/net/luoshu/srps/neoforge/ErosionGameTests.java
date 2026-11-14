@@ -112,7 +112,7 @@ public final class ErosionGameTests {
         for(int tick=0;tick<40 && target.getHealth()==health;tick++) {player.doTick();ErosionPossession.tick(player);}
         helper.assertTrue(target.getHealth()<health,"Possession turns toward the target and then attacks");
     }
-    @GameTest(template="empty",timeoutTicks=60) public static void entityCommandsAndParticlePackets(GameTestHelper helper) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    @GameTest(template="empty",timeoutTicks=60) public static void entityCommandsAndParticlePackets(GameTestHelper helper) throws Exception {
         var packets=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
         var player=player(helper,new ArrayList<>(),true,packets::add);helper.getLevel().addNewPlayer(player);
         var cow=helper.spawn(EntityType.COW,3,2,2);cow.setNoAi(true);
@@ -120,13 +120,21 @@ public final class ErosionGameTests {
         String tag="erosion_"+UUID.randomUUID().toString().replace("-","");cow.addTag(tag);
         commands.execute("srps erosion set 20 @e[tag="+tag+"]",source);near(helper,MobErosion.points(cow),20);
         helper.assertTrue(commands.execute("srps erosion get @e[tag="+tag+"]",source)==1,"Entity selector queries non-player erosion");
-        packets.clear();cow.tickCount=3;MobErosion.particles(new net.neoforged.neoforge.event.tick.EntityTickEvent.Post(cow));
-        var particles=packets.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket).map(packet -> (net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket)packet).toList();
-        helper.assertTrue(particles.size()==1 && particles.getFirst().getParticle()==SrpsParticles.TEMPORARY_MARA.get(),"Non-player erosion sends the registered particle to observers");
-        var particle=particles.getFirst();
-        helper.assertTrue(particle.getY()>cow.getY() && particle.getY()<cow.getY()+cow.getBbHeight(),"Particles spawn above ground at body height");
-        double dx=particle.getX()-cow.getX(),dz=particle.getZ()-cow.getZ();
-        helper.assertTrue(dx*dx+dz*dz>cow.getBbWidth()*cow.getBbWidth()/4,"Particles spawn outside the body");
+        packets.clear();cow.tickCount=80;MobErosion.particles(new net.neoforged.neoforge.event.tick.EntityTickEvent.Post(cow));
+        var particles=packets.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+            && custom.payload() instanceof com.lowdragmc.photon.command.BlockEffectCommand)
+            .map(packet -> (com.lowdragmc.photon.command.BlockEffectCommand)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).toList();
+        helper.assertTrue(particles.size()==4,"Stage two mobs send four Photon effects to tracking observers");
+        var posField=com.lowdragmc.photon.command.BlockEffectCommand.class.getDeclaredField("pos");posField.setAccessible(true);
+        var offsetField=com.lowdragmc.photon.command.EffectCommand.class.getDeclaredField("offset");offsetField.setAccessible(true);
+        var idField=com.lowdragmc.photon.command.EffectCommand.class.getDeclaredField("location");idField.setAccessible(true);
+        for(var particle:particles) {
+            helper.assertTrue(net.minecraft.resources.ResourceLocation.parse("eff_yx_idle:eff_yx_idle").equals(idField.get(particle)),"Idle FX pack is used");
+            var position=net.minecraft.world.phys.Vec3.atCenterOf((net.minecraft.core.BlockPos)posField.get(particle)).add((net.minecraft.world.phys.Vec3)offsetField.get(particle));
+            helper.assertTrue(position.y>cow.getY() && position.y<cow.getY()+cow.getBbHeight(),"Effects spawn at body height");
+            double dx=position.x-cow.getX(),dz=position.z-cow.getZ();
+            helper.assertTrue(dx*dx+dz*dz>cow.getBbWidth()*cow.getBbWidth()/4,"Effects spawn outside the body");
+        }
         player.addTag(tag);double previous=AbundanceErosion.snapshot(player).points();boolean rejected=false;
         try {commands.execute("srps erosion set 101 @e[tag="+tag+"]",source);}catch(com.mojang.brigadier.exceptions.CommandSyntaxException expected) {rejected=true;}
         helper.assertTrue(rejected,"Mixed targets reject amounts beyond the mob limit before modifying anyone");
@@ -134,9 +142,9 @@ public final class ErosionGameTests {
         commands.execute("srps erosion set 0 @e[tag="+tag+"]",source);near(helper,MobErosion.points(cow),0);
         helper.assertTrue(cow.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER)==null,"Clearing mob erosion removes its attributes");
         packets.clear();MobErosion.particles(new net.neoforged.neoforge.event.tick.EntityTickEvent.Post(cow));
-        helper.assertTrue(packets.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket),"Cleared mobs stop emitting");
-        commands.execute("srps erosion set 350 @s",source);packets.clear();player.tickCount=3;AbundanceErosion.tick(new PlayerTickEvent.Post(player));
-        helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket),"Player erosion still emits through the same particle registry");
+        helper.assertTrue(packets.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom && custom.payload() instanceof com.lowdragmc.photon.command.BlockEffectCommand),"Cleared mobs stop emitting");
+        commands.execute("srps erosion set 350 @s",source);packets.clear();player.tickCount=80;AbundanceErosion.tick(new PlayerTickEvent.Post(player));
+        helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom && custom.payload() instanceof com.lowdragmc.photon.command.BlockEffectCommand),"Player erosion emits through the shared Photon executor");
         player.discard();helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=80) public static void terminalAttacksSameStagePlayer(GameTestHelper helper) {

@@ -138,7 +138,7 @@ public final class ErosionTransferGameTests {
         near(helper,children.size(),1);var child=children.getFirst();double expected=(18.5+31.25)/2;
         near(helper,MobErosion.points(child),expected);near(helper,MobErosion.points(first),18.5);near(helper,MobErosion.points(second),31.25);
         near(helper,child.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER).amount(),AbundanceErosion.curve(expected).attackBonus());
-        helper.assertTrue(TemporaryAbundanceParticles.mobInterval(MobErosion.points(child))==3,"Inherited erosion drives the child's particle stage");
+        helper.assertTrue(ErosionParticles.interval(MobErosion.stage(child))==80 && ErosionParticles.count(MobErosion.stage(child))==4,"Inherited erosion drives the child's particle stage");
         var saved=new net.minecraft.nbt.CompoundTag();child.saveWithoutId(saved);var loaded=EntityType.COW.create(helper.getLevel());loaded.load(saved);MobErosion.refresh(loaded);
         near(helper,MobErosion.points(loaded),expected);near(helper,loaded.getMaxHealth(),child.getMaxHealth());
         var canceled=new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first,second,loaded);canceled.setCanceled(true);
