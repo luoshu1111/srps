@@ -2,6 +2,7 @@ package net.luoshu.srps.neoforge.system.path.abundance;
 
 import java.util.Comparator;
 import java.util.Map;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import net.luoshu.srps.neoforge.network.ErosionPossessionSync;
 import net.luoshu.srps.neoforge.registry.SrpsAttributes;
@@ -34,8 +35,28 @@ public final class ErosionPossession {
     private static final String REMNANT="srps:erosion_remnant";
     private static final Map<ServerPlayer,Control> CONTROLS=new WeakHashMap<>();
     private static final java.util.Set<ServerPlayer> CONVERTED=java.util.Collections.newSetFromMap(new WeakHashMap<>());
+    static final class AttackProgress {
+        private final Map<UUID,Long> skipped=new java.util.HashMap<>();
+        private UUID target;
+        private long ticks,missed;
+        private int targetMissed;
+        void tick() {
+            ticks++;missed++;
+            skipped.values().removeIf(until -> until<=ticks);
+            if(target!=null && ++targetMissed>=100) {
+                skipped.put(target,ticks+200);target=null;targetMissed=0;
+            }
+        }
+        boolean available(UUID candidate) {return !skipped.containsKey(candidate);}
+        void target(UUID next) {
+            if(!java.util.Objects.equals(target,next)) {target=next;targetMissed=0;}
+        }
+        void hit() {missed=0;targetMissed=0;}
+        boolean decay() {return missed>=200 && (missed-200)%20==0;}
+    }
     private static final class Control {
         final Zombie navigator;
+        final AttackProgress progress=new AttackProgress();
         Path path;
         int replan,attack,aligned;
         LivingEntity aimedTarget;
@@ -91,11 +112,14 @@ public final class ErosionPossession {
         if(player.getAbilities().flying) {player.getAbilities().flying=false;player.onUpdateAbilities();}
         player.setOnGround(!player.level().noCollision(player,player.getBoundingBox().move(0,-.01,0)));
         var threat=MobErosion.threat(player);
+        var progress=control.progress;progress.tick();
+        var locked=control.aimedTarget;
         var target=player.level().getEntitiesOfClass(LivingEntity.class,player.getBoundingBox().inflate(Math.max(16,player.entityInteractionRange())),entity ->
             entity!=player && entity.isAlive() && !entity.isInvulnerable() && !entity.isSpectator()
-                && threat==null && MobErosion.canAttack(player,entity)
+                && threat==null && progress.available(entity.getUUID()) && MobErosion.canAttack(player,entity)
                 && (!(entity instanceof Player other) || (!other.isCreative() && player.canHarmPlayer(other))))
-            .stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+            .stream().min(Comparator.<LivingEntity>comparingInt(entity -> entity==locked?0:1).thenComparingDouble(player::distanceToSqr)).orElse(null);
+        progress.target(target==null?null:target.getUUID());
         if(control.fleeing!=threat || control.aimedTarget!=target)control.replan=0;
         control.fleeing=threat;
         if(--control.replan<=0) {
@@ -148,8 +172,14 @@ public final class ErosionPossession {
         if(control.attack>0)control.attack--;
         if(target!=null && control.aligned>=3 && control.attack==0 && player.getAttackStrengthScale(0)>=1 && player.canInteractWithEntity(target,0) && player.hasLineOfSight(target)) {
             control.attack=Math.max(1,(int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));control.attacking=true;
+            float health=target.getHealth()+target.getAbsorptionAmount();
             try {player.swing(InteractionHand.MAIN_HAND,true);player.attack(target);}
             finally {control.attacking=false;}
+            if(target.getHealth()+target.getAbsorptionAmount()<health)progress.hit();
+        }
+        if(player.isAlive() && progress.decay()) {
+            player.setHealth(Math.max(0,player.getHealth()-1));
+            if(!player.isAlive())player.die(player.damageSources().starve());
         }
     }
     @SubscribeEvent public static void attack(AttackEntityEvent event) {
@@ -176,7 +206,9 @@ public final class ErosionPossession {
         double attack=player.getAttributeValue(Attributes.ATTACK_DAMAGE),pathAttack=player.getAttributeValue(SrpsAttributes.ATTACK),health=player.getMaxHealth(),reach=player.entityInteractionRange();
         PathTasks.later(() -> {
             if(event.isCanceled() || player.isAlive() || !CONVERTED.add(player))return;
-            var zombie=new Zombie(EntityType.ZOMBIE,level);
+            var zombie=net.luoshu.srps.neoforge.registry.SrpsEntities.CONDENSED_ZOMBIE.get().create(level);
+            if(zombie==null)return;
+            zombie.skinProfile(player.getGameProfile());
             zombie.moveTo(position.x,position.y,position.z,yaw,0);
             net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(zombie,level,level.getCurrentDifficultyAt(zombie.blockPosition()),
                 net.minecraft.world.entity.MobSpawnType.CONVERSION,new Zombie.ZombieGroupData(false,false));
@@ -197,7 +229,7 @@ public final class ErosionPossession {
             CONTROLS.remove(player);
         });
     }
-    private static void deathEffect(net.minecraft.server.level.ServerLevel level,Vec3 position) {
+    static void deathEffect(net.minecraft.server.level.ServerLevel level,Vec3 position) {
         deathParticles(level,position);
         var origin=BlockPos.containing(position);
         var targets=BlockPos.betweenClosedStream(origin.offset(-3,-3,-3),origin.offset(3,3,3))
@@ -209,7 +241,7 @@ public final class ErosionPossession {
                 level.levelEvent(1505,target,0);
         }
     }
-    static void deathParticles(net.minecraft.server.level.ServerLevel level,Vec3 position) {
+    private static void deathParticles(net.minecraft.server.level.ServerLevel level,Vec3 position) {
         var origin=BlockPos.containing(position);
         var effect=new com.lowdragmc.photon.command.BlockEffectCommand();
         effect.setLocation(net.minecraft.resources.ResourceLocation.parse("eff_yx_death:eff_yx_death"));

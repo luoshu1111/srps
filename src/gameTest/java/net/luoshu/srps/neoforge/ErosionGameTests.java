@@ -26,6 +26,27 @@ import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 @GameTestHolder("srps_erosion")
 @PrefixGameTestTemplate(false)
 public final class ErosionGameTests {
+    @GameTest(template="empty",timeoutTicks=20) public static void mobRevivalDoesNotFertilize(GameTestHelper helper) {
+        var crop=new net.minecraft.core.BlockPos(2,2,2);
+        helper.setBlock(crop.below(),net.minecraft.world.level.block.Blocks.FARMLAND);
+        helper.setBlock(crop,net.minecraft.world.level.block.Blocks.WHEAT);
+        var mob=helper.spawn(EntityType.COW,2,2,2);mob.setNoAi(true);
+        MobErosion.replace(mob,100);mob.setHealth(0);
+        var revived=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(mob,mob.damageSources().genericKill());
+        MobErosion.death(revived);
+        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
+        helper.assertTrue(revived.isCanceled() && mob.isAlive(),"Full erosion revives the first lethal hit");
+        helper.assertTrue(helper.getBlockState(crop).getValue(net.minecraft.world.level.block.CropBlock.AGE)==0,"Revival does not apply bone meal");
+        mob.setHealth(0);
+        var death=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(mob,mob.damageSources().genericKill());
+        MobErosion.death(death);
+        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
+        int age=helper.getBlockState(crop).getValue(net.minecraft.world.level.block.CropBlock.AGE);
+        helper.assertTrue(!death.isCanceled() && age>=2 && age<=5,"Death during revival cooldown applies one bone meal");
+        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
+        helper.assertTrue(helper.getBlockState(crop).getValue(net.minecraft.world.level.block.CropBlock.AGE)==age,"Bone meal does not repeat");
+        mob.discard();helper.succeed();
+    }
     @GameTest(template="empty",timeoutTicks=20) public static void remnantDeathFertilizesOnce(GameTestHelper helper) {
         var center=new net.minecraft.core.BlockPos(2,2,2);
         var edge=center.offset(3,0,0);var outside=center.offset(3,0,1);
@@ -274,7 +295,9 @@ public final class ErosionGameTests {
                 var replacement=player(helper,new ArrayList<>());replacement.restoreFrom(player,false);
                 helper.assertTrue(AbundanceErosion.terminal(replacement),"Lifetime terminal erosion survives death and cloning");player.discard();
                 var saved=new net.minecraft.nbt.CompoundTag();zombie.saveWithoutId(saved);zombie.discard();
-                var loaded=new net.minecraft.world.entity.monster.Zombie(EntityType.ZOMBIE,helper.getLevel());loaded.load(saved);helper.getLevel().addFreshEntity(loaded);
+                helper.assertTrue(zombie.getType()==net.luoshu.srps.neoforge.registry.SrpsEntities.CONDENSED_ZOMBIE.get(),"Death creates the independent abundance remnant");
+                var loaded=net.luoshu.srps.neoforge.registry.SrpsEntities.CONDENSED_ZOMBIE.get().create(helper.getLevel());loaded.load(saved);helper.getLevel().addFreshEntity(loaded);
+                helper.assertTrue(loaded.skinProfile().getId().equals(player.getUUID()),"Death remnant retains the player's skin after reload");
                 near(helper,loaded.getMaxHealth(),maximum);near(helper,loaded.getAttributeValue(Attributes.ATTACK_DAMAGE),attack);
                 near(helper,loaded.getAttributeValue(Attributes.MOVEMENT_SPEED),ErosionPossession.SPEED);
                 near(helper,loaded.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE),player.entityInteractionRange());

@@ -11,14 +11,14 @@ import net.luoshu.srps.neoforge.system.path.abundance.ErosionState;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.resources.ResourceLocation;
 
-// 丰饶凝结按档位召唤侵蚀僵尸，并向后续节点提供召唤物。
+// 丰饶凝结按档位召唤丰饶化身，并向后续节点提供召唤物。
 public final class CondensationNode extends PathGraphNode<Integer> {
     private static final MapCodec<Integer> FIELDS=Codec.intRange(1,5).optionalFieldOf("tier",1);
     public CondensationNode() {
         super(new PathNodeType<>(ResourceLocation.parse("srps:condensation"),PathNodeType.Role.RESULT,FIELDS.codec(),1,
             List.of(new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,true)),
             List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,false)),SrpsPaths.ABUNDANCE),FIELDS,
-            "凝结","召唤侵蚀僵尸协助攻击",Category.ACTION);
+            "凝结","召唤丰饶化身协助攻击",Category.ACTION);
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.target=node.kind();}
     public static int cooldownTicks(ErosionState state) {

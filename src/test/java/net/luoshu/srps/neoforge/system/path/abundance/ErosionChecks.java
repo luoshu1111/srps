@@ -10,6 +10,28 @@ import net.minecraft.nbt.NbtOps;
 // 验证侵蚀档位、曲线、延迟结算、存储和增量回血边界。
 public final class ErosionChecks {
     public static void run() {
+        var pursuit=new ErosionPossession.AttackProgress();
+        var unreachable=java.util.UUID.randomUUID();var alternative=java.util.UUID.randomUUID();
+        pursuit.target(unreachable);
+        for(int tick=1;tick<100;tick++) {
+            pursuit.tick();check(pursuit.available(unreachable) && !pursuit.decay(),"keep the locked target during its grace period");
+        }
+        pursuit.tick();check(!pursuit.available(unreachable) && pursuit.available(alternative),"skip an unreachable target after five seconds");
+        pursuit.target(alternative);
+        for(int tick=101;tick<200;tick++) {pursuit.tick();check(!pursuit.decay(),"switching targets retains the original decay deadline");}
+        pursuit.tick();check(pursuit.decay() && !pursuit.available(alternative),"ten seconds without a hit starts decay despite retargeting");
+        pursuit.target(null);
+        for(int tick=201;tick<=300;tick++) {pursuit.tick();check(pursuit.decay()==(tick%20==0),"no target still loses health once each second");}
+        check(pursuit.available(unreachable) && !pursuit.available(alternative),"each skipped target has its own ten second retry delay");
+        pursuit.target(unreachable);pursuit.hit();check(!pursuit.decay(),"a successful hit immediately stops decay");
+        for(int tick=1;tick<=240;tick++) {
+            pursuit.tick();
+            if(tick%40==0)pursuit.hit();
+            check(pursuit.available(unreachable) && !pursuit.decay(),"regular hits preserve the target and prevent decay");
+        }
+        pursuit.target(null);
+        for(int tick=1;tick<200;tick++) {pursuit.tick();check(!pursuit.decay(),"successful hits restart the full decay grace period");}
+        pursuit.tick();check(pursuit.decay(),"decay resumes after another ten seconds without a hit");
         double[] boundaries={0,349.99,350,649.99,650,999.99,1000};int[] cooldowns={1200,1200,600,600,300,300,200};
         for(int i=0;i<boundaries.length;i++)near(net.luoshu.srps.neoforge.system.path.content.CondensationNode.cooldownTicks(new ErosionState(boundaries[i],0)),cooldowns[i]);
         near(net.luoshu.srps.neoforge.system.path.content.CondensationNode.cooldownTicks(new ErosionState(200,0,true)),200);

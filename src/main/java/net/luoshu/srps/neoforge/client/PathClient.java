@@ -17,6 +17,11 @@ public final class PathClient {
     public static final KeyMapping OPEN = new KeyMapping("key.srps.paths", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.srps");
     private PathClient() {}
     @SubscribeEvent
+    public static void reloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager ->
+            net.luoshu.srps.neoforge.render.entity.GradedSkinTextures.clear());
+    }
+    @SubscribeEvent
     public static void models(ModelEvent.RegisterAdditional event) {
         event.register(net.luoshu.srps.neoforge.render.entity.ErosionCrackLayer.BRANCH_MODEL);
     }

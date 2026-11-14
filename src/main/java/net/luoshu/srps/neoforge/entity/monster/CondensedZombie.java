@@ -1,5 +1,8 @@
 package net.luoshu.srps.neoforge.entity.monster;
 
+import com.mojang.authlib.GameProfile;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.item.component.ResolvableProfile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -17,6 +20,8 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,12 +32,14 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-// 凝结僵尸保存召唤者与起身进度，满侵蚀后改为追杀召唤者。
+// 丰饶生物共用玩家皮肤，以遗骸状态区分死亡化身与限时凝结召唤。
 public final class CondensedZombie extends Zombie {
     public static final int EMERGE_TICKS=40;
     public static final int LIFETIME_TICKS=1200;
     public static final double INITIAL_EROSION=50;
     private static final EntityDataAccessor<Integer> EMERGING=SynchedEntityData.defineId(CondensedZombie.class,EntityDataSerializers.INT);
+    private static final EntityDataAccessor<CompoundTag> PROFILE=SynchedEntityData.defineId(CondensedZombie.class,EntityDataSerializers.COMPOUND_TAG);
+    private GameProfile skinProfile;
     private UUID ownerId;
     private long expiresAt;
     private boolean returnsErosion=true;
@@ -40,12 +47,24 @@ public final class CondensedZombie extends Zombie {
         super(type,level);setPersistenceRequired();setCanPickUpLoot(false);
         if(level instanceof ServerLevel server)expiresAt=server.getServer().overworld().getGameTime()+LIFETIME_TICKS;
     }
-    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {super.defineSynchedData(builder);builder.define(EMERGING,0);}
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {super.defineSynchedData(builder);builder.define(EMERGING,0);builder.define(PROFILE,new CompoundTag());}
     @Override protected void registerGoals() {
         goalSelector.addGoal(0,new FloatGoal(this));
         goalSelector.addGoal(2,new ZombieAttackGoal(this,1,false));
         goalSelector.addGoal(8,new RandomLookAroundGoal(this));
     }
+    public void skinProfile(GameProfile profile) {
+        entityData.set(PROFILE,(CompoundTag)ResolvableProfile.CODEC.encodeStart(NbtOps.INSTANCE,new ResolvableProfile(profile)).getOrThrow());
+    }
+    public GameProfile skinProfile() {
+        if(skinProfile==null)skinProfile=ResolvableProfile.CODEC.parse(NbtOps.INSTANCE,entityData.get(PROFILE)).result().filter(profile -> profile.id().isPresent())
+            .map(ResolvableProfile::gameProfile).orElseGet(() -> new GameProfile(getUUID(),""));
+        return skinProfile;
+    }
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);if(PROFILE.equals(key))skinProfile=null;
+    }
+    public boolean isRemnant() {return getPersistentData().getBoolean("srps:erosion_remnant");}
     public UUID ownerId() {return ownerId;}
     public ServerPlayer owner() {return ownerId!=null && level().getPlayerByUUID(ownerId) instanceof ServerPlayer player?player:null;}
     public boolean rebellious() {return MobErosion.points(this)>=MobErosion.MAX_POINTS;}
@@ -58,9 +77,13 @@ public final class CondensedZombie extends Zombie {
         if(rebellious())return target==owner && !owner.getAbilities().invulnerable;
         return !(target instanceof CondensedZombie summon && ownerId.equals(summon.ownerId)) && PathAbilityExecution.canHarm(owner,target);
     }
-    @Override public boolean canAttack(LivingEntity target) {return emergingTicks()==0 && acceptsTarget(target) && super.canAttack(target);}
+    @Override public boolean canAttack(LivingEntity target) {return emergingTicks()==0 && (isRemnant()?MobErosion.canAttack(this,target):acceptsTarget(target)) && super.canAttack(target);}
     @Override public boolean doHurtTarget(Entity target) {return target instanceof LivingEntity living && canAttack(living) && super.doHurtTarget(target);}
     @Override protected boolean isSunSensitive() {return false;}
+    @Override protected SoundEvent getAmbientSound() {return SoundEvents.HUSK_AMBIENT;}
+    @Override protected SoundEvent getStepSound() {return SoundEvents.HUSK_STEP;}
+    @Override protected SoundEvent getHurtSound(DamageSource source) {return random.nextInt(4)==0?SoundEvents.PLAYER_HURT:SoundEvents.HUSK_HURT;}
+    @Override protected SoundEvent getDeathSound() {return random.nextInt(4)==0?SoundEvents.PLAYER_DEATH:SoundEvents.HUSK_DEATH;}
     @Override protected boolean shouldDespawnInPeaceful() {return false;}
     @Override protected boolean convertsInWater() {return false;}
     @Override protected boolean shouldDropLoot() {return false;}
@@ -68,7 +91,7 @@ public final class CondensedZombie extends Zombie {
     @Override public boolean killedEntity(ServerLevel level,LivingEntity entity) {return true;}
     @Override public void tick() {
         if(isRemoved())return;
-        if(!level().isClientSide()) {
+        if(!level().isClientSide() && !isRemnant()) {
             var server=(ServerLevel)level();
             if(server.getServer().overworld().getGameTime()>=expiresAt) {
                 if(returnsErosion && ownerId!=null && isAlive())net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion.queueSummonReturn(server,ownerId,
@@ -98,11 +121,11 @@ public final class CondensedZombie extends Zombie {
         super.tick();
     }
     @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);if(ownerId!=null)tag.putUUID("Summoner",ownerId);tag.putInt("Emerging",emergingTicks());tag.putLong("ExpiresAt",expiresAt);
+        super.addAdditionalSaveData(tag);tag.put("SkinProfile",entityData.get(PROFILE).copy());if(ownerId!=null)tag.putUUID("Summoner",ownerId);tag.putInt("Emerging",emergingTicks());tag.putLong("ExpiresAt",expiresAt);
         tag.putBoolean("ReturnsErosion",returnsErosion);
     }
     @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);ownerId=tag.hasUUID("Summoner")?tag.getUUID("Summoner"):null;
+        super.readAdditionalSaveData(tag);entityData.set(PROFILE,tag.getCompound("SkinProfile").copy());ownerId=tag.hasUUID("Summoner")?tag.getUUID("Summoner"):null;
         returnsErosion=!tag.contains("ReturnsErosion") || tag.getBoolean("ReturnsErosion");
         entityData.set(EMERGING,Math.clamp(tag.getInt("Emerging"),0,EMERGE_TICKS));
         if(tag.contains("ExpiresAt",net.minecraft.nbt.Tag.TAG_LONG))expiresAt=Math.max(0,tag.getLong("ExpiresAt"));
@@ -131,7 +154,7 @@ public final class CondensedZombie extends Zombie {
                 zombie.moveTo(feet.getX()+.5,feet.getY(),feet.getZ()+.5,owner.getYRot(),0);
                 if(!level.noCollision(zombie) || level.containsAnyLiquid(zombie.getBoundingBox())
                     || result.stream().anyMatch(other -> other.getBoundingBox().intersects(zombie.getBoundingBox())))continue;
-                zombie.ownerId=owner.getUUID();zombie.returnsErosion=returnsErosion;zombie.entityData.set(EMERGING,EMERGE_TICKS);zombie.setNoAi(true);
+                zombie.ownerId=owner.getUUID();zombie.skinProfile(owner.getGameProfile());zombie.returnsErosion=returnsErosion;zombie.entityData.set(EMERGING,EMERGE_TICKS);zombie.setNoAi(true);
                 MobErosion.replace(zombie,INITIAL_EROSION);zombie.setHealth(zombie.getMaxHealth());
                 if(level.addFreshEntity(zombie)) {
                     level.playSound(null,zombie.blockPosition(),SoundEvents.WARDEN_EMERGE,zombie.getSoundSource(),.1F,1);

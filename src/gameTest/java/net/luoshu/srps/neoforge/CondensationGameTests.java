@@ -22,6 +22,32 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("srps_condensation")
 @PrefixGameTestTemplate(false)
 public final class CondensationGameTests {
+    @GameTest(template="empty",timeoutTicks=30) public static void playerSkinSurvivesReload(GameTestHelper helper) {
+        var owner=player(helper,true);
+        var texture=new com.mojang.authlib.properties.Property("textures","test-skin","test-signature");
+        owner.getGameProfile().getProperties().put("textures",texture);
+        var summon=(CondensedZombie)CondensedZombie.summon(owner,1).getFirst();
+        helper.assertTrue(summon.skinProfile().getId().equals(owner.getUUID()),"summon copies player skin identity");
+        var remnant=SrpsEntities.CONDENSED_ZOMBIE.get().create(helper.getLevel());
+        remnant.getPersistentData().putBoolean("srps:erosion_remnant",true);
+        helper.assertTrue(remnant.getType()==summon.getType(),"summon and death remnant share one entity type");
+        for(var entity:List.of(summon,remnant)) {
+            entity.skinProfile(owner.getGameProfile());
+            var saved=new CompoundTag();entity.save(saved);
+            var loaded=(net.luoshu.srps.neoforge.entity.monster.CondensedZombie)EntityType.loadEntityRecursive(saved,helper.getLevel(),mob -> mob);
+            helper.assertTrue(loaded!=null && loaded.getType()==entity.getType(),"custom entity type survives reload");
+            helper.assertTrue(loaded.skinProfile().getId().equals(owner.getUUID()),"skin identity survives reload");
+            helper.assertTrue(loaded.skinProfile().getProperties().get("textures").contains(texture),"signed skin texture survives reload");
+            helper.assertTrue(loaded.isRemnant()==entity.isRemnant(),"origin state survives reload");
+            if(loaded.isRemnant()) {
+                saved.putLong("ExpiresAt",0);loaded.load(saved);loaded.tick();
+                helper.assertTrue(!loaded.isRemoved(),"death remnant does not use summon expiration");
+                helper.assertTrue(MobErosion.canAttack(loaded,owner),"death remnant does not require a living summoner to select targets");
+            }
+            loaded.discard();entity.discard();
+        }
+        owner.discard();helper.succeed();
+    }
     @GameTest(template="empty",timeoutTicks=30) public static void stageCooldownBlocksRepeatedSummons(GameTestHelper helper) {
         var owner=player(helper,true);PathRewards.unlock(owner,SrpsPaths.ABUNDANCE);PathData.setLevel(owner,SrpsPaths.ABUNDANCE,100);
         AbundanceErosion.multiplier(owner,0);

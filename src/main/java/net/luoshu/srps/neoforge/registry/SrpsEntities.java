@@ -7,7 +7,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
-// 注册幻化方块与凝结召唤物。
+// 注册幻化方块、凝结召唤物与丰饶遗骸。
 public final class SrpsEntities {
     public static final DeferredRegister<EntityType<?>> ENTITIES=DeferredRegister.create(Registries.ENTITY_TYPE,"srps");
     public static final DeferredHolder<EntityType<?>,EntityType<net.luoshu.srps.neoforge.entity.monster.CondensedZombie>> CONDENSED_ZOMBIE=ENTITIES.register("condensed_zombie",
@@ -18,6 +18,7 @@ public final class SrpsEntities {
             .sized(.98F,.98F).clientTrackingRange(10).updateInterval(1).build("srps:transfigured_block"));
     private SrpsEntities() {}
     public static void attributes(net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent event) {
-        event.put(CONDENSED_ZOMBIE.get(),net.minecraft.world.entity.monster.Zombie.createAttributes().build());
+        event.put(CONDENSED_ZOMBIE.get(),net.minecraft.world.entity.monster.Zombie.createAttributes()
+            .add(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE).build());
     }
 }

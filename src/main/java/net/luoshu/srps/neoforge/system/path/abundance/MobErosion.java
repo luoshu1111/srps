@@ -51,7 +51,7 @@ public final class MobErosion {
         if(previous!=stage)entity.setData(SrpsPathData.EROSION_STAGE,stage);
     }
     public static boolean canAttack(LivingEntity attacker,LivingEntity target) {
-        if(attacker instanceof net.luoshu.srps.neoforge.entity.monster.CondensedZombie summon)return summon.acceptsTarget(target);
+        if(attacker instanceof net.luoshu.srps.neoforge.entity.monster.CondensedZombie summon && !summon.isRemnant())return summon.acceptsTarget(target);
         if(attacker instanceof Player && target instanceof Player)return attacker!=target;
         int own=stage(attacker),other=stage(target);
         return other<own || other==own && attacker.getType()!=target.getType();
@@ -101,7 +101,7 @@ public final class MobErosion {
         modifier(entity,Attributes.ATTACK_DAMAGE,curve.attackBonus());
         modifier(entity,Attributes.MOVEMENT_SPEED,speedModifier(points));
         preventBreeding(entity);
-        if(entity instanceof net.luoshu.srps.neoforge.entity.monster.CondensedZombie)return;
+        if(entity instanceof net.luoshu.srps.neoforge.entity.monster.CondensedZombie summon && !summon.isRemnant())return;
         if(entity instanceof Mob mob && points>=20 && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof ErodedAttack))
             mob.goalSelector.addGoal(-1,new ErodedAttack(mob));
         if(entity instanceof Mob mob && points>0 && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof ErodedAvoid))
@@ -157,7 +157,7 @@ public final class MobErosion {
         if(!ErosionPossession.isRemnant(entity)) {
             var level=(net.minecraft.server.level.ServerLevel)entity.level();var position=entity.position();
             net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.later(() -> {
-                if(!event.isCanceled() && entity.isDeadOrDying())ErosionPossession.deathParticles(level,position);
+                if(!event.isCanceled() && entity.isDeadOrDying())ErosionPossession.deathEffect(level,position);
             });
         }
         if(now<entity.getPersistentData().getLong(REVIVE))return;
