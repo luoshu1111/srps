@@ -3,6 +3,7 @@ package net.luoshu.srps.neoforge.ui.overview;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
 
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling;
@@ -131,7 +132,11 @@ public final class PathMenu {
         points.bind(DataBindingBuilder.componentS2C(() -> Component.literal("命途点数  "+PathUiSupport.points(PathData.getPathExp(player,path)))).build());
         var cost=new Label(); cost.addClass("muted");
         cost.bind(DataBindingBuilder.componentS2C(() -> Component.literal(PathData.getLevel(player,path)<100?"下级消耗  "+PathLeveling.nextCost(PathData.getLevel(player,path)):"已达最高等级")).build());
-        dossier.addChildren(portrait,stateLabel,level,points,cost);
+        var information=new UIElement().addClass("path-information-actions").addClass("tooltip-icon-list");
+        information.addChild(informationButton(player,false,"别着急还没写。"));
+        if(path==SrpsPaths.ABUNDANCE)information.addChild(informationButton(player,true,
+            "如果您不幸累计了1000侵蚀点数，进入魔阴身状态，届时您的游戏操作将会被托管，会非常影响您的游戏体验，请酌情分配和分摊侵蚀进度。我们非常不推荐您无视风险长时间无限制的使用该命途。"));
+        dossier.addChildren(portrait,stateLabel,level,points,cost,information);
         var actions=new UIElement().addClass("path-preview-workspace");
         var top=new UIElement().addClass("path-preview-top");
         var abilities=preview(player,path,false,message);
@@ -144,6 +149,14 @@ public final class PathMenu {
             PathVisuals.frame(dossier,false);
         }
         return page;
+    }
+    private static Button informationButton(Player player,boolean warning,String copy) {
+        var button=new Button();button.removeChild(button.text);
+        button.setId(warning?"path-warning":"path-introduction");button.addClass("path-icon-action");
+        if(warning)button.addClass("danger-action").addClass("path-warning-action");
+        button.style(s -> s.tooltips(Component.literal(warning?"命途警告":"命途介绍"),Component.literal(copy)));
+        if(player.level().isClientSide())PathVisuals.actionIcon(button,warning?"warning":"information",() -> 0);
+        return button;
     }
     private static UIElement preview(Player player,PathType path,boolean tree,String[] message) {
         var button=PathUiSupport.action(player,"",target -> {

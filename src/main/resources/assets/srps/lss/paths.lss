@@ -133,6 +133,7 @@ button { height: 20; flex-shrink: 0; }
 .dossier-body { gap-all: 14; min-width: 0; }
 .dossier { flex-shrink: 0; }
 .dossier-points { text-wrap: wrap; adaptive-height: true; }
+.path-information-actions { width: 100%; height: 28; flex-shrink: 0; flex-direction: row; justify-content: center; gap-all: 6; }
 .path-preview-workspace { flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 0; gap-all: 8; }
 .path-preview-top { flex-direction: row; height: 0; flex-grow: 2; flex-shrink: 1; min-height: 114; gap-all: 8; }
 .path-preview { flex-direction: column; padding-all: 6; gap-all: 4; min-width: 0; min-height: 0; flex-shrink: 1; align-items: stretch; }

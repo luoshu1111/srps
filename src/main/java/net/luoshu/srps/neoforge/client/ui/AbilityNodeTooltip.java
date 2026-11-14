@@ -116,6 +116,8 @@ public final class AbilityNodeTooltip {
         if(content==null) {display(panel,false);placeLeft=false;placeAbove=false;return;}
         if(nextSource!=null && nextSource.hasClass("danger-action"))panel.addClass("danger-tooltip");
         else panel.removeClass("danger-tooltip");
+        if(nextSource!=null && nextSource.hasClass("path-warning-action"))panel.addClass("path-warning-tooltip");
+        else panel.removeClass("path-warning-tooltip");
         boolean pathInfo=nextSource!=null && nextSource.hasClass("path-card");
         if(pathInfo)panel.addClass("path-info-tooltip");else panel.removeClass("path-info-tooltip");
         boolean shift=Screen.hasShiftDown() || pathInfo && Screen.hasControlDown();

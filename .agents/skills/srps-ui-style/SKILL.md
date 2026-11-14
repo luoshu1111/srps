@@ -26,6 +26,7 @@ description: 新增或修改 srps 任意 UI 外观、组件或布局时使用，
 | 大页面 | `PathUiSupport.finish` 与三个 shell；底色 `#F5080D13`，四周内边距 8、主体间距 4，`PathVisuals.frame(root,true)` 绘制断角与扫描细线 |
 | 画布 | `#101821`，使用既有树/节点图画布的缩放、裁剪、坐标转换；不自己改变主页面的缩放算法 |
 | 内容卡片、小框 | `#17212B`，使用 `PathVisuals.frame(element,false)`；普通卡片内边距 7、内容间距 4，紧凑信息区沿用其已定义布局 |
+| 命途介绍与警告 | 档案左栏费用下方使用 `.path-information-actions` 图标按钮行，圆圈 i 为介绍，有警告的命途才显示红色三角感叹号。图形复用 `PathVisuals.actionIcon`，悬停复用公共 `AbilityNodeTooltip`，容器标记 `tooltip-icon-list`；警告正文与图标红色由公共主题和皮肤集中控制，不嵌入常驻内框 |
 | 悬浮窗与弹窗 | `#FF0D151F`，复用断角框；普通浮窗内边距 8、间距 5，节点选择工具箱使用紧凑布局 5/3；按内容高度、窗口边缘和 GUI 缩放约束尺寸 |
 | 普通按钮 | `#353E48` / `#455462` / `#586977` 三态，`PathVisuals.button` 断角描线及统一悬停动效；编辑页、上级页、弹窗中的普通操作不得各用一套矩形边框 |
 | 主操作、当前页签 | `.primary-action` / `.preset-primary` / 已选页签，银白底与深色文字；不能把全部普通按钮改成主操作 |

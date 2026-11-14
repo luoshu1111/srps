@@ -3,6 +3,7 @@
 .path-themed .center-heading { text-color: #323232; }
 .path-themed .muted { text-color: #525253; }
 .path-themed .dossier-points { text-color: #323232; }
+.path-themed .path-warning-glyph { color: #a32626; }
 .path-themed .path-preview-heading { text-color: #272728; }
 .path-themed .micro { text-color: #525253; }
 .path-themed .menu-status { text-color: #525253; }
@@ -105,6 +106,7 @@
 .path-themed .path-icon-action.danger-action { base-background: group(rect(#b38e8e, 0, 2, #d3b2ae), border(-1, #8e686b)); hover-background: group(rect(#caa09e, 0, 2, #e8c8bf), border(-1, #8e686b)); pressed-background: rect(#995e69); }
 .path-themed .danger-tooltip, .path-themed .danger-dialog .__dialog_overlay__, .path-themed .danger-dialog .__dialog_title__, .path-themed .danger-dialog .__dialog_content-container__, .path-themed .danger-dialog .__dialog_button-container__ { background: rect(#d3bab7, 0, 1, #965c66) !important; }
 .path-themed .ability-tooltip.danger-tooltip label, .path-themed .danger-dialog label { text-color: #622c36; }
+.path-themed .ability-tooltip.path-warning-tooltip label { text-color: #a32626; }
 .path-themed .__scroller_scroll_container__ { background: rect(#7a7b7c) !important; }
 .path-themed scroller-horizontal .__scroller_scroll_bar__, .path-themed scroller-vertical .__scroller_scroll_bar__ { base-background: group(rect(#babbbb, 0, 2, #d8d8d8), border(-1, #696a6b)) !important; hover-background: group(rect(#d4d5d5, 0, 2, #eef0e9), border(-1, #4b4c4d)) !important; pressed-background: group(rect(#a4a5a6, 0, 2, #868788), border(-1, #5f6061)) !important; }
 .path-themed .ability-slider .__slider_track__ { background: rect(#939495); }

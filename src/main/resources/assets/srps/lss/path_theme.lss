@@ -6,6 +6,7 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .stat-value { font-size: 11; }
 .muted { font-size: 8; text-color: #939faa; }
 .dossier-points { font-size: 8; text-color: #d7dee6; }
+.path-warning-glyph { color: #ff8585; }
 .path-preview-heading { font-size: 8; text-color: #edf3f8; }
 .path-preview, .path-detail-tools { background: rect(#17212b); }
 .path-preview-view, .path-snapshot-canvas { background: rect(#101821); }
@@ -20,6 +21,7 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .danger-tooltip, .danger-dialog .__dialog_overlay__, .danger-dialog .__dialog_title__,
 .danger-dialog .__dialog_content-container__, .danger-dialog .__dialog_button-container__ { background: rect(#ff29151c) !important; }
 .ability-tooltip.danger-tooltip label, .danger-dialog label { text-color: #e6b4b4; }
+.ability-tooltip.path-warning-tooltip label { text-color: #ff8585; }
 .danger-dialog { background: rect(#a023090e); }
 .path-confirm-copy { font-size: 8; text-color: #e6b4b4; line-spacing: 3; }
 .micro { font-size: 7; text-color: #939faa; }

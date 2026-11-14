@@ -27,6 +27,7 @@ public final class PathVisuals {
     public static double time() { return PathUiSkin.reducedMotion() ? 0 : System.nanoTime() / 1e9; }
     public static void actionIcon(UIElement button,String action,java.util.function.DoubleSupplier progress) {
         var icon=new UIElement().addClass("path-action-glyph");icon.setAllowHitTest(false);button.addChild(icon);
+        if(action.equals("warning"))icon.addClass("path-warning-glyph");
         icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             float cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.34f;
             int color=button.isActive()?(button.isSelfOrChildHover()?ICON_BRIGHT:ICON_NORMAL):ICON_LOCKED;
@@ -47,6 +48,17 @@ public final class PathVisuals {
                     line(g,cx-r*.45f,cy-r*.75f,cx-r*.45f,cy+r*.75f,1.2f,color);
                     line(g,cx+r*.45f,cy-r*.75f,cx+r*.45f,cy+r*.75f,1.2f,color);
                 }
+            } else if(action.equals("information")) {
+                arc(g,cx,cy,r,0,360,.8f,color);
+                line(g,cx,cy-r*.5f,cx,cy-r*.35f,1.2f,color);
+                line(g,cx,cy-r*.05f,cx,cy+r*.55f,1.2f,color);
+            } else if(action.equals("warning")) {
+                color=icon.getStyle().color();
+                line(g,cx,cy-r,cx-r,cy+r,.9f,color);
+                line(g,cx-r,cy+r,cx+r,cy+r,.9f,color);
+                line(g,cx+r,cy+r,cx,cy-r,.9f,color);
+                line(g,cx,cy-r*.3f,cx,cy+r*.25f,1.2f,color);
+                line(g,cx,cy+r*.55f,cx,cy+r*.65f,1.2f,color);
             } else if(action.equals("back")) {
                 line(g,cx+r,cy,cx-r,cy,.9f,color);line(g,cx-r,cy,cx,cy-r,.9f,color);line(g,cx-r,cy,cx,cy+r,.9f,color);
             } else if(action.equals("select")) {
