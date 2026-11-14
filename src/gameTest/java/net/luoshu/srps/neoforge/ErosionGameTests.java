@@ -286,11 +286,17 @@ public final class ErosionGameTests {
             helper.assertTrue(player.position().distanceTo(start)>1,"Server connection tick moves the actual body");
             helper.assertTrue(cow.getHealth()<200,"Possession attacks a nearby passive creature");
             var position=player.position();double attack=player.getAttributeValue(Attributes.ATTACK_DAMAGE),pathAttack=player.getAttributeValue(SrpsAttributes.ATTACK),maximum=player.getMaxHealth();
+            var state=player.getData(SrpsPathData.CIRCUIT_STATE);state.activate(SrpsPaths.ABUNDANCE);
+            long summonedAt=PathRewards.time(player);
+            int cooldown=net.luoshu.srps.neoforge.system.path.content.CondensationNode.cooldownTicks(AbundanceErosion.snapshot(player));
+            state.cooldown("summon",summonedAt,cooldown);
             player.setHealth(0);player.die(player.damageSources().genericKill());
             helper.runAfterDelay(1,() -> {
                 var zombies=helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class,new net.minecraft.world.phys.AABB(position,position).inflate(1),
                     entity -> entity.hasCustomName() && entity.getCustomName().getString().equals(player.getDisplayName().getString()));
-                helper.assertTrue(zombies.size()==1,"Confirmed terminal death creates exactly one zombie at the body");
+                helper.assertTrue(!state.ready("summon",PathRewards.time(player)),"Condensation cooldown is still active at terminal death");
+                helper.assertTrue(zombies.size()==1,"Confirmed terminal death creates exactly one zombie despite active condensation cooldown");
+                helper.assertTrue(!state.ready("summon",summonedAt+cooldown-1) && state.ready("summon",summonedAt+cooldown),"Death remnant does not clear or extend condensation cooldown");
                 var zombie=zombies.getFirst();near(helper,zombie.getAttributeValue(Attributes.ATTACK_DAMAGE),attack);
                 near(helper,zombie.getAttributeValue(SrpsAttributes.ATTACK),pathAttack);
                 near(helper,zombie.getAttributeValue(Attributes.MOVEMENT_SPEED),ErosionPossession.SPEED);
