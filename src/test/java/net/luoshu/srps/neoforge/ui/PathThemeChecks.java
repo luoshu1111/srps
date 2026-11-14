@@ -27,10 +27,15 @@ public final class PathThemeChecks {
             throw new AssertionError("logo_mask_must_preserve_white_art_gaps_and_legacy_black_silhouettes");
         try(var stream=PathThemeChecks.class.getResourceAsStream("/assets/srps/textures/path_logo/erudition.png")) {
             var source=javax.imageio.ImageIO.read(stream);
+            boolean lightForeground=false;
+            for(int y=0;y<source.getHeight() && !lightForeground;y++)for(int x=0;x<source.getWidth();x++) {
+                int pixel=source.getRGB(x,y);
+                if((pixel>>>24)>128 && (pixel&255)>192 && (pixel>>8&255)>192 && (pixel>>16&255)>192) {lightForeground=true;break;}
+            }
             int transparent=0,kept=0;
             for(int y=0;y<source.getHeight();y++)for(int x=0;x<source.getWidth();x++) {
-                int pixel=source.getRGB(x,y),masked=net.luoshu.srps.neoforge.client.ui.PathVisuals.logoPixel(pixel,true);
-                if((pixel>>>24)==0)transparent++;
+                int pixel=source.getRGB(x,y),masked=net.luoshu.srps.neoforge.client.ui.PathVisuals.logoPixel(pixel,lightForeground);
+                if((pixel>>>24)==0 && (masked>>>24)==0)transparent++;
                 if((masked>>>24)>200)kept++;
             }
             if(transparent<100 || kept<100)throw new AssertionError("erudition_must_retain_transparent_gaps_and_visible_art");
