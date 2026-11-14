@@ -33,6 +33,8 @@ public final class PathClient {
                     (container,parent) -> net.luoshu.srps.neoforge.client.ui.PathConfigScreen.create(parent));
     }
     @SubscribeEvent
+    public static void renderBuffers(RegisterRenderBuffersEvent event) {TransfiguredBlockRenderer.registerBuffers(event);}
+    @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(net.luoshu.srps.neoforge.registry.SrpsEntities.CONDENSED_ZOMBIE.get(),net.luoshu.srps.neoforge.render.entity.CondensedZombieRenderer::new);
         event.registerEntityRenderer(net.luoshu.srps.neoforge.registry.SrpsEntities.TRANSFIGURED_BLOCK.get(),TransfiguredBlockRenderer::new);

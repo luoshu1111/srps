@@ -19,6 +19,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EntityMovementMixin {
     @Unique private Vec3 srps$resolved=Vec3.ZERO;
     @Unique private AABB srps$origin;
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method="collide",at=@At(value="INVOKE",target="Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"))
+    private java.util.List<net.minecraft.world.phys.shapes.VoxelShape> srps$transfiguredCollisions(net.minecraft.world.level.Level level,Entity entity,AABB bounds,
+        com.llamalad7.mixinextras.injector.wrapoperation.Operation<java.util.List<net.minecraft.world.phys.shapes.VoxelShape>> original) {
+        return entity instanceof net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity && level instanceof net.minecraft.server.level.ServerLevel server
+            ?net.luoshu.srps.neoforge.entity.misc.TransfiguredCollisionIndex.collisions(server,entity,bounds):original.call(level,entity,bounds);
+    }
+    @Inject(method="setBoundingBox",at=@At("RETURN"))
+    private void srps$collisionBounds(AABB bounds,CallbackInfo ci) {
+        net.luoshu.srps.neoforge.entity.misc.TransfiguredCollisionIndex.boundsChanged((Entity)(Object)this);
+    }
     @Inject(method="turn",at=@At("HEAD"),cancellable=true)
     private void srps$possessionTurn(double x,double y,CallbackInfo ci) {
         if((Object)this instanceof net.minecraft.world.entity.player.Player player && player.level().isClientSide()

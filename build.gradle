@@ -106,6 +106,15 @@ neoForge {
             programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
             ideName = 'srps UI Smoke Test'
         }
+        transfigurePerformance {
+            client()
+            sourceSet = sourceSets.gameTest
+            gameDirectory = layout.buildDirectory.dir('transfigurePerformanceRun')
+            systemProperty 'srps.transfigurePerformanceCheck', 'true'
+            systemProperty 'srps.transfigureProfile', providers.gradleProperty('profileTransfigure').isPresent().toString()
+            programArguments.addAll '--width', '1920', '--height', '1080'
+            ideName = 'srps Transfigure Performance Check'
+        }
         server {
             server()
             programArgument '--nogui'
