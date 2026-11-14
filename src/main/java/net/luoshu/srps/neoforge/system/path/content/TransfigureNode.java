@@ -41,6 +41,6 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
     }
     @Override public boolean configurable() {return false;}
     @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.ignore_collision_node.text_5","srps.transfigure_node.text_4","srps.transfigure_node.text_3","srps.transfigure_node.text_2","srps.transfigure_node.text_1");
+        return List.of("srps.node.transfigure.usage","srps.node.transfigure.example");
     }
 }

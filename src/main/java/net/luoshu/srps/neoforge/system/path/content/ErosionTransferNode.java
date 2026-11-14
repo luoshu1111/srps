@@ -57,8 +57,6 @@ public final class ErosionTransferNode extends PathGraphNode<Integer> {
         return java.util.stream.Stream.concat(java.util.stream.Stream.of(node),IntStream.rangeClosed(1,10).filter(tier -> tier!=parameters(node)).mapToObj(node::withActionTier)).toList();
     }
     @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.erosion_transfer_node.text_11","srps.erosion_transfer_node.text_10","srps.erosion_transfer_node.text_9","srps.erosion_transfer_node.text_8","srps.erosion_transfer_node.text_7",
-            "srps.erosion_transfer_node.text_6","srps.erosion_transfer_node.text_5","srps.erosion_transfer_node.text_4","srps.erosion_transfer_node.text_3",
-            "srps.erosion_transfer_node.text_2","srps.erosion_transfer_node.text_1");
+        return List.of("srps.node.erosion_transfer.usage","srps.node.erosion_transfer.example");
     }
 }

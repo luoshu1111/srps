@@ -1,0 +1,126 @@
+package net.luoshu.srps.neoforge;
+
+import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
+import com.mojang.authlib.GameProfile;
+import io.netty.buffer.Unpooled;
+import java.util.OptionalInt;
+import java.util.UUID;
+import java.util.function.Consumer;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.command.PathCommands;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
+import net.luoshu.srps.neoforge.ui.overview.PathMenu;
+import net.luoshu.srps.neoforge.ui.overview.PathPreviewSnapshot;
+import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.world.MenuProvider;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder("srps_ui")
+@PrefixGameTestTemplate(false)
+public final class LocalizationMenuGameTests {
+    @GameTest(template = "empty")
+    public static void commandAndMenus(GameTestHelper helper) throws Exception {
+        var player=new FakePlayer(helper.getLevel(),new GameProfile(UUID.randomUUID(),"LocalizationTest")) {
+            @Override public OptionalInt openMenu(MenuProvider provider,Consumer<RegistryFriendlyByteBuf> writer) {
+                if(provider==null)return OptionalInt.empty();
+                containerMenu=provider.createMenu(1,getInventory(),this);
+                var buffer=new RegistryFriendlyByteBuf(Unpooled.buffer(),registryAccess());
+                try {
+                    provider.writeClientSideData(containerMenu,buffer);
+                    if(writer!=null)writer.accept(buffer);
+                } finally {buffer.release();}
+                return OptionalInt.of(1);
+            }
+        };
+        var dispatcher=helper.getLevel().getServer().getCommands().getDispatcher();
+        helper.assertTrue(dispatcher.execute(PathCommands.OPEN_UI,player.createCommandSourceStack())==1,"open_command_result");
+        verifyMenu(helper,player,"paths-shell");
+        for(var path:PathType.enabledValues()) {
+            PathMenu.open(player,path);
+            verifyMenu(helper,player,"paths-shell");
+            var state=PathData.get(player);
+            PathData.set(player,state.withSelection(state.selection().unlock(path)));
+            for(int level:new int[]{1,20,100}) {
+                PathData.setLevel(player,path,level);
+                PathMenu.open(player,path);
+                verifyMenu(helper,player,"paths-shell");
+                PathSkillTreeMenu.open(player,path);
+                verifyMenu(helper,player,"skill-tree-shell");
+                if(level==100 && PathAbilitySources.supported(path))
+                    PathAbilityPresets.store(player,path,"options",PathAbilityPresets.capture(player,path));
+                PathAbilityMenu.open(player,path);
+                verifyMenu(helper,player,"ability-shell");
+                if(level==100 && PathAbilitySources.supported(path))verifyPresetName(helper,player);
+                var snapshot=PathPreviewSnapshot.capture(player,path,false);
+                if(snapshot.contains("next")) {
+                    var text=Component.Serializer.fromJson(snapshot.getString("next"),player.registryAccess());
+                    helper.assertTrue(text!=null && !text.getString().contains("srps."),"preview_component");
+                }
+            }
+        }
+        player.closeContainer();
+        helper.succeed();
+    }
+
+    private static void verifyMenu(GameTestHelper helper,FakePlayer player,String id) {
+        helper.assertTrue(player.containerMenu instanceof ModularUIContainerMenu,"menu_created:"+id);
+        var menu=(ModularUIContainerMenu)player.containerMenu;
+        var ui=menu.getModularUI();
+        helper.assertTrue(ui.getElementById(id)!=null,"menu_root:"+id);
+        var buffer=new RegistryFriendlyByteBuf(Unpooled.buffer(),player.registryAccess());
+        try {
+            ui.syncManager.writeInitialData(buffer);
+            helper.assertTrue(buffer.readableBytes()>1,"menu_initial_sync:"+id);
+        } finally {buffer.release();}
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyPresetName(GameTestHelper helper,FakePlayer player) throws ReflectiveOperationException {
+        var ui=((ModularUIContainerMenu)player.containerMenu).getModularUI();
+        var list=(Label)ui.getElementById("ability-preset-list");
+        var field=com.lowdragmc.lowdraglib2.gui.ui.UIElement.class.getDeclaredField("syncValues");
+        field.setAccessible(true);
+        var values=(java.util.List<com.lowdragmc.lowdraglib2.gui.sync.SyncValue<?>>)field.get(list);
+        var value=values.getFirst().getValue();
+        helper.assertTrue(value.equals(Component.literal("options")),"preset_name_sync_literal");
+        var selector=(Selector<String>)ui.getElementById("ability-preset-selector");
+        selector.setCandidates(java.util.List.of("options"));
+        selector.setSelected("options",false);
+        var label=(Label)selector.preview.getChildren().getFirst();
+        helper.assertTrue(label.getText().equals(Component.literal("options")),"preset_name_display_literal");
+    }
+
+    @GameTest(template = "empty")
+    public static void componentRoundTrip(GameTestHelper helper) {
+        for(var text:java.util.List.of(Component.empty(),Texts.component(""),
+            Texts.component("srps.ability_node_tooltip.text_7",25),
+            Texts.message(Texts.error("srps.ability_node_tooltip.text_6","srps.parameter.number")),
+            Component.literal("options"))) {
+            var buffer=new RegistryFriendlyByteBuf(Unpooled.buffer(),helper.getLevel().registryAccess());
+            try {
+                ComponentSerialization.STREAM_CODEC.encode(buffer,text);
+                var decoded=ComponentSerialization.STREAM_CODEC.decode(buffer);
+                helper.assertTrue(decoded.equals(text),"component_stream_round_trip");
+                helper.assertTrue(!buffer.isReadable(),"component_stream_consumed");
+                var json=Component.Serializer.toJson(text,helper.getLevel().registryAccess());
+                var restored=Component.Serializer.fromJson(json,helper.getLevel().registryAccess());
+                helper.assertTrue(restored!=null && text.getString().equals(restored.getString()),"component_json_text:"+json);
+                helper.assertTrue(json.equals(Component.Serializer.toJson(restored,helper.getLevel().registryAccess())),"component_json_structure:"+json);
+            } finally {buffer.release();}
+        }
+        helper.succeed();
+    }
+}

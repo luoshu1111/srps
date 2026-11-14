@@ -37,6 +37,6 @@ public final class IgnoreCollisionNode extends PathGraphNode<Unit> {
     @Override public PathAbilityDesign.Kind initialTarget() {return net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.SELF;}
     @Override public int defaultCost() {return 4;}
     @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.ignore_collision_node.text_6","srps.ignore_collision_node.text_5","srps.ignore_collision_node.text_4","srps.ignore_collision_node.text_3","srps.ignore_collision_node.text_2","srps.ignore_collision_node.text_1");
+        return List.of("srps.node.ignore_collision.usage","srps.node.ignore_collision.example");
     }
 }

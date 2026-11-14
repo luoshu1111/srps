@@ -19,7 +19,9 @@ public final class WaitTriggerNode extends PathGraphNode<Integer> {
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         context.defer(node,input,parameters(node)*20);return null;
     }
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.wait_trigger_node.text_6");}
+    @Override public List<String> details(PathAbilityDesign.Node node) {
+        return List.of("srps.node.wait_trigger.usage","srps.node.wait_trigger.example");
+    }
     @Override public String presetLabel(PathAbilityDesign.Node node) {return Texts.format("srps.unit.seconds", parameters(node));}
     @Override public double setting(PathAbilityDesign.Node node) {return parameters(node);}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {

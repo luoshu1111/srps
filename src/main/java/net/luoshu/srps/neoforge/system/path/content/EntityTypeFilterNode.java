@@ -36,7 +36,9 @@ public final class EntityTypeFilterNode extends PathGraphNode<Integer> {
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.entities");}
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.entities");}
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.entities");}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.entity_type_filter_node.text_2","srps.entity_type_filter_node.text_1");}
+    @Override public List<String> details(PathAbilityDesign.Node node) {
+        return List.of("srps.node.entity_type_filter.usage","srps.node.entity_type_filter.example");
+    }
     @Override public String parameterText(PathAbilityDesign.Node node) {return LABELS.get(parameters(node));}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new Choice(IntStream.range(0,3).mapToObj(i -> new Option("type-"+i,LABELS.get(i),n -> parameters(n)==i,n -> configure(n,i))).toList()));

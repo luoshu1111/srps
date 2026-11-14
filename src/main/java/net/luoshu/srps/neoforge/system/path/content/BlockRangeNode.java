@@ -56,7 +56,7 @@ public final class BlockRangeNode extends PathGraphNode<Double> {
     @Override public double cost(PathAbilityDesign.Node node) {return Math.round(3*Math.max(.5,parameters(node)/3)*100)/100.0;}
     @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.format("srps.block_range_node.text_9", PathAbilityDesign.Node.number(parameters(node)));}
     @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.block_range_node.text_8","srps.block_range_node.text_7","srps.block_range_node.text_6");
+        return List.of("srps.node.block_range.usage","srps.node.block_range.example");
     }
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new NumberControl("block-range-radius",.01f,8,.01f,this::parameters,

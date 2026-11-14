@@ -65,7 +65,7 @@ public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.position") || parameter.equals("srps.parameter.block");}
     @Override public String parameterText(PathAbilityDesign.Node node) {return parameters(node).label;}
     @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.entity_block_node.text_3","srps.entity_block_node.text_2","srps.entity_block_node.text_1");
+        return List.of("srps.node.entity_block.usage","srps.node.entity_block.example");
     }
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new Choice(Arrays.stream(Mode.values()).map(mode -> new Option("side-"+mode.id,mode.label,n -> parameters(n)==mode,n -> configure(n,mode))).toList()));

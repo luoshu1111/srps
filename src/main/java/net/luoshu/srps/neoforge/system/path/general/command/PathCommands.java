@@ -36,6 +36,7 @@ import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 public final class PathCommands {
+    public static final String OPEN_UI = "srps ui";
     private static final DynamicCommandExceptionType INVALID_VALUE =
         new DynamicCommandExceptionType(message -> (Component)message);
 

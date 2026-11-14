@@ -5,6 +5,7 @@ import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
+import net.luoshu.srps.neoforge.ui.common.PathEllipsisLabel;
 
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
@@ -321,7 +322,7 @@ public final class PathAbilityGraphEditor {
         card.width=nodeWidth(node.kind());
         body.setId("graph-node-"+node.id());body.addClass("graph-node");
         body.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.x()).top(node.y()).width(card.width).height(66));
-        var title=new Label().setText(node.kind().terminal()?node.kind().label():node.label());title.setId("graph-title-"+node.id());title.addClass("graph-node-title");body.addChild(title);
+        var title=new PathEllipsisLabel().setText(node.kind().terminal()?node.kind().label():node.label());title.setId("graph-title-"+node.id());title.addClass("graph-node-title");body.addChild(title);
         if(node.kind().terminal())addActionDetails(body,node);
         final float[] start=new float[2];
         body.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==0 && PathAbilitySelection.isDragArea(body,e.target)) {e.stopImmediatePropagation();start[0]=card.x;start[1]=card.y;body.startDrag(node.id(),null);}},true);
@@ -387,9 +388,9 @@ public final class PathAbilityGraphEditor {
     private double nodeCost(PathAbilityDesign.Node node) {return PathAbilityCircuits.nodeCost(snapshot==null?PathAbilityCircuits.graph(player,path):rendered,path,node);}
     private void addActionDetails(UIElement body,PathAbilityDesign.Node node) {
         body.addClass("graph-action-node");
-        var summary=new Label().setText(description(node.kind())).addClass("ability-node-note").addClass("graph-action-details");summary.setAllowHitTest(false);
+        var summary=new PathEllipsisLabel().setText(description(node.kind())).addClass("ability-node-note").addClass("graph-action-details");summary.setAllowHitTest(false);
         String setting=node.presetLabel();
-        var state=new Label().setText(Texts.component("srps.path_ability_graph_editor.text_23", (setting.isEmpty()?"":Texts.resolve(setting)+" · "), PathAbilityDesign.Node.number(nodeCost(node)))).addClass("ability-node-note").addClass("graph-action-details");state.setAllowHitTest(false);
+        var state=new PathEllipsisLabel().setText(Texts.component("srps.path_ability_graph_editor.text_23", (setting.isEmpty()?"":Texts.resolve(setting)+" · "), PathAbilityDesign.Node.number(nodeCost(node)))).addClass("ability-node-note").addClass("graph-action-details");state.setAllowHitTest(false);
         body.addChildren(summary,state);
     }
     public Vector2f position(String id,boolean output) {var card=cards.get(id);return card==null?null:new Vector2f(card.x+(output?card.width-7:7),card.y+32);}
@@ -510,7 +511,7 @@ public final class PathAbilityGraphEditor {
         placing=node;placingSource=source;closePalette();
         for(var child:List.copyOf(preview.getChildren()))child.removeSelf();
         preview.removeClass("graph-action-node");
-        var title=new Label().setText(node.kind().label());
+        var title=new PathEllipsisLabel().setText(node.kind().label());
         title.addClass("graph-preview-title");title.setAllowHitTest(false);preview.addChild(title);
         if(node.kind().terminal())addActionDetails(preview,node);
         else {
@@ -607,25 +608,12 @@ public final class PathAbilityGraphEditor {
         return new AbilityNodeTooltip.Content(node.label(),node.kind().definition().parameterText(node),parameters.provided(),parameters.required(),List.of());
     }
     private AbilityNodeTooltip.Content tooltipContent(PathAbilityDesign.Node node,AbilityParameterFeedback.Parameters parameters) {
-        var kind=node.kind();var details=new ArrayList<String>();
-        String summary=kind.definition().summary(node);
-        details.addAll(kind.definition().details(node));
-        if(kind.terminal()) {
-            double multiplier=PathAbilityCircuits.duplicateMultiplier(PathAbilityCircuits.graph(player,path),node);
-            details.add(Texts.format("srps.path_ability_graph_editor.text_5", (int)((multiplier-1)*2+1), PathAbilityDesign.Node.number(multiplier)));
-            if(node.actionTier()>0) {
-                details.add(Texts.format("srps.path_ability_graph_editor.text_4", node.presetLabel()));
-                details.add(Texts.format("srps.path_ability_graph_editor.text_3", PathAbilityDesign.Node.number(PathAbilityConfig.skillTierExtraCost())));
-            }
-            if(node.initialTarget()!=null)details.add(Texts.format("srps.path_ability_graph_editor.text_2", node.initialTarget().label(), PathAbilityDesign.Node.number(node.initialValue())));
-        }
-        return new AbilityNodeTooltip.Content(node.label(),summary,parameters.provided(),parameters.required(),List.copyOf(details));
+        var definition=node.kind().definition();
+        return new AbilityNodeTooltip.Content(node.label(),definition.summary(node),parameters.provided(),parameters.required(),definition.details(node));
     }
 
     private static Component[] nodeTooltips(PathAbilityDesign.Kind kind) {
         String name=kind.label();
-        if(kind==SrpsAbilityNodes.HEAL || kind==SrpsAbilityNodes.HARM)
-            return new Component[]{Texts.component(name),Texts.component(description(kind)),Texts.component("srps.builtin_graph_node.text_23"),Texts.component("srps.path_ability_graph_editor.text_1")};
         return new Component[]{Texts.component(name),Texts.component(description(kind))};
     }
     private static String description(PathAbilityDesign.Kind kind) {return kind.definition().description();}

@@ -69,7 +69,9 @@ public final class DirectionNode extends PathGraphNode<Integer> {
         case 5 -> "srps.direction_node.text_3";
         default -> description();
     };}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return node.preset()==6?List.of("srps.direction_node.text_2"):List.of();}
+    @Override public List<String> details(PathAbilityDesign.Node node) {
+        return List.of("srps.node.direction.usage","srps.node.direction.example");
+    }
     @Override public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of(SrpsPaths.TRAILBLAZE);}
     @Override public boolean discrete() {return true;}
     @Override public List<String> presets() {return MODES;}

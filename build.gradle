@@ -85,7 +85,7 @@ neoForge {
             type = 'gameTestServer'
             sourceSet = sourceSets.gameTest
             gameDirectory = layout.buildDirectory.dir('gameTestRun')
-            systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id},srps_movement,srps_abundance,srps_nodes,srps_transfigure,srps_direction"
+            systemProperty 'neoforge.enabledGameTestNamespaces', providers.gradleProperty('gameTestNamespaces').getOrElse("${mod_id},srps_ui,srps_movement,srps_abundance,srps_nodes,srps_transfigure,srps_direction")
             ideName = 'srps Server Game Tests'
         }
         client {

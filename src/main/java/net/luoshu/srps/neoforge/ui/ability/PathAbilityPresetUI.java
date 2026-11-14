@@ -71,12 +71,12 @@ public final class PathAbilityPresetUI {
         var delete=new Button().setText(Texts.component("srps.path_ability_preset_u_i.text_1"));delete.addClass("preset-danger");
         var actions=new Button[]{apply,export,delete};
         for(var button:actions)button.setActive(false);
-        selector.setCandidateUIProvider(value -> new Label().setText(value==null?"srps.path_ability_preset_u_i.text_18":value).addClass("path-selector-option"));
+        selector.setCandidateUIProvider(value -> new Label().setText(value==null?Texts.component("srps.path_ability_preset_u_i.text_18"):Component.literal(value)).addClass("path-selector-option"));
         selector.selectorStyle(s -> s.maxItemCount(4).closeAfterSelect(true).showOverlay(true));
         selector.dialog.addClass("preset-popup");
         selector.setOnValueChanged(value -> {selected[0]=value;for(var button:actions)button.setActive(value!=null);delete.setText(Texts.component("srps.path_ability_preset_u_i.text_1"));});
         var list=new Label();list.setId("ability-preset-list");list.setDisplay(false);
-        list.bind(DataBindingBuilder.componentS2C(() -> Texts.component(String.join("\n",player.getData(SrpsPathData.ABILITY_PRESETS).entries(path).keySet().stream().sorted().toList())))
+        list.bind(DataBindingBuilder.componentS2C(() -> Component.literal(String.join("\n",player.getData(SrpsPathData.ABILITY_PRESETS).entries(path).keySet().stream().sorted().toList())))
             .onRemoteSyncReceived(value -> {
                 var names=value.getString().isEmpty()?List.<String>of():Arrays.asList(value.getString().split("\n"));
                 selector.setCandidates(names);

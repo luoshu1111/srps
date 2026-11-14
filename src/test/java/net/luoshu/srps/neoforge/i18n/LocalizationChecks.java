@@ -3,8 +3,9 @@ package net.luoshu.srps.neoforge.i18n;
 import com.google.gson.stream.JsonReader;
 import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.JavacTask;
-import com.sun.source.util.TreeScanner;
+import com.sun.source.util.TreePathScanner;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -22,7 +23,7 @@ public final class LocalizationChecks {
     private static final Path LANG=Path.of("src/main/resources/assets/srps/lang");
     private static final Pattern PLACEHOLDER=Pattern.compile("%%|%(?:(\\d+)\\$)?s");
     private static final Pattern PROSE=Pattern.compile("[A-Za-z]{2,} [A-Za-z]{2,}");
-    private static final Pattern TEXT_KEY=Pattern.compile("srps\\.(?:.*\\.(?:text|format)_\\d+|parameter\\..+|unit\\..+|error\\..+|theme\\..+|test\\..+|command\\..+)");
+    private static final Pattern TEXT_KEY=Pattern.compile("srps\\.(?:.*\\.(?:text|format)_\\d+|parameter\\..+|unit\\..+|error\\..+|theme\\..+|test\\..+|command\\..+|node\\..+|trigger\\..+)");
 
     public static void main(String[] args) throws Exception {
         var source=read(LANG.resolve("zh_cn.json"));
@@ -93,17 +94,28 @@ public final class LocalizationChecks {
             var task=(JavacTask)compiler.getTask(null,files,null,java.util.List.of("-proc:none"),null,files.getJavaFileObjectsFromPaths(paths));
             for(var unit:task.parse()) {
                 boolean production=unit.getSourceFile().getName().replace('\\','/').contains("src/main/");
-                new TreeScanner<Void,Void>() {
+                new TreePathScanner<Void,Void>() {
                     @Override public Void visitLiteral(LiteralTree node,Void ignored) {
                         if(node.getValue() instanceof String value) {
                             require(value.codePoints().noneMatch(c -> Character.UnicodeScript.of(c)==Character.UnicodeScript.HAN),"escaped_han:"+unit.getSourceFile().getName());
-                            if(production)require(!PROSE.matcher(value).find(),"source_prose:"+unit.getSourceFile().getName()+":"+value);
+                            boolean command=unit.getSourceFile().getName().replace('\\','/').endsWith("/command/PathCommands.java")
+                                && getCurrentPath().getParentPath().getLeaf() instanceof VariableTree variable && variable.getName().contentEquals("OPEN_UI");
+                            if(production && !command)require(!PROSE.matcher(value).find(),"source_prose:"+unit.getSourceFile().getName()+":"+value);
                             if(TEXT_KEY.matcher(value).matches())require(translations.containsKey(value),"missing_key:"+value);
                         }
                         return super.visitLiteral(node,ignored);
                     }
                     @Override public Void visitMethodInvocation(MethodInvocationTree node,Void ignored) {
                         String method=node.getMethodSelect().toString();
+                        if(production && (method.endsWith(".sendCommand") || method.endsWith(".literal") || method.endsWith(".fieldOf")
+                            || method.endsWith(".optionalFieldOf") || method.endsWith(".sendMessage") || method.endsWith(".onMessage") || method.endsWith(".setId"))) {
+                            if(!node.getArguments().isEmpty()) {
+                                var argument=node.getArguments().getFirst();
+                                require(!argument.toString().contains("Texts."),"localized_protocol:"+method);
+                                if(argument instanceof LiteralTree literal && literal.getValue() instanceof String value)
+                                    require(!translations.containsKey(value),"translation_key_in_protocol:"+method+":"+value);
+                            }
+                        }
                         if(production && (method.endsWith(".setText") || method.endsWith(".setTitle") || method.endsWith(".translation") || method.endsWith(".translatable"))) {
                             if(!node.getArguments().isEmpty() && node.getArguments().getFirst() instanceof LiteralTree literal && literal.getValue() instanceof String value)
                                 require(value.chars().noneMatch(Character::isLetter) || translations.containsKey(value) || Language.getInstance().has(value),"display_literal:"+value);

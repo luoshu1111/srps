@@ -23,5 +23,7 @@ public final class ExNihiloNode extends PathGraphNode<Unit> {
     @Override public List<PathDefinition.Parameter> providedPathParameters(PathAbilityDesign.Node node) {return List.of(SrpsPaths.EROSION);}
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.erosion");}
     @Override public boolean configurable() {return false;}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.ex_nihilo_node.text_2","srps.ex_nihilo_node.text_1");}
+    @Override public List<String> details(PathAbilityDesign.Node node) {
+        return List.of("srps.node.ex_nihilo.usage","srps.node.ex_nihilo.example");
+    }
 }

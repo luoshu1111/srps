@@ -27,7 +27,9 @@ public final class EntityPositionNode extends PathGraphNode<Boolean> {
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.position");}
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.entities") && !parameters(node);}
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.position");}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.entity_position_node.text_2");}
+    @Override public List<String> details(PathAbilityDesign.Node node) {
+        return List.of("srps.node.entity_position.usage","srps.node.entity_position.example");
+    }
     @Override public String parameterText(PathAbilityDesign.Node node) {return parameters(node)?"srps.builtin_node.text_28":"srps.entity_position_node.text_1";}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new Choice(List.of(new Option("target","srps.entity_position_node.text_1",n -> !parameters(n),n -> configure(n,false)),

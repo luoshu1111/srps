@@ -23,5 +23,7 @@ public final class CurrentErosionNode extends PathGraphNode<Unit> {
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.number") || parameter.equals("srps.parameter.result_number");}
     @Override public boolean configurable() {return false;}
     @Override public int defaultCost() {return 2;}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.current_erosion_node.text_2","srps.current_erosion_node.text_1");}
+    @Override public List<String> details(PathAbilityDesign.Node node) {
+        return List.of("srps.node.current_erosion.usage","srps.node.current_erosion.example");
+    }
 }

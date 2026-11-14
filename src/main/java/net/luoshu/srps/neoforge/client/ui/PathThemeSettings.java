@@ -14,7 +14,13 @@ import net.minecraft.resources.ResourceLocation;
 public final class PathThemeSettings {
     private PathThemeSettings() {}
     public static void install(UIElement shell) {
-        var open=new Button().setText(Texts.component("srps.path_theme_settings.text_5"));open.setId("path-theme-settings");open.addClass("path-theme-settings").addClass("transition-with-text");
+        var open=new Button() {
+            @Override protected void onLayoutChanged() {
+                super.onLayoutChanged();
+                float reserved=Math.max(34,getSizeWidth()+4);
+                shell.select(".tree-header").forEach(header -> header.layout(l -> l.marginRight(reserved)));
+            }
+        }.setText(Texts.component("srps.path_theme_settings.text_5"));open.setId("path-theme-settings");open.addClass("path-theme-settings").addClass("transition-with-text");
         open.setOnClick(event -> {if(event.button==0)show(shell);});
         shell.addChild(open);PathVisuals.button(open);
     }

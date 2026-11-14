@@ -14,6 +14,6 @@ public final class PathClientEvents {
     public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.getConnection() == null) return;
-        while (PathClient.OPEN.consumeClick()) if (mc.screen == null) mc.getConnection().sendCommand("srps.path_client_events.text_1");
+        while (PathClient.OPEN.consumeClick()) if (mc.screen == null) mc.getConnection().sendCommand(net.luoshu.srps.neoforge.system.path.general.command.PathCommands.OPEN_UI);
     }
 }

@@ -322,8 +322,8 @@ public final class PathAbilityCanvas extends GraphView {
     private AbilityNodeTooltip.Content conditionTooltip(PathAbilityRule.Condition modifier,boolean active,boolean used) {
         var required=new ArrayList<>(AbilityParameterFeedback.parameters(active,"srps.parameter.flow"));
         required.addAll(AbilityParameterFeedback.pathRequirements(path,modifier.node(),active));
-        return new AbilityNodeTooltip.Content(modifier.displayName(),"srps.path_ability_canvas.text_12",AbilityParameterFeedback.providedParameters(used,"srps.parameter.flow"),required,
-            modifier.kind()==SrpsAbilityNodes.JUMPING?List.of("srps.builtin_graph_node.text_33"):List.of(),"srps.path_ability_canvas.text_11","",0xFFD5E7EF);
+        return new AbilityNodeTooltip.Content(modifier.displayName(),modifier.kind().definition().summary(modifier.node()),AbilityParameterFeedback.providedParameters(used,"srps.parameter.flow"),required,
+            modifier.kind().definition().details(modifier.node()),"srps.path_ability_canvas.text_11","",0xFFD5E7EF);
     }
     private void submitConnection() {
         if(editingSlot<0)return;

@@ -57,6 +57,6 @@ public final class CondensationNode extends PathGraphNode<Integer> {
         return IntStream.rangeClosed(1,5).mapToObj(node::withActionTier).toList();
     }
     @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.condensation_node.text_9","srps.condensation_node.text_8","srps.condensation_node.text_7","srps.condensation_node.text_6","srps.condensation_node.text_5","srps.condensation_node.text_4","srps.condensation_node.text_3","srps.condensation_node.text_2","srps.condensation_node.text_1");
+        return List.of("srps.node.condensation.usage","srps.node.condensation.example");
     }
 }

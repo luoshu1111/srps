@@ -195,30 +195,26 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             default -> description(builtin);
         };}
     @Override public List<String> details(PathAbilityDesign.Node node) {
-        var details=new ArrayList<String>();
-        switch(builtin) {
-            case SNEAKING,SPRINTING -> details.add(Texts.format("srps.builtin_graph_node.text_34", node.presetLabel()));
-            case JUMPING -> {details.add(Texts.format("srps.builtin_graph_node.text_34", node.presetLabel()));details.add("srps.builtin_graph_node.text_33");}
-            case COUNT -> details.add("srps.builtin_graph_node.text_32");
-            case EVENT_VALUE -> details.add("srps.builtin_graph_node.text_31");
-            case RATIO -> {details.add("srps.builtin_graph_node.text_30");details.add("srps.builtin_graph_node.text_29");}
-            case STORE -> {details.add("srps.builtin_graph_node.text_28");details.add("srps.builtin_graph_node.text_27");}
-            case SELF -> details.add("srps.builtin_graph_node.text_26");
-            case OTHER -> {details.add("srps.builtin_graph_node.text_25");details.add("srps.builtin_graph_node.text_24");}
-            case HEAL,HARM -> {
-                details.add("srps.builtin_graph_node.text_23");
-                details.add("srps.builtin_graph_node.text_22");
-                details.add("srps.builtin_graph_node.text_21");
-            }
-            case READ -> {details.add("srps.builtin_graph_node.text_20");details.add("srps.builtin_graph_node.text_19");}
-            case CONSTANT -> details.add("srps.builtin_graph_node.text_18");
-            case RANGE -> details.add("srps.builtin_graph_node.text_17");
-            case FILTER -> details.add("srps.builtin_graph_node.text_16");
-            case MOTION -> {details.add("srps.builtin_graph_node.text_15");details.add("srps.builtin_graph_node.text_14");details.add("srps.builtin_graph_node.text_13");}
-            case SUPPORT -> {details.add("srps.builtin_graph_node.text_12");details.add("srps.builtin_graph_node.text_11");}
+        return switch(builtin) {
+            case SNEAKING -> List.of("srps.node.sneaking.usage","srps.node.sneaking.example");
+            case SPRINTING -> List.of("srps.node.sprinting.usage","srps.node.sprinting.example");
+            case JUMPING -> List.of("srps.node.jumping.usage","srps.node.jumping.example");
+            case COUNT -> List.of("srps.node.count.usage","srps.node.count.example");
+            case EVENT_VALUE -> List.of("srps.node.event_value.usage","srps.node.event_value.example");
+            case RATIO -> List.of("srps.node.ratio.usage","srps.node.ratio.example");
+            case STORE -> List.of("srps.node.store.usage","srps.node.store.example");
+            case SELF -> List.of("srps.node.self.usage","srps.node.self.example");
+            case OTHER -> List.of("srps.node.other.usage","srps.node.other.example");
+            case HEAL -> List.of("srps.node.heal.usage","srps.node.heal.example");
+            case HARM -> List.of("srps.node.harm.usage","srps.node.harm.example");
+            case READ -> List.of("srps.node.read.usage","srps.node.read.example");
+            case CONSTANT -> List.of("srps.node.constant.usage","srps.node.constant.example");
+            case RANGE -> List.of("srps.node.range.usage","srps.node.range.example");
+            case FILTER -> List.of("srps.node.filter.usage","srps.node.filter.example");
+            case MOTION -> List.of("srps.node.motion.usage","srps.node.motion.example");
+            case SUPPORT -> List.of("srps.node.support.usage","srps.node.support.example");
             default -> throw Texts.error("srps.builtin_graph_node.text_10");
-        }
-        return List.copyOf(details);
+        };
     }
 
     @Override public ResourceLocation icon() {

@@ -30,10 +30,10 @@ button { height: 20; flex-shrink: 0; }
 .level-node, .branch-node { padding-all: 0; }
 .level-label { horizontal-align: center; }
 .milestone-label { horizontal-align: center; }
-.tree-navigation { flex-direction: row; gap-all: 5; height: 17; flex-shrink: 0; align-items: center; }
-.tree-navigation button { width: 36; height: 17; }
-#tree-focus { width: 78; }
-#tree-interface-growth { width: 60; flex-shrink: 0; }
+.tree-navigation { flex-direction: row; flex-wrap: wrap; gap-all: 5; height: auto; min-height: 17; flex-shrink: 0; align-items: center; }
+.tree-navigation button { width: auto; min-width: 36; height: 17; }
+#tree-focus { width: auto; min-width: 78; }
+#tree-interface-growth { width: auto; min-width: 60; flex-shrink: 0; }
 .constellation-center label { width: 100%; horizontal-align: left; }
 .dossier label { width: 100%; horizontal-align: center; }
 .path-actions { gap-all: 4; }
@@ -68,9 +68,9 @@ button { height: 20; flex-shrink: 0; }
 .path-info-line { width: 100%; flex-shrink: 0; text-wrap: wrap; }
 .path-info-scroll .__scroller_head_button__, .path-info-scroll .__scroller_tail_button__ { display: none; }
 #ability-shell .tree-header, #ability-shell .tree-heading { height: 18; }
-.ability-toolbar { flex-direction: row; height: 15; flex-shrink: 0; gap-all: 4; }
-.ability-toolbar button { width: 60; height: 15; }
-#ability-skill-tree { width: 90; }
+.ability-toolbar { flex-direction: row; flex-wrap: wrap; height: auto; min-height: 15; flex-shrink: 0; gap-all: 4; }
+.ability-toolbar button { width: auto; min-width: 60; height: 15; }
+#ability-skill-tree { width: auto; min-width: 90; }
 .ability-toolbar-spacer { flex-grow: 1; min-width: 0; }
 .ability-canvas { flex-grow: 1; min-height: 60; }
 .ability-status { height: 16; flex-shrink: 0; text-wrap: wrap; }
@@ -98,8 +98,8 @@ button { height: 20; flex-shrink: 0; }
 #skill-tree-shell .branch-feedback { height: 10; }
 .tree-body { flex-direction: row; flex-grow: 1; min-height: 0; gap-all: 10; }
 .tree-sidebar { width: 108; flex-shrink: 0; gap-all: 7; }
-#skill-tree-shell .tree-sidebar .tree-toolbar { flex-direction: column; height: 65; gap-all: 4; }
-#skill-tree-shell .tree-sidebar .tree-toolbar button { width: 100%; height: 19; }
+#skill-tree-shell .tree-sidebar .tree-toolbar { flex-direction: column; height: auto; min-height: 65; gap-all: 4; }
+#skill-tree-shell .tree-sidebar .tree-toolbar button { width: 100%; height: auto; min-height: 19; }
 .tree-sidebar-details { flex-grow: 1; min-height: 0; }
 #skill-tree-shell .tree-sidebar .tree-summary { text-wrap: wrap; width: 100%; }
 #skill-tree-shell .tree-sidebar .node-inspector { height: auto; width: 100%; }
@@ -156,10 +156,10 @@ button { height: 20; flex-shrink: 0; }
 .path-confirm-dialog { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .path-confirm-copy { width: 100%; text-wrap: wrap; adaptive-height: true; }
 .path-confirm-actions { flex-direction: row; width: 100%; gap-all: 5; padding-top: 5; }
-.path-confirm-actions button { flex-grow: 1; min-width: 0; height: 20; }
+.path-confirm-actions button { flex-grow: 1; flex-basis: 0; min-width: 0; height: auto; min-height: 20; }
 .path-confirm-dialog .__dialog_content-container__ { padding-all: 8; gap-all: 5; }
 
-.path-theme-settings { position: absolute; right: 8; top: 8; width: 30; height: 18; padding-all: 1; }
+.path-theme-settings { position: absolute; right: 8; top: 8; width: auto; min-width: 30; height: 18; padding-all: 1; }
 .tree-header { margin-right: 34; }
 .path-theme-decoration { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 #path-theme-dialog .__dialog_overlay__ { width: 186; }
@@ -171,3 +171,15 @@ button { height: 20; flex-shrink: 0; }
 
 .page-heading-row { height: 18; flex-shrink: 0; }
 .page-heading-row .page-heading { width: 100%; height: 100%; }
+
+.tree-sidebar .tree-toolbar button .__button_text__, .path-confirm-actions button .__button_text__, .preset-row button .__button_text__, .ability-editor-choice .__button_text__ {
+    adaptive-width: false !important;
+    adaptive-height: true;
+    width: auto;
+    min-width: 0;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    height: auto !important;
+    text-wrap: wrap;
+}

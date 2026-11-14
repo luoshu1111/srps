@@ -4,6 +4,8 @@
 
 - 全项目文字遵循 [本地化规范](docs/localization.md)。代码、数据定义和 UI 中禁止硬编码中文或其他语言的非数字描述；所有固定名称、说明、提示、错误和单位必须来自语言键。不得用英文、Unicode 转义、字符串拼接或注释绕过。数字变体共用 `%s` 模板，需调整语序时用 `%1$s`，显示百分号用 `%%`。新增键按功能和语义命名，不新增 `text_1` 一类顺序编号键。
 - 服务端发送 `Component`，不得先翻译成字符串再同步；参数匹配、注册身份与存档使用稳定键或 ID。客户端仅在字符串接口边界调用 `Texts.resolve` / `Texts.format`。`build/check` 的 `verifyLocalization` 与 `verifyUiTheme` 必须执行，不得跳过或放宽检查来容纳硬编码文案。
+- 固定文案新增、修改和删除时，同次同步 `zh_cn.json` 与 `en_us.json` 的键、占位符与语义；英文不留中文回退。节点介绍只写效果、用法、示例，遵循列表说明技能；星穹铁道术语沿用官方英文，不确定时查官方来源。
+- 命令串、协议字段、资源 ID 和玩家输入属于程序数据，禁止本地化；含空格不代表描述文案。快捷键发送 `PathCommands.OPEN_UI`，不得发送翻译键或翻译结果。玩家及预设名称用 `Component.literal(value)` 保持原文。修改命令入口或菜单同步后运行 `runGameTestServer -PgameTestNamespaces=srps_ui`，验证命令解析、菜单创建及初始同步。
 
 - 抽象或扩展命途编辑节点的类型注册、注册器参数分配、修饰器与结果契约时，阅读 `.agents/skills/srps-node-registration/SKILL.md`；保留现有存档与内容开放边界，区分注册契约和已实现的运行能力。
 
