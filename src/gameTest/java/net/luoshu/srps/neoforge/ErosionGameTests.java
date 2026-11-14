@@ -26,6 +26,30 @@ import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 @GameTestHolder("srps_erosion")
 @PrefixGameTestTemplate(false)
 public final class ErosionGameTests {
+    @GameTest(template="empty",timeoutTicks=20) public static void remnantDeathFertilizesOnce(GameTestHelper helper) {
+        var center=new net.minecraft.core.BlockPos(2,2,2);
+        var edge=center.offset(3,0,0);var outside=center.offset(3,0,1);
+        for(var pos:List.of(center,edge,outside)) {
+            helper.setBlock(pos.below(),net.minecraft.world.level.block.Blocks.FARMLAND);
+            helper.setBlock(pos,net.minecraft.world.level.block.Blocks.WHEAT);
+        }
+        var zombie=helper.spawn(EntityType.ZOMBIE,2,2,2);zombie.setNoAi(true);
+        zombie.getPersistentData().putBoolean("srps:erosion_remnant",true);
+        zombie.setHealth(0);
+        var canceled=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(zombie,zombie.damageSources().genericKill());
+        ErosionPossession.death(canceled);canceled.setCanceled(true);
+        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
+        helper.assertTrue(helper.getBlockState(center).getValue(net.minecraft.world.level.block.CropBlock.AGE)==0,"Canceled death does not fertilize");
+        ErosionPossession.death(new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(zombie,zombie.damageSources().genericKill()));
+        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
+        int age=helper.getBlockState(center).getValue(net.minecraft.world.level.block.CropBlock.AGE);
+        helper.assertTrue(age>=2 && age<=5,"Death applies one vanilla bone meal to each crop");
+        helper.assertTrue(helper.getBlockState(edge).getValue(net.minecraft.world.level.block.CropBlock.AGE)>0,"Radius includes the three-block boundary");
+        helper.assertTrue(helper.getBlockState(outside).getValue(net.minecraft.world.level.block.CropBlock.AGE)==0,"Outside the sphere stays unchanged");
+        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
+        helper.assertTrue(helper.getBlockState(center).getValue(net.minecraft.world.level.block.CropBlock.AGE)==age,"Fertilization does not repeat next tick");
+        zombie.discard();helper.succeed();
+    }
     private static ServerPlayer player(GameTestHelper helper,List<Integer> darkness) {
         return player(helper,darkness,false);
     }

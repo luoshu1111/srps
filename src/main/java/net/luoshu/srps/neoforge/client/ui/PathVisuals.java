@@ -81,12 +81,11 @@ public final class PathVisuals {
             } catch (java.io.IOException e) { throw new IllegalStateException("Cannot load path icon " + source, e); }
         });
         var texture=SpriteTexture.of(id);
-        float scale=path==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION?1.35f:1f;
         return new IGuiTexture() {
             private int tint=0xFFFFFFFF;
             @Override public IGuiTexture setColor(int color) {tint=color;return this;}
             @Override public void draw(GuiGraphics g,float mx,float my,float x,float y,float w,float h,float pt) {
-                texture.setColor(PathUiSkin.patternColor(pattern,tint)).draw(g,mx,my,x-w*(scale-1)/2,y-h*(scale-1)/2,w*scale,h*scale,pt);
+                texture.setColor(PathUiSkin.patternColor(pattern,tint)).draw(g,mx,my,x,y,w,h,pt);
             }
         };
     }

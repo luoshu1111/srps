@@ -161,6 +161,16 @@ public final class ErosionPossession {
         if(event.getEntity() instanceof Player player && AbundanceErosion.terminal(player))event.setCanceled(true);
     }
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void death(LivingDeathEvent event) {
+        if(event.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level && isRemnant(event.getEntity())) {
+            var entity=event.getEntity();var position=entity.position();
+            PathTasks.later(() -> {
+                if(!event.isCanceled() && entity.isDeadOrDying()) {
+                    deathEffect(level,position);
+                    level.playSound(null,position.x,position.y,position.z,net.minecraft.sounds.SoundEvents.TOTEM_USE,entity.getSoundSource(),1,.5f);
+                }
+            });
+            return;
+        }
         if(!(event.getEntity() instanceof ServerPlayer player) || !player.hasData(SrpsPathData.EROSION) || !player.getData(SrpsPathData.EROSION).terminal())return;
         var level=player.serverLevel();var position=player.position();float yaw=player.getYRot();
         double attack=player.getAttributeValue(Attributes.ATTACK_DAMAGE),pathAttack=player.getAttributeValue(SrpsAttributes.ATTACK),health=player.getMaxHealth(),reach=player.entityInteractionRange();
@@ -180,9 +190,33 @@ public final class ErosionPossession {
             inherit(zombie,Attributes.ENTITY_INTERACTION_RANGE,reach);
             zombie.getPersistentData().putBoolean(REMNANT,true);
             zombie.setCustomName(player.getDisplayName());
-            level.addFreshEntity(zombie);
+            if(level.addFreshEntity(zombie)) {
+                deathEffect(level,position);
+                level.playSound(null,position.x,position.y,position.z,net.minecraft.sounds.SoundEvents.TOTEM_USE,net.minecraft.sounds.SoundSource.PLAYERS,1,1);
+            }
             CONTROLS.remove(player);
         });
+    }
+    private static void deathEffect(net.minecraft.server.level.ServerLevel level,Vec3 position) {
+        deathParticles(level,position);
+        var origin=BlockPos.containing(position);
+        var targets=BlockPos.betweenClosedStream(origin.offset(-3,-3,-3),origin.offset(3,3,3))
+            .filter(pos -> pos.distSqr(origin)<=9 && level.hasChunkAt(pos)
+                && level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.BonemealableBlock)
+            .map(BlockPos::immutable).toList();
+        for(var target:targets) {
+            if(net.minecraft.world.item.BoneMealItem.growCrop(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE_MEAL),level,target))
+                level.levelEvent(1505,target,0);
+        }
+    }
+    static void deathParticles(net.minecraft.server.level.ServerLevel level,Vec3 position) {
+        var origin=BlockPos.containing(position);
+        var effect=new com.lowdragmc.photon.command.BlockEffectCommand();
+        effect.setLocation(net.minecraft.resources.ResourceLocation.parse("eff_yx_death:eff_yx_death"));
+        effect.setPos(origin);
+        effect.setOffset(position.add(0,2,0).subtract(Vec3.atCenterOf(origin)));
+        effect.setAllowMulti(true);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingChunk(level,new net.minecraft.world.level.ChunkPos(origin),effect);
     }
     private static void inherit(Zombie zombie,net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> type,double value) {
         var attribute=zombie.getAttribute(type);

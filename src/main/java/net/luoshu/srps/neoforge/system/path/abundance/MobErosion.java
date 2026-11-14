@@ -6,7 +6,6 @@ import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -155,10 +154,15 @@ public final class MobErosion {
         var entity=event.getEntity();
         if(entity instanceof Player || entity.level().isClientSide() || points(entity)<MAX_POINTS)return;
         long now=entity.getServer().overworld().getGameTime();
+        if(!ErosionPossession.isRemnant(entity)) {
+            var level=(net.minecraft.server.level.ServerLevel)entity.level();var position=entity.position();
+            net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.later(() -> {
+                if(!event.isCanceled() && entity.isDeadOrDying())ErosionPossession.deathParticles(level,position);
+            });
+        }
         if(now<entity.getPersistentData().getLong(REVIVE))return;
         event.setCanceled(true);entity.getPersistentData().putLong(REVIVE,now+REVIVE_COOLDOWN);
         entity.setHealth(entity.getMaxHealth()*.5f);
-        entity.level().playSound(null,entity.blockPosition(),SoundEvents.TOTEM_USE,entity.getSoundSource(),1,1);
     }
     private static final class ErodedAvoid extends Goal {
         private final Mob mob;
