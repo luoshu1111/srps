@@ -117,11 +117,11 @@ public final class AmberSyncClientCheck {
                 var seed=net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals.create(player,center.getCenter(),new PathShapeParameter(PathShapeParameter.Form.SHELL,net.minecraft.core.Direction.NORTH),1,1).getFirst();
                 living=new net.minecraft.world.entity.decoration.ArmorStand(player.level(),center.getX()+1.5,center.getY(),center.getZ()+.5);living.setNoGravity(true);living.setInvulnerable(true);player.serverLevel().addFreshEntity(living);
                 deadlineStart=player.level().getGameTime();
-                require(net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals.startGrowth(player,List.of(seed.id),10).size()==1,"normal_world_ten_waves_scheduled");
+                require(net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals.startGrowth(player,List.of(seed.id),10).size()==1,"normal_world_five_waves_scheduled");
             });
         }
         if(stage==6 && deadlineFinished) {
-            System.out.println("amber_deadline_client_passed_normal_world_ten_waves_in_one_second_ignores_living_expiry_unchanged");stage=7;mc.stop();
+            System.out.println("amber_deadline_client_passed_normal_world_five_waves_in_one_second_ignores_living_expiry_unchanged");stage=7;mc.stop();
         }
     }
     private static List<AmberCrystalBlockEntity> crystals() {
@@ -141,7 +141,7 @@ public final class AmberSyncClientCheck {
                 long elapsed=caster.level().getGameTime()-deadlineStart;
                 if(elapsed==1)require(caster.level().getBlockState(center.east()).is(SrpsBlocks.AMBER_CRYSTAL.get()),"normal_world_growth_ignores_living_overlap");
                 if(elapsed==19) {
-                    var all=crystals();require(all.size()>1000 && all.stream().allMatch(c -> c.algorithm.getInt("layer")==10 && c.growth.getInt("waves")==0 && !c.growth.getBoolean("pending") && c.expires>caster.level().getGameTime()),"normal_world_all_ten_waves_finish_before_expiry");
+                    var all=crystals();require(all.size()>200 && all.stream().allMatch(c -> c.algorithm.getInt("layer")==5 && c.growth.getInt("waves")==0 && !c.growth.getBoolean("pending") && c.expires>caster.level().getGameTime()),"normal_world_all_five_waves_finish_before_expiry");
                 }
                 if(elapsed==21) {require(crystals().isEmpty() && living.isAlive(),"normal_world_expiry_and_living_preserved");living.discard();deadlineFinished=true;}
                 return;

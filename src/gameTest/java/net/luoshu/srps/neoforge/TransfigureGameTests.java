@@ -62,7 +62,13 @@ public final class TransfigureGameTests {
         var boat=net.minecraft.world.entity.EntityType.BOAT.create(level);boat.setPos(source.position().add(1,0,1));level.addFreshEntity(boat);
         compare.run();
         boat.setPos(source.position().add(-1,0,0));entities.getLast().discard();compare.run();
-        for(var entity:entities)entity.discard();boat.discard();h.succeed();
+        h.runAfterDelay(1,() -> {
+            for(int i=1;i<entities.size();i+=2)if(entities.get(i).isAlive())entities.get(i).setPos(entities.get(i).position().add(-1.7,.2,.4));
+            boat.discard();compare.run();
+        });
+        h.runAfterDelay(2,() -> {
+            compare.run();for(var entity:entities)entity.discard();h.succeed();
+        });
     }
     @GameTest(template="empty",timeoutTicks=80)
     public static void sixtyFourIndependentBlocksMoveAndExpire(GameTestHelper h) {

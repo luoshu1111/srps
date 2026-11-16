@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
 
 public final class AmberCrystalGrowth {
+    private static final int COMPLETION_TICKS=32;
     private static final Map<ServerLevel,Map<UUID,Wave>> WORK=new WeakHashMap<>();
     private record Follow(PathAbilityExecution.Frame input,PathAbilityExecution.Continuation continuation) {}
     private static final Map<ServerLevel,Map<UUID,Follow>> FOLLOW=new WeakHashMap<>();
@@ -78,11 +79,12 @@ public final class AmberCrystalGrowth {
         boolean live(ServerLevel level) {return block!=null?!block.isRemoved() && level.getBlockEntity(block.getBlockPos())==block:entity.isAlive() && level.getEntity(entity.getUUID())==entity;}
         void remove(ServerLevel level) {if(!live(level))return;if(block!=null)level.removeBlock(block.getBlockPos(),false);else entity.discard();}
     }
-    private static CompoundTag growth(int waves,boolean pending,long ready) {
-        var tag=new CompoundTag();tag.putInt("waves",waves);tag.putBoolean("pending",pending);tag.putLong("ready_at",ready);return tag;
+    private static CompoundTag growth(int waves,boolean pending,long ready,long completeAt) {
+        var tag=new CompoundTag();tag.putInt("waves",waves);tag.putBoolean("pending",pending);tag.putLong("ready_at",ready);tag.putLong("complete_at",completeAt);return tag;
     }
     static List<UUID> start(ServerPlayer player,List<Member> members,List<UUID> ids,int waves) {
         if(waves<1 || waves>10)return List.of();
+        waves=Math.min(waves,5);
         var requested=new HashSet<>(ids);var batches=new HashSet<UUID>();var accepted=new ArrayList<UUID>();
         for(var member:members)if(requested.contains(member.id()) && player.getUUID().equals(member.owner()) && !member.grown() && member.algorithm().hasUUID("batch")) {
             var batch=member.algorithm().getUUID("batch");
@@ -90,15 +92,69 @@ public final class AmberCrystalGrowth {
             batches.add(batch);accepted.add(member.id());
         }
         for(var member:members)if(member.algorithm().hasUUID("batch") && batches.contains(member.algorithm().getUUID("batch")))
-            member.growth(growth(waves,false,player.level().getGameTime()+1));
+            member.growth(growth(waves,false,player.level().getGameTime()+1,player.level().getGameTime()+COMPLETION_TICKS));
         return List.copyOf(accepted);
+    }
+    static final class Sources {
+        private record Point(Member member,BlockPos offset,int order) {}
+        private static final class Branch {
+            final Point point;
+            final int axis;
+            Branch left,right;
+            Branch(Point point,int axis) {this.point=point;this.axis=axis;}
+        }
+        private Branch root;
+        private final List<Point> points=new ArrayList<>();
+        private int size;
+        private Point best;
+        private double distance;
+        Sources(List<Member> members) {
+            for(var member:members)points.add(new Point(member,member.offset(),size++));
+            root=build(points,0);
+        }
+        private static int coordinate(BlockPos pos,int axis) {return axis==0?pos.getX():axis==1?pos.getY():pos.getZ();}
+        private static Branch build(List<Point> points,int axis) {
+            if(points.isEmpty())return null;
+            points.sort(Comparator.comparingInt(p -> coordinate(p.offset(),axis)));
+            int middle=points.size()/2;var branch=new Branch(points.get(middle),axis);
+            branch.left=build(points.subList(0,middle),(axis+1)%3);
+            branch.right=build(points.subList(middle+1,points.size()),(axis+1)%3);return branch;
+        }
+        void add(Member member) {
+            var point=new Point(member,member.offset(),size++);points.add(point);
+            if(size%128==0) {root=build(points,0);return;}
+            if(root==null) {root=new Branch(point,0);return;}
+            var branch=root;
+            while(true) {
+                boolean left=coordinate(point.offset(),branch.axis)<coordinate(branch.point.offset(),branch.axis);
+                var next=left?branch.left:branch.right;
+                if(next!=null) {branch=next;continue;}
+                next=new Branch(point,(branch.axis+1)%3);
+                if(left)branch.left=next;else branch.right=next;return;
+            }
+        }
+        Member nearest(ServerLevel level,BlockPos offset,Member fallback) {
+            best=null;distance=Double.POSITIVE_INFINITY;search(root,level,offset);return best==null?fallback:best.member();
+        }
+        private void search(Branch branch,ServerLevel level,BlockPos offset) {
+            if(branch==null)return;
+            var point=branch.point;double candidate=point.offset().distSqr(offset);
+            if((candidate<distance || candidate==distance && (best==null || point.order()<best.order())) && point.member().live(level)) {
+                best=point;distance=candidate;
+            }
+            double delta=coordinate(offset,branch.axis)-coordinate(point.offset(),branch.axis);
+            search(delta<0?branch.left:branch.right,level,offset);
+            if(delta*delta<=distance)search(delta<0?branch.right:branch.left,level,offset);
+        }
     }
     private static final class Wave {
         final int layer,remaining;
+        final long completeAt;
         final List<BlockPos> offsets;
         final List<Member> sources;
         int cursor;
-        Wave(List<Member> members) {
+        Wave(List<Member> members,long now) {
+            completeAt=members.stream().mapToLong(m -> m.growth().contains("complete_at")?m.growth().getLong("complete_at"):now+COMPLETION_TICKS).min().orElse(now+COMPLETION_TICKS);
             var pending=members.stream().filter(m -> m.growth().getBoolean("pending")).findFirst();
             var seed=pending.orElse(members.getFirst());var algorithm=seed.algorithm();
             layer=algorithm.getInt("layer")+(pending.isPresent()?0:1);
@@ -127,9 +183,10 @@ public final class AmberCrystalGrowth {
                         break;
                     }
                     if(group.stream().noneMatch(m -> m.growth().getBoolean("pending")) && group.getFirst().algorithm().getInt("layer")>=10) {finishFollow(followers,batch);break;}
-                    jobs.put(batch,new Wave(group));
+                    jobs.put(batch,new Wave(group,now));
                 }
                 var wave=jobs.get(batch);
+                deadline=Math.min(deadline,wave.completeAt);
                 int work=wave.offsets.size()-wave.cursor+(int)group.stream().filter(m -> m.algorithm().getInt("layer")<wave.layer).count();
                 long slice=Math.max(1,(deadline-now-2)/(wave.remaining+1));
                 int allowance=Math.max(sharedBudget,(int)(work==0?0:1+(work-1)/slice)),budget=allowance;
@@ -138,13 +195,13 @@ public final class AmberCrystalGrowth {
                 var anchor=Vec3.ZERO;
                 for(var member:group)anchor=anchor.add(member.position().subtract(Vec3.atLowerCornerOf(member.offset())));
                 anchor=anchor.scale(1.0/group.size());
+                var sources=new Sources(group);
                 while(budget>0 && wave.cursor<wave.offsets.size()) {
                     var offset=wave.offsets.get(wave.cursor++);budget--;
                     if(existing.contains(offset))continue;
-                    var source=group.stream().filter(m -> m.live(level)).min(Comparator.comparingDouble(m -> m.offset().distSqr(offset)))
-                        .orElse(wave.sources.getFirst());
+                    var source=sources.nearest(level,offset,wave.sources.getFirst());
                     var created=place(player,batch,wave,source,offset,anchor.add(Vec3.atLowerCornerOf(offset)));
-                    if(created!=null) {existing.add(offset);group.add(created);}
+                    if(created!=null) {existing.add(offset);group.add(created);sources.add(created);}
                 }
                 sharedBudget=Math.max(0,sharedBudget-(allowance-budget));
                 if(wave.cursor<wave.offsets.size())break;
@@ -155,7 +212,7 @@ public final class AmberCrystalGrowth {
                     for(var old:current)if(old.algorithm().getInt("layer")<wave.layer && old.live(level) && budget>0) {old.remove(level);budget--;}
                     sharedBudget=Math.max(0,sharedBudget-(beforeCleanup-budget));
                     if(current.stream().anyMatch(m -> m.algorithm().getInt("layer")<wave.layer && m.live(level)))break;
-                    for(var member:current)if(member.live(level))member.growth(growth(wave.remaining,false,now+1));
+                    for(var member:current)if(member.live(level))member.growth(growth(wave.remaining,false,now+1,wave.completeAt));
                 } else for(var member:current)member.growth(new CompoundTag());
                 jobs.remove(batch);
                 try {if(produced && followers.containsKey(batch))resume(followers.get(batch),player,current);}
@@ -187,7 +244,7 @@ public final class AmberCrystalGrowth {
         }
         var tag=source.data(level);tag.putUUID("crystal_id",UUID.randomUUID());tag.putBoolean("grown",true);
         var algorithm=source.algorithm().copy();algorithm.putInt("layer",wave.layer);algorithm.putLong("offset",offset.asLong());tag.put("algorithm",algorithm);
-        tag.put("growth",growth(wave.remaining,true,level.getGameTime()+1));
+        tag.put("growth",growth(wave.remaining,true,level.getGameTime()+1,wave.completeAt));
         Member created;
         if(source.entity()==null) {
             var state=source.state();
@@ -207,7 +264,7 @@ public final class AmberCrystalGrowth {
             child.blockData=tag;child.setPos(position);child.setDeltaMovement(parent.getDeltaMovement());
             child.tickCount=parent.tickCount;child.fallDistance=parent.fallDistance;child.noPhysics=parent.noPhysics;
             child.horizontalCollision=parent.horizontalCollision;child.verticalCollision=parent.verticalCollision;child.setOnGround(parent.onGround());
-            var appearance=child.appearance().copy();appearance.put("blockEntity",tag.copy());child.appearance(appearance);
+            var appearance=child.appearance().copy();appearance.put("blockEntity",new CompoundTag());child.appearance(appearance);
             if(!level.addFreshEntity(child))return null;
             PhasingEntities.inherit(parent,child);if(replacing)level.removeBlock(pos,false);created=new Member(null,child);
         }

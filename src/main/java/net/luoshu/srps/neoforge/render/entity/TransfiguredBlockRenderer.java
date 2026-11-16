@@ -131,7 +131,7 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
             if(part.tick!=entity.level().getGameTime() || !pos.equals(part.pos)) {
                 var dispatcher=context.getBlockRenderDispatcher();var model=dispatcher.getBlockModel(state);
                 var modelClass=model.getClass();
-                boolean staticModel=part.blockEntity==null && (modelClass==net.minecraft.client.resources.model.SimpleBakedModel.class
+                boolean staticModel=(part.blockEntity==null || part.blockEntity instanceof net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity) && (modelClass==net.minecraft.client.resources.model.SimpleBakedModel.class
                     || modelClass==net.minecraft.client.resources.model.WeightedBakedModel.class || modelClass==net.minecraft.client.resources.model.MultiPartBakedModel.class);
                 boolean changed=!staticModel || environmentChanged(entity,state,pos,part);
                 if(changed || !pos.equals(part.pos)) {

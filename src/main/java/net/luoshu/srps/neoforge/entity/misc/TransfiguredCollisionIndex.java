@@ -34,8 +34,11 @@ public final class TransfiguredCollisionIndex {
         if(box.getSize()<1e-7)return List.of();
         var index=LEVELS.computeIfAbsent(level,key -> new TransfiguredCollisionIndex());
         if(index.tick!=level.getGameTime()) {
-            index.cells.clear();index.entries.clear();index.usable=true;index.tick=level.getGameTime();
-            for(var entity:level.getAllEntities())index.add(entity);
+            if(index.tick<level.getGameTime()-1 || !index.usable) {
+                index.cells.clear();index.entries.clear();index.usable=true;
+                for(var entity:level.getAllEntities())index.add(entity);
+            }
+            index.tick=level.getGameTime();
         }
         var originalBox=box;box=box.inflate(1e-7);
         int x0=Mth.floor(box.minX/2),y0=Mth.floor(box.minY/2),z0=Mth.floor(box.minZ/2);
@@ -47,8 +50,9 @@ public final class TransfiguredCollisionIndex {
             for(var entry:cell) {
                 if(entry.seen==query)continue;entry.seen=query;
                 var entity=entry.entity;
+                if(entity==source || !entry.bounds.intersects(box))continue;
                 boolean added=entity instanceof net.neoforged.neoforge.entity.PartEntity<?> part?part.getParent().isAddedToLevel():entity.isAddedToLevel();
-                if(entity==source || entity.isRemoved() || !added || entity.level()!=level || !entry.bounds.intersects(box)
+                if(entity.isRemoved() || !added || entity.level()!=level
                     || entity.isSpectator() || !source.canCollideWith(entity))continue;
                 if(entry.shape==null)entry.shape=Shapes.create(entry.bounds);
                 shapes.add(entry.shape);
@@ -77,12 +81,24 @@ public final class TransfiguredCollisionIndex {
     }
     public static void boundsChanged(Entity entity) {
         if(!(entity.level() instanceof ServerLevel level))return;
-        var index=LEVELS.get(level);if(index==null || index.tick!=level.getGameTime())return;
+        var index=LEVELS.get(level);if(index==null)return;
         var entry=index.entries.get(entity);if(entry!=null)index.update(entry);
     }
-    @SubscribeEvent public static void joined(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST) public static void joined(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
         if(!(event.getLevel() instanceof ServerLevel level))return;
-        var index=LEVELS.get(level);if(index!=null && index.tick==level.getGameTime())index.add(event.getEntity());
+        var index=LEVELS.get(level);if(index!=null)index.add(event.getEntity());
+    }
+    private void remove(Entity entity) {
+        var entry=entries.remove(entity);
+        if(entry!=null && entry.bounds!=null)for(int x=entry.x0;x<=entry.x1;x++)for(int y=entry.y0;y<=entry.y1;y++)for(int z=entry.z0;z<=entry.z1;z++) {
+            long key=BlockPos.asLong(x,y,z);var cell=cells.get(key);
+            if(cell!=null) {cell.remove(entry);if(cell.isEmpty())cells.remove(key);}
+        }
+        if(entity.isMultipartEntity())for(var part:entity.getParts())remove(part);
+    }
+    @SubscribeEvent public static void left(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+        if(!(event.getLevel() instanceof ServerLevel level))return;
+        var index=LEVELS.get(level);if(index!=null)index.remove(event.getEntity());
     }
     @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
         LEVELS.entrySet().removeIf(entry -> entry.getValue().tick<entry.getKey().getGameTime()-1);

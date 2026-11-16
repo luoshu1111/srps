@@ -19,8 +19,31 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder("srps_preservation")
 @PrefixGameTestTemplate(false)
 public final class PreservationGameTests {
+    @GameTest(template="growth",timeoutTicks=120)
+    public static void crystalNodeCooldownLastsExactlyFiveSeconds(GameTestHelper h) {
+        var center=h.absolutePos(new BlockPos(10,14,10));var player=player(h,"AmberCooldown",center);
+        PathData.setLevel(player,SrpsPaths.PRESERVATION,20);
+        var node=new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0);
+        var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0","create")));
+        var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
+        PathAbilityCircuits.applyPreset(player,SrpsPaths.PRESERVATION,graph,rules);
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+        var initial=crystals(h,center,player.getUUID());h.assertTrue(initial.size()==1,"cooldown_initial_cast");
+        initial.forEach(value -> h.getLevel().removeBlock(value.getBlockPos(),false));
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+        h.assertTrue(crystals(h,center,player.getUUID()).isEmpty(),"cooldown_blocks_same_tick_recast");
+        h.runAfterDelay(99,() -> {
+            PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+            h.assertTrue(crystals(h,center,player.getUUID()).isEmpty(),"cooldown_blocks_tick_99");
+        });
+        h.runAfterDelay(100,() -> {
+            PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+            h.assertTrue(crystals(h,center,player.getUUID()).size()==1,"cooldown_allows_tick_100");
+            player.discard();h.succeed();
+        });
+    }
     @GameTest(template="growth",timeoutTicks=40)
-    public static void partialShapesUseRemainingCapacityAndSkipObstacles(GameTestHelper h) {
+    public static void independentShapesSkipObstaclesWithoutSharedCapacity(GameTestHelper h) {
         var center=h.absolutePos(new BlockPos(10,14,10));var player=player(h,"AmberPartial",center);var level=h.getLevel();
         player.setPos(center.above(8).getCenter());
         var occupied=AmberCrystals.create(player,center.offset(0,0,-4).getCenter(),new PathShapeParameter(PathShapeParameter.Form.SHELL,net.minecraft.core.Direction.NORTH),97);
@@ -31,12 +54,12 @@ public final class PreservationGameTests {
             var candidates=shape.offsets(98);var blocked=origin.offset(candidates.getFirst());
             level.setBlock(origin,Blocks.STONE.defaultBlockState(),3);level.setBlock(blocked,Blocks.STONE.defaultBlockState(),3);
             var created=AmberCrystals.create(player,origin.getCenter(),shape,98);
-            h.assertTrue(created.size()==1,"partial_shape_generates_with_one_free_slot:"+form.getSerializedName());
+            h.assertTrue(created.size()>1,"independent_shape_ignores_existing_batch:"+form.getSerializedName());
             var crystal=created.getFirst();
             h.assertTrue(candidates.contains(crystal.getBlockPos().subtract(origin)) && crystal.algorithm.getInt("seed_count")==98,"partial_shape_preserves_requested_algorithm");
             h.assertTrue(level.getBlockState(origin).is(Blocks.STONE) && level.getBlockState(blocked).is(Blocks.STONE),"partial_shape_preserves_obstacles");
-            h.assertTrue(AmberCrystals.create(player,origin.getCenter(),shape,98).isEmpty(),"partial_shape_still_respects_zero_capacity");
-            level.removeBlock(crystal.getBlockPos(),false);level.removeBlock(origin,false);level.removeBlock(blocked,false);
+            h.assertTrue(AmberCrystals.create(player,origin.getCenter(),shape,98).isEmpty(),"occupied_shape_does_not_replace_existing_blocks");
+            created.forEach(value -> level.removeBlock(value.getBlockPos(),false));level.removeBlock(origin,false);level.removeBlock(blocked,false);
         }
         occupied.forEach(crystal -> level.removeBlock(crystal.getBlockPos(),false));
         for(var form:PathShapeParameter.Form.values()) {
@@ -80,7 +103,7 @@ public final class PreservationGameTests {
         PathAbilityCircuits.applyPreset(player,SrpsPaths.PRESERVATION,graph,rules);PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
         var positions=new PathShapeParameter(PathShapeParameter.Form.SHELL,net.minecraft.core.Direction.NORTH).offsets(98).stream().map(offset -> center.offset(offset)).toList();
         h.assertTrue(positions.stream().allMatch(pos -> level.getBlockState(pos).is(SrpsBlocks.AMBER_CRYSTAL.get())),"graph_places_98_real_blocks");
-        h.assertTrue(AmberCrystals.create(player,center.offset(0,0,6).getCenter(),new PathShapeParameter(PathShapeParameter.Form.WALL,net.minecraft.core.Direction.NORTH),1).isEmpty(),"shared_capacity");
+        h.assertTrue(AmberCrystals.create(player,center.offset(0,0,6).getCenter(),new PathShapeParameter(PathShapeParameter.Form.WALL,net.minecraft.core.Direction.NORTH),1).size()==1,"independent_batch_capacity");
         var state=level.getBlockState(positions.getFirst());h.assertTrue(state.getDestroySpeed(level,positions.getFirst())==1.5F,"finite_mining_hardness");
         h.assertTrue(!state.getCollisionShape(level,positions.getFirst()).isEmpty(),"full_block_collision");
         var origin=player.position();player.move(net.minecraft.world.entity.MoverType.SELF,new Vec3(4,0,0));
@@ -230,7 +253,7 @@ public final class PreservationGameTests {
             for(var c:all)level.removeBlock(c.getBlockPos(),false);player.discard();h.succeed();
         });
     }
-    @GameTest(template="growth",timeoutTicks=80)
+    @GameTest(template="growth",timeoutTicks=80,batch="follow_motion")
     public static void eachWaveContinuesWithNewBlocksAndEntities(GameTestHelper h) {
         var center=h.absolutePos(new BlockPos(8,14,8));
         var players=new ArrayList<FakePlayer>();var seeds=new ArrayList<UUID>();
@@ -275,7 +298,7 @@ public final class PreservationGameTests {
         });
         h.runAfterDelay(65,() -> {for(var player:players) {h.assertTrue(entities(h,center,player.getUUID()).isEmpty() && crystals(h,center,player.getUUID()).isEmpty(),"follow_keeps_original_expiry");player.discard();}h.succeed();});
     }
-    @GameTest(template="growth",timeoutTicks=40)
+    @GameTest(template="growth",timeoutTicks=40,batch="follow_edit")
     public static void editingGraphCancelsGrowthContinuation(GameTestHelper h) {
         var center=h.absolutePos(new BlockPos(10,14,10));var player=player(h,"AmberCancelFollow",center);
         PathData.setLevel(player,SrpsPaths.PRESERVATION,20);
@@ -294,7 +317,7 @@ public final class PreservationGameTests {
             for(var c:all)h.getLevel().removeBlock(c.getBlockPos(),false);player.discard();h.succeed();
         });
     }
-    @GameTest(template="growth",timeoutTicks=80)
+    @GameTest(template="growth",timeoutTicks=80,batch="follow_wait")
     public static void growthContinuationCanWaitBeforeUsingNewBlocks(GameTestHelper h) {
         var center=h.absolutePos(new BlockPos(10,14,10));var player=player(h,"AmberWaitFollow",center);
         PathData.setLevel(player,SrpsPaths.PRESERVATION,20);
@@ -316,24 +339,51 @@ public final class PreservationGameTests {
         });
         h.runAfterDelay(65,() -> {h.assertTrue(crystals(h,center,player.getUUID()).isEmpty() && entities(h,center,player.getUUID()).isEmpty(),"wait_does_not_extend_crystal_expiry");player.discard();h.succeed();});
     }
+    @GameTest(template="growth",timeoutTicks=80,batch="fast_growth")
+    public static void longLivedGrowthCompletesWithinTwoSeconds(GameTestHelper h) {
+        var level=h.getLevel();var center=h.absolutePos(new BlockPos(10,15,20));var players=new ArrayList<FakePlayer>();
+        for(int i=0;i<2;i++) {
+            var origin=center.offset(i*28,0,0);var player=player(h,"AmberFast"+i,origin.north(16));players.add(player);
+            for(var at:BlockPos.betweenClosed(origin.offset(-9,-9,-9),origin.offset(9,9,9))) {level.getChunkAt(at);level.setBlock(at,Blocks.AIR.defaultBlockState(),18);}
+            var seeds=AmberCrystals.create(player,origin.getCenter(),new PathShapeParameter(PathShapeParameter.Form.SHELL,net.minecraft.core.Direction.NORTH),98,20);
+            h.assertTrue(seeds.size()==98,"fast_growth_full_seed_count:"+i+":"+seeds.size());
+            h.assertTrue(AmberCrystals.startGrowth(player,seeds.stream().map(c -> c.id).toList(),10).size()==98,"fast_growth_scheduled");
+        }
+        long expires=level.getGameTime()+400;
+        h.runAfterDelay(40,() -> {
+            for(int i=0;i<players.size();i++) {
+                var all=crystals(h,center.offset(i*28,0,0),players.get(i).getUUID());
+                h.assertTrue(all.size()>200,"fast_growth_full_shell");
+                h.assertTrue(all.stream().allMatch(c -> c.algorithm.getInt("layer")==5 && c.growth.getInt("waves")==0 && !c.growth.getBoolean("pending") && c.expires==expires),"growth_completes_by_40_ticks_without_changing_expiry");
+            }
+        });
+        h.runAfterDelay(60,() -> {
+            for(int i=0;i<players.size();i++) {
+                var all=crystals(h,center.offset(i*28,0,0),players.get(i).getUUID());
+                h.assertTrue(!all.isEmpty(),"growth_deadline_does_not_expire_crystals");
+                all.forEach(c -> level.removeBlock(c.getBlockPos(),false));players.get(i).discard();
+            }
+            h.succeed();
+        });
+    }
     @GameTest(template="growth",timeoutTicks=40,batch="deadline_stress")
     public static void simultaneousGrowthFinishesBeforeExpiry(GameTestHelper h) {
         var level=h.getLevel();var center=h.absolutePos(new BlockPos(10,15,20));var players=new ArrayList<FakePlayer>();
         for(int i=0;i<2;i++) {
             var origin=center.offset(i*20,0,0);var player=player(h,"AmberDeadline"+i,origin.north(13));players.add(player);
             var seed=AmberCrystals.create(player,origin.getCenter(),new PathShapeParameter(PathShapeParameter.Form.SHELL,net.minecraft.core.Direction.NORTH),1,1).getFirst();
-            h.assertTrue(AmberCrystals.startGrowth(player,List.of(seed.id),10).size()==1,"ten_waves_scheduled");
+            h.assertTrue(AmberCrystals.startGrowth(player,List.of(seed.id),10).size()==1,"five_waves_scheduled");
         }
         h.runAfterDelay(19,() -> {
             for(int i=0;i<players.size();i++) {
                 var all=crystals(h,center.offset(i*20,0,0),players.get(i).getUUID());
-                h.assertTrue(all.size()>1000,"large_final_sphere_visible_before_expiry:"+all.size());
-                h.assertTrue(all.stream().allMatch(c -> c.expires>level.getGameTime() && c.algorithm.getInt("layer")==10 && c.growth.getInt("waves")==0 && !c.growth.getBoolean("pending")),"both_batches_complete_ten_waves_before_deadline");
+                h.assertTrue(all.size()>200,"large_final_sphere_visible_before_expiry:"+all.size());
+                h.assertTrue(all.stream().allMatch(c -> c.expires>level.getGameTime() && c.algorithm.getInt("layer")==5 && c.growth.getInt("waves")==0 && !c.growth.getBoolean("pending")),"both_batches_complete_five_waves_before_deadline");
             }
         });
         h.runAfterDelay(21,() -> {for(int i=0;i<players.size();i++) {h.assertTrue(crystals(h,center.offset(i*20,0,0),players.get(i).getUUID()).isEmpty(),"deadline_not_extended");players.get(i).discard();}h.succeed();});
     }
-    @GameTest(template="growth",timeoutTicks=30)
+    @GameTest(template="growth",timeoutTicks=30,batch="follow_deadline")
     public static void growthWaitIsClampedBeforeExpiry(GameTestHelper h) {
         var center=h.absolutePos(new BlockPos(10,14,10));var player=player(h,"AmberWaitDeadline",center);
         var nodes=List.of(new PathAbilityDesign.Node("duration",SrpsAbilityNodes.CONSTANT,0,0,0),

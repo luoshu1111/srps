@@ -10,9 +10,9 @@ import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
 import net.minecraft.resources.ResourceLocation;
 
 public final class AmberGrowthNode extends PathGraphNode<Integer> {
-    private static final MapCodec<Integer> FIELDS=Codec.intRange(1,10).optionalFieldOf("tier",5);
+    private static final MapCodec<Integer> FIELDS=Codec.withAlternative(Codec.intRange(1,5),Codec.intRange(6,10).xmap(value -> 5,value -> value)).optionalFieldOf("tier",3);
     public AmberGrowthNode() {
-        super(new PathNodeType<>(ResourceLocation.parse("srps:amber_growth"),PathNodeType.Role.RESULT,FIELDS.codec(),5,
+        super(new PathNodeType<>(ResourceLocation.parse("srps:amber_growth"),PathNodeType.Role.RESULT,FIELDS.codec(),3,
             List.of(new PathNodeType.Port("crystals",PathNodeType.ValueType.CRYSTALS,false)),
             List.of(new PathNodeType.Port("blocks",PathNodeType.ValueType.BLOCK,false),
                 new PathNodeType.Port("crystals",PathNodeType.ValueType.CRYSTALS,false)),SrpsPaths.PRESERVATION),FIELDS,
@@ -36,7 +36,7 @@ public final class AmberGrowthNode extends PathGraphNode<Integer> {
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {
         return super.consumes(node,parameter) || parameter.equals("srps.parameter.crystals");
     }
-    @Override public Tier tier(PathAbilityDesign.Node node) {return new Tier(parameters(node),1,5);}
+    @Override public Tier tier(PathAbilityDesign.Node node) {return new Tier(parameters(node),1,3);}
     @Override public PathAbilityDesign.Node withActionTier(PathAbilityDesign.Node node,int tier) {return configure(node,tier);}
     @Override public double setting(PathAbilityDesign.Node node) {return parameters(node)/5.0;}
     @Override public int defaultCost() {return 3;}
@@ -45,10 +45,10 @@ public final class AmberGrowthNode extends PathGraphNode<Integer> {
     @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.format("srps.amber.growth_waves",parameters(node));}
     @Override public String presetLabel(PathAbilityDesign.Node node) {return parameterText(node);}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
-        return List.of(new NumberControl("amber-growth-tier",1,10,1,this::parameters,(n,value) -> configure(n,Math.round(value)),
-            new float[]{1,2,3,4,5,6,7,8,9,10},new String[]{"1","2","3","4","5","6","7","8","9","10"}));
+        return List.of(new NumberControl("amber-growth-tier",1,5,1,this::parameters,(n,value) -> configure(n,Math.round(value)),
+            new float[]{1,2,3,4,5},new String[]{"1","2","3","4","5"}));
     }
-    @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return java.util.stream.IntStream.rangeClosed(1,10).mapToObj(node::withActionTier).toList();}
+    @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return java.util.stream.IntStream.rangeClosed(1,5).mapToObj(node::withActionTier).toList();}
     @Override public ResourceLocation icon() {return ResourceLocation.parse("srps:textures/ui/ability_nodes/amber_growth.png");}
     @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.amber_growth.usage","srps.node.amber_growth.example");}
 }

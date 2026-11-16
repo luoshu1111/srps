@@ -865,7 +865,7 @@
   "block.srps.amber_crystal": "琥珀晶",
   "srps.amber.milestone": "按形状生成琥珀晶方块，默认存在3秒；升级增加数量。",
   "srps.node.amber_create.name": "结晶",
-  "srps.node.amber_create.summary": "放置可挖掘、可炸毁的琥珀晶方块，到期消失",
+  "srps.node.amber_create.summary": "放置可挖掘、可炸毁的琥珀晶方块，到期消失。每个节点独立冷却5秒",
   "srps.node.amber_create.usage": "展开选择形状；方向决定墙面朝向或柱体、晶体、树形的伸展方向，支持斜向。位置指定生成点，数字指定持续秒数，默认3秒。",
   "srps.node.amber_create.example": "例：结晶选择球壳 → 生长2档，让空心球体向外扩大两层。",
   "srps.parameter.empty_blocks": "方块集合不能为空",
@@ -882,7 +882,7 @@
   "srps.amber.growth_waves": "生长波数：%s",
   "srps.node.amber_growth.name": "生长",
   "srps.node.amber_growth.summary": "按形状逐波扩大结晶并替换旧形状，每波新方块继续执行后续节点",
-  "srps.node.amber_growth.usage": "档位设置波数；生长忽略生物占位，全部波数及后续等待在结晶到期前完成。",
+  "srps.node.amber_growth.usage": "选择1至5波，默认3波；生长忽略生物占位，按2秒内完成安排进度，不延长结晶寿命。",
   "srps.node.amber_growth.example": "例：结晶 → 生长2档 → 拟态，每波新方块也会执行拟态。",
   "srps.amber.shape_quantity": "%1$s · 数量上限的%2$s%%",
   "srps.amber.invalid_layer": "结晶生长层数超出范围"

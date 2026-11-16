@@ -18,18 +18,21 @@ import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
 public final class AmberCrystals {
     private static final Map<ServerLevel,Map<UUID,AmberCrystalBlockEntity>> ACTIVE=new WeakHashMap<>();
     private static final Map<ServerLevel,Map<UUID,TransfiguredBlockEntity>> ENTITIES=new WeakHashMap<>();
+    private static final Map<AmberCrystalBlockEntity,UUID> REGISTERED=new WeakHashMap<>();
     private AmberCrystals() {}
     public static void register(ServerLevel level,AmberCrystalBlockEntity crystal) {
         if(crystal.isRemoved() || level.getBlockEntity(crystal.getBlockPos())!=crystal)return;
         var active=ACTIVE.computeIfAbsent(level,key -> new HashMap<>());
-        active.values().removeIf(value -> value==crystal);active.put(crystal.id,crystal);
+        var previous=REGISTERED.put(crystal,crystal.id);
+        if(previous!=null && !previous.equals(crystal.id))active.remove(previous,crystal);
+        active.put(crystal.id,crystal);
     }
     private static boolean live(ServerLevel level,AmberCrystalBlockEntity crystal) {
         return !crystal.isRemoved() && level.hasChunkAt(crystal.getBlockPos()) && level.getBlockEntity(crystal.getBlockPos())==crystal
             && crystal.expires>level.getGameTime();
     }
     @net.neoforged.bus.api.SubscribeEvent
-    public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {ACTIVE.clear();ENTITIES.clear();AmberCrystalGrowth.clear();}
+    public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {ACTIVE.clear();ENTITIES.clear();REGISTERED.clear();AmberCrystalGrowth.clear();}
     @net.neoforged.bus.api.SubscribeEvent
     public static void joined(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
         if(event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof TransfiguredBlockEntity entity
@@ -72,11 +75,9 @@ public final class AmberCrystals {
         long ticks=TransfiguredBlocks.durationTicks(seconds);if(ticks==0)return List.of();
         long now=player.level().getGameTime(),expires=ticks>Long.MAX_VALUE-now?Long.MAX_VALUE:now+ticks;
         if(!valid(player,BlockPos.containing(origin)))return List.of();
-        int used=(int)ACTIVE.getOrDefault(player.serverLevel(),Map.of()).values().stream()
-            .filter(crystal -> player.getUUID().equals(crystal.owner) && live(player.serverLevel(),crystal)).count();
         int capacity=capacity(PathData.getLevel(player,SrpsPaths.PRESERVATION));
         int planned=Math.min(Math.max(0,requested),capacity);
-        int count=Math.min(planned,capacity-used);
+        int count=planned;
         var created=new ArrayList<AmberCrystalBlockEntity>();var center=BlockPos.containing(origin);
         if(count<1)return List.of();
         var batch=UUID.randomUUID();

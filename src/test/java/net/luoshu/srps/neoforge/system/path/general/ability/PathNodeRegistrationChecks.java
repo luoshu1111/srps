@@ -145,6 +145,10 @@ public final class PathNodeRegistrationChecks {
         var expandedShell=shape.offsets(1,2);
         check(expandedShell.size()==62 && expandedShell.stream().noneMatch(p -> p.equals(net.minecraft.core.BlockPos.ZERO)),"shell_algorithm_preserves_empty_interior");
         var growth=new PathAbilityDesign.Node("growth",SrpsAbilityNodes.AMBER_GROWTH,0,0);
+        check(growth.kind().definition().tier(growth).current()==3 && growth.kind().definition().paletteVariants(growth).size()==5,"growth_defaults_to_three_with_five_variants");
+        var legacyGrowth=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,growth).getOrThrow().getAsJsonObject();
+        legacyGrowth.addProperty("tier",10);
+        check(growth.kind().definition().tier(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,legacyGrowth).getOrThrow()).current()==5,"legacy_growth_ten_migrates_to_five");
         rejects(() -> growth.kind().definition().advance(growth,new PathNodeFlow()));
         growth.kind().definition().advance(growth,flow);
         check(flow.crystals && flow.growth && flow.copy().crystals && flow.copy().growth,"growth_flow_preserves_crystals");
@@ -154,10 +158,11 @@ public final class PathNodeRegistrationChecks {
             .provideParameters(SrpsPaths.PRESERVATION.definition().parameters());
         check(growingFrame.crystals().equals(ids) && growingFrame.growth().equals(ids) && frame.crystals().isEmpty(),"crystal_references_survive_frame_updates_without_mutating_input");
         check(growingFrame.deadline()==100 && growingFrame.withDeadline(200).deadline()==100 && frame.deadline()==Long.MAX_VALUE,"growth_deadline_survives_parameters_without_extending_or_mutating_siblings");
-        for(int waves=1;waves<=10;waves++) {
+        for(int waves=1;waves<=5;waves++) {
             var configured=growth.withActionTier(waves);
             check(((net.luoshu.srps.neoforge.system.path.content.AmberGrowthNode)configured.kind().definition()).parameters(configured)==waves,"tier_preserves_growth_wave_count");
         }
+        rejects(() -> growth.withActionTier(6));
         check(growth.kind().definition().type().inputs().stream().noneMatch(port -> port.type()==PathNodeType.ValueType.NUMBER)
             && !growth.kind().definition().consumes(growth,"srps.parameter.number")
             && !growth.kind().definition().consumes(growth,"srps.parameter.result_number"),"growth_has_no_quantity_input_or_consumption");

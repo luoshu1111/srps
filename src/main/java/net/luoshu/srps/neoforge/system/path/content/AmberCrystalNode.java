@@ -35,6 +35,7 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         flow.block=true;flow.position=true;flow.crystals=true;
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
+        if(!context.state().ready(node.id(),context.time()))return null;
         var player=context.player();
         var origin=input.position()==null?player.position().add(player.getLookAngle().multiply(1,0,1).normalize().scale(3)):input.position().pos();
         int amount=count(AmberCrystals.capacity(PathData.getLevel(player,SrpsPaths.PRESERVATION)),parameters(node).tier());
@@ -44,7 +45,9 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         if(vector.lengthSqr()<1.0E-12)vector=fallback;
         var shape=new PathShapeParameter(form,vector);
         var created=AmberCrystals.create(player,origin,shape,amount,input.value()==null?3:input.value());
-        return created.isEmpty()?null:input.withBlock(new PathBlockParameter(created.stream().map(crystal -> crystal.getBlockPos()).toList(),Optional.of(player)))
+        if(created.isEmpty())return null;
+        context.state().cooldown(node.id(),context.time(),100);
+        return input.withBlock(new PathBlockParameter(created.stream().map(crystal -> crystal.getBlockPos()).toList(),Optional.of(player)))
             .withCrystals(created.stream().map(crystal -> crystal.id).toList());
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
