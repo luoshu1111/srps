@@ -23,10 +23,14 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.target=node.kind();}
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         if(input.block()==null)return null;
-        var entity=TransfiguredBlocks.create(context.player(),input.block().pos(),input.value()==null?1:input.value());
-        if(entity==null)return null;
+        var entities=new java.util.ArrayList<net.minecraft.world.entity.Entity>();
+        for(var pos:input.block().positions()) {
+            var entity=TransfiguredBlocks.create(context.player(),pos,input.value()==null?1:input.value());
+            if(entity!=null)entities.add(entity);
+        }
+        if(entities.isEmpty())return null;
         context.state().status("srps.transfigure_node.text_5");
-        return input.withTargets(List.of(entity)).withFilters(0);
+        return input.withTargets(entities).withFilters(0);
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
         return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.block",connected && hasBlock(flow,trigger),false),new Requirement("srps.parameter.number",flow.value,true));

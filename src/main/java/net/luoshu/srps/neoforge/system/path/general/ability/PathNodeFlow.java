@@ -8,10 +8,10 @@ public final class PathNodeFlow {
         node.kind().definition().advance(node,this);
         parameters=java.util.stream.Stream.concat(parameters.stream(),node.kind().definition().providedPathParameters(node).stream()).distinct().toList();
     }
-    public boolean value,direction,block,position,positionalDirection;
+    public boolean shape,value,direction,block,position,positionalDirection;
     public PathAbilityDesign.Kind target;
     public int stores;
     public PathNodeFlow copy() {
-        var copy=new PathNodeFlow(parameters);copy.value=value;copy.direction=direction;copy.block=block;copy.position=position;copy.positionalDirection=positionalDirection;copy.target=target;copy.stores=stores;return copy;
+        var copy=new PathNodeFlow(parameters);copy.shape=shape;copy.value=value;copy.direction=direction;copy.block=block;copy.position=position;copy.positionalDirection=positionalDirection;copy.target=target;copy.stores=stores;return copy;
     }
 }

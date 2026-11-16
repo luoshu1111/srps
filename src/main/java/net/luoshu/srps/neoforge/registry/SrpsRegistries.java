@@ -20,6 +20,8 @@ public final class SrpsRegistries {
         SrpsPathData.register(bus);
         SrpsSounds.SOUNDS.register(bus);
         SrpsMobEffects.EFFECTS.register(bus);
+        SrpsBlocks.BLOCKS.register(bus);
+        SrpsBlocks.BLOCK_ENTITIES.register(bus);
         SrpsEntities.ENTITIES.register(bus);
         bus.addListener(SrpsEntities::attributes);
         SrpsAttributes.ATTRIBUTES.register(bus);

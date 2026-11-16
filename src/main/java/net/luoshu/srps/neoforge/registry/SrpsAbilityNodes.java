@@ -40,6 +40,9 @@ public final class SrpsAbilityNodes {
     public static final PathAbilityDesign.Kind TRANSFIGURE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.TransfigureNode());
     public static final PathAbilityDesign.Kind EX_NIHILO=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.ExNihiloNode());
 
+    public static final PathAbilityDesign.Kind AMBER_CREATE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode());
+    public static final PathAbilityDesign.Kind CRYSTAL_SHAPE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.CrystalShapeNode());
+
     static {
         PathNodeAffinities.register(SrpsPaths.ERUDITION,"reasoning",node -> switch(node.kind().definition().category()) {
             case NUMBER,OPERATOR,JUDGMENT -> true;

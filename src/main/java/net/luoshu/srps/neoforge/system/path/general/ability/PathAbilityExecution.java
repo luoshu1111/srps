@@ -27,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 public final class PathAbilityExecution {
     private static final ResourceKey<DamageType> DAMAGE=ResourceKey.create(Registries.DAMAGE_TYPE,ResourceLocation.parse("srps:ability_result"));
     public static final class Frame {
+        private final PathShapeParameter shape;
         private final Double value;
         private final List<Entity> targets;
         private final PathDirectionParameter direction;
@@ -36,18 +37,21 @@ public final class PathAbilityExecution {
         private final PathPositionParameter position;
         private final List<PathDefinition.Parameter> pathParameters;
 
-        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters) {
+        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters,PathShapeParameter shape) {
+            this.shape=shape;
             this.value=value;this.targets=List.copyOf(targets);this.direction=direction;
             this.charge=charge;this.filters=filters;this.block=block;this.position=position;
             this.pathParameters=List.copyOf(pathParameters);
         }
-        public static Frame empty() {return new Frame(null,List.of(),null,null,0,null,null,List.of());}
+        public static Frame empty() {return new Frame(null,List.of(),null,null,0,null,null,List.of(),null);}
         public List<PathDefinition.Parameter> pathParameters() {return pathParameters;}
         public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
         public Frame provideParameters(List<PathDefinition.Parameter> parameters) {
             if(parameters.isEmpty())return this;
-            return new Frame(value,targets,direction,charge,filters,block,position,java.util.stream.Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList());
+            return new Frame(value,targets,direction,charge,filters,block,position,java.util.stream.Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList(),shape);
         }
+        public PathShapeParameter shape() {return shape;}
+        public Frame withShape(PathShapeParameter shape) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
         public Double value() {return value;}
         public List<Entity> targets() {return targets;}
         public boolean hasDirection() {return direction!=null;}
@@ -56,15 +60,15 @@ public final class PathAbilityExecution {
         public String charge() {return charge;}
         public int filters() {return filters;}
         public PathBlockParameter block() {return block;}
-        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters);}
-        public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters);}
+        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
+        public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
         public Frame withDirection(Vec3 direction) {return withMotionDirection(PathDirectionParameter.fixed(direction));}
-        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,java.util.Objects.requireNonNull(direction),charge,filters,block,position,pathParameters);}
-        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters);}
-        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters);}
-        public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()),pathParameters);}
+        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,java.util.Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,shape);}
+        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
+        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
+        public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()),pathParameters,shape);}
         public PathPositionParameter position() {return position;}
-        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters);}
+        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
     }
     private final ServerPlayer player;
     private final Entity other;

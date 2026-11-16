@@ -20,6 +20,8 @@ public final class SrpsPaths {
     public static final PathDefinition.Parameter EROSION=new PathDefinition.Parameter(net.minecraft.resources.ResourceLocation.parse("srps:erosion"),"srps.parameter.erosion",0,
         net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion::contribution,net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion::add,
         level -> 0,net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion::levelDescription);
+    public static final PathDefinition.Parameter AMBER_CRYSTAL=new PathDefinition.Parameter(net.minecraft.resources.ResourceLocation.parse("srps:amber_crystal"),"srps.parameter.amber_crystal",0,
+        node -> 0,(player,points) -> {},net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals::capacity);
     public static final PathType DESTRUCTION=destruction();
     public static final PathType HUNT=hunt();
     public static final PathType ABUNDANCE=abundance();
@@ -86,18 +88,11 @@ public final class SrpsPaths {
             new PathDefinition.Milestone(0, "srps.srps_paths.text_65", "srps.srps_paths.text_64")),NihilityRewards::register,java.util.Optional.empty(),PathNodeAffinities.Status.GOOD));
     }
     private static PathType preservation() {
-        return PathType.register("preservation",new PathDefinition("srps.srps_paths.text_63",net.minecraft.resources.ResourceLocation.parse("srps:textures/path_logo/preservation.png"),false,false,
-            List.of(10, 0, 60, 20, 0),true,List.of("srps.srps_paths.text_62", "srps.srps_paths.text_61"),List.of(
-                "srps.srps_paths.text_60",
-                "srps.srps_paths.text_59",
-                "srps.srps_paths.text_58",
-                "srps.srps_paths.text_57"),
-            List.of(
-            new PathDefinition.Milestone(0, "srps.srps_paths.text_56", "srps.srps_paths.text_55"),
-            new PathDefinition.Milestone(10, "srps.srps_paths.text_54", "srps.srps_paths.text_53"),
-            new PathDefinition.Milestone(20, "srps.srps_paths.text_52", "srps.srps_paths.text_51"),
-            new PathDefinition.Milestone(30, "srps.srps_paths.text_4", "srps.srps_paths.text_3"),
-            new PathDefinition.Milestone(40, "srps.srps_paths.text_2", "srps.srps_paths.text_50")),PreservationRewards::register,java.util.Optional.empty(),PathNodeAffinities.Status.GOOD));
+        return PathType.register("preservation",new PathDefinition("srps.srps_paths.text_63",net.minecraft.resources.ResourceLocation.parse("srps:textures/path_logo/preservation.png"),true,true,
+            List.of(10,0,60,20,0),true,List.of("srps.srps_paths.text_62","srps.srps_paths.text_61"),
+            List.of("srps.srps_paths.text_60","srps.srps_paths.text_59","srps.srps_paths.text_58","srps.srps_paths.text_57"),
+            List.of(new PathDefinition.Milestone(20,"srps.parameter.amber_crystal","srps.amber.milestone")),
+            PreservationRewards::register,java.util.Optional.of(new PathDefinition.Palette(0xFFFFFF,0xFFFFFF,0xFFFFFF)),PathNodeAffinities.Status.GOOD,List.of(AMBER_CRYSTAL)));
     }
     private static PathType elation() {
         return PathType.register("elation",new PathDefinition("srps.srps_paths.text_49",net.minecraft.resources.ResourceLocation.parse("srps:textures/path_logo/elation.png"),false,false,

@@ -11,10 +11,11 @@ public final class PathThemeChecks {
         var trailblaze=PathThemes.forPath(SrpsPaths.TRAILBLAZE);
         if(!trailblaze.equals(new net.luoshu.srps.neoforge.system.path.general.PathDefinition.Palette(0xFEC860,0xAA672D,0x40403E)))throw new AssertionError("trailblaze_palette_changed");
         if(!PathThemes.forPath(SrpsPaths.ERUDITION).equals(new net.luoshu.srps.neoforge.system.path.general.PathDefinition.Palette(0xFF0036,0x354354,0x668AA0,java.util.List.of(2,1,1,0,0,1,1,2))))throw new AssertionError("erudition_must_use_narrow_red_center_lights_with_wider_dark_blue_sides");
+        if(!PathThemes.forPath(SrpsPaths.PRESERVATION).equals(new net.luoshu.srps.neoforge.system.path.general.PathDefinition.Palette(0xFFFFFF,0xFFFFFF,0xFFFFFF)))throw new AssertionError("preservation_palette_white");
         for(var path:PathType.values()) {
             var icon="/assets/srps/textures/path_logo/"+path.getSerializedName()+".png";
             if(PathThemeChecks.class.getResource(icon)==null)throw new AssertionError("Missing path icon: "+icon);
-            if(path==SrpsPaths.TRAILBLAZE || path==SrpsPaths.ABUNDANCE || path==SrpsPaths.ERUDITION)continue;
+            if(path==SrpsPaths.TRAILBLAZE || path==SrpsPaths.ABUNDANCE || path==SrpsPaths.ERUDITION || path==SrpsPaths.PRESERVATION)continue;
             try {PathThemes.forPath(path);}
             catch(IllegalArgumentException expected) {continue;}
             throw new AssertionError("Unconfigured path must not inherit a palette: "+path);

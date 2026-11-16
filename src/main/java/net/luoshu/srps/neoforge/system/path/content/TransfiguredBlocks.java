@@ -71,6 +71,7 @@ public final class TransfiguredBlocks {
         if(blockEntity!=null)appearance.put("blockEntity",blockEntity.getUpdateTag(level.registryAccess()));
         entity.appearance(appearance);
         var data=new CompoundTag();data.putLong("remaining",ticks);data.putUUID("owner",player.getUUID());data.putString("ownerName",player.getGameProfile().getName());
+        if(blockEntity instanceof net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity temporary)data.putLong("expires",temporary.expires);
         entity.getPersistentData().put(DATA,data);
         var replacement=state.getFluidState().createLegacyBlock();
         if(blockEntity!=null)level.removeBlockEntity(pos);
@@ -102,6 +103,7 @@ public final class TransfiguredBlocks {
             || !entity.getPersistentData().contains(DATA))return;
         entity.blocksBuilding=true;
         var data=entity.getPersistentData().getCompound(DATA);
+        if(data.contains("expires") && level.getGameTime()>=data.getLong("expires")) {entity.discard();return;}
         long remaining=data.getLong("remaining");
         if(remaining<=1) {
             var player=data.hasUUID("owner")?level.getServer().getPlayerList().getPlayer(data.getUUID("owner")):null;
@@ -124,6 +126,8 @@ public final class TransfiguredBlocks {
     }
     public static boolean restore(ServerPlayer player,TransfiguredBlockEntity entity) {
         if(player.level()!=entity.level())return false;
+        var lifetime=entity.getPersistentData().getCompound(DATA);
+        if(lifetime.contains("expires") && player.level().getGameTime()>=lifetime.getLong("expires"))return false;
         if(entity.getPersistentData().getCompound(DATA).contains("pair"))return restorePair(player,entity);
         var level=player.serverLevel();var origin=entity.blockPosition();var state=entity.getBlockState();
         for(var pos:List.of(origin,origin.above(),origin.north(),origin.south(),origin.west(),origin.east(),origin.below())) {

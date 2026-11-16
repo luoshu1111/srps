@@ -24,9 +24,44 @@ public final class PathNodeRegistrationChecks {
         ).apply(i,Allocation::new));
     }
 
+    private static void amberChecks() {
+        check(SrpsPaths.PRESERVATION.definition().enabled() && SrpsPaths.PRESERVATION.definition().abilities(),"preservation_open");
+        int previous=0;
+        for(int level=0;level<=100;level++) {
+            int capacity=net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals.capacity(level);
+            check(capacity>=previous && capacity>=1 && capacity<=98,"amber_growth_monotonic_bounded");previous=capacity;
+        }
+        var shape=new PathShapeParameter(PathShapeParameter.Form.SHELL,net.minecraft.core.Direction.NORTH);
+        var shell=shape.offsets(98);
+        var positions=java.util.List.of(net.minecraft.core.BlockPos.ZERO,new net.minecraft.core.BlockPos(1,0,0));
+        var blocks=new PathBlockParameter(positions,java.util.Optional.empty());
+        var frame=PathAbilityExecution.Frame.empty().withBlock(blocks).withShape(shape).withValue(2.0).withCharge("batch").withFilters(3);
+        check(frame.block().positions().equals(positions) && frame.shape().equals(shape),"batch_and_shape_survive_old_parameter_updates");
+        check(frame.withBlock(new PathBlockParameter(net.minecraft.core.BlockPos.ZERO)).block().positions().size()==1 && frame.block().positions().size()==2,"single_block_assignment_replaces_batch_without_mutating_siblings");
+        var create=new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0);
+        rejects(() -> create.kind().definition().advance(create,new PathNodeFlow()));
+        var flow=new PathNodeFlow();flow.shape=true;create.kind().definition().advance(create,flow);
+        check(flow.block && flow.position,"crystallize_outputs_blocks_and_position");
+        for(int tier=1;tier<=10;tier++)check(net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode.count(98,tier)==(98*tier+9)/10,"crystallize_tier_quantity");
+        check(shell.size()==98 && shell.stream().distinct().count()==98,"amber_shell_unique_full_capacity");
+        for(var kind:List.of(SrpsAbilityNodes.AMBER_CREATE,SrpsAbilityNodes.CRYSTAL_SHAPE)) {
+            var node=new PathAbilityDesign.Node("amber",kind,0,0);
+            check(node.configuration().exclusivePath()==SrpsPaths.PRESERVATION,"amber_exclusive");
+            check(node.affinity(SrpsPaths.PRESERVATION)==PathNodeAffinities.Status.GOOD,"amber_visible_in_preservation_compatible_filter");
+            node.configuration().validateAvailable(SrpsPaths.PRESERVATION);
+            node.configuration().validateAvailable(SrpsPaths.ERUDITION);
+            rejects(() -> node.configuration().validateAvailable(SrpsPaths.TRAILBLAZE));
+            kind.definition().validateParameters(node,SrpsPaths.PRESERVATION.definition().parameters());
+            rejects(() -> kind.definition().validateParameters(node,List.of()));
+            var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow().equals(node),"amber_codec_roundtrip");
+        }
+    }
+
     private PathNodeRegistrationChecks() {}
 
     public static void run() {
+        amberChecks();
         waitChecks();
         graphLimitChecks();
         blockChecks();
