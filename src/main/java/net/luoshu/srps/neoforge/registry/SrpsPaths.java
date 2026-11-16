@@ -92,7 +92,7 @@ public final class SrpsPaths {
             List.of(10,0,60,20,0),true,List.of("srps.srps_paths.text_62","srps.srps_paths.text_61"),
             List.of("srps.srps_paths.text_60","srps.srps_paths.text_59","srps.srps_paths.text_58","srps.srps_paths.text_57"),
             List.of(new PathDefinition.Milestone(20,"srps.parameter.amber_crystal","srps.amber.milestone")),
-            PreservationRewards::register,java.util.Optional.of(new PathDefinition.Palette(0xFFFFFF,0xFFFFFF,0xFFFFFF)),PathNodeAffinities.Status.GOOD,List.of(AMBER_CRYSTAL)));
+            PreservationRewards::register,java.util.Optional.of(new PathDefinition.Palette(0xF08C49,0xFFFF87,0xFFFFD5)),PathNodeAffinities.Status.GOOD,List.of(AMBER_CRYSTAL)));
     }
     private static PathType elation() {
         return PathType.register("elation",new PathDefinition("srps.srps_paths.text_49",net.minecraft.resources.ResourceLocation.parse("srps:textures/path_logo/elation.png"),false,false,

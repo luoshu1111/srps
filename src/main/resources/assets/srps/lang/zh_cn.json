@@ -1,4 +1,5 @@
 {
+  "srps.navigation.choose_page": "切换页面",
   "entity.srps.condensed_zombie": "丰饶化身",
   "config.jade.plugin_srps.erosion": "魔阴身状态",
   "srps.erosion.status": "魔阴身状态：%s",
@@ -9,8 +10,8 @@
   "effect.srps.last_reprieve": "回光返照",
   "key.srps.paths": "打开命途界面",
   "srps.key.imaginary_energy_release": "虚数能释放",
-  "srps.navigation.paths": "命\n途\n主\n界\n面",
-  "srps.navigation.energy": "虚\n数\n能\n配\n置",
+  "srps.navigation.paths": "命途主界面",
+  "srps.navigation.energy": "虚数能配置",
   "srps.energy_config.title": "虚数能配置",
   "entity.srps.imaginary_energy": "虚数能",
   "key.categories.srps": "命途模拟",

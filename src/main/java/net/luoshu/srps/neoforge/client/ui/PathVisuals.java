@@ -48,6 +48,9 @@ public final class PathVisuals {
                     line(g,cx-r*.45f,cy-r*.75f,cx-r*.45f,cy+r*.75f,1.2f,color);
                     line(g,cx+r*.45f,cy-r*.75f,cx+r*.45f,cy+r*.75f,1.2f,color);
                 }
+            } else if(action.equals("navigation")) {
+                for(int row=-1;row<=1;row++)
+                    line(g,cx-r,cy+row*r*.7f,cx+r,cy+row*r*.7f,.9f,color);
             } else if(action.equals("information")) {
                 arc(g,cx,cy,r,0,360,.8f,color);
                 line(g,cx,cy-r*.5f,cx,cy-r*.35f,1.2f,color);
@@ -236,19 +239,6 @@ public final class PathVisuals {
             boolean dossier = element.hasClass("dossier"), actions = element.hasClass("path-actions");
             boolean canvas = element.hasClass("skill-tree");
             float joinTop=Float.POSITIVE_INFINITY,joinBottom=Float.POSITIVE_INFINITY;
-            if(scan && element.getModularUI()!=null) {
-                var selected=element.getModularUI().select("#main-page-navigation .selected-navigation-tab").findFirst().orElse(null);
-                if(selected!=null) {
-                    var first=element.localToWorld(new org.joml.Vector2f(element.getPositionX(),element.getPositionY()));
-                    var last=element.localToWorld(new org.joml.Vector2f(element.getPositionX(),element.getPositionY()+element.getSizeHeight()));
-                    var tabTop=selected.localToWorld(new org.joml.Vector2f(selected.getPositionX(),selected.getPositionY()));
-                    var tabBottom=selected.localToWorld(new org.joml.Vector2f(selected.getPositionX(),selected.getPositionY()+selected.getSizeHeight()));
-                    if(last.y>first.y) {
-                        joinTop=y+(tabTop.y-first.y)/(last.y-first.y)*h;
-                        joinBottom=y+(tabBottom.y-first.y)/(last.y-first.y)*h;
-                    }
-                }
-            }
             float topBreak = dossier ? .57f : actions ? .44f : canvas ? .39f : .68f;
             float bottomBreak = dossier ? .18f : actions ? .79f : canvas ? .83f : .24f;
             for (int side=0;side<2;side++) {
@@ -297,7 +287,7 @@ public final class PathVisuals {
             int color=element.isActive()?(hover?0xFFDCE8F0:0xFF8093A3):0xFF45525D;
             line(g,x+1,y+5,x+1,y+1,.6f,color);line(g,x+1,y+1,x+5,y+1,.6f,color);
             line(g,x+w-5,y+h-1,x+w-1,y+h-1,.6f,color);
-            if(!element.hasClass("selected-navigation-tab"))line(g,x+w-1,y+h-1,x+w-1,y+h-5,.6f,color);
+            line(g,x+w-1,y+h-1,x+w-1,y+h-5,.6f,color);
             line(g,x+7,y+h-1,x+w-7,y+h-1,.4f,0xFF526474);
             if(hover && !PathUiSkin.reducedMotion()) {
                 float progress=(float)Math.min(1,(time()-hoverStart[0])/.45);

@@ -12,6 +12,11 @@ public final class PathUiMotion {
     private static final double[][] ROUTE = {{0.006, 0.077}, {0.292, 0.077}, {0.372, 0.65},
         {0.731, 0.65}, {0.807, 0.921}, {0.879, 0.921}, {0.905, 0.737}, {0.998, 0.737}};
     private PathUiMotion() {}
+    public static void navigation(com.lowdragmc.lowdraglib2.gui.ui.elements.Button toggle, UIElement choices) {
+        toggle.setOnClick(event -> {
+            if (event.button == 0) choices.setVisible(!choices.isVisible());
+        });
+    }
     public static void reveal(UIElement element) {
         if(PathUiSkin.reducedMotion())return;
         element.getStyle().color(0x33FFFFFF);

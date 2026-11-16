@@ -127,6 +127,3 @@
 .path-themed #ability-preset-name { background: group(rect(#58595a, 0, 2, #454647), border(-1, #848586)) !important; }
 
 .path-themed .ability-interface-budget, .path-themed .ability-tooltip .ability-tooltip-budget { text-color: #eeeeee; }
-
-.path-themed .main-navigation-tab.selected-navigation-tab { base-background: group(rect(#f5bebfbc, 0, 2, #e0e1dc), border(-1, #494949)); hover-background: group(rect(#f5bebfbc, 0, 2, #e0e1dc), border(-1, #494949)); pressed-background: group(rect(#f5bebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }
-.path-themed .path-solid .main-navigation-tab.selected-navigation-tab { base-background: group(rect(#ffbebfbc, 0, 2, #e0e1dc), border(-1, #494949)); hover-background: group(rect(#ffbebfbc, 0, 2, #e0e1dc), border(-1, #494949)); pressed-background: group(rect(#ffbebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }

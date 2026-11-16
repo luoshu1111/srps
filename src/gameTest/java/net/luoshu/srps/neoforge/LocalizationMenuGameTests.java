@@ -50,10 +50,14 @@ public final class LocalizationMenuGameTests {
         verifyMenu(helper,player,"paths-shell");
         var overview=((ModularUIContainerMenu)player.containerMenu).getModularUI();
         helper.assertTrue(overview.getElementById("main-navigation-energy")!=null,"overview_energy_navigation");
+        helper.assertTrue(overview.getElementById("paths-shell").select("#main-navigation-toggle").findAny().isPresent(),"navigation_inside_page");
+        helper.assertTrue(!overview.getElementById("main-navigation-choices").isVisible(),"navigation_starts_collapsed");
         net.luoshu.srps.neoforge.ui.energy.ImaginaryEnergyMenu.open(player);
         verifyMenu(helper,player,"imaginary-energy-shell");
         var energy=((ModularUIContainerMenu)player.containerMenu).getModularUI();
         helper.assertTrue(energy.getElementById("main-navigation-paths")!=null,"energy_return_navigation");
+        helper.assertTrue(energy.getElementById("imaginary-energy-shell").select("#main-navigation-toggle").findAny().isPresent(),"energy_navigation_inside_page");
+        helper.assertTrue(!energy.getElementById("main-navigation-choices").isVisible(),"energy_navigation_starts_collapsed");
         helper.assertTrue(energy.getElementById("imaginary-energy-content").getChildren().isEmpty(),"energy_configuration_starts_empty");
         helper.assertTrue(energy.getElementById("main-navigation-energy").hasClass("selected-navigation-tab"),"energy_tab_selected");
         PathMenu.open(player);

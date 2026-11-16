@@ -1,4 +1,5 @@
 {
+  "srps.navigation.choose_page": "Switch Page",
   "entity.srps.condensed_zombie": "Abundance Incarnation",
   "config.jade.plugin_srps.erosion": "Mara-struck Status",
   "srps.erosion.status": "Mara-struck: %s",
@@ -9,8 +10,8 @@
   "effect.srps.last_reprieve": "Last Reprieve",
   "key.srps.paths": "Open Paths",
   "srps.key.imaginary_energy_release": "Imaginary Energy Release",
-  "srps.navigation.paths": "Path\nHome",
-  "srps.navigation.energy": "Energy\nSetup",
+  "srps.navigation.paths": "Path Home",
+  "srps.navigation.energy": "Energy Setup",
   "srps.energy_config.title": "Imaginary Energy Configuration",
   "entity.srps.imaginary_energy": "Imaginary Energy",
   "key.categories.srps": "Path Simulation",

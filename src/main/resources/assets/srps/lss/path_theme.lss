@@ -167,6 +167,3 @@ button.__disabled__ .__button_text__ { text-color: #6d7680; }
 #path-theme-dialog label { font-size: 8; text-color: #d7dee6; }
 
 .path-selector-arrow { background: sprite(ldlib2:textures/gui/down.png); }
-
-.main-navigation-tab.selected-navigation-tab { base-background: rect(#f5080d13); hover-background: rect(#f5080d13); pressed-background: rect(#f5080d13); }
-.path-solid .main-navigation-tab.selected-navigation-tab { base-background: rect(#ff080d13); hover-background: rect(#ff080d13); pressed-background: rect(#ff080d13); }
