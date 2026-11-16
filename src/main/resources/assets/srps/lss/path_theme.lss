@@ -113,7 +113,7 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .conversion-input, .graph-search, .path-selector, #ability-preset-name, .preset-selector, .ability-rule-socket { background: rect(#18222c); }
 #ability-preset-name, .preset-selector { background: rect(#18222c) !important; }
 .ability-tooltip-divider { background: rect(#526474); }
-.ability-local-hint { background: rect(#d0101821); }
+.ability-local-hint { background: empty; }
 .graph-placement-preview { background: rect(#c817212b); }
 .graph-node.ability-over-budget { background: rect(#402127); }
 button { base-background: rect(#353e48); hover-background: rect(#455462); pressed-background: rect(#586977); }

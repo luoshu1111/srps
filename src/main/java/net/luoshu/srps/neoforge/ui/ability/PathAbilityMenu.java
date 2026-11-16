@@ -58,7 +58,7 @@ public final class PathAbilityMenu {
             var collapse=new Button().setText(Texts.component("srps.path_ability_menu.text_1")).setOnClick(e -> {if(e.button==0)canvas.collapseAll();});
             collapse.setId("ability-collapse");collapse.setActive(PathAbilitySources.supported(path));tools.addChild(collapse);
             tools.addChild(PathAbilityPresetUI.create(player,path,message,root));
-            root.addChildren(canvas,canvas.hint());
+            root.addChild(canvas);
             canvas.attachNodeTooltips(root);
         }
         var status=new Label();status.setId("ability-status");status.addClass("ability-status");

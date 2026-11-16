@@ -122,10 +122,10 @@ public final class PathAbilityCanvas extends GraphView {
         graphEditor=new PathAbilityGraphEditor(this,player,path,message);
         localHint.setId("ability-local-hint");localHint.addClass("ability-local-hint");
         localHint.setText(Texts.component("srps.path_ability_canvas.text_22"));localHint.setAllowHitTest(false);
+        addChild(localHint);
 
         if(player.level().isClientSide())PathVisuals.frame(this,false);
     }
-    public UIElement hint() {return localHint;}
     private static void freeze(UIElement element) {
         element.setAllowHitTest(false);element.setFocusable(false);
         for(var child:element.getChildren())freeze(child);
