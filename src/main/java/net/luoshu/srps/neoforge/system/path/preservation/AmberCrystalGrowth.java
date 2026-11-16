@@ -35,6 +35,11 @@ public final class AmberCrystalGrowth {
             if(previous!=null)previous.continuation().close();
         }
     }
+    static void cancel(ServerLevel level,UUID batch) {
+        var jobs=WORK.get(level);if(jobs!=null)jobs.remove(batch);
+        var followers=FOLLOW.get(level);if(followers!=null)finishFollow(followers,batch);
+        for(var member:AmberCrystals.members(level))if(member.algorithm().hasUUID("batch") && member.algorithm().getUUID("batch").equals(batch))member.growth(new CompoundTag());
+    }
     private static void finishFollow(Map<UUID,Follow> entries,UUID batch) {
         var follow=entries.remove(batch);if(follow!=null)follow.continuation().close();
     }

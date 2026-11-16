@@ -43,6 +43,8 @@ public final class SrpsAbilityNodes {
     public static final PathAbilityDesign.Kind AMBER_CREATE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode());
     public static final PathAbilityDesign.Kind AMBER_GROWTH=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.AmberGrowthNode());
 
+    public static final PathAbilityDesign.Kind AMBER_STATE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.AmberStateNode());
+
     static {
         PathNodeAffinities.register(SrpsPaths.ERUDITION,"reasoning",node -> switch(node.kind().definition().category()) {
             case NUMBER,OPERATOR,JUDGMENT -> true;

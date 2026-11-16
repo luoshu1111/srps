@@ -42,13 +42,18 @@ public final class DirectionNode extends PathGraphNode<Integer> {
         if(transforms(node,input.hasDirection(),input.motionDirection().positional()))return input.withMotionDirection(node.preset()==2
             ?input.motionDirection().horizontally():input.motionDirection().reverse());
         return input.withDirection(switch(node.preset()) {
-            case 0 -> context.movement().movement().normalize();case 1 -> context.player().getLookAngle();
+            case 0 -> context.movement().movement().normalize();case 1 -> (input.targets().isEmpty()?context.player():input.targets().getFirst()).getLookAngle();
             case 2 -> context.movement().movement().multiply(1,0,1).normalize();
             case 3 -> new Vec3(0,1,0);case 4 -> new Vec3(0,-1,0);
             default -> context.movement().movement().normalize().scale(-1);
         });
     }
+    @Override public Iterable<PathAbilityExecution.Frame> executeFrames(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
+        if(node.preset()!=1 || input.targets().size()<=1)return super.executeFrames(context,node,input);
+        return () -> input.targets().stream().map(target -> execute(context,node,input.withTargets(List.of(target)))).iterator();
+    }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
+        if(node.preset()==1)return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.entities",flow.target!=null,true));
         if(node.preset()==6)return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.position",connected && (flow.position || trigger.hasPosition()),false));
         if(transforms(node,flow))return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.direction",flow.direction,false));
         boolean movement=needsMovement(node,flow);
@@ -56,7 +61,7 @@ public final class DirectionNode extends PathGraphNode<Integer> {
     }
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.direction");}
     @Override public boolean stacks(PathAbilityDesign.Node node,String parameter) {return node.preset()==5 && parameter.equals("srps.parameter.direction");}
-    @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.position") && node.preset()==6;}
+    @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.position") && node.preset()==6 || parameter.equals("srps.parameter.entities") && node.preset()==1;}
     @Override public boolean consumes(PathAbilityDesign.Node node,PathNodeFlow flow,String parameter) {return super.consumes(node,flow,parameter) || parameter.equals("srps.parameter.direction") && transforms(node,flow);}
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.direction") && !stacks(node,parameter);}
     @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {

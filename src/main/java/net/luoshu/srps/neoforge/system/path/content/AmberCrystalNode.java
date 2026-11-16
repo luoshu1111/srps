@@ -23,7 +23,7 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
     ).apply(i,(tier,shell,shape) -> new Settings(tier,shape.orElse(shell?PathShapeParameter.Form.SHELL:PathShapeParameter.Form.WALL))));
     public AmberCrystalNode() {
         super(new PathNodeType<>(ResourceLocation.parse("srps:amber_create"),PathNodeType.Role.RESULT,FIELDS.codec(),new Settings(5,PathShapeParameter.Form.WALL),
-            List.of(new PathNodeType.Port("direction",PathNodeType.ValueType.VECTOR,true),new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,true),new PathNodeType.Port("duration",PathNodeType.ValueType.NUMBER,true)),
+            List.of(new PathNodeType.Port("direction",PathNodeType.ValueType.VECTOR,true),new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,true),new PathNodeType.Port("duration",PathNodeType.ValueType.NUMBER,true),new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,true)),
             List.of(new PathNodeType.Port("blocks",PathNodeType.ValueType.BLOCK,false),new PathNodeType.Port("crystals",PathNodeType.ValueType.CRYSTALS,false)),SrpsPaths.PRESERVATION),FIELDS,
             "srps.node.amber_create.name","srps.node.amber_create.summary",Category.ACTION);
     }
@@ -35,12 +35,14 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         flow.block=true;flow.position=true;flow.crystals=true;
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
-        if(!context.state().ready(node.id(),context.time()))return null;
+        if(!context.ready(node.id()))return null;
         var player=context.player();
-        var origin=input.position()==null?player.position().add(player.getLookAngle().multiply(1,0,1).normalize().scale(3)):input.position().pos();
+        var target=input.targets().isEmpty()?player:input.targets().getFirst();
+        if(!target.isAlive() || target.level()!=player.level())return null;
+        var origin=input.position()==null?target.position().add(target.getLookAngle().multiply(1,0,1).normalize().scale(3)):input.position().pos();
         int amount=count(AmberCrystals.capacity(PathData.getLevel(player,SrpsPaths.PRESERVATION)),parameters(node).tier());
         var form=parameters(node).shape();
-        var fallback=form==PathShapeParameter.Form.WALL?player.getLookAngle().multiply(1,0,1):new net.minecraft.world.phys.Vec3(0,1,0);
+        var fallback=form==PathShapeParameter.Form.WALL?target.getLookAngle().multiply(1,0,1):new net.minecraft.world.phys.Vec3(0,1,0);
         var vector=input.hasDirection() && !parameters(node).shell()?input.motionDirection().resolve(origin):fallback;
         if(vector.lengthSqr()<1.0E-12)vector=fallback;
         var shape=new PathShapeParameter(form,vector);
@@ -50,9 +52,14 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         return input.withBlock(new PathBlockParameter(created.stream().map(crystal -> crystal.getBlockPos()).toList(),Optional.of(player)))
             .withCrystals(created.stream().map(crystal -> crystal.id).toList());
     }
+    @Override public Iterable<PathAbilityExecution.Frame> executeFrames(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
+        if(input.targets().size()<=1 || input.position()!=null)return super.executeFrames(context,node,input);
+        return () -> input.targets().stream().map(target -> execute(context,node,input.withTargets(List.of(target)))).filter(java.util.Objects::nonNull).iterator();
+    }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
         var requirements=new java.util.ArrayList<Requirement>();
         requirements.add(new Requirement("srps.parameter.flow",connected,false));
+        requirements.add(new Requirement("srps.parameter.entities",flow.target!=null,true));
         if(!parameters(node).shell())requirements.add(new Requirement("srps.parameter.direction",flow.direction,true));
         requirements.add(new Requirement("srps.parameter.position",flow.position,true));
         requirements.add(new Requirement("srps.parameter.number",flow.value,true));
@@ -60,7 +67,7 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
     }
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.block","srps.parameter.position","srps.parameter.crystals");}
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.block") || parameter.equals("srps.parameter.position") || parameter.equals("srps.parameter.crystals");}
-    @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.direction") && !parameters(node).shell() || parameter.equals("srps.parameter.position") || parameter.equals("srps.parameter.number") || parameter.equals("srps.parameter.result_number");}
+    @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.entities") || parameter.equals("srps.parameter.direction") && !parameters(node).shell() || parameter.equals("srps.parameter.position") || parameter.equals("srps.parameter.number") || parameter.equals("srps.parameter.result_number");}
     @Override public Tier tier(PathAbilityDesign.Node node) {return new Tier(parameters(node).tier(),1,5);}
     @Override public PathAbilityDesign.Node withActionTier(PathAbilityDesign.Node node,int tier) {return configure(node,new Settings(tier,parameters(node).shape()));}
     @Override public double setting(PathAbilityDesign.Node node) {return parameters(node).tier()/5.0;}

@@ -103,13 +103,19 @@ public final class TransfiguredBlocks {
             || !entity.getPersistentData().contains(DATA))return;
         entity.blocksBuilding=true;
         var data=entity.getPersistentData().getCompound(DATA);
-        if(data.contains("expires") && level.getGameTime()>=data.getLong("expires")) {entity.discard();return;}
+        boolean retained=entity.getBlockState().is(net.luoshu.srps.neoforge.registry.SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockData!=null && entity.blockData.getBoolean("retained");
+        if(data.contains("expires") && level.getGameTime()>=data.getLong("expires")) {
+            if(!retained) {entity.discard();return;}
+            data.putLong("remaining",1);
+        }
         long remaining=data.getLong("remaining");
         if(remaining<=1) {
+            if(retained && entity.time++%20!=0)return;
             var player=data.hasUUID("owner")?level.getServer().getPlayerList().getPlayer(data.getUUID("owner")):null;
             if(data.hasUUID("owner") && (player==null || player.level()!=level))
                 player=net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(data.getUUID("owner"),data.getString("ownerName")));
-            if(player!=null && player.level()==level)restore(player,entity);
+            boolean restored=player!=null && player.level()==level && restore(player,entity);
+            if(retained && !restored)return;
             discardPartner(level,entity);entity.discard();return;
         }
         data.putLong("remaining",remaining-1);
@@ -127,7 +133,8 @@ public final class TransfiguredBlocks {
     public static boolean restore(ServerPlayer player,TransfiguredBlockEntity entity) {
         if(player.level()!=entity.level())return false;
         var lifetime=entity.getPersistentData().getCompound(DATA);
-        if(lifetime.contains("expires") && player.level().getGameTime()>=lifetime.getLong("expires"))return false;
+        if(lifetime.contains("expires") && player.level().getGameTime()>=lifetime.getLong("expires")
+            && !(entity.getBlockState().is(net.luoshu.srps.neoforge.registry.SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockData!=null && entity.blockData.getBoolean("retained")))return false;
         if(entity.getPersistentData().getCompound(DATA).contains("pair"))return restorePair(player,entity);
         var level=player.serverLevel();var origin=entity.blockPosition();var state=entity.getBlockState();
         for(var pos:List.of(origin,origin.above(),origin.north(),origin.south(),origin.west(),origin.east(),origin.below())) {

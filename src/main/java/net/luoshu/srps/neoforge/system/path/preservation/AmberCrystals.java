@@ -22,6 +22,7 @@ public final class AmberCrystals {
     private AmberCrystals() {}
     public static void register(ServerLevel level,AmberCrystalBlockEntity crystal) {
         if(crystal.isRemoved() || level.getBlockEntity(crystal.getBlockPos())!=crystal)return;
+        if(crystal.retained && crystal.expires==Long.MAX_VALUE && crystal.algorithm.isEmpty())return;
         var active=ACTIVE.computeIfAbsent(level,key -> new HashMap<>());
         var previous=REGISTERED.put(crystal,crystal.id);
         if(previous!=null && !previous.equals(crystal.id))active.remove(previous,crystal);
@@ -60,7 +61,10 @@ public final class AmberCrystals {
                 if(crystal.isRemoved() || level.getBlockEntity(pos)!=crystal) {active.remove(entry.getKey());continue;}
                 var player=crystal.owner==null?null:level.getPlayerByUUID(crystal.owner);
                 if(crystal.expires<=level.getGameTime() || !(player instanceof ServerPlayer owner) || !player.isAlive()) {
-                    level.removeBlock(pos,false);active.remove(entry.getKey());continue;
+                    if(crystal.retained) {
+                        crystal.expires=Long.MAX_VALUE;crystal.growth=new CompoundTag();crystal.algorithm=new CompoundTag();crystal.setChanged();
+                    } else level.removeBlock(pos,false);
+                    active.remove(entry.getKey());continue;
                 }
             }
         }

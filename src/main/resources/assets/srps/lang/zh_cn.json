@@ -829,7 +829,7 @@
   "srps.node.condensation.example": "例：血量变动 → 凝结，回血时召唤化身协助攻击。",
   "srps.node.current_erosion.usage": "接在需要数字的节点前，不扣除自身侵蚀。",
   "srps.node.current_erosion.example": "例：侵蚀380点时输出38。",
-  "srps.node.direction.usage": "选择方向，再连接施加运动；目标位置模式需提供位置。",
+  "srps.node.direction.usage": "视线取各输入实体的朝向，未传实体时取自身；目标位置模式需提供位置。",
   "srps.node.direction.example": "例：向上 → 施加运动，让目标升起。",
   "srps.node.entity_block.usage": "选择相对方向；未选目标时取自身，视线最远5格。",
   "srps.node.entity_block.example": "例：获取脚下方块 → 幻化，让脚下方块下落。",
@@ -866,7 +866,7 @@
   "srps.amber.milestone": "按形状生成琥珀晶方块，默认存在3秒；升级增加数量。",
   "srps.node.amber_create.name": "结晶",
   "srps.node.amber_create.summary": "放置可挖掘、可炸毁的琥珀晶方块，到期消失。每个节点独立冷却5秒",
-  "srps.node.amber_create.usage": "展开选择形状；方向决定墙面朝向或柱体、晶体、树形的伸展方向，支持斜向。位置指定生成点，数字指定持续秒数，默认3秒。",
+  "srps.node.amber_create.usage": "默认在输入实体前方3格生成，未传实体时取自身。位置指定生成点，方向指定墙面朝向或立体形状伸展方向；数字指定持续秒数，默认3秒。",
   "srps.node.amber_create.example": "例：结晶选择球壳 → 生长2档，让空心球体向外扩大两层。",
   "srps.parameter.empty_blocks": "方块集合不能为空",
   "srps.parameter.invalid_shape_count": "形状数量超出范围",
@@ -885,5 +885,11 @@
   "srps.node.amber_growth.usage": "选择1至5波，默认3波；生长忽略生物占位，按2秒内完成安排进度，不延长结晶寿命。",
   "srps.node.amber_growth.example": "例：结晶 → 生长2档 → 拟态，每波新方块也会执行拟态。",
   "srps.amber.shape_quantity": "%1$s · 数量上限的%2$s%%",
-  "srps.amber.invalid_layer": "结晶生长层数超出范围"
+  "srps.amber.invalid_layer": "结晶生长层数超出范围",
+  "srps.node.amber_state.name": "琥珀状态",
+  "srps.node.amber_state.summary": "存续使琥珀在效果结束后留下；瓦解连锁清除相邻琥珀，水平范围最多64×64格",
+  "srps.node.amber_state.usage": "接入方块或位置。瓦解从目标及紧邻琥珀开始，包含斜角相邻，沿已加载区域传播。",
+  "srps.node.amber_state.example": "例：方块破坏 → 琥珀状态选择瓦解，挖掉一块即可清除相邻琥珀。",
+  "srps.amber.state.persist": "存续",
+  "srps.amber.state.dissolve": "瓦解"
 }

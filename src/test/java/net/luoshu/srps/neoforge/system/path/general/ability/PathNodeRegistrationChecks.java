@@ -50,6 +50,9 @@ public final class PathNodeRegistrationChecks {
             && sphereSet.contains(new net.minecraft.core.BlockPos(p.getY(),p.getZ(),p.getX())),"sphere_reflection_and_axis_symmetry");
         for(int layer=1;layer<=10;layer++)check(java.util.Collections.disjoint(shape.offsets(98,layer-1),shape.offsets(98,layer)),"sphere_waves_do_not_leave_old_surface_cells");
         var definition=(net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode)create.kind().definition();
+        check(definition.type().inputs().stream().anyMatch(port -> port.type()==PathNodeType.ValueType.ENTITIES && port.optional())
+            && definition.consumes(create,"srps.parameter.entities"),"crystallize_accepts_optional_entity_input");
+        check(definition.requirements(create,new PathNodeFlow(),SrpsTriggers.HIT,true,false).stream().anyMatch(requirement -> requirement.label().equals("srps.parameter.entities") && requirement.optional() && !requirement.available()),"crystallize_entity_input_defaults_when_missing");
         for(var vector:List.of(new net.minecraft.world.phys.Vec3(0,1,0),new net.minecraft.world.phys.Vec3(0,-1,0),
             new net.minecraft.world.phys.Vec3(1,0,0),new net.minecraft.world.phys.Vec3(-1,0,0),
             new net.minecraft.world.phys.Vec3(0,0,1),new net.minecraft.world.phys.Vec3(0,0,-1),
@@ -144,6 +147,17 @@ public final class PathNodeRegistrationChecks {
         check(new PathShapeParameter(PathShapeParameter.Form.WALL,net.minecraft.core.Direction.NORTH).offsets(1,2).size()==25,"wall_algorithm_expands_in_plane");
         var expandedShell=shape.offsets(1,2);
         check(expandedShell.size()==62 && expandedShell.stream().noneMatch(p -> p.equals(net.minecraft.core.BlockPos.ZERO)),"shell_algorithm_preserves_empty_interior");
+        var amberState=new PathAbilityDesign.Node("state",SrpsAbilityNodes.AMBER_STATE,0,0);
+        check(amberState.configuration().exclusivePath()==SrpsPaths.PRESERVATION,"amber_state_is_preservation_exclusive");
+        var stateRequirements=amberState.kind().definition().requirements(amberState,new PathNodeFlow(),SrpsTriggers.HIT,true,false);
+        check(stateRequirements.stream().filter(requirement -> requirement.label().equals("srps.parameter.block") || requirement.label().equals("srps.parameter.position")).count()==2
+            && stateRequirements.stream().filter(requirement -> !requirement.label().equals("srps.parameter.flow")).allMatch(PathGraphNode.Requirement::optional),"amber_state_reuses_two_optional_parameters");
+        amberState.kind().definition().validateSource(amberState,new PathNodeFlow(),SrpsTriggers.HIT);
+        check(amberState.kind().definition().paletteVariants(amberState).size()==2,"amber_state_has_two_modes");
+        for(var variant:amberState.kind().definition().paletteVariants(amberState)) {
+            var data=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,variant).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,data).getOrThrow().equals(variant),"amber_state_mode_codec_roundtrip");
+        }
         var growth=new PathAbilityDesign.Node("growth",SrpsAbilityNodes.AMBER_GROWTH,0,0);
         check(growth.kind().definition().tier(growth).current()==3 && growth.kind().definition().paletteVariants(growth).size()==5,"growth_defaults_to_three_with_five_variants");
         var legacyGrowth=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,growth).getOrThrow().getAsJsonObject();

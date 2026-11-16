@@ -829,7 +829,7 @@
   "srps.node.condensation.example": "Example: HP Change → Condense summons incarnations to fight for you when you recover HP.",
   "srps.node.current_erosion.usage": "Connect before a node that needs a number; this does not consume your Erosion.",
   "srps.node.current_erosion.example": "Example: 380 Erosion outputs 38.",
-  "srps.node.direction.usage": "Choose a direction, then connect Apply Motion. Toward Position requires a position.",
+  "srps.node.direction.usage": "Look Direction uses each input entity's facing, or your own if none is provided. Toward Position requires a position.",
   "srps.node.direction.example": "Example: Up → Apply Motion lifts the target.",
   "srps.node.entity_block.usage": "Choose a relative direction; defaults to yourself. Look At reaches up to 5 blocks.",
   "srps.node.entity_block.example": "Example: Get Block Below → Transfigure makes the block beneath the target fall.",
@@ -866,7 +866,7 @@
   "srps.amber.milestone": "Create Amber Crystal blocks in a chosen shape for 3 seconds by default. Levels increase the quantity.",
   "srps.node.amber_create.name": "Crystallize",
   "srps.node.amber_create.summary": "Place mineable, blastable Amber Crystal blocks that disappear when their duration ends. Each node has its own 5-second cooldown.",
-  "srps.node.amber_create.usage": "Choose a shape. Direction sets the wall's facing or the extension direction of columns, crystals and trees, including diagonals. Position sets the origin; a number sets duration in seconds, defaulting to 3.",
+  "srps.node.amber_create.usage": "Defaults to 3 blocks in front of each input entity, or yourself if none is provided. Position sets the origin; direction sets the wall's facing or solid shape's extension direction. A number sets duration in seconds, defaulting to 3.",
   "srps.node.amber_create.example": "Example: Crystallize with Hollow Sphere → Growth tier 2 expands the hollow sphere outward by two layers.",
   "srps.parameter.empty_blocks": "The block collection cannot be empty",
   "srps.parameter.invalid_shape_count": "Shape count is out of range",
@@ -885,5 +885,11 @@
   "srps.node.amber_growth.usage": "Choose 1 to 5 waves, defaulting to 3. Growth ignores living entities and schedules completion within 2 seconds without extending crystal lifetime.",
   "srps.node.amber_growth.example": "Example: Crystallize → Growth tier 2 → Transfigure also applies Transfigure to each new batch.",
   "srps.amber.shape_quantity": "%1$s · %2$s%% of capacity",
-  "srps.amber.invalid_layer": "Crystal growth layer is out of range"
+  "srps.amber.invalid_layer": "Crystal growth layer is out of range",
+  "srps.node.amber_state.name": "Amber State",
+  "srps.node.amber_state.summary": "Persist leaves amber behind when its effect ends; Dissolve chain-clears adjacent amber within a horizontal area of up to 64×64 blocks.",
+  "srps.node.amber_state.usage": "Connect blocks or a position. Dissolve starts at the target and neighboring amber, includes diagonal neighbors, and spreads through loaded areas.",
+  "srps.node.amber_state.example": "Example: Block Break → Amber State set to Dissolve clears neighboring amber when you mine a block.",
+  "srps.amber.state.persist": "Persist",
+  "srps.amber.state.dissolve": "Dissolve"
 }

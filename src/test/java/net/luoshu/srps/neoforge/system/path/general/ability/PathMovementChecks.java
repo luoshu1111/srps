@@ -230,6 +230,10 @@ public final class PathMovementChecks {
         var reverse=node(DIRECTION).withPreset(5);
         var definition=DIRECTION.definition();
         var flow=new PathNodeFlow();
+        var look=node(DIRECTION).withPreset(1);
+        check(definition.requirements(look,flow,SrpsTriggers.HIT,true,true).stream().anyMatch(requirement -> requirement.label().equals("srps.parameter.entities") && requirement.optional() && !requirement.available()),"look_direction_accepts_optional_entity_input");
+        var entityFlow=new PathNodeFlow();entityFlow.advance(node(OTHER));
+        check(definition.requirements(look,entityFlow,SrpsTriggers.HIT,true,true).stream().anyMatch(requirement -> requirement.label().equals("srps.parameter.entities") && requirement.available()),"look_direction_recognizes_upstream_entities");
         rejects(() -> definition.validateSource(destination,flow,SrpsTriggers.HIT));
         definition.validateSource(destination,flow,SrpsTriggers.BLOCK_INTERACT);
         definition.advance(destination,flow);
@@ -278,6 +282,7 @@ public final class PathMovementChecks {
             var encoded=PathAbilityDesign.Node.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,configured).getOrThrow();
             check(encoded.equals(json),"direction_writes_the_existing_fields_without_migration");
             check(configured.cost()==1,"direction_modes_preserve_base_cost");
+            check(definition.consumes(configured,"srps.parameter.entities")== (preset==1),"only_look_direction_reads_entity_input");
             check(definition.stacks(configured,"srps.parameter.direction")== (preset==5) && !definition.stacks(configured,"srps.parameter.position"),"only_reverse_registers_direction_stacking");
         }
         rejects(() -> destination.withPreset(7));
