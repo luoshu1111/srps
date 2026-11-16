@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 
 public final class PathNodeType<P> {
     public enum Role { TRIGGER, REGISTRAR, MODIFIER, RESULT }
-    public enum ValueType { FLOW, BOOLEAN, NUMBER, ENTITY, ENTITIES, VECTOR, BLOCK, POSITION, SHAPE, PATH_PARAMETER }
+    public enum ValueType { FLOW, BOOLEAN, NUMBER, ENTITY, ENTITIES, VECTOR, BLOCK, POSITION, CRYSTALS, GROWTH, PATH_PARAMETER }
 
     public record Port(String name,ValueType type,boolean optional) {
         public Port {

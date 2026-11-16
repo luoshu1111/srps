@@ -35,16 +35,64 @@ public final class PathNodeRegistrationChecks {
         var shell=shape.offsets(98);
         var positions=java.util.List.of(net.minecraft.core.BlockPos.ZERO,new net.minecraft.core.BlockPos(1,0,0));
         var blocks=new PathBlockParameter(positions,java.util.Optional.empty());
-        var frame=PathAbilityExecution.Frame.empty().withBlock(blocks).withShape(shape).withValue(2.0).withCharge("batch").withFilters(3);
-        check(frame.block().positions().equals(positions) && frame.shape().equals(shape),"batch_and_shape_survive_old_parameter_updates");
+        var frame=PathAbilityExecution.Frame.empty().withBlock(blocks).withValue(2.0).withCharge("batch").withFilters(3);
+        check(frame.block().positions().equals(positions),"block_batch_survives_parameter_updates");
         check(frame.withBlock(new PathBlockParameter(net.minecraft.core.BlockPos.ZERO)).block().positions().size()==1 && frame.block().positions().size()==2,"single_block_assignment_replaces_batch_without_mutating_siblings");
         var create=new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0);
-        rejects(() -> create.kind().definition().advance(create,new PathNodeFlow()));
-        var flow=new PathNodeFlow();flow.shape=true;create.kind().definition().advance(create,flow);
+        var flow=new PathNodeFlow();create.kind().definition().advance(create,flow);
         check(flow.block && flow.position,"crystallize_outputs_blocks_and_position");
         for(int tier=1;tier<=10;tier++)check(net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode.count(98,tier)==(98*tier+9)/10,"crystallize_tier_quantity");
         check(shell.size()==98 && shell.stream().distinct().count()==98,"amber_shell_unique_full_capacity");
-        for(var kind:List.of(SrpsAbilityNodes.AMBER_CREATE,SrpsAbilityNodes.CRYSTAL_SHAPE)) {
+        check(shell.stream().allMatch(p -> p.distSqr(net.minecraft.core.BlockPos.ZERO)>=6.25 && p.distSqr(net.minecraft.core.BlockPos.ZERO)<12.25),"sphere_surface_uses_euclidean_radius");
+        var sphereSet=new java.util.HashSet<>(shell);
+        check(!sphereSet.contains(new net.minecraft.core.BlockPos(3,3,3)) && !sphereSet.contains(net.minecraft.core.BlockPos.ZERO),"sphere_excludes_cube_corners_and_center");
+        for(var p:shell)check(sphereSet.contains(new net.minecraft.core.BlockPos(-p.getX(),p.getY(),p.getZ()))
+            && sphereSet.contains(new net.minecraft.core.BlockPos(p.getY(),p.getZ(),p.getX())),"sphere_reflection_and_axis_symmetry");
+        for(int layer=1;layer<=10;layer++)check(java.util.Collections.disjoint(shape.offsets(98,layer-1),shape.offsets(98,layer)),"sphere_waves_do_not_leave_old_surface_cells");
+        var definition=(net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode)create.kind().definition();
+        var shapeConfigured=definition.withShape(create.withActionTier(7),true);
+        var decoded=PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,shapeConfigured).getOrThrow()).getOrThrow();
+        check(definition.parameters(decoded).shell() && definition.parameters(decoded).tier()==7,"inline_shape_and_tier_roundtrip");
+        var shellGraph=new PathAbilityDesign.Graph(List.of(shapeConfigured),List.of(new PathAbilityDesign.Edge("root.0","create")));
+        var shellNbt=PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,shellGraph).getOrThrow();
+        check(PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,shellNbt).getOrThrow().equals(shellGraph),"shell_graph_survives_menu_nbt_sync");
+        var shellDesign=PathAbilityDesign.EMPTY.with(SrpsPaths.PRESERVATION,shellGraph);
+        var shellBuffer=Unpooled.buffer();
+        try {
+            PathAbilityDesign.STREAM_CODEC.encode(shellBuffer,shellDesign);
+            check(PathAbilityDesign.STREAM_CODEC.decode(shellBuffer).equals(shellDesign),"shell_design_survives_attachment_network_sync");
+        } finally {shellBuffer.release();}
+        check(definition.controls(create).size()==2,"crystallize_exposes_shape_choice_and_quantity_tier");
+        var oldGraph=JsonParser.parseString("{\"nodes\":[{\"id\":\"shape\",\"kind\":\"crystal_shape\",\"x\":0,\"y\":0,\"shell\":true},{\"id\":\"create\",\"kind\":\"amber_create\",\"x\":1,\"y\":0,\"tier\":7}],\"edges\":[{\"from\":\"root.0\",\"to\":\"shape\"},{\"from\":\"shape\",\"to\":\"create\"}]}");
+        var migrated=PathAbilityDesign.Graph.CODEC.parse(JsonOps.INSTANCE,oldGraph).getOrThrow();
+        check(PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,JsonOps.INSTANCE.convertTo(NbtOps.INSTANCE,oldGraph)).getOrThrow().equals(migrated),"legacy_shape_migrates_from_saved_nbt");
+        check(migrated.nodes().size()==1 && definition.parameters(migrated.nodes().getFirst()).shell()
+            && definition.parameters(migrated.nodes().getFirst()).tier()==7 && migrated.edges().equals(List.of(new PathAbilityDesign.Edge("root.0","create"))),"legacy_shape_graph_migrates_into_crystallize");
+        var malformedLegacy=oldGraph.deepCopy().getAsJsonObject();malformedLegacy.getAsJsonArray("nodes").get(0).getAsJsonObject().add("id",new com.google.gson.JsonObject());
+        check(PathAbilityDesign.Graph.CODEC.parse(JsonOps.INSTANCE,malformedLegacy).error().isPresent(),"malformed_legacy_graph_is_rejected_without_coercion");
+        check(new PathShapeParameter(PathShapeParameter.Form.WALL,net.minecraft.core.Direction.NORTH).offsets(1,2).size()==25,"wall_algorithm_expands_in_plane");
+        var expandedShell=shape.offsets(1,2);
+        check(expandedShell.size()==62 && expandedShell.stream().noneMatch(p -> p.equals(net.minecraft.core.BlockPos.ZERO)),"shell_algorithm_preserves_empty_interior");
+        var growth=new PathAbilityDesign.Node("growth",SrpsAbilityNodes.AMBER_GROWTH,0,0);
+        rejects(() -> growth.kind().definition().advance(growth,new PathNodeFlow()));
+        growth.kind().definition().advance(growth,flow);
+        check(flow.crystals && flow.growth && flow.copy().crystals && flow.copy().growth,"growth_flow_preserves_crystals");
+        var ids=List.of(java.util.UUID.randomUUID());
+        var growingFrame=frame.withDeadline(100).withCrystals(ids).withGrowth(ids).withTargets(List.of()).withDirection(net.minecraft.world.phys.Vec3.ZERO)
+            .withValue(4.0).withCharge("growth").withFilters(1).withBlock(blocks).withPosition(null)
+            .provideParameters(SrpsPaths.PRESERVATION.definition().parameters());
+        check(growingFrame.crystals().equals(ids) && growingFrame.growth().equals(ids) && frame.crystals().isEmpty(),"crystal_references_survive_frame_updates_without_mutating_input");
+        check(growingFrame.deadline()==100 && growingFrame.withDeadline(200).deadline()==100 && frame.deadline()==Long.MAX_VALUE,"growth_deadline_survives_parameters_without_extending_or_mutating_siblings");
+        for(int waves=1;waves<=10;waves++) {
+            var configured=growth.withActionTier(waves);
+            check(((net.luoshu.srps.neoforge.system.path.content.AmberGrowthNode)configured.kind().definition()).parameters(configured)==waves,"tier_preserves_growth_wave_count");
+        }
+        check(growth.kind().definition().type().inputs().stream().noneMatch(port -> port.type()==PathNodeType.ValueType.NUMBER)
+            && !growth.kind().definition().consumes(growth,"srps.parameter.number")
+            && !growth.kind().definition().consumes(growth,"srps.parameter.result_number"),"growth_has_no_quantity_input_or_consumption");
+        check(growth.kind().definition().type().inputs().stream().noneMatch(port -> port.type()==PathNodeType.ValueType.VECTOR)
+            && !growth.kind().definition().consumes(growth,"srps.parameter.direction"),"six_face_growth_has_no_direction_input");
+        for(var kind:List.of(SrpsAbilityNodes.AMBER_CREATE,SrpsAbilityNodes.AMBER_GROWTH)) {
             var node=new PathAbilityDesign.Node("amber",kind,0,0);
             check(node.configuration().exclusivePath()==SrpsPaths.PRESERVATION,"amber_exclusive");
             check(node.affinity(SrpsPaths.PRESERVATION)==PathNodeAffinities.Status.GOOD,"amber_visible_in_preservation_compatible_filter");

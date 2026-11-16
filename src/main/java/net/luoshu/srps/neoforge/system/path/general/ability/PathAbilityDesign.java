@@ -113,8 +113,16 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
     }
     public record Graph(List<Node> nodes,List<Edge> edges) {
         public static final Graph EMPTY=new Graph(List.of(),List.of());
-        public static final Codec<Graph> CODEC=RecordCodecBuilder.create(i -> i.group(Node.CODEC.sizeLimitedListOf(PathAbilityConfig.MAX_NODE_LIMIT).fieldOf("nodes").forGetter(Graph::nodes),
+        private static final Codec<Graph> FIELDS=RecordCodecBuilder.create(i -> i.group(Node.CODEC.sizeLimitedListOf(PathAbilityConfig.MAX_NODE_LIMIT).fieldOf("nodes").forGetter(Graph::nodes),
             Edge.CODEC.sizeLimitedListOf(PathAbilityConfig.MAX_EDGE_LIMIT).fieldOf("edges").forGetter(Graph::edges)).apply(i,Graph::new));
+        public static final Codec<Graph> CODEC=new Codec<>() {
+            @Override public <T> com.mojang.serialization.DataResult<com.mojang.datafixers.util.Pair<Graph,T>> decode(com.mojang.serialization.DynamicOps<T> ops,T input) {
+                return FIELDS.decode(ops,net.luoshu.srps.neoforge.system.path.content.CrystalShapeMigration.inline(new com.mojang.serialization.Dynamic<>(ops,input)).getValue());
+            }
+            @Override public <T> com.mojang.serialization.DataResult<T> encode(Graph graph,com.mojang.serialization.DynamicOps<T> ops,T prefix) {
+                return FIELDS.encode(graph,ops,prefix);
+            }
+        };
         public Graph {
             nodes=List.copyOf(nodes);edges=List.copyOf(edges);
             if(nodes.size()>PathAbilityConfig.MAX_NODE_LIMIT || edges.size()>PathAbilityConfig.MAX_EDGE_LIMIT)

@@ -152,6 +152,8 @@ public final class TransfiguredBlocks {
         if(blockEntity==null || entity.blockData==null)return;
         blockEntity.loadWithComponents(entity.blockData.copy(),level.registryAccess());
         blockEntity.setChanged();
+        if(blockEntity instanceof net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity crystal)
+            net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals.register(level,crystal);
         var state=level.getBlockState(pos);
         level.sendBlockUpdated(pos,state,state,3);
     }

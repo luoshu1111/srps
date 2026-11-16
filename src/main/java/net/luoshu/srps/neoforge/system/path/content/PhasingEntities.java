@@ -28,6 +28,12 @@ public final class PhasingEntities {
         var phase=ACTIVE.get(entity);
         return phase!=null && entity.isAlive() && phase.until()>entity.level().getGameTime();
     }
+    public static void inherit(Entity source,Entity target) {
+        var phase=ACTIVE.get(source);
+        if(phase==null || !active(source) || !target.isAlive() || source.level()!=target.level())return;
+        ACTIVE.put(target,phase);
+        PathMovementSync.sendPhase(target,phase.until()-target.level().getGameTime());
+    }
     public static Vec3 clipProtectedBlocks(Entity entity,AABB box,Vec3 movement) {
         var level=entity.level();
         var shapes=new ArrayList<VoxelShape>();

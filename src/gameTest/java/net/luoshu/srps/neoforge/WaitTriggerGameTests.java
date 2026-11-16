@@ -24,6 +24,7 @@ public final class WaitTriggerGameTests {
             @Override public boolean hasDisconnected() {return false;}
         };
         PathRewards.unlock(player,SrpsPaths.ABUNDANCE);PathData.setLevel(player,SrpsPaths.ABUNDANCE,100);
+        net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager.select(player,SrpsPaths.ABUNDANCE);
         player.setHealth(4);
         var nodes=List.of(new PathAbilityDesign.Node("value",EVENT_VALUE,0,0),
             new PathAbilityDesign.Node("self",SELF,0,0),new PathAbilityDesign.Node("wait",WAIT_TRIGGER,0,0),

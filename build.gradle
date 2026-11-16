@@ -106,6 +106,14 @@ neoForge {
             programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
             ideName = 'srps UI Smoke Test'
         }
+        amberSyncClient {
+            client()
+            sourceSet = sourceSets.gameTest
+            gameDirectory = layout.buildDirectory.dir('amberSyncClientRun')
+            systemProperty 'srps.amberSyncClientCheck', 'true'
+            programArguments.addAll '--width', '1280', '--height', '720'
+            ideName = 'srps Amber Sync Client Check'
+        }
         transfigurePerformance {
             client()
             sourceSet = sourceSets.gameTest

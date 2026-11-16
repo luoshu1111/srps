@@ -27,8 +27,9 @@ import net.minecraft.world.phys.Vec3;
 public final class PathAbilityExecution {
     private static final ResourceKey<DamageType> DAMAGE=ResourceKey.create(Registries.DAMAGE_TYPE,ResourceLocation.parse("srps:ability_result"));
     public static final class Frame {
-        private final PathShapeParameter shape;
+        private final List<java.util.UUID> crystals,growth;
         private final Double value;
+        private final long deadline;
         private final List<Entity> targets;
         private final PathDirectionParameter direction;
         private final String charge;
@@ -37,21 +38,26 @@ public final class PathAbilityExecution {
         private final PathPositionParameter position;
         private final List<PathDefinition.Parameter> pathParameters;
 
-        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters,PathShapeParameter shape) {
-            this.shape=shape;
+        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters,List<java.util.UUID> crystals,List<java.util.UUID> growth,long deadline) {
+            this.deadline=deadline;
+            this.crystals=List.copyOf(crystals);this.growth=List.copyOf(growth);
             this.value=value;this.targets=List.copyOf(targets);this.direction=direction;
             this.charge=charge;this.filters=filters;this.block=block;this.position=position;
             this.pathParameters=List.copyOf(pathParameters);
         }
-        public static Frame empty() {return new Frame(null,List.of(),null,null,0,null,null,List.of(),null);}
+        public static Frame empty() {return new Frame(null,List.of(),null,null,0,null,null,List.of(),List.of(),List.of(),Long.MAX_VALUE);}
         public List<PathDefinition.Parameter> pathParameters() {return pathParameters;}
         public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
         public Frame provideParameters(List<PathDefinition.Parameter> parameters) {
             if(parameters.isEmpty())return this;
-            return new Frame(value,targets,direction,charge,filters,block,position,java.util.stream.Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList(),shape);
+            return new Frame(value,targets,direction,charge,filters,block,position,java.util.stream.Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList(),crystals,growth,deadline);
         }
-        public PathShapeParameter shape() {return shape;}
-        public Frame withShape(PathShapeParameter shape) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
+        public List<java.util.UUID> crystals() {return crystals;}
+        public List<java.util.UUID> growth() {return growth;}
+        public Frame withCrystals(List<java.util.UUID> crystals) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withGrowth(List<java.util.UUID> growth) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public long deadline() {return deadline;}
+        public Frame withDeadline(long deadline) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,Math.min(this.deadline,deadline));}
         public Double value() {return value;}
         public List<Entity> targets() {return targets;}
         public boolean hasDirection() {return direction!=null;}
@@ -60,15 +66,15 @@ public final class PathAbilityExecution {
         public String charge() {return charge;}
         public int filters() {return filters;}
         public PathBlockParameter block() {return block;}
-        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
-        public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
+        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public Frame withDirection(Vec3 direction) {return withMotionDirection(PathDirectionParameter.fixed(direction));}
-        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,java.util.Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,shape);}
-        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
-        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
-        public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()),pathParameters,shape);}
+        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,java.util.Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()),pathParameters,crystals,growth,deadline);}
         public PathPositionParameter position() {return position;}
-        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,shape);}
+        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
     }
     private final ServerPlayer player;
     private final Entity other;
@@ -162,11 +168,14 @@ public final class PathAbilityExecution {
     public boolean ready(String node) {return readyNodes.computeIfAbsent(node,id -> state.ready(id,now));}
     public void defer(PathAbilityDesign.Node node,Frame input,int ticks) {
         if(ticks<20 || ticks>100)throw Texts.error("srps.path_ability_execution.text_2");
+        if(input.deadline()<=now)return;
+        int delay=(int)Math.min(ticks,input.deadline()-now-1);
+        if(delay==0) {settlement.passed(node,input.pathParameters());walk(node.id(),input);return;}
         int source=root;var level=player.level();
         var graph=PathAbilityCircuits.graph(player,path);
         var sources=player.getData(SrpsPathData.ABILITY_SOURCES);
         var deferredSettlement=settlement;deferredSettlement.retain();
-        boolean scheduled=state.defer(path,source,now+ticks,() -> {
+        boolean scheduled=state.defer(path,source,now+delay,() -> {
             try {
                 if(player.isRemoved() || !player.isAlive() || player.hasDisconnected() || player.level()!=level
                     || !PathAbilitySources.eligible(player,path) || !graph.equals(PathAbilityCircuits.graph(player,path))
@@ -174,13 +183,41 @@ public final class PathAbilityExecution {
                 state.activate(path);now=PathRewards.time(player);root=source;settlement=deferredSettlement;
                 readyNodes.clear();appliedMotion.clear();playerImpulses.clear();
                 state.validate(player,path,graph);
-                walk(node.id(),input);
+                if(now<input.deadline())walk(node.id(),input);
                 playerImpulses.forEach(PathMovementSync::sendImpulse);
                 if(exhausted)state.status("srps.path_ability_execution.text_1");
             } catch(IllegalArgumentException error) {state.status(Texts.message(error));}
             finally {deferredSettlement.release();}
         },deferredSettlement::release);
         if(scheduled)deferredSettlement.passed(node,input.pathParameters());else deferredSettlement.release();
+    }
+    public Continuation continueAfter(PathAbilityDesign.Node node) {return new Continuation(node.id());}
+    public final class Continuation implements AutoCloseable {
+        private final String from;
+        private final int source=root;
+        private final net.minecraft.world.level.Level level=player.level();
+        private final PathAbilityDesign.Graph graph=PathAbilityCircuits.graph(player,path);
+        private final PathAbilitySourceConfig sources=player.getData(SrpsPathData.ABILITY_SOURCES);
+        private final PathParameterSettlement retained=settlement;
+        private boolean closed;
+        private Continuation(String from) {this.from=from;retained.retain();}
+        public boolean active() {
+            if(!closed && (exhausted || player.isRemoved() || !player.isAlive() || player.hasDisconnected() || player.level()!=level
+                || !PathAbilitySources.eligible(player,path) || !graph.equals(PathAbilityCircuits.graph(player,path))
+                || !sources.equals(player.getData(SrpsPathData.ABILITY_SOURCES))))close();
+            return !closed;
+        }
+        public void resume(Frame input) {
+            if(!active() || PathRewards.time(player)>=input.deadline())return;
+            try {
+                state.activate(path);now=PathRewards.time(player);root=source;settlement=retained;
+                readyNodes.clear();appliedMotion.clear();playerImpulses.clear();
+                state.validate(player,path,graph);walk(from,input);
+                playerImpulses.forEach(PathMovementSync::sendImpulse);
+                if(exhausted) {state.status("srps.path_ability_execution.text_1");close();}
+            } catch(IllegalArgumentException error) {state.status(Texts.message(error));close();}
+        }
+        @Override public void close() {if(!closed) {closed=true;retained.release();}}
     }
     private void walk(String from,Frame input) {
         var children=next.getOrDefault(from,List.of());

@@ -10,10 +10,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.*;
+import net.minecraft.nbt.CompoundTag;
+import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
+import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
 
 @net.neoforged.fml.common.EventBusSubscriber(modid="srps")
 public final class AmberCrystals {
     private static final Map<ServerLevel,Map<UUID,AmberCrystalBlockEntity>> ACTIVE=new WeakHashMap<>();
+    private static final Map<ServerLevel,Map<UUID,TransfiguredBlockEntity>> ENTITIES=new WeakHashMap<>();
     private AmberCrystals() {}
     public static void register(ServerLevel level,AmberCrystalBlockEntity crystal) {
         if(crystal.isRemoved() || level.getBlockEntity(crystal.getBlockPos())!=crystal)return;
@@ -25,7 +29,24 @@ public final class AmberCrystals {
             && crystal.expires>level.getGameTime();
     }
     @net.neoforged.bus.api.SubscribeEvent
-    public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {ACTIVE.clear();}
+    public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {ACTIVE.clear();ENTITIES.clear();AmberCrystalGrowth.clear();}
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void joined(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if(event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof TransfiguredBlockEntity entity
+            && entity.getBlockState().is(SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockData!=null && entity.blockData.hasUUID("crystal_id"))
+            ENTITIES.computeIfAbsent(level,key -> new HashMap<>()).put(entity.blockData.getUUID("crystal_id"),entity);
+    }
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void left(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+        if(event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof TransfiguredBlockEntity entity
+            && entity.blockData!=null && entity.blockData.hasUUID("crystal_id")) {
+            var entries=ENTITIES.get(level);if(entries!=null)entries.remove(entity.blockData.getUUID("crystal_id"),entity);
+        }
+    }
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void unloaded(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
+        ACTIVE.remove(event.getLevel());ENTITIES.remove(event.getLevel());AmberCrystalGrowth.unload(event.getLevel());
+    }
     @net.neoforged.bus.api.SubscribeEvent
     public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
         for(var levelEntry:new ArrayList<>(ACTIVE.entrySet())) {
@@ -40,34 +61,62 @@ public final class AmberCrystals {
                 }
             }
         }
+        var levels=new HashSet<>(ACTIVE.keySet());levels.addAll(ENTITIES.keySet());
+        for(var level:levels)AmberCrystalGrowth.tick(level,members(level));
     }
     public static int capacity(long level) {return 1+(int)(Math.clamp(level-20,0,80)*97/80);}
     public static List<AmberCrystalBlockEntity> create(ServerPlayer player,Vec3 origin,PathShapeParameter shape,int requested) {
+        return create(player,origin,shape,requested,3);
+    }
+    public static List<AmberCrystalBlockEntity> create(ServerPlayer player,Vec3 origin,PathShapeParameter shape,int requested,double seconds) {
+        long ticks=TransfiguredBlocks.durationTicks(seconds);if(ticks==0)return List.of();
+        long now=player.level().getGameTime(),expires=ticks>Long.MAX_VALUE-now?Long.MAX_VALUE:now+ticks;
         if(!valid(player,BlockPos.containing(origin)))return List.of();
         int used=(int)ACTIVE.getOrDefault(player.serverLevel(),Map.of()).values().stream()
             .filter(crystal -> player.getUUID().equals(crystal.owner) && live(player.serverLevel(),crystal)).count();
         int count=Math.min(Math.max(0,requested),capacity(PathData.getLevel(player,SrpsPaths.PRESERVATION))-used);
         var created=new ArrayList<AmberCrystalBlockEntity>();var center=BlockPos.containing(origin);
         if(count<1)return List.of();
+        var batch=UUID.randomUUID();
         for(var offset:shape.offsets(count)) {
             var pos=center.offset(offset);
             if(!placeable(player,pos))continue;
-            var crystal=place(player,pos);if(crystal!=null)created.add(crystal);
+            var crystal=place(player,pos,expires);
+            if(crystal!=null) {
+                crystal.algorithm=AmberCrystalGrowth.algorithm(batch,shape,count,0,offset);crystal.setChanged();created.add(crystal);
+            }
         }
         return List.copyOf(created);
     }
-    private static AmberCrystalBlockEntity place(ServerPlayer player,BlockPos pos) {
+    private static AmberCrystalBlockEntity place(ServerPlayer player,BlockPos pos,long expires) {
         var level=player.serverLevel();if(!level.setBlock(pos,SrpsBlocks.AMBER_CRYSTAL.get().defaultBlockState(),3))return null;
         if(!(level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal))return null;
-        crystal.owner=player.getUUID();crystal.expires=level.getGameTime()+60;
+        crystal.owner=player.getUUID();crystal.expires=expires;
         crystal.setChanged();register(level,crystal);return crystal;
+    }
+    static List<AmberCrystalGrowth.Member> members(ServerLevel level) {
+        var members=new ArrayList<AmberCrystalGrowth.Member>();
+        for(var crystal:ACTIVE.getOrDefault(level,Map.of()).values())if(live(level,crystal))members.add(new AmberCrystalGrowth.Member(crystal,null));
+        for(var entity:ENTITIES.getOrDefault(level,Map.of()).values())
+            if(entity.isAlive() && entity.blockData!=null && entity.blockData.getLong("expires")>level.getGameTime())members.add(new AmberCrystalGrowth.Member(null,entity));
+        return members;
+    }
+    public static List<UUID> startGrowth(ServerPlayer player,List<UUID> ids,int waves) {
+        return AmberCrystalGrowth.start(player,members(player.serverLevel()),ids,waves);
+    }
+    public static long growthDeadline(ServerPlayer player,List<UUID> ids) {
+        var requested=new HashSet<>(ids);
+        return members(player.serverLevel()).stream().filter(member -> requested.contains(member.id())).mapToLong(AmberCrystalGrowth.Member::expires).min().orElse(player.level().getGameTime());
+    }
+    public static void followGrowth(ServerPlayer player,List<UUID> ids,PathAbilityExecution.Frame input,java.util.function.Supplier<PathAbilityExecution.Continuation> continuation) {
+        AmberCrystalGrowth.follow(player,members(player.serverLevel()),ids,input,continuation);
     }
     public static boolean valid(ServerPlayer player,BlockPos pos) {
         return pos.getCenter().distanceToSqr(player.position())<=32*32 && !player.level().isOutsideBuildHeight(pos)
             && player.serverLevel().hasChunkAt(pos) && player.serverLevel().getWorldBorder().isWithinBounds(pos);
     }
     public static boolean placeable(ServerPlayer player,BlockPos pos) {
-        if(!valid(player,pos))return false;
+        if(!valid(player,pos) || player.isSpectator() || !player.mayBuild() || !player.serverLevel().mayInteract(player,pos))return false;
         var state=player.level().getBlockState(pos);
         return state.isAir()
             && player.level().getEntitiesOfClass(LivingEntity.class,new AABB(pos)).isEmpty();

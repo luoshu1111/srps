@@ -24,6 +24,7 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         if(input.block()==null)return null;
         var entities=new java.util.ArrayList<net.minecraft.world.entity.Entity>();
+        for(var entity:input.block().entities())if(entity.isAlive() && entity.level()==context.player().level())entities.add(entity);
         for(var pos:input.block().positions()) {
             var entity=TransfiguredBlocks.create(context.player(),pos,input.value()==null?1:input.value());
             if(entity!=null)entities.add(entity);

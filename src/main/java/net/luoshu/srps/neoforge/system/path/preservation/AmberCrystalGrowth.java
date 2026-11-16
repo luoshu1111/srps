@@ -1,0 +1,205 @@
+package net.luoshu.srps.neoforge.system.path.preservation;
+
+import java.util.*;
+import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
+import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
+import net.luoshu.srps.neoforge.registry.SrpsEntities;
+import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.*;
+
+public final class AmberCrystalGrowth {
+    private static final Map<ServerLevel,Map<UUID,Wave>> WORK=new WeakHashMap<>();
+    private record Follow(PathAbilityExecution.Frame input,PathAbilityExecution.Continuation continuation) {}
+    private static final Map<ServerLevel,Map<UUID,Follow>> FOLLOW=new WeakHashMap<>();
+    private AmberCrystalGrowth() {}
+    static void clear() {WORK.clear();FOLLOW.values().forEach(entries -> entries.values().forEach(follow -> follow.continuation().close()));FOLLOW.clear();}
+    static void unload(Object level) {
+        WORK.remove(level);var entries=FOLLOW.remove(level);
+        if(entries!=null)entries.values().forEach(follow -> follow.continuation().close());
+    }
+    static void follow(ServerPlayer player,List<Member> members,List<UUID> ids,PathAbilityExecution.Frame input,java.util.function.Supplier<PathAbilityExecution.Continuation> continuation) {
+        var requested=new HashSet<>(ids);var batches=new HashSet<UUID>();
+        for(var member:members)if(requested.contains(member.id()) && player.getUUID().equals(member.owner()) && member.algorithm().hasUUID("batch"))batches.add(member.algorithm().getUUID("batch"));
+        var entries=FOLLOW.computeIfAbsent(player.serverLevel(),key -> new HashMap<>());
+        for(var batch:batches) {
+            var previous=entries.put(batch,new Follow(input,continuation.get()));
+            if(previous!=null)previous.continuation().close();
+        }
+    }
+    private static void finishFollow(Map<UUID,Follow> entries,UUID batch) {
+        var follow=entries.remove(batch);if(follow!=null)follow.continuation().close();
+    }
+    private static void resume(Follow follow,ServerPlayer player,List<Member> members) {
+        var blocks=new ArrayList<BlockPos>();var entities=new ArrayList<TransfiguredBlockEntity>();var ids=new ArrayList<UUID>();
+        for(var member:members)if(member.live(player.serverLevel())) {
+            ids.add(member.id());if(member.block()!=null)blocks.add(member.block().getBlockPos());else entities.add(member.entity());
+        }
+        if(ids.isEmpty())return;
+        follow.continuation().resume(follow.input().withBlock(new PathBlockParameter(blocks,Optional.of(player),entities))
+            .withTargets(new ArrayList<>(entities)).withFilters(0).withCrystals(ids).withGrowth(ids));
+    }
+    public static CompoundTag algorithm(UUID batch,PathShapeParameter shape,int count,int layer,BlockPos offset) {
+        var tag=new CompoundTag();tag.putUUID("batch",batch);tag.putBoolean("shell",shape.form()==PathShapeParameter.Form.SHELL);
+        tag.putString("facing",shape.facing().getSerializedName());tag.putInt("seed_count",count);tag.putInt("layer",layer);tag.putLong("offset",offset.asLong());return tag;
+    }
+    record Member(AmberCrystalBlockEntity block,TransfiguredBlockEntity entity) {
+        CompoundTag algorithm() {return block!=null?block.algorithm:entity.blockData.getCompound("algorithm");}
+        CompoundTag growth() {return block!=null?block.growth:entity.blockData.getCompound("growth");}
+        void growth(CompoundTag tag) {if(block!=null) {block.growth=tag;block.setChanged();}else entity.blockData.put("growth",tag);}
+        UUID id() {return block!=null?block.id:entity.blockData.getUUID("crystal_id");}
+        UUID owner() {return block!=null?block.owner:entity.blockData.hasUUID("owner")?entity.blockData.getUUID("owner"):null;}
+        boolean grown() {return block!=null?block.grown:entity.blockData.getBoolean("grown");}
+        long expires() {return block!=null?block.expires:entity.blockData.getLong("expires");}
+        BlockPos offset() {return BlockPos.of(algorithm().getLong("offset"));}
+        Vec3 position() {return block!=null?Vec3.atBottomCenterOf(block.getBlockPos()):entity.position();}
+        BlockState state() {return block!=null?block.getBlockState():entity.getBlockState();}
+        CompoundTag data(ServerLevel level) {return block!=null?block.saveWithoutMetadata(level.registryAccess()):entity.blockData.copy();}
+        boolean live(ServerLevel level) {return block!=null?!block.isRemoved() && level.getBlockEntity(block.getBlockPos())==block:entity.isAlive() && level.getEntity(entity.getUUID())==entity;}
+        void remove(ServerLevel level) {if(!live(level))return;if(block!=null)level.removeBlock(block.getBlockPos(),false);else entity.discard();}
+    }
+    private static CompoundTag growth(int waves,boolean pending,long ready) {
+        var tag=new CompoundTag();tag.putInt("waves",waves);tag.putBoolean("pending",pending);tag.putLong("ready_at",ready);return tag;
+    }
+    static List<UUID> start(ServerPlayer player,List<Member> members,List<UUID> ids,int waves) {
+        if(waves<1 || waves>10)return List.of();
+        var requested=new HashSet<>(ids);var batches=new HashSet<UUID>();var accepted=new ArrayList<UUID>();
+        for(var member:members)if(requested.contains(member.id()) && player.getUUID().equals(member.owner()) && !member.grown() && member.algorithm().hasUUID("batch")) {
+            var batch=member.algorithm().getUUID("batch");
+            if(WORK.getOrDefault(player.serverLevel(),Map.of()).containsKey(batch))continue;
+            batches.add(batch);accepted.add(member.id());
+        }
+        for(var member:members)if(member.algorithm().hasUUID("batch") && batches.contains(member.algorithm().getUUID("batch")))
+            member.growth(growth(waves,false,player.level().getGameTime()+1));
+        return List.copyOf(accepted);
+    }
+    private static final class Wave {
+        final int layer,remaining;
+        final List<BlockPos> offsets;
+        final List<Member> sources;
+        int cursor;
+        Wave(List<Member> members) {
+            var pending=members.stream().filter(m -> m.growth().getBoolean("pending")).findFirst();
+            var seed=pending.orElse(members.getFirst());var algorithm=seed.algorithm();
+            layer=algorithm.getInt("layer")+(pending.isPresent()?0:1);
+            remaining=Math.max(0,seed.growth().getInt("waves")-(pending.isPresent()?0:1));
+            var facing=Direction.byName(algorithm.getString("facing"));
+            var shape=new PathShapeParameter(algorithm.getBoolean("shell")?PathShapeParameter.Form.SHELL:PathShapeParameter.Form.WALL,facing==null?Direction.NORTH:facing);
+            offsets=shape.offsets(algorithm.getInt("seed_count"),layer);sources=List.copyOf(members);
+        }
+    }
+    static void tick(ServerLevel level,List<Member> members) {
+        var groups=new LinkedHashMap<UUID,List<Member>>();
+        for(var member:members)if(member.algorithm().hasUUID("batch"))groups.computeIfAbsent(member.algorithm().getUUID("batch"),id -> new ArrayList<>()).add(member);
+        var jobs=WORK.computeIfAbsent(level,key -> new LinkedHashMap<>());jobs.keySet().retainAll(groups.keySet());
+        var followers=FOLLOW.computeIfAbsent(level,key -> new HashMap<>());
+        for(var batch:List.copyOf(followers.keySet()))if(!groups.containsKey(batch) || !followers.get(batch).continuation().active())finishFollow(followers,batch);
+        int sharedBudget=64;
+        long now=level.getGameTime();
+        for(var entry:groups.entrySet()) {
+            var batch=entry.getKey();var group=entry.getValue();
+            if(!(level.getPlayerByUUID(group.getFirst().owner()) instanceof ServerPlayer player) || !player.isAlive()) {finishFollow(followers,batch);continue;}
+            for(int round=0;round<10 && !group.isEmpty();round++) {
+                long deadline=group.stream().mapToLong(Member::expires).min().orElse(now);
+                if(!jobs.containsKey(batch)) {
+                    if(group.stream().noneMatch(m -> m.growth().getBoolean("pending") || m.growth().getInt("waves")>0
+                        && (m.growth().getLong("ready_at")<=now || m.expires()-now<=m.growth().getInt("waves")+2))) {
+                        if(group.stream().allMatch(m -> m.growth().getInt("waves")==0))finishFollow(followers,batch);
+                        break;
+                    }
+                    if(group.stream().noneMatch(m -> m.growth().getBoolean("pending")) && group.getFirst().algorithm().getInt("layer")>=10) {finishFollow(followers,batch);break;}
+                    jobs.put(batch,new Wave(group));
+                }
+                var wave=jobs.get(batch);
+                int work=wave.offsets.size()-wave.cursor+(int)group.stream().filter(m -> m.algorithm().getInt("layer")<wave.layer).count();
+                long slice=Math.max(1,(deadline-now-2)/(wave.remaining+1));
+                int allowance=Math.max(sharedBudget,(int)(work==0?0:1+(work-1)/slice)),budget=allowance;
+                var existing=new HashSet<BlockPos>();
+                for(var member:group)if(member.algorithm().getInt("layer")==wave.layer)existing.add(member.offset());
+                var anchor=Vec3.ZERO;
+                for(var member:group)anchor=anchor.add(member.position().subtract(Vec3.atLowerCornerOf(member.offset())));
+                anchor=anchor.scale(1.0/group.size());
+                while(budget>0 && wave.cursor<wave.offsets.size()) {
+                    var offset=wave.offsets.get(wave.cursor++);budget--;
+                    if(existing.contains(offset))continue;
+                    var source=group.stream().filter(m -> m.live(level)).min(Comparator.comparingDouble(m -> m.offset().distSqr(offset)))
+                        .orElse(wave.sources.getFirst());
+                    var created=place(player,batch,wave,source,offset,anchor.add(Vec3.atLowerCornerOf(offset)));
+                    if(created!=null) {existing.add(offset);group.add(created);}
+                }
+                sharedBudget=Math.max(0,sharedBudget-(allowance-budget));
+                if(wave.cursor<wave.offsets.size())break;
+                var current=AmberCrystals.members(level).stream().filter(m -> m.algorithm().hasUUID("batch") && m.algorithm().getUUID("batch").equals(batch)).toList();
+                boolean produced=current.stream().anyMatch(m -> m.algorithm().getInt("layer")==wave.layer);
+                if(produced) {
+                    int beforeCleanup=budget;
+                    for(var old:current)if(old.algorithm().getInt("layer")<wave.layer && old.live(level) && budget>0) {old.remove(level);budget--;}
+                    sharedBudget=Math.max(0,sharedBudget-(beforeCleanup-budget));
+                    if(current.stream().anyMatch(m -> m.algorithm().getInt("layer")<wave.layer && m.live(level)))break;
+                    for(var member:current)if(member.live(level))member.growth(growth(wave.remaining,false,now+1));
+                } else for(var member:current)member.growth(new CompoundTag());
+                jobs.remove(batch);
+                try {if(produced && followers.containsKey(batch))resume(followers.get(batch),player,current);}
+                finally {if(!produced || wave.remaining==0)finishFollow(followers,batch);}
+                if(!produced || wave.remaining==0 || deadline-now-2>wave.remaining)break;
+                group=AmberCrystals.members(level).stream().filter(m -> m.algorithm().hasUUID("batch") && m.algorithm().getUUID("batch").equals(batch)).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            }
+        }
+    }
+    private static boolean old(AmberCrystalBlockEntity crystal,UUID batch,int layer) {
+        return crystal.algorithm.hasUUID("batch") && crystal.algorithm.getUUID("batch").equals(batch) && crystal.algorithm.getInt("layer")<layer;
+    }
+    private static boolean old(TransfiguredBlockEntity entity,UUID batch,int layer) {
+        if(entity.blockData==null)return false;var algorithm=entity.blockData.getCompound("algorithm");
+        return algorithm.hasUUID("batch") && algorithm.getUUID("batch").equals(batch) && algorithm.getInt("layer")<layer;
+    }
+    private static Member place(ServerPlayer player,UUID batch,Wave wave,Member source,BlockPos offset,Vec3 position) {
+        var level=player.serverLevel();var pos=BlockPos.containing(position);
+        if(!AmberCrystals.valid(player,pos) || player.isSpectator() || !player.mayBuild() || !level.mayInteract(player,pos))return null;
+        var previous=level.getBlockEntity(pos);var previousState=level.getBlockState(pos);
+        boolean replacing=previous instanceof AmberCrystalBlockEntity crystal && old(crystal,batch,wave.layer);
+        if(!level.getBlockState(pos).isAir() && !replacing)return null;
+        var bounds=source.entity()!=null?source.entity().getBoundingBox().move(position.subtract(source.position())).deflate(1.0E-6):new AABB(pos).deflate(1.0E-6);
+        for(var entity:level.getEntities(null,bounds))if(!(entity instanceof LivingEntity) && entity.canBeCollidedWith() && !(entity instanceof TransfiguredBlockEntity carried && old(carried,batch,wave.layer)))return null;
+        for(var at:BlockPos.betweenClosed(BlockPos.containing(bounds.minX,bounds.minY,bounds.minZ),BlockPos.containing(bounds.maxX,bounds.maxY,bounds.maxZ))) {
+            if(level.getBlockEntity(at) instanceof AmberCrystalBlockEntity crystal && old(crystal,batch,wave.layer))continue;
+            var collision=level.getBlockState(at).getCollisionShape(level,at);
+            if(!collision.isEmpty() && collision.toAabbs().stream().anyMatch(box -> box.move(at).intersects(bounds)))return null;
+        }
+        var tag=source.data(level);tag.putUUID("crystal_id",UUID.randomUUID());tag.putBoolean("grown",true);
+        var algorithm=source.algorithm().copy();algorithm.putInt("layer",wave.layer);algorithm.putLong("offset",offset.asLong());tag.put("algorithm",algorithm);
+        tag.put("growth",growth(wave.remaining,true,level.getGameTime()+1));
+        Member created;
+        if(source.entity()==null) {
+            var state=source.state();
+            var event=new net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent(
+                net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(),level,pos),level.getBlockState(pos.below()),player) {
+                @Override public BlockState getPlacedBlock() {return state;}
+                @Override public BlockState getState() {return state;}
+            };
+            PathAbilityEffects.secondary(() -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event));
+            if(event.isCanceled() || level.getBlockEntity(pos)!=previous || !level.getBlockState(pos).equals(previousState))return null;
+            if(replacing)level.removeBlock(pos,false);
+            if(!level.setBlock(pos,state,3) || !(level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity child))return null;
+            child.loadWithComponents(tag,level.registryAccess());child.setChanged();AmberCrystals.register(level,child);created=new Member(child,null);
+        } else {
+            var parent=source.entity();var saved=parent.saveWithoutId(new CompoundTag());
+            var child=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);saved.putUUID("UUID",child.getUUID());child.load(saved);
+            child.blockData=tag;child.setPos(position);child.setDeltaMovement(parent.getDeltaMovement());
+            child.tickCount=parent.tickCount;child.fallDistance=parent.fallDistance;child.noPhysics=parent.noPhysics;
+            child.horizontalCollision=parent.horizontalCollision;child.verticalCollision=parent.verticalCollision;child.setOnGround(parent.onGround());
+            var appearance=child.appearance().copy();appearance.put("blockEntity",tag.copy());child.appearance(appearance);
+            if(!level.addFreshEntity(child))return null;
+            PhasingEntities.inherit(parent,child);if(replacing)level.removeBlock(pos,false);created=new Member(null,child);
+        }
+        for(var entity:level.getEntities(null,bounds))if(entity instanceof TransfiguredBlockEntity carried && old(carried,batch,wave.layer))carried.discard();
+        return created;
+    }
+}
