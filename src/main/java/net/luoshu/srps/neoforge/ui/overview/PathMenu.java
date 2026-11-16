@@ -29,6 +29,7 @@ public final class PathMenu {
         for (var path : PathType.enabledValues()) PlayerUIMenuType.register(detailId(path), player -> uiPlayer -> create(uiPlayer, path));
         PathSkillTreeMenu.register();
         PathAbilityMenu.register();
+        net.luoshu.srps.neoforge.ui.energy.ImaginaryEnergyMenu.register();
     }
     private static ResourceLocation detailId(PathType path) { return path.resourceId().withPath("path_"+path.resourceId().getPath()); }
     public static void open(ServerPlayer player, PathType path) {
@@ -49,7 +50,9 @@ public final class PathMenu {
             net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip.install(root,PathMenu::pathTooltip);
             if(path!=null)net.luoshu.srps.neoforge.client.ui.PathPageTransition.destination(root,path,"detail");
         }
-        return PathUiSupport.finish(root, player);
+        return path == null ? PathUiSupport.finish(root, player,
+            net.luoshu.srps.neoforge.ui.common.MainPageNavigation.create(player, false, message))
+            : PathUiSupport.finish(root, player);
     }
     private static Component selectionSummary(Player player) {
         var selection = PathData.get(player).selection();

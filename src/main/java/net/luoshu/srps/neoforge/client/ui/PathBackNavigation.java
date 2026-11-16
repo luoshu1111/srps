@@ -26,7 +26,8 @@ public final class PathBackNavigation {
         var ui = screen.getMenu().getModularUI();
         boolean tree = ui.select("#skill-tree-shell").findAny().isPresent();
         boolean abilities = ui.select("#ability-shell").findAny().isPresent();
-        if (!tree && !abilities && ui.select("#paths-shell").findAny().isEmpty()) return;
+        boolean energy = ui.select("#imaginary-energy-shell").findAny().isPresent();
+        if (!tree && !abilities && !energy && ui.select("#paths-shell").findAny().isEmpty()) return;
         event.setCanceled(true);
         if(PathPageTransition.active())return;
         var confirmation=ui.select("#path-switch-dialog",com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog.class).filter(dialog -> dialog.isDisplayed()).findFirst();
@@ -50,7 +51,7 @@ public final class PathBackNavigation {
         }
         if(abilities && ui.select("#ability-canvas",PathAbilityCanvas.class).findFirst()
             .map(PathAbilityCanvas::cancelOrCollapse).orElse(false)) return;
-        var back = ui.select(abilities ? "#ability-back" : tree ? "#skill-tree-back" : "#path-back", Button.class).findFirst();
+        var back = ui.select(energy ? "#main-navigation-paths" : abilities ? "#ability-back" : tree ? "#skill-tree-back" : "#path-back", Button.class).findFirst();
         if (back.isPresent()) {
             var click = UIEvent.create(UIEvents.MOUSE_DOWN);
             click.button = GLFW.GLFW_MOUSE_BUTTON_LEFT;

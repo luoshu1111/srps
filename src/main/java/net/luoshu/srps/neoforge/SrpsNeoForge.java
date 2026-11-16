@@ -24,6 +24,7 @@ public final class SrpsNeoForge {
         container.registerConfig(ModConfig.Type.SERVER, PathAbilityConfig.SPEC, "srps-abilities-server.toml");
         SrpsRegistries.register(modBus);
         modBus.addListener(PathMovementSync::register);
+        modBus.addListener(net.luoshu.srps.neoforge.network.SkillActivationPayload::register);
         modBus.addListener(net.luoshu.srps.neoforge.network.ErosionDarknessSync::register);
         modBus.addListener(net.luoshu.srps.neoforge.network.ErosionPossessionSync::register);
         PathMenu.register();
@@ -32,5 +33,6 @@ public final class SrpsNeoForge {
         PathGameplay.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(PathCommands::register);
         ImaginaryEnergyRecovery.register(NeoForge.EVENT_BUS);
+        net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease.register(NeoForge.EVENT_BUS);
     }
 }

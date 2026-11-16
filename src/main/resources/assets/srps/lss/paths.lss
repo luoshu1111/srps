@@ -1,4 +1,4 @@
-#paths-shell, #skill-tree-shell, #ability-shell { width: 410; height: 232; padding-all: 8; gap-all: 4; }
+#imaginary-energy-shell, #paths-shell, #skill-tree-shell, #ability-shell { width: 410; height: 232; padding-all: 8; gap-all: 4; }
 button { height: 20; flex-shrink: 0; }
 .page-heading, .tree-heading { height: 18; flex-shrink: 0; }
 .overview, .path-page { flex-grow: 1; flex-shrink: 1; gap-all: 6; }
@@ -184,3 +184,9 @@ button { height: 20; flex-shrink: 0; }
     align-self: center;
     text-wrap: wrap;
 }
+
+#main-page-navigation { position: absolute; left: 0; top: 0; width: 22; gap-all: 5; }
+.main-navigation-tab { width: 18; margin-left: 4; height: 76; padding-all: 2; }
+.main-navigation-tab.selected-navigation-tab { width: 22; margin-left: 0; }
+.main-navigation-tab .__button_text__ { width: 100%; height: auto; text-wrap: wrap; horizontal-align: center; }
+.energy-config-content { flex-grow: 1; flex-shrink: 1; min-width: 0; min-height: 0; }

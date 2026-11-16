@@ -48,6 +48,18 @@ public final class LocalizationMenuGameTests {
         var dispatcher=helper.getLevel().getServer().getCommands().getDispatcher();
         helper.assertTrue(dispatcher.execute(PathCommands.OPEN_UI,player.createCommandSourceStack())==1,"open_command_result");
         verifyMenu(helper,player,"paths-shell");
+        var overview=((ModularUIContainerMenu)player.containerMenu).getModularUI();
+        helper.assertTrue(overview.getElementById("main-navigation-energy")!=null,"overview_energy_navigation");
+        net.luoshu.srps.neoforge.ui.energy.ImaginaryEnergyMenu.open(player);
+        verifyMenu(helper,player,"imaginary-energy-shell");
+        var energy=((ModularUIContainerMenu)player.containerMenu).getModularUI();
+        helper.assertTrue(energy.getElementById("main-navigation-paths")!=null,"energy_return_navigation");
+        helper.assertTrue(energy.getElementById("imaginary-energy-content").getChildren().isEmpty(),"energy_configuration_starts_empty");
+        helper.assertTrue(energy.getElementById("main-navigation-energy").hasClass("selected-navigation-tab"),"energy_tab_selected");
+        PathMenu.open(player);
+        verifyMenu(helper,player,"paths-shell");
+        helper.assertTrue(dispatcher.execute(PathCommands.OPEN_UI,player.createCommandSourceStack())==1,"reopen_defaults_to_paths");
+        verifyMenu(helper,player,"paths-shell");
         for(var path:PathType.enabledValues()) {
             PathMenu.open(player,path);
             verifyMenu(helper,player,"paths-shell");

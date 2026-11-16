@@ -31,7 +31,7 @@ public final class PathPageTransition {
     private static Runnable themeChange;
     private static boolean themeReady;
     private PathPageTransition() {}
-    public static boolean active() {return themeShell!=null || snapshot!=null && started!=0 || PathConstellationTransition.active();}
+    public static boolean active() {return themeShell!=null || snapshot!=null && started!=0 || PathConstellationTransition.active() || MainPageTransition.active();}
     public static void theme(UIElement shell,Runnable change) {
         if(active())return;
         if(PathUiSkin.reducedMotion()) {change.run();return;}

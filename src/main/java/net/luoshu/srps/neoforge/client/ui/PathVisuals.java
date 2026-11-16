@@ -235,6 +235,20 @@ public final class PathVisuals {
         element.getStyle().overlayTexture(PathUiSkin.texture(scan?PathUiSkin.Surface.PAGE_FRAME:PathUiSkin.Surface.PANEL_FRAME,element,(g, mx, my, x, y, w, h, pt) -> {
             boolean dossier = element.hasClass("dossier"), actions = element.hasClass("path-actions");
             boolean canvas = element.hasClass("skill-tree");
+            float joinTop=Float.POSITIVE_INFINITY,joinBottom=Float.POSITIVE_INFINITY;
+            if(scan && element.getModularUI()!=null) {
+                var selected=element.getModularUI().select("#main-page-navigation .selected-navigation-tab").findFirst().orElse(null);
+                if(selected!=null) {
+                    var first=element.localToWorld(new org.joml.Vector2f(element.getPositionX(),element.getPositionY()));
+                    var last=element.localToWorld(new org.joml.Vector2f(element.getPositionX(),element.getPositionY()+element.getSizeHeight()));
+                    var tabTop=selected.localToWorld(new org.joml.Vector2f(selected.getPositionX(),selected.getPositionY()));
+                    var tabBottom=selected.localToWorld(new org.joml.Vector2f(selected.getPositionX(),selected.getPositionY()+selected.getSizeHeight()));
+                    if(last.y>first.y) {
+                        joinTop=y+(tabTop.y-first.y)/(last.y-first.y)*h;
+                        joinBottom=y+(tabBottom.y-first.y)/(last.y-first.y)*h;
+                    }
+                }
+            }
             float topBreak = dossier ? .57f : actions ? .44f : canvas ? .39f : .68f;
             float bottomBreak = dossier ? .18f : actions ? .79f : canvas ? .83f : .24f;
             for (int side=0;side<2;side++) {
@@ -248,17 +262,24 @@ public final class PathVisuals {
                 for (int corner=0;corner<2;corner++) {
                     float px=x+corner*w, dx=corner==0?1:-1, dy=side==0?1:-1;
                     line(g,px,py,px+dx*9,py,.9f,0xFFBECBD4);
-                    line(g,px,py,px,py+dy*9,.9f,0xFFBECBD4);
+                    if(corner==0)joinedVertical(g,px,py,py+dy*9,.9f,0xFFBECBD4,joinTop,joinBottom);
+                    else line(g,px,py,px,py+dy*9,.9f,0xFFBECBD4);
                     line(g,px+dx*3,py+dy*3,px+dx*6,py+dy*3,.4f,0xFF657583);
                 }
             }
             for (int side=0;side<2;side++) {
                 float px=x+side*w;
                 float mark=dossier?(side==0?.29f:.66f):actions?(side==0?.53f:.21f):canvas?(side==0?.24f:.62f):(side==0?.36f:.73f);
-                line(g,px,y+12,px,y+12+Math.max(0,h-24),.45f,0xFF394550);
-                line(g,px,y+h*mark,px,y+h*mark+(side==0?8:5),.9f,0xFF8797A4);
+                joinedVertical(g,px,y+12,y+12+Math.max(0,h-24),.45f,0xFF394550,side==0?joinTop:Float.POSITIVE_INFINITY,joinBottom);
+                joinedVertical(g,px,y+h*mark,y+h*mark+(side==0?8:5),.9f,0xFF8797A4,side==0?joinTop:Float.POSITIVE_INFINITY,joinBottom);
             }
         }));
+    }
+    private static void joinedVertical(GuiGraphics g,float x,float from,float to,float width,int color,float gapTop,float gapBottom) {
+        float top=Math.min(from,to),bottom=Math.max(from,to);
+        if(bottom<=gapTop || top>=gapBottom) {line(g,x,top,x,bottom,width,color);return;}
+        if(top<gapTop)line(g,x,top,x,Math.min(bottom,gapTop),width,color);
+        if(bottom>gapBottom)line(g,x,Math.max(top,gapBottom),x,bottom,width,color);
     }
     private static void rail(GuiGraphics g,float x,float y,float width,boolean scan,double phase) {
         line(g,x,y,x+width,y,.5f,0xFF52616F);
@@ -275,7 +296,8 @@ public final class PathVisuals {
             float strength=hover?(float)Math.min(1,(time()-hoverStart[0])/.12):0;
             int color=element.isActive()?(hover?0xFFDCE8F0:0xFF8093A3):0xFF45525D;
             line(g,x+1,y+5,x+1,y+1,.6f,color);line(g,x+1,y+1,x+5,y+1,.6f,color);
-            line(g,x+w-5,y+h-1,x+w-1,y+h-1,.6f,color);line(g,x+w-1,y+h-1,x+w-1,y+h-5,.6f,color);
+            line(g,x+w-5,y+h-1,x+w-1,y+h-1,.6f,color);
+            if(!element.hasClass("selected-navigation-tab"))line(g,x+w-1,y+h-1,x+w-1,y+h-5,.6f,color);
             line(g,x+7,y+h-1,x+w-7,y+h-1,.4f,0xFF526474);
             if(hover && !PathUiSkin.reducedMotion()) {
                 float progress=(float)Math.min(1,(time()-hoverStart[0])/.45);

@@ -102,7 +102,7 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .ability-tooltip .ability-tooltip-affinity-status { font-size: 7; }
 .ability-tooltip .ability-tooltip-affinity-fee { font-size: 7; }
 .graph-show-compatible .__button_text__ { font-size: 7; }
-#paths-shell, #skill-tree-shell, #ability-shell { background: rect(#f5080d13); }
+#imaginary-energy-shell, #paths-shell, #skill-tree-shell, #ability-shell { background: rect(#f5080d13); }
 .dossier, .path-actions, .ability-detector-card, .graph-node { background: rect(#17212b); }
 .skill-tree, .ability-canvas { background: rect(#101821); }
 .ability-tooltip, .graph-palette, #ability-link-editor, #graph-parameter-popup,
@@ -160,10 +160,13 @@ button.__disabled__ .__button_text__ { text-color: #6d7680; }
     bottom: 0;
 }
 
-#paths-shell.path-solid, #skill-tree-shell.path-solid, #ability-shell.path-solid { background: rect(#ff080d13); }
+#imaginary-energy-shell.path-solid, #paths-shell.path-solid, #skill-tree-shell.path-solid, #ability-shell.path-solid { background: rect(#ff080d13); }
 .path-theme-settings .__button_text__ { font-size: 7; }
 #path-theme-dialog .__dialog_overlay__, #path-theme-dialog .__dialog_title__,
 #path-theme-dialog .__dialog_content-container__, #path-theme-dialog .__dialog_button-container__ { background: rect(#ff0d151f) !important; }
 #path-theme-dialog label { font-size: 8; text-color: #d7dee6; }
 
 .path-selector-arrow { background: sprite(ldlib2:textures/gui/down.png); }
+
+.main-navigation-tab.selected-navigation-tab { base-background: rect(#f5080d13); hover-background: rect(#f5080d13); pressed-background: rect(#f5080d13); }
+.path-solid .main-navigation-tab.selected-navigation-tab { base-background: rect(#ff080d13); hover-background: rect(#ff080d13); pressed-background: rect(#ff080d13); }

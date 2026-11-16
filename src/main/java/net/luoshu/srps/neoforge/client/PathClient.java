@@ -1,19 +1,16 @@
 package net.luoshu.srps.neoforge.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.luoshu.srps.neoforge.SrpsNeoForge;
+import net.luoshu.srps.neoforge.client.input.ModKeyMappings;
 import net.luoshu.srps.neoforge.render.entity.TransfiguredBlockRenderer;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
-import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class PathClient {
-    public static final KeyMapping OPEN = new KeyMapping("key.srps.paths", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.srps");
     private PathClient() {}
     @SubscribeEvent
     public static void reloadListeners(RegisterClientReloadListenersEvent event) {
@@ -42,6 +39,7 @@ public final class PathClient {
     }
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(net.luoshu.srps.neoforge.registry.SrpsEntities.IMAGINARY_ENERGY.get(),net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(net.luoshu.srps.neoforge.registry.SrpsEntities.CONDENSED_ZOMBIE.get(),net.luoshu.srps.neoforge.render.entity.CondensedZombieRenderer::new);
         event.registerEntityRenderer(net.luoshu.srps.neoforge.registry.SrpsEntities.TRANSFIGURED_BLOCK.get(),TransfiguredBlockRenderer::new);
     }
@@ -51,7 +49,9 @@ public final class PathClient {
         for(var skin:event.getSkins())net.luoshu.srps.neoforge.render.entity.ErosionCrackLayer.attach(event.getSkin(skin));
     }
     @SubscribeEvent
-    public static void keys(RegisterKeyMappingsEvent event) { event.register(OPEN); }
+    public static void keys(RegisterKeyMappingsEvent event) {
+        ModKeyMappings.register(event);
+    }
     @SubscribeEvent
     public static void hud(RegisterGuiLayersEvent event) {
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath("srps", "imaginary_energy"),
