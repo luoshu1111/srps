@@ -17,11 +17,14 @@ Java 根包为 `net.luoshu.srps.neoforge`。当前节点、游戏进度、界面
 | `system/path/general/command` | 命令和服务端操作入口 |
 | `system/path/<命途英文名>` | 各命途已有奖励；虚无另有点数转化，技能树使用统一元数据入口 |
 | `ui/overview` | 命途总览、详情页与点数来源说明 |
+| `ui/energy` | 独立的虚数能配置菜单；目前仅提供页面与导航，配置项尚未接入 |
 | `ui/tree` | 技能树菜单、等级节点、技能树画布与接口成长分支 |
 | `ui/ability` | 能力编辑菜单、画布、节点编辑、框选、参数与预设 |
 | `ui/theme`、`registry/SrpsUiThemes` | 与客户端无关的主题 Codec、NeoForge 同步数据包注册表 |
 | `client/ui/PathUiSkin`、`PathThemeSettings` | 整套皮肤加载、Java 渲染器与原生 LDLib2 外观面板 |
 | `ui/common` | 页面公共装配、状态绑定、操作按钮、下拉框与层级 |
+| `ui/common/MainPageNavigation` | 命途主界面与虚数能配置页的左侧页签；默认入口仍为命途主界面 |
+| `client/ui/MainPageTransition` | 主页面页签切换的 0.42 秒牵引展开：页签先伸出，旧内容右移淡出，新内容从所选页签高度向右及上下展开，标题先于主体淡入；外框固定，减少动效时直接切换 |
 | `client` | 客户端显示与输入，client/ui 为公共视觉组件 |
 | `entity/misc`、`registry/SrpsEntities` | 幻化实体的同步、碰撞、存档及实体类型注册 |
 | `render/entity` | 实体渲染器，由客户端事件入口 PathClient 注册；幻化的生命周期和还原逻辑仍在 system/path/content |

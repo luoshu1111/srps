@@ -50,8 +50,8 @@
 .path-themed .page-heading, .path-themed .tree-heading, .path-themed .center-heading, .path-themed .ability-node-heading, .path-themed .graph-node.expanded-node .graph-node-title, .path-themed .milestone-label { text-color: #272728; }
 .path-themed #path-theme-dialog label { text-color: #323232; }
 .path-themed .ability-tooltip .parameter-optional { text-color: #525253; }
-.path-themed #paths-shell, .path-themed #skill-tree-shell, .path-themed #ability-shell { background: group(rect(#f5bebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }
-.path-themed #paths-shell.path-solid, .path-themed #skill-tree-shell.path-solid, .path-themed #ability-shell.path-solid { background: group(rect(#ffbebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }
+.path-themed #imaginary-energy-shell, .path-themed #paths-shell, .path-themed #skill-tree-shell, .path-themed #ability-shell { background: group(rect(#f5bebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }
+.path-themed #imaginary-energy-shell.path-solid, .path-themed #paths-shell.path-solid, .path-themed #skill-tree-shell.path-solid, .path-themed #ability-shell.path-solid { background: group(rect(#ffbebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }
 .path-themed .page-heading-row, .path-themed .tree-header { background: group(rect(#58595a, 0, 2, #6e6f70), border(-1, #464748)); }
 .path-themed .page-heading, .path-themed .tree-header label { text-color: #edf0e9; }
 .path-themed .overview { background: group(rect(#222222, 0, 2, #292a2b), border(-1, #5c5d5e)); }
@@ -127,3 +127,6 @@
 .path-themed #ability-preset-name { background: group(rect(#58595a, 0, 2, #454647), border(-1, #848586)) !important; }
 
 .path-themed .ability-interface-budget, .path-themed .ability-tooltip .ability-tooltip-budget { text-color: #eeeeee; }
+
+.path-themed .main-navigation-tab.selected-navigation-tab { base-background: group(rect(#f5bebfbc, 0, 2, #e0e1dc), border(-1, #494949)); hover-background: group(rect(#f5bebfbc, 0, 2, #e0e1dc), border(-1, #494949)); pressed-background: group(rect(#f5bebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }
+.path-themed .path-solid .main-navigation-tab.selected-navigation-tab { base-background: group(rect(#ffbebfbc, 0, 2, #e0e1dc), border(-1, #494949)); hover-background: group(rect(#ffbebfbc, 0, 2, #e0e1dc), border(-1, #494949)); pressed-background: group(rect(#ffbebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }

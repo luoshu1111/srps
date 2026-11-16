@@ -23,7 +23,7 @@ public final class PathUiSupport {
     private PathUiSupport() {}
     public static void open(ServerPlayer player,ResourceLocation id) {
         if(player.containerMenu instanceof com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu menu
-            && java.util.stream.Stream.of("#paths-shell","#skill-tree-shell","#ability-shell")
+            && java.util.stream.Stream.of("#paths-shell","#skill-tree-shell","#ability-shell","#imaginary-energy-shell")
                 .anyMatch(selector -> menu.getModularUI().select(selector).findAny().isPresent()))player.doCloseContainer();
         com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType.openUI(player,id);
     }
@@ -42,9 +42,13 @@ public final class PathUiSupport {
         });
     }
     public static ModularUI finish(UIElement root, Player player) {
+        return finish(root, player, null);
+    }
+    public static ModularUI finish(UIElement root, Player player, UIElement navigation) {
         if (player.level().isClientSide()) {
             PathVisuals.frame(root, true);
             decorateButtons(root);
+            if (navigation != null) decorateButtons(navigation);
         }
         var viewport=new ScrollerView();viewport.setId("path-ui-viewport");
         viewport.scrollerStyle(s -> s.mode(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode.BOTH)
@@ -59,6 +63,7 @@ public final class PathUiSupport {
         scaledBounds.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
         root.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0));
         scaledBounds.addChild(root);viewport.addScrollViewChild(scaledBounds);
+        if (navigation != null) scaledBounds.addChild(navigation);
         if(player.level().isClientSide())net.luoshu.srps.neoforge.client.ui.UiSounds.attach(viewport);
         var ui=ModularUI.of(UI.of(viewport, player.level().isClientSide()?net.luoshu.srps.neoforge.client.ui.PathUiSkin.stylesheets():java.util.List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
             StylesheetManager.INSTANCE.getStylesheetSafe(ResourceLocation.fromNamespaceAndPath("srps", "lss/paths.lss")),
@@ -76,8 +81,13 @@ public final class PathUiSupport {
                 }
                 float baseWidth=Math.min(640,Math.max(1,referenceWidth-16)),baseHeight=Math.min(360,Math.max(1,referenceHeight-16));
                 float scale=preferred;
-                root.layout(l -> l.width(baseWidth).height(baseHeight));
+                float navigationWidth = navigation == null ? 0 : MainPageNavigation.WIDTH;
+                root.layout(l -> l.left(navigationWidth * scale).width(Math.max(1, baseWidth - navigationWidth)).height(baseHeight));
                 root.transform(t -> t.pivot(0,0).scale(scale));
+                if (navigation != null) {
+                    navigation.layout(l -> l.height(baseHeight));
+                    navigation.transform(t -> t.pivot(0,0).scale(scale));
+                }
                 float width=Math.round(baseWidth*scale),height=Math.round(baseHeight*scale);
                 var display=width>availableWidth || height>availableHeight
                     ?com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.AUTO:com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.NEVER;

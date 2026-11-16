@@ -27,7 +27,7 @@ public final class UiSounds {
     private static boolean pathScreen(Screen screen) {
         if(!(screen instanceof ModularUIContainerScreen menu))return false;
         var ui=menu.getMenu().getModularUI();
-        return ui.select("#paths-shell").findAny().isPresent() || ui.select("#skill-tree-shell").findAny().isPresent() || ui.select("#ability-shell").findAny().isPresent();
+        return ui.select("#imaginary-energy-shell").findAny().isPresent() || ui.select("#paths-shell").findAny().isPresent() || ui.select("#skill-tree-shell").findAny().isPresent() || ui.select("#ability-shell").findAny().isPresent();
     }
     public static void attach(UIElement root) {
         if(root.hasClass("path-sounds-attached"))return;
