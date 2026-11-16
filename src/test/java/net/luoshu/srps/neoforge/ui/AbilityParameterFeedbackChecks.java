@@ -252,7 +252,9 @@ public final class AbilityParameterFeedbackChecks {
         var disconnected=new PathAbilityDesign.Graph(graph.nodes(),java.util.List.of(new PathAbilityDesign.Edge("n0",node.id())));
         check(!AbilityParameterFeedback.evaluate(disconnected,"n0",SrpsTriggers.HIT,node,true,SrpsPaths.ABUNDANCE).required().getLast().available(),"disconnected_chains_cannot_supply_path_parameters");
         check(AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.MOVE,node,true,SrpsPaths.ABUNDANCE).required().getLast().status().equals("missing"),"incompatible_source_cannot_supply_a_required_path_input");
-        check(AbilityParameterFeedback.pathRequirements(SrpsPaths.ABUNDANCE,new PathAbilityDesign.Node("foreign",SrpsAbilityNodes.MOTION,0,0),true).isEmpty(),"foreign_exclusive_nodes_do_not_inherit_the_selected_path_parameter");
+        var foreignRequirements=AbilityParameterFeedback.pathRequirements(SrpsPaths.ABUNDANCE,new PathAbilityDesign.Node("foreign",SrpsAbilityNodes.MOTION,0,0),true);
+        check(foreignRequirements.size()==1 && foreignRequirements.getFirst().label().equals("srps.parameter.erosion")
+            && foreignRequirements.getFirst().available(),"available_foreign_nodes_receive_selected_path_parameters");
     }
     private static AbilityParameterFeedback.Parameters feedback(PathAbilityDesign.Graph graph,int index,Trigger<?> trigger) {
         var node=graph.nodes().get(index);

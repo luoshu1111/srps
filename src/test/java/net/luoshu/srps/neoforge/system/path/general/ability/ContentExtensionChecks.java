@@ -84,8 +84,8 @@ public final class ContentExtensionChecks {
         var rule=baseRule.withCondition(condition);rule.validateAvailable(path);
         baseRule.validateAvailable(SrpsPaths.ERUDITION);node.configuration().validateAvailable(SrpsPaths.ERUDITION);
         rejects(() -> rule.validateAvailable(SrpsPaths.ERUDITION));
-        check(node.affinity(SrpsPaths.ERUDITION)==PathNodeAffinities.Status.CONFLICT && condition.node().affinity(SrpsPaths.ERUDITION)==PathNodeAffinities.Status.CONFLICT,
-            "erudition_accepts_future_exclusive_nodes_and_triggers_without_overriding_conflict_with_category_affinity");
+        check(node.affinity(SrpsPaths.ERUDITION)==PathNodeAffinities.Status.POOR && condition.node().affinity(SrpsPaths.ERUDITION)==PathNodeAffinities.Status.POOR,
+            "erudition_foreign_exclusive_nodes_remain_poor_despite_category_affinity");
         check(rule.matches(null) && PathAbilityRule.Condition.availableTypes().contains(conditionKind),"typed_judgments_use_the_shared_catalog");
         check(rule.matches(null,path) && !rule.matches(null,SrpsPaths.ABUNDANCE),"interface_judgments_receive_only_the_legal_source_path_parameters");
         var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0",node.id())));
@@ -101,7 +101,7 @@ public final class ContentExtensionChecks {
         check(net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(graph,"root.0",trigger,node,true).provided().getFirst().stacked(),
             "extension_stacking_declaration_reaches_shared_tooltip_feedback_without_a_node_specific_branch");
         check(PathAbilityCircuits.descendantsCost(graph,"root.0")==7,"generic_graph_cost_needs_no_selected_path");
-        node.configuration().validateAvailable(path);rejects(() -> node.configuration().validateAvailable(SrpsPaths.ABUNDANCE));
+        node.configuration().validateAvailable(path);node.configuration().validateAvailable(SrpsPaths.ABUNDANCE);
         var control=(PathGraphNode.NumberControl)definition.controls(node).getFirst();
         var edited=control.update().apply(node,5f);
         check(definition.parameters(edited).value()==5 && definition.parameterText(edited).equals(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.content_extension_checks.text_16")),"parameter_ui_consumes_definition_callbacks");

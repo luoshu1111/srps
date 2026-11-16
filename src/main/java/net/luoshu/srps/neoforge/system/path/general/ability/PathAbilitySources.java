@@ -25,7 +25,7 @@ public final class PathAbilitySources {
     }
     public static boolean eligible(net.luoshu.srps.neoforge.system.path.general.data.PathState state,PathType path) {
         return supported(path) && state.progress(path).level()>=20 && state.selection().unlocked().contains(path)
-            && (!path.definition().abilityAccess().primaryOnly() || state.selection().primary().orElse(null)==path);
+            && state.selection().primary().orElse(null)==path;
     }
     private static void validate(ServerPlayer player,PathType path) {
         if(player.getServer()==null || !player.getServer().isSameThread())throw Texts.error("srps.path_ability_sources.text_4");

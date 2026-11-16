@@ -10,12 +10,34 @@ import net.minecraft.world.phys.Vec3;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 
 public final class PathMovementChecks {
+    private static void primaryPathAccess() {
+        var paths=net.luoshu.srps.neoforge.system.path.general.PathType.enabledValues();
+        var state=net.luoshu.srps.neoforge.system.path.general.data.PathState.EMPTY;
+        for(var path:paths)state=state.withSelection(state.selection().unlock(path))
+            .withProgress(path,new net.luoshu.srps.neoforge.system.path.general.data.PathProgress(625,20));
+        for(var path:paths)check(!PathAbilitySources.eligible(state,path),"no_primary_disables_all_circuits");
+        for(var primary:paths) {
+            state=state.withSelection(state.selection().select(primary));
+            for(var path:paths)check(PathAbilitySources.eligible(state,path)==(path==primary && PathAbilitySources.supported(path)),"only_primary_circuit_is_eligible");
+            for(var kind:PathAbilityDesign.Kind.availableTypes())for(var candidate:kind.definition().paletteVariants(node(kind))) {
+                candidate.configuration().validateAvailable(primary);
+                var owner=candidate.configuration().exclusivePath();
+                if(owner!=null && owner!=primary)check(candidate.affinity(primary)==(primary==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION
+                    ?PathNodeAffinities.Status.POOR:PathNodeAffinities.Status.CONFLICT),"foreign_exclusive_affinity_for_every_path");
+            }
+            for(var trigger:PathAbilityRule.Trigger.availableTypes())check(trigger.available(primary)==(trigger.exclusivePath()==null
+                || trigger.exclusivePath()==primary || primary==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION),"trigger_ownership_restrictions_retained");
+        }
+        state=state.withSelection(state.selection().abandon(state.selection().primary().orElseThrow()));
+        for(var path:paths)check(!PathAbilitySources.eligible(state,path),"abandon_disables_all_circuits");
+    }
+
     private static void erudition() {
         var path=net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION;
         check(PathAbilitySources.supported(path) && path.definition().growthWeights().equals(List.of(18,18,18,18,18)),"erudition_opens_with_balanced_growth");
         for(var kind:PathAbilityDesign.Kind.availableTypes())for(var candidate:kind.definition().paletteVariants(node(kind))) {
             candidate.configuration().validateAvailable(path);
-            var expected=candidate.configuration().exclusivePath()!=null && candidate.configuration().exclusivePath()!=path?PathNodeAffinities.Status.CONFLICT:switch(kind.definition().category()) {
+            var expected=candidate.configuration().exclusivePath()!=null && candidate.configuration().exclusivePath()!=path?PathNodeAffinities.Status.POOR:switch(kind.definition().category()) {
                 case NUMBER,OPERATOR,JUDGMENT -> PathNodeAffinities.Status.GOOD;
                 default -> PathNodeAffinities.Status.POOR;
             };
@@ -73,6 +95,7 @@ public final class PathMovementChecks {
     }
     public static void run() {
         erudition();
+        primaryPathAccess();
         positionDirections();
         parameterReplacement();
         portDisconnection();
@@ -108,16 +131,9 @@ public final class PathMovementChecks {
             for(var candidatePath:net.luoshu.srps.neoforge.system.path.general.PathType.values()) {
                 var heal=node(HEAL).withActionTier(tier);
                 check(heal.configuration().exclusivePath()==net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE,"healing_belongs_to_abundance_at_every_tier");
-                if(candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE || candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION)heal.configuration().validateAvailable(candidatePath);
-                else rejects(() -> heal.configuration().validateAvailable(candidatePath));
-                if(candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE || candidatePath==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION) {
-                    configured.configuration().validateAvailable(candidatePath);
-                    node(SUPPORT).withActionTier(tier).configuration().validateAvailable(candidatePath);
-                } else {
-                    rejects(() -> configured.configuration().validateAvailable(candidatePath));
-                    var support=node(SUPPORT).withActionTier(tier);
-                    rejects(() -> support.configuration().validateAvailable(candidatePath));
-                }
+                heal.configuration().validateAvailable(candidatePath);
+                configured.configuration().validateAvailable(candidatePath);
+                node(SUPPORT).withActionTier(tier).configuration().validateAvailable(candidatePath);
             }
             check(configured.setting()==tier/5.0 && configured.cost()>=2 && configured.cost()<=11.9,"movement_tiers_retain_refunds_and_an_affordable_maximum");
             check(configured.withMotion(1-mode,tier).actionTier()==tier,"changing_mode_preserves_strength_tier");
@@ -200,10 +216,10 @@ public final class PathMovementChecks {
             check(Math.abs(math.cost(abundance)-Math.round(math.cost()*1.3*100)/100.0)<1e-8,"default_mathematics_fee_adds_thirty_percent");
         }
         check(node(EVENT_VALUE).affinity(abundance)==PathNodeAffinities.Status.GOOD,"event_input_retains_good_affinity");
-        check(node(MOTION).withPreset(1).affinity(abundance)==PathNodeAffinities.Status.INCOMPATIBLE,"motion_setting_mode_retains_exclusive_ownership");
+        check(node(MOTION).withPreset(1).affinity(abundance)==PathNodeAffinities.Status.CONFLICT,"motion_setting_mode_retains_exclusive_ownership");
         for(var kind:List.of(MOTION,SUPPORT))
-            check(node(kind).affinity(abundance)==PathNodeAffinities.Status.INCOMPATIBLE,"exclusive_movement_overrides_poor_affinity");
-        check(node(HEAL).affinity(trailblaze)==PathNodeAffinities.Status.INCOMPATIBLE,"foreign_exclusive_node_cannot_show_good_affinity");
+            check(node(kind).affinity(abundance)==PathNodeAffinities.Status.CONFLICT,"exclusive_movement_overrides_poor_affinity");
+        check(node(HEAL).affinity(trailblaze)==PathNodeAffinities.Status.CONFLICT,"foreign_exclusive_node_cannot_show_good_affinity");
         check(node(HEAL).affinity(abundance)==PathNodeAffinities.Status.GOOD,"owner_retains_good_affinity");
         check(PathNodeAffinities.Status.INCOMPATIBLE.color()==0xFF6464,"incompatible_affinity_is_red");
         System.out.println("movement_checks_passed_compositions_parameter_bounds_swept_contacts_and_independent_cooldowns");

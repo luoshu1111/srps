@@ -220,7 +220,7 @@
   "srps.srps_paths.text_105": "Ex Nihilo",
   "srps.srps_paths.text_106": "Good affinity with processing, number, and condition nodes; poor affinity with other common nodes.",
   "srps.srps_paths.text_107": "Rational Deduction",
-  "srps.srps_paths.text_108": "Interfaces trigger only for the primary Path. All triggers are available; nodes exclusive to other Paths have conflicting affinity.",
+  "srps.srps_paths.text_108": "Interfaces trigger only for the primary Path. All triggers are available; nodes exclusive to other Paths have poor affinity.",
   "srps.srps_paths.text_109": "Eclectic Learning",
   "srps.srps_paths.text_110": "No exclusive point sources configured yet",
   "srps.srps_paths.text_111": "Erudition",

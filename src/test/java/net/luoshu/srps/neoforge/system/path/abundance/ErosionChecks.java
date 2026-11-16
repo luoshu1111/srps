@@ -53,7 +53,7 @@ public final class ErosionChecks {
         var condensation=new PathAbilityDesign.Node("condensation",SrpsAbilityNodes.CONDENSATION,0,0);
         check(condensation.configuration().exclusivePath()==SrpsPaths.ABUNDANCE,"condensation_is_abundance_exclusive");
         check(condensation.kind().definition().category()==PathGraphNode.Category.ACTION,"condensation_belongs_to_the_existing_action_category");
-        check(condensation.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.INCOMPATIBLE,"condensation_rejects_other_paths");
+        check(condensation.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.CONFLICT,"condensation_conflicts_with_other_paths");
         for(int tier=1;tier<=5;tier++) {
             var node=condensation.withActionTier(tier);near(node.setting(),tier);near(node.cost(),4+2*(tier-1));
             near(node.kind().definition().tier(node).current(),tier);
@@ -78,7 +78,7 @@ public final class ErosionChecks {
         }
         var transfer=new PathAbilityDesign.Node("transfer",SrpsAbilityNodes.EROSION_TRANSFER,0,0);
         near(transfer.setting(),.1);check(transfer.configuration().exclusivePath()==SrpsPaths.ABUNDANCE,"transfer_belongs_only_to_abundance");
-        check(transfer.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.INCOMPATIBLE,"transfer_rejects_other_paths");
+        check(transfer.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.CONFLICT,"transfer_conflicts_with_other_paths");
         double[] ratios={-.4,.1,.2,.4,.6,.8,1,1.2,1.4,1.6};
         for(int tier=1;tier<=10;tier++) {
             var node=transfer.withActionTier(tier);near(node.setting(),ratios[tier-1]);

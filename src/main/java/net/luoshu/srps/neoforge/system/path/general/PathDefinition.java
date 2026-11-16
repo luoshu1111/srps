@@ -10,7 +10,7 @@ public record PathDefinition(String label,net.minecraft.resources.ResourceLocati
     boolean fallbackUnlock,List<String> unlockConditions,List<String> pointSources,List<Milestone> milestones,
     Consumer<IEventBus> events,Optional<Palette> palette,PathNodeAffinities.Status defaultAffinity,List<Parameter> parameters,AbilityAccess abilityAccess) {
     public record AbilityAccess(boolean foreignExclusiveNodes,boolean allTriggers,boolean primaryOnly) {
-        public static final AbilityAccess DEFAULT=new AbilityAccess(false,false,false);
+        public static final AbilityAccess DEFAULT=new AbilityAccess(true,false,true);
     }
     public record Parameter(net.minecraft.resources.ResourceLocation id,String label,double sourcePoints,
         java.util.function.ToDoubleFunction<net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node> contribution,

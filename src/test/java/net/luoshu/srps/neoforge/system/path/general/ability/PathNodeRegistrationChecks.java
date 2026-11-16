@@ -50,7 +50,7 @@ public final class PathNodeRegistrationChecks {
             check(node.affinity(SrpsPaths.PRESERVATION)==PathNodeAffinities.Status.GOOD,"amber_visible_in_preservation_compatible_filter");
             node.configuration().validateAvailable(SrpsPaths.PRESERVATION);
             node.configuration().validateAvailable(SrpsPaths.ERUDITION);
-            rejects(() -> node.configuration().validateAvailable(SrpsPaths.TRAILBLAZE));
+            node.configuration().validateAvailable(SrpsPaths.TRAILBLAZE);
             kind.definition().validateParameters(node,SrpsPaths.PRESERVATION.definition().parameters());
             rejects(() -> kind.definition().validateParameters(node,List.of()));
             var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow();
@@ -88,8 +88,7 @@ public final class PathNodeRegistrationChecks {
                 var decoded=ownershipRegistry.codec().parse(JsonOps.INSTANCE,encoded).getOrThrow();
                 check(decoded.exclusivePath()==owner,"every_parameter_preserves_its_type_s_registered_ownership");
                 for(var candidate:PathType.values()) {
-                    if(candidate==owner || candidate==SrpsPaths.ERUDITION)decoded.validateAvailable(candidate);
-                    else rejects(() -> decoded.validateAvailable(candidate));
+                    decoded.validateAvailable(candidate);
                 }
             }
         }
@@ -107,9 +106,9 @@ public final class PathNodeRegistrationChecks {
         check(allocator.instantiate().exclusivePath()==null,"unconfigured_types_are_common");
         check(result.instantiate().exclusivePath()==SrpsPaths.TRAILBLAZE,"registration_declares_ownership_without_kind");
         result.instantiate().validateAvailable(SrpsPaths.TRAILBLAZE);
-        rejects(() -> result.instantiate().validateAvailable(SrpsPaths.HUNT));
+        result.instantiate().validateAvailable(SrpsPaths.HUNT);
         check(result.instantiate(false).exclusivePath()==SrpsPaths.TRAILBLAZE,"all_branches_share_type_ownership");
-        rejects(() -> result.instantiate(false).validateAvailable(SrpsPaths.HUNT));
+        result.instantiate(false).validateAvailable(SrpsPaths.HUNT);
         check(!result.accepts("enabled",allocator,"second"),"number_does_not_implicitly_become_boolean");
         rejects(() -> new PathNodeType<>(ResourceLocation.parse("test:invalid"),PathNodeType.Role.REGISTRAR,
             Allocation.CODEC,new Allocation(2,0),List.of(),List.of()));
@@ -128,7 +127,7 @@ public final class PathNodeRegistrationChecks {
         var exclusive=result.instantiate();
         var restored=codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,exclusive).getOrThrow()).getOrThrow();
         check(restored.exclusivePath()==SrpsPaths.TRAILBLAZE,"decoded_instance_uses_registered_ownership");
-        rejects(() -> restored.validateAvailable(SrpsPaths.HUNT));
+        restored.validateAvailable(SrpsPaths.HUNT);
         var configured=allocator.instantiate(new Allocation(.25,.75));
         check(codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,configured).getOrThrow()).getOrThrow().equals(configured),"custom_type_round_trip_without_kind_enum");
         check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"test:allocate\"}")).getOrThrow().equals(allocator.instantiate()),"default_parameters_lower_entry_cost");
