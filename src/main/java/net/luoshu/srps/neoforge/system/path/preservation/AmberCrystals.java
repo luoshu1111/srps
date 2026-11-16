@@ -74,16 +74,19 @@ public final class AmberCrystals {
         if(!valid(player,BlockPos.containing(origin)))return List.of();
         int used=(int)ACTIVE.getOrDefault(player.serverLevel(),Map.of()).values().stream()
             .filter(crystal -> player.getUUID().equals(crystal.owner) && live(player.serverLevel(),crystal)).count();
-        int count=Math.min(Math.max(0,requested),capacity(PathData.getLevel(player,SrpsPaths.PRESERVATION))-used);
+        int capacity=capacity(PathData.getLevel(player,SrpsPaths.PRESERVATION));
+        int planned=Math.min(Math.max(0,requested),capacity);
+        int count=Math.min(planned,capacity-used);
         var created=new ArrayList<AmberCrystalBlockEntity>();var center=BlockPos.containing(origin);
         if(count<1)return List.of();
         var batch=UUID.randomUUID();
-        for(var offset:shape.offsets(count)) {
+        for(var offset:shape.offsets(planned)) {
+            if(created.size()>=count)break;
             var pos=center.offset(offset);
             if(!placeable(player,pos))continue;
             var crystal=place(player,pos,expires);
             if(crystal!=null) {
-                crystal.algorithm=AmberCrystalGrowth.algorithm(batch,shape,count,0,offset);crystal.setChanged();created.add(crystal);
+                crystal.algorithm=AmberCrystalGrowth.algorithm(batch,shape,planned,0,offset);crystal.setChanged();created.add(crystal);
             }
         }
         return List.copyOf(created);

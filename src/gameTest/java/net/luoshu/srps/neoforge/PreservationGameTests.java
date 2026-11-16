@@ -19,6 +19,54 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder("srps_preservation")
 @PrefixGameTestTemplate(false)
 public final class PreservationGameTests {
+    @GameTest(template="growth",timeoutTicks=40)
+    public static void partialShapesUseRemainingCapacityAndSkipObstacles(GameTestHelper h) {
+        var center=h.absolutePos(new BlockPos(10,14,10));var player=player(h,"AmberPartial",center);var level=h.getLevel();
+        player.setPos(center.above(8).getCenter());
+        var occupied=AmberCrystals.create(player,center.offset(0,0,-4).getCenter(),new PathShapeParameter(PathShapeParameter.Form.SHELL,net.minecraft.core.Direction.NORTH),97);
+        h.assertTrue(occupied.size()==97,"partial_test_leaves_one_free_slot");
+        var origin=center.offset(0,0,8);
+        for(var form:PathShapeParameter.Form.values()) {
+            var shape=new PathShapeParameter(form,new Vec3(.3,1,.2));
+            var candidates=shape.offsets(98);var blocked=origin.offset(candidates.getFirst());
+            level.setBlock(origin,Blocks.STONE.defaultBlockState(),3);level.setBlock(blocked,Blocks.STONE.defaultBlockState(),3);
+            var created=AmberCrystals.create(player,origin.getCenter(),shape,98);
+            h.assertTrue(created.size()==1,"partial_shape_generates_with_one_free_slot:"+form.getSerializedName());
+            var crystal=created.getFirst();
+            h.assertTrue(candidates.contains(crystal.getBlockPos().subtract(origin)) && crystal.algorithm.getInt("seed_count")==98,"partial_shape_preserves_requested_algorithm");
+            h.assertTrue(level.getBlockState(origin).is(Blocks.STONE) && level.getBlockState(blocked).is(Blocks.STONE),"partial_shape_preserves_obstacles");
+            h.assertTrue(AmberCrystals.create(player,origin.getCenter(),shape,98).isEmpty(),"partial_shape_still_respects_zero_capacity");
+            level.removeBlock(crystal.getBlockPos(),false);level.removeBlock(origin,false);level.removeBlock(blocked,false);
+        }
+        occupied.forEach(crystal -> level.removeBlock(crystal.getBlockPos(),false));
+        for(var form:PathShapeParameter.Form.values()) {
+            var created=AmberCrystals.create(player,origin.getCenter(),new PathShapeParameter(form,net.minecraft.core.Direction.NORTH),2);
+            h.assertTrue(created.size()==2,"small_request_does_not_require_complete_shape:"+form.getSerializedName());
+            created.forEach(crystal -> level.removeBlock(crystal.getBlockPos(),false));
+        }
+        player.discard();h.succeed();
+    }
+    @GameTest(template="growth",timeoutTicks=40)
+    public static void upwardDirectionCreatesAndGrowsHorizontalPlatform(GameTestHelper h) {
+        var center=h.absolutePos(new BlockPos(10,14,10));var player=player(h,"AmberDirection",center);
+        PathData.setLevel(player,SrpsPaths.PRESERVATION,20);
+        var nodes=List.of(new PathAbilityDesign.Node("up",SrpsAbilityNodes.DIRECTION,0,0,3),
+            new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0),
+            new PathAbilityDesign.Node("growth",SrpsAbilityNodes.AMBER_GROWTH,0,0).withActionTier(2));
+        var edges=new ArrayList<PathAbilityDesign.Edge>();String previous="root.0";
+        for(var node:nodes) {edges.add(new PathAbilityDesign.Edge(previous,node.id()));previous=node.id();}
+        var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
+        PathAbilityCircuits.applyPreset(player,SrpsPaths.PRESERVATION,new PathAbilityDesign.Graph(nodes,edges),rules);
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+        var seeds=crystals(h,center,player.getUUID());h.assertTrue(seeds.size()==1,"direction_graph_created_seed");
+        var origin=seeds.getFirst().getBlockPos();
+        h.runAfterDelay(20,() -> {
+            var all=crystals(h,center,player.getUUID());
+            h.assertTrue(all.size()==25 && all.stream().allMatch(c -> c.getBlockPos().getY()==origin.getY()),"direction_survives_two_growth_waves");
+            for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)h.assertTrue(h.getLevel().getBlockEntity(origin.offset(x,0,z)) instanceof AmberCrystalBlockEntity,"complete_horizontal_platform");
+            player.discard();h.succeed();
+        });
+    }
     @GameTest(template="empty",timeoutTicks=100)
     public static void realBlocksMiningExplosionAndExpiry(GameTestHelper h) {
         var level=h.getLevel();var player=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"AmberCheck"));

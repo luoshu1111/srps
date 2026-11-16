@@ -1,1 +1,10 @@
-{"variants":{"":{"model":"srps:block/amber_crystal"}}}
+{
+  "variants": {
+    "": [
+      {"model":"srps:block/amber_crystal","weight":1},
+      {"model":"srps:block/amber_crystal_faceted","weight":1},
+      {"model":"srps:block/amber_crystal_bricks","weight":1},
+      {"model":"srps:block/amber_crystal_cracked","weight":1}
+    ]
+  }
+}

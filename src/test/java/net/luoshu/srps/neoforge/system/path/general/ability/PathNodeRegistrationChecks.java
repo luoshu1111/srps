@@ -50,6 +50,77 @@ public final class PathNodeRegistrationChecks {
             && sphereSet.contains(new net.minecraft.core.BlockPos(p.getY(),p.getZ(),p.getX())),"sphere_reflection_and_axis_symmetry");
         for(int layer=1;layer<=10;layer++)check(java.util.Collections.disjoint(shape.offsets(98,layer-1),shape.offsets(98,layer)),"sphere_waves_do_not_leave_old_surface_cells");
         var definition=(net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode)create.kind().definition();
+        for(var vector:List.of(new net.minecraft.world.phys.Vec3(0,1,0),new net.minecraft.world.phys.Vec3(0,-1,0),
+            new net.minecraft.world.phys.Vec3(1,0,0),new net.minecraft.world.phys.Vec3(-1,0,0),
+            new net.minecraft.world.phys.Vec3(0,0,1),new net.minecraft.world.phys.Vec3(0,0,-1),
+            new net.minecraft.world.phys.Vec3(.3,.8,-.5),new net.minecraft.world.phys.Vec3(-.9,.2,.7))) {
+            for(var form:PathShapeParameter.Form.values()) {
+                var oriented=new PathShapeParameter(form,vector);
+                var saved=net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth.algorithm(java.util.UUID.randomUUID(),oriented,98,2,net.minecraft.core.BlockPos.ZERO);
+                var restored=net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth.shape(saved);
+                for(int layer:new int[]{0,2,10}) {
+                    var offsets=oriented.offsets(98,layer);
+                    check(offsets.size()==new PathShapeParameter(form,net.minecraft.core.Direction.NORTH).offsets(98,layer).size()
+                        && offsets.stream().distinct().count()==offsets.size(),"direction_preserves_quantity_without_overlapping_cells");
+                    check(offsets.equals(restored.offsets(98,layer)),"growth_reload_preserves_arbitrary_direction");
+                    check(offsets.equals(new PathShapeParameter(form,vector.scale(8)).offsets(98,layer)),"direction_magnitude_does_not_change_shape");
+                    if(form==PathShapeParameter.Form.WALL)for(var offset:offsets)
+                        check(Math.abs(net.minecraft.world.phys.Vec3.atLowerCornerOf(offset).dot(oriented.direction()))<=.500001,"wall_raster_stays_within_half_cell_of_plane");
+                }
+            }
+        }
+        check(new PathShapeParameter(PathShapeParameter.Form.WALL,new net.minecraft.world.phys.Vec3(0,1,0)).offsets(98,2).stream().allMatch(p -> p.getY()==0),"up_direction_creates_horizontal_platform");
+        for(var form:PathShapeParameter.Form.values()) {
+            var configured=definition.withShape(create,form);
+            check(definition.consumes(configured,"srps.parameter.direction")== (form!=PathShapeParameter.Form.SHELL),"only_directional_shapes_consume_direction");
+            check(definition.requirements(configured,new PathNodeFlow(),SrpsTriggers.HIT,true,false).stream().anyMatch(r -> r.label().equals("srps.parameter.direction"))
+                ==(form!=PathShapeParameter.Form.SHELL),"sphere_hides_unused_direction_requirement");
+        }
+        var growthDefinition=SrpsAbilityNodes.AMBER_GROWTH.definition();
+        check(!growthDefinition.provided(new PathAbilityDesign.Node("growth",SrpsAbilityNodes.AMBER_GROWTH,0,0)).contains("srps.parameter.growth")
+            && growthDefinition.type().outputs().stream().noneMatch(port -> port.type()==PathNodeType.ValueType.GROWTH),"unused_growth_output_is_not_advertised");
+        for(var form:PathShapeParameter.Form.values()) {
+            var configured=definition.withShape(create.withActionTier(7),form).withActionTier(8);
+            check(definition.parameters(configured).shape()==form && definition.parameters(configured).tier()==8,"shape_survives_tier_change");
+            var encoded=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,configured).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().equals(configured),"all_shapes_nbt_roundtrip");
+            var graph=new PathAbilityDesign.Graph(List.of(configured),List.of(new PathAbilityDesign.Edge("root.0","create")));
+            var design=PathAbilityDesign.EMPTY.with(SrpsPaths.PRESERVATION,graph);var buffer=Unpooled.buffer();
+            try {
+                PathAbilityDesign.STREAM_CODEC.encode(buffer,design);
+                check(PathAbilityDesign.STREAM_CODEC.decode(buffer).equals(design),"all_shapes_network_roundtrip");
+            } finally {buffer.release();}
+            var algorithm=net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth.algorithm(java.util.UUID.randomUUID(),new PathShapeParameter(form,net.minecraft.core.Direction.EAST),98,2,net.minecraft.core.BlockPos.ZERO);
+            check(net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth.shape(algorithm).equals(new PathShapeParameter(form,net.minecraft.core.Direction.EAST)),"growth_preserves_shape_and_facing");
+            if(form==PathShapeParameter.Form.WALL || form==PathShapeParameter.Form.SHELL) {
+                algorithm.remove("shape");
+                check(net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth.shape(algorithm).form()==form,"legacy_growth_shape_is_preserved");
+                continue;
+            }
+            var solid=new PathShapeParameter(form,net.minecraft.core.Direction.NORTH);
+            for(int count=1;count<=99;count++) {
+                int amount=count==99?4096:count;var offsets=solid.offsets(amount);
+                var connected=new java.util.HashSet<net.minecraft.core.BlockPos>();
+                for(var pos:offsets) {
+                    check(connected.isEmpty()?pos.equals(net.minecraft.core.BlockPos.ZERO):java.util.Arrays.stream(net.minecraft.core.Direction.values()).anyMatch(direction -> connected.contains(pos.relative(direction))),"solid_prefix_is_face_connected");
+                    check(connected.add(pos),"solid_offsets_unique");
+                }
+                check(offsets.size()==amount && offsets.equals(solid.offsets(amount)),"solid_exact_quantity_and_determinism");
+            }
+            int size=98;
+            for(int layer=1;layer<=10;layer++) {
+                var offsets=solid.offsets(98,layer);
+                check(offsets.size()>size && offsets.stream().distinct().count()==offsets.size(),"solid_growth_expands_without_duplicates");size=offsets.size();
+                int top=offsets.stream().mapToInt(net.minecraft.core.BlockPos::getY).max().orElseThrow();
+                long base=offsets.stream().filter(p -> p.getY()==0).count();
+                long tip=offsets.stream().filter(p -> p.getY()==top).count();
+                check(form==PathShapeParameter.Form.COLUMN?base==tip && base>1:base==1 && tip==1,"column_flat_ends_crystal_tips_tree_trunk");
+            }
+        }
+        var malformedShape=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,create).getOrThrow().getAsJsonObject();
+        malformedShape.addProperty("shape","unknown");
+        check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,malformedShape).error().isPresent(),"unknown_crystal_shape_rejected");
+        check(((PathGraphNode.Choice)definition.controls(create).getFirst()).options().size()==5,"five_crystal_shape_options");
         var shapeConfigured=definition.withShape(create.withActionTier(7),true);
         var decoded=PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,shapeConfigured).getOrThrow()).getOrThrow();
         check(definition.parameters(decoded).shell() && definition.parameters(decoded).tier()==7,"inline_shape_and_tier_roundtrip");

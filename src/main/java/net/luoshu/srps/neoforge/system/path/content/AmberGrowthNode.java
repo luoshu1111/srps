@@ -14,7 +14,7 @@ public final class AmberGrowthNode extends PathGraphNode<Integer> {
     public AmberGrowthNode() {
         super(new PathNodeType<>(ResourceLocation.parse("srps:amber_growth"),PathNodeType.Role.RESULT,FIELDS.codec(),5,
             List.of(new PathNodeType.Port("crystals",PathNodeType.ValueType.CRYSTALS,false)),
-            List.of(new PathNodeType.Port("growth",PathNodeType.ValueType.GROWTH,false),new PathNodeType.Port("blocks",PathNodeType.ValueType.BLOCK,false),
+            List.of(new PathNodeType.Port("blocks",PathNodeType.ValueType.BLOCK,false),
                 new PathNodeType.Port("crystals",PathNodeType.ValueType.CRYSTALS,false)),SrpsPaths.PRESERVATION),FIELDS,
             "srps.node.amber_growth.name","srps.node.amber_growth.summary",Category.ACTION);
     }
@@ -31,7 +31,7 @@ public final class AmberGrowthNode extends PathGraphNode<Integer> {
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
         return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.crystals",flow.crystals,false));
     }
-    @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.growth","srps.parameter.block","srps.parameter.position","srps.parameter.crystals");}
+    @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.block","srps.parameter.position","srps.parameter.crystals");}
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return provided(node).contains(parameter);}
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {
         return super.consumes(node,parameter) || parameter.equals("srps.parameter.crystals");

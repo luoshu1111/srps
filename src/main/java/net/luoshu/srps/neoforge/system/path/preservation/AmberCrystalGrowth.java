@@ -47,8 +47,21 @@ public final class AmberCrystalGrowth {
             .withTargets(new ArrayList<>(entities)).withFilters(0).withCrystals(ids).withGrowth(ids));
     }
     public static CompoundTag algorithm(UUID batch,PathShapeParameter shape,int count,int layer,BlockPos offset) {
-        var tag=new CompoundTag();tag.putUUID("batch",batch);tag.putBoolean("shell",shape.form()==PathShapeParameter.Form.SHELL);
+        var tag=new CompoundTag();tag.putUUID("batch",batch);tag.putBoolean("shell",shape.form()==PathShapeParameter.Form.SHELL);tag.putString("shape",shape.form().getSerializedName());
+        if(shape.direction()!=null) {
+            var vector=new CompoundTag();vector.putDouble("x",shape.direction().x);vector.putDouble("y",shape.direction().y);vector.putDouble("z",shape.direction().z);tag.put("direction",vector);
+        }
         tag.putString("facing",shape.facing().getSerializedName());tag.putInt("seed_count",count);tag.putInt("layer",layer);tag.putLong("offset",offset.asLong());return tag;
+    }
+    public static PathShapeParameter shape(CompoundTag algorithm) {
+        var facing=Direction.byName(algorithm.getString("facing"));
+        var form=algorithm.contains("shape")?PathShapeParameter.Form.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,algorithm.get("shape")).getOrThrow()
+            :algorithm.getBoolean("shell")?PathShapeParameter.Form.SHELL:PathShapeParameter.Form.WALL;
+        if(algorithm.contains("direction",10)) {
+            var vector=algorithm.getCompound("direction");
+            return new PathShapeParameter(form,new Vec3(vector.getDouble("x"),vector.getDouble("y"),vector.getDouble("z")));
+        }
+        return new PathShapeParameter(form,facing==null?Direction.NORTH:facing);
     }
     record Member(AmberCrystalBlockEntity block,TransfiguredBlockEntity entity) {
         CompoundTag algorithm() {return block!=null?block.algorithm:entity.blockData.getCompound("algorithm");}
@@ -90,8 +103,7 @@ public final class AmberCrystalGrowth {
             var seed=pending.orElse(members.getFirst());var algorithm=seed.algorithm();
             layer=algorithm.getInt("layer")+(pending.isPresent()?0:1);
             remaining=Math.max(0,seed.growth().getInt("waves")-(pending.isPresent()?0:1));
-            var facing=Direction.byName(algorithm.getString("facing"));
-            var shape=new PathShapeParameter(algorithm.getBoolean("shell")?PathShapeParameter.Form.SHELL:PathShapeParameter.Form.WALL,facing==null?Direction.NORTH:facing);
+            var shape=shape(algorithm);
             offsets=shape.offsets(algorithm.getInt("seed_count"),layer);sources=List.copyOf(members);
         }
     }
