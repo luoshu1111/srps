@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling;
 import net.luoshu.srps.neoforge.system.path.general.command.PathCommands;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
@@ -41,9 +42,9 @@ public final class LocalizationMenuGameTests {
         var target=plan.branches().getLast();
         var selection=PathNodeUnlocks.Selection.tier(plan,target);
         var chain=selection.branches();
-        var initial=Set.of(plan.branches().getFirst().id(),chain.getFirst().id());
+        var initial=Set.of(plan.branches().getFirst().id(),chain.get(1).id());
         player.setData(net.luoshu.srps.neoforge.registry.SrpsPathData.NODE_UNLOCKS,initial);
-        int price=PathNodeUnlocks.tierPrice(initial,chain);
+        int price=chain.stream().filter(branch -> !initial.contains(branch.id())).mapToInt(PathNodeUnlocks.Branch::price).sum();
         PathTierPurchases.begin(player,path,selection,"cancel");
         helper.runAtTickTime(3,() -> PathTierPurchases.cancel(player,"cancel"));
         helper.runAtTickTime(5,() -> PathTierPurchases.begin(player,path,selection,"timeout"));
@@ -63,6 +64,38 @@ public final class LocalizationMenuGameTests {
                     var expected=new HashSet<>(initial);
                     chain.forEach(branch -> expected.add(branch.id()));
                     helper.assertTrue(PathData.getPathExp(player,path)==500-price && expected.equals(PathNodeUnlocks.owned(player)),"one_charge_at_level_20");
+                    helper.succeed();
+                }
+            });
+        }
+    }
+    @GameTest(template="empty")
+    public static void cumulativeLevelHold(GameTestHelper helper) {
+        var player=new FakePlayer(helper.getLevel(),new GameProfile(UUID.randomUUID(),"LevelTest"));
+        player.containerMenu=new net.minecraft.world.inventory.HopperMenu(1,player.getInventory());
+        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        PathData.set(player,PathData.get(player).withSelection(PathData.get(player).selection().unlock(path)));
+        PathData.setLevel(player,path,10);
+        var target=new PathLeveling.Target(15);
+        PathData.setPathExp(player,path,125);
+        PathTierPurchases.begin(player,path,target,"first");
+        helper.runAtTickTime(2,() -> {
+            PathData.setPathExp(player,path,124.5);
+            PathTierPurchases.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
+            helper.assertTrue(!target.available(player,path) && PathTierPurchases.progress(player,target)==0,"insufficient_total_cancels");
+            helper.assertTrue(PathData.getLevel(player,path)==10 && PathData.getPathExp(player,path)==124.5,"no_partial_level_purchase");
+            PathData.setPathExp(player,path,125);
+            PathTierPurchases.begin(player,path,target,"finish");
+        });
+        for(int tick=3;tick<=33;tick++) {
+            final int time=tick;
+            helper.runAtTickTime(time,() -> {
+                if(time%4==0)PathTierPurchases.heartbeat(player,"finish");
+                PathTierPurchases.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
+                if(time<32)helper.assertTrue(PathData.getLevel(player,path)==10 && PathData.getPathExp(player,path)==125,"no_early_upgrade");
+                if(time==33) {
+                    helper.assertTrue(PathData.getLevel(player,path)==15 && PathData.getPathExp(player,path)==0,"target_level_exact_cost");
+                    helper.assertTrue(!target.available(player,path),"reached_level_cannot_repeat");
                     helper.succeed();
                 }
             });

@@ -2,6 +2,7 @@ package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import java.util.*;
 import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.system.path.content.TeleportNode;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.Codec;
@@ -19,22 +20,28 @@ public final class PathNodeUnlockChecks {
             var base=plan.branches().getFirst();
             check(!PathNodeUnlocks.canPurchase(owned,plan,base,path,base.level()-1,100000),"level_gate");
             check(!PathNodeUnlocks.canPurchase(owned,plan,base,path,100,base.price()-1),"points_gate");
+            for(var control:plan.kind().definition().controls(plan.initial())) {
+                if(control instanceof PathGraphNode.Choice choice)for(var option:choice.options())
+                    check(PathNodeUnlocks.available(Set.of(base.id()),option.update().apply(plan.initial())),"base_includes_choice_"+option.id());
+            }
             for(var branch:plan.branches()) {
                 check(ids.add(branch.id()),"stable_unique_branch_ids");
                 if(branch.type()==PathNodeUnlocks.BranchType.TIER) {
                     var baseOnly=Set.of(base.id());
-                    var chain=PathNodeUnlocks.tierChain(plan,branch);
-                    int price=chain.stream().mapToInt(PathNodeUnlocks.Branch::price).sum();
+                    var selection=PathNodeUnlocks.Selection.tier(plan,branch);
+                    var chain=selection.branches();
+                    int price=chain.stream().filter(part -> part!=base).mapToInt(PathNodeUnlocks.Branch::price).sum();
+                    check(chain.getFirst()==base && PathNodeUnlocks.canPurchase(Set.of(),plan,branch,path,base.level(),base.price()+price),"cumulative_from_unowned");
                     check(branch.level()==0 && PathNodeUnlocks.canPurchase(baseOnly,plan,branch,path,1,price),"tier_without_level_gate");
                     check(!PathNodeUnlocks.canPurchase(baseOnly,plan,branch,path,100,price-1),"cumulative_price_gate");
-                    check(PathNodeUnlocks.tierPrice(owned,chain)==branch.price(),"no_charge_for_owned_tiers");
+                    check(selection.price(owned)==branch.price(),"no_charge_for_owned_tiers");
                 } else check(branch.level()>=plan.level() && branch.level()<=100 && branch.level()%20==0,"milestone_levels");
                 check(branch.price()>0,"positive_price");
                 if(branch.prerequisite()!=null)check(owned.contains(branch.prerequisite()),"prerequisite_precedes_child");
                 for(var candidate:PathType.values())
                     check(PathNodeUnlocks.canPurchase(owned,plan,branch,candidate,100,100000)==(plan.owner()==null || plan.owner()==candidate),"purchase_path_gate");
                 if(branch.prerequisite()!=null)
-                    check(!PathNodeUnlocks.canPurchase(Set.of(),plan,branch,path,100,100000),"requires_previous_purchase");
+                    check(!PathNodeUnlocks.canPurchase(Set.of(),plan,branch,path,base.level()-1,100000),"requires_base_level");
                 owned.add(branch.id());
                 check(!PathNodeUnlocks.canPurchase(owned,plan,branch,path,100,100000),"no_duplicate_charge");
                 check(PathNodeUnlocks.available(owned,branch.preview()),"purchased_branch_is_usable");
@@ -44,17 +51,10 @@ public final class PathNodeUnlockChecks {
                 for(var foreign:PathType.values())check(variant.configuration().available(foreign),"cross_path_usage");
             }
         }
-        for(var kind:List.of(SrpsAbilityNodes.SNEAKING,SrpsAbilityNodes.SPRINTING,SrpsAbilityNodes.JUMPING)) {
-            var plan=PathNodeUnlocks.plan(kind);
-            check(plan.branches().size()==1 && PathNodeUnlocks.available(Set.of(plan.branches().getFirst().id()),plan.initial().withPreset(1)),"negation_included");
-        }
-        var filter=PathNodeUnlocks.plan(SrpsAbilityNodes.FILTER);
-        var filterBase=filter.branches().getFirst().id();
-        for(int previous:List.of(3,4)) {
-            var owned=Set.of(filterBase,filterBase+"/option/graph-choice-unlock-"+previous);
-            check(PathNodeUnlocks.available(owned,filter.initial().withPreset(3)) && PathNodeUnlocks.available(owned,filter.initial().withPreset(4)),"collision_polarities_shared");
-            check(!PathNodeUnlocks.available(owned,filter.initial().withPreset(1)),"other_filter_types_still_locked");
-        }
+        var teleport=PathNodeUnlocks.plan(SrpsAbilityNodes.TELEPORT);
+        var destination=((TeleportNode)teleport.kind().definition())
+            .configure(teleport.initial(),Optional.of(new UUID(0,1)));
+        check(PathNodeUnlocks.available(Set.of(teleport.branches().getFirst().id()),destination),"base_includes_waystone_mode");
         var exclusive=PathNodeUnlocks.plan(SrpsAbilityNodes.MOTION);
         var subtree=PathNodeUnlocks.Selection.subtree(List.of(exclusive),net.minecraft.network.chat.Component.empty());
         var baseOnly=Set.of(exclusive.branches().getFirst().id());
@@ -62,7 +62,10 @@ public final class PathNodeUnlockChecks {
         int required=subtree.requiredLevel(baseOnly);
         check(subtreePrice==exclusive.branches().stream().skip(1).mapToInt(PathNodeUnlocks.Branch::price).sum(),"root_skips_owned_base");
         check(subtree.available(baseOnly,exclusive.owner(),required,subtreePrice),"exact_root_requirements");
-        check(!subtree.available(baseOnly,exclusive.owner(),required-1,subtreePrice),"subtree_level_gate");
+        check(required==0,"owned_base_removes_subtree_level_gate");
+        check(!subtree.available(Set.of(),exclusive.owner(),exclusive.level()-1,100000),"subtree_requires_base_level");
+        var legacyPurchases=Set.of(exclusive.branches().getFirst().id(),exclusive.id()+"/node/option/graph-choice-unlock-1");
+        check(subtree.price(legacyPurchases)==subtreePrice && !PathNodeUnlocks.available(legacyPurchases,exclusive.branches().getLast().preview()),"legacy_option_does_not_buy_tiers");
         check(!subtree.available(baseOnly,exclusive.owner(),required,subtreePrice-1),"subtree_points_gate");
         check(!subtree.available(baseOnly,SrpsPaths.ABUNDANCE,required,subtreePrice),"subtree_path_gate");
         check(!subtree.available(ids,exclusive.owner(),100,100000),"completed_subtree_free_of_charges");

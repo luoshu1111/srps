@@ -19,12 +19,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
 
 public final class PathNodeBranches extends UIElement {
-    private record Link(float x1,float y1,float x2,float y2) {}
+    private record Link(float x1,float y1,float x2,float y2,boolean tier) {
+        Link(float x1,float y1,float x2,float y2) {this(x1,y1,x2,y2,false);}
+    }
+    private long expandedAt;
     private static final class Point {
         final Button button;
         final UIElement box=new UIElement();
         final List<Point> children=new ArrayList<>();
-        boolean open,visible;
+        boolean open,visible,tierColumn;
         float x,y;
         int pitch=108;
         Point(Button button) {this.button=button;}
@@ -45,20 +48,21 @@ public final class PathNodeBranches extends UIElement {
         wire.setAllowHitTest(false);canvas.addContentChild(wire);
         if(player.level().isClientSide())wire.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             float origin=wire.getLayoutY();
-            for(var link:links)PathVisuals.branchElbow(g,x+link.x1(),y-origin+link.y1(),x+link.x2(),y-origin+link.y2(),1,PathUiSkin.color("wire_normal",0xFF718D9E));
+            float reveal=PathUiSkin.reducedMotion()?1:Math.clamp((System.nanoTime()-expandedAt)/220_000_000f,0,1);
+            for(var link:links)PathVisuals.branchElbow(g,x+link.x1(),y-origin+link.y1(),x+link.x2(),y-origin+link.y2(),link.tier()?reveal:1,PathUiSkin.color("wire_normal",0xFF718D9E));
         });
         var common=PathNodeUnlocks.plans().stream().filter(plan -> plan.owner()==null).toList();
         if(!common.isEmpty()) {
             int start=common.stream().mapToInt(PathNodeUnlocks.Plan::level).min().orElseThrow();
             var library=group(libraries.computeIfAbsent(start,key -> new ArrayList<>()),"tree-node-library-common",
-                () -> Texts.component("srps.node_unlock.common"),start,() -> false,common);
+                () -> Texts.component("srps.node_unlock.common"),start,common);
             library.pitch=76;
             for(var category:PathGraphNode.Category.values()) {
                 var plans=common.stream().filter(plan -> plan.kind().definition().category()==category).toList();
                 if(plans.isEmpty())continue;
                 var label=categoryLabel(category);
                 var categoryPoint=group(library.children,"tree-common-category-"+category.name().toLowerCase(Locale.ROOT),
-                    () -> Texts.component(label),start,() -> false,plans);
+                    () -> Texts.component(label),start,plans);
                 var names=plans.stream().map(plan -> plan.kind().label()).toList();
                 tooltips.put(categoryPoint.button,() -> new AbilityNodeTooltip.Content(Texts.resolve(label),
                     Texts.join(" · ",names),List.of(),List.of(),List.of()));
@@ -70,7 +74,7 @@ public final class PathNodeBranches extends UIElement {
             .forEach(plan -> exclusive.computeIfAbsent(plan.level(),key -> new ArrayList<>()).add(plan));
         exclusive.forEach((level,plans) -> {
             var library=group(libraries.computeIfAbsent(level,key -> new ArrayList<>()),"tree-node-library-"+level,
-                () -> Texts.component("srps.node_unlock.exclusive",level),level,() -> false,plans);
+                () -> Texts.component("srps.node_unlock.exclusive",level),level,plans);
             for(var plan:plans)addPlan(library.children,plan);
         });
         if(snapshot==null) {
@@ -83,77 +87,67 @@ public final class PathNodeBranches extends UIElement {
         canvas.addEventListener(UIEvents.LAYOUT_CHANGED,e -> {if(layoutWidth!=canvas.getContentWidth())relayout();});
         relayout();
     }
-    private Point group(List<Point> siblings,String id,Supplier<Component> label,int level,BooleanSupplier owned,List<PathNodeUnlocks.Plan> plans) {
+    private Point group(List<Point> siblings,String id,Supplier<Component> label,int level,List<PathNodeUnlocks.Plan> plans) {
         var point=new Point(new Button());
         point.button.setId(id);
         Runnable toggle=() -> {
             boolean open=!point.open;
             for(var sibling:siblings)sibling.open=false;
             point.open=open;
+            expandedAt=System.nanoTime();
             relayout();
         };
-        if(plans.isEmpty()) {
-            point.button.setOnClick(e -> {if(e.button==0)toggle.run();});
-            stylePoint(point,label,() -> level()>=level,owned);
-        } else {
-            var target=PathNodeUnlocks.Selection.subtree(plans,Texts.component("srps.node_unlock.subtree_complete",label.get()));
-            stylePoint(point,() -> {
-                var purchased=owned();
-                int price=target.price(purchased),required=target.requiredLevel(purchased);
-                return label.get().copy().append("\n").append(price==0?Texts.component("srps.node_unlock.owned"):
-                    level()<required?Texts.component("srps.node_unlock.price",required,price):Texts.component("srps.node_unlock.hold_price",price));
-            },() -> level()>=level,() -> target.price(owned())==0);
-            if(snapshot==null)bindHold(point.button,target,toggle);
-        }
+        var target=PathNodeUnlocks.Selection.subtree(plans,Texts.component("srps.node_unlock.subtree_complete",label.get()));
+        stylePoint(point,() -> {
+            var purchased=owned();
+            int price=target.price(purchased),required=target.requiredLevel(purchased);
+            return label.get().copy().append("\n").append(price==0?Texts.component("srps.node_unlock.owned"):
+                level()<required?Texts.component("srps.node_unlock.price",required,price):Texts.component("srps.node_unlock.hold_price",price));
+        },() -> level()>=level,() -> target.price(owned())==0,false);
+        if(snapshot==null)bindHold(point.button,target,toggle);
         siblings.add(point);
         return point;
     }
     private void addPlan(List<Point> siblings,PathNodeUnlocks.Plan plan) {
         var base=plan.branches().getFirst();
         if(plan.branches().size()==1) {
-            siblings.add(purchase(plan,base,base::label));
+            siblings.add(purchase(plan,base,true));
             return;
         }
-        var node=group(siblings,"tree-node-expand-"+plan.kind().elementId(),base::label,plan.level(),() -> owned().contains(base.id()),List.of(plan));
+        var node=group(siblings,"tree-node-expand-"+plan.kind().elementId(),base::label,plan.level(),List.of(plan));
+        node.tierColumn=true;
         tooltip(node.button,plan.initial(),base::label);
-        node.children.add(purchase(plan,base,() -> Texts.component("srps.node_unlock.base")));
-        for(var type:List.of(PathNodeUnlocks.BranchType.TIER,PathNodeUnlocks.BranchType.OPTION)) {
-            var entries=plan.branches().stream().filter(branch -> branch.type()==type).toList();
-            if(entries.isEmpty())continue;
-            String name=type==PathNodeUnlocks.BranchType.TIER?"srps.node_unlock.tiers":"srps.node_unlock.options";
-            var section=group(node.children,"tree-node-group-"+plan.kind().elementId()+"-"+type.name().toLowerCase(Locale.ROOT),
-                () -> Texts.component(name),plan.level(),() -> false,List.of());
-            section.pitch=124;
-            for(var branch:entries)section.children.add(purchase(plan,branch,branch::label));
-        }
+        for(var branch:plan.branches())node.children.add(purchase(plan,branch,false));
     }
-    private Point purchase(PathNodeUnlocks.Plan plan,PathNodeUnlocks.Branch branch,Supplier<Component> label) {
-        boolean tier=branch.type()==PathNodeUnlocks.BranchType.TIER;
-        var chain=tier?PathNodeUnlocks.tierChain(plan,branch):List.<PathNodeUnlocks.Branch>of();
-        boolean leaf=plan.branches().size()==1;
-        var buy=snapshot==null && !tier && !leaf?PathUiSupport.action(player,"srps.node_unlock.purchase",
-            p -> PathNodeUnlocks.purchase(p,path,plan.kind(),branch.id()),message):new Button();
+    private Point purchase(PathNodeUnlocks.Plan plan,PathNodeUnlocks.Branch branch,boolean leaf) {
+        var buy=new Button();
         buy.setId("tree-unlock-"+branch.id());
         var point=new Point(buy);
+        var target=leaf?PathNodeUnlocks.Selection.subtree(List.of(plan),Texts.component("srps.node_unlock.subtree_complete",branch.label())):
+            PathNodeUnlocks.Selection.tier(plan,branch);
+        Supplier<Component> label=leaf?branch::label:() -> plan.tierLabel(branch);
         BooleanSupplier purchased=() -> branch.ownedBy(owned());
-        stylePoint(point,() -> label.get().copy().append("\n").append(purchased.getAsBoolean()?Texts.component("srps.node_unlock.owned"):
-            tier?Texts.component("srps.node_unlock.hold_price",PathNodeUnlocks.tierPrice(owned(),chain)):
-            Texts.component("srps.node_unlock.price",branch.level(),branch.price())),() -> tier?owned().contains(plan.branches().getFirst().id()):level()>=branch.level(),purchased);
-        if(snapshot==null && tier)bindHold(buy,PathNodeUnlocks.Selection.tier(plan,branch),null);
+        stylePoint(point,() -> {
+            var owned=owned();
+            Component status=Texts.component("srps.node_unlock.owned");
+            if(!branch.ownedBy(owned))status=leaf?Texts.component("srps.node_unlock.price",branch.level(),branch.price()):
+                Texts.component("srps.node_unlock.cumulative_price",target.price(owned));
+            return leaf?label.get().copy().append("\n").append(status):Texts.component("srps.node_unlock.tier_caption",label.get(),status);
+        },() -> level()>=target.requiredLevel(owned()),purchased,!leaf);
+        if(snapshot==null && !leaf)bindHold(buy,target,null);
         if(snapshot==null && leaf) {
             buy.onMessage("purchase.single",tag -> {
                 if(player instanceof ServerPlayer server)try {
                     PathNodeUnlocks.purchase(server,path,plan.kind(),branch.id());
                 } catch(IllegalArgumentException error) {message[0]=Texts.message(error);}
             });
-            var target=PathNodeUnlocks.Selection.subtree(List.of(plan),Texts.component("srps.node_unlock.subtree_complete",branch.label()));
             bindHold(buy,target,() -> buy.sendMessage("purchase.single"));
         }
-        if(snapshot==null)PathUiSupport.enabled(this,buy,() -> PathNodeUnlocks.canPurchase(player,path,plan,branch));
-        tooltip(buy,branch.preview(),branch::label);
+        if(snapshot==null)PathUiSupport.enabled(this,buy,() -> target.available(player,path));
+        tooltip(buy,branch.preview(),label);
         return point;
     }
-    private void bindHold(Button button,PathNodeUnlocks.Selection target,Runnable shortClick) {
+    void bindHold(Button button,PathTierPurchases.Target target,Runnable shortClick) {
         button.onMessage("purchase.begin",tag -> {
             if(player instanceof ServerPlayer server)try {
                 PathTierPurchases.begin(server,path,target,tag.getString("token"));
@@ -212,7 +206,7 @@ public final class PathNodeBranches extends UIElement {
     private void tooltip(Button button,PathAbilityDesign.Node node,Supplier<Component> title) {
         tooltips.put(button,() -> new AbilityNodeTooltip.Content(title.get().getString(),Texts.resolve(node.kind().definition().summary(node)),List.of(),List.of(),node.kind().definition().details(node)));
     }
-    private void stylePoint(Point point,Supplier<Component> text,BooleanSupplier available,BooleanSupplier owned) {
+    private void stylePoint(Point point,Supplier<Component> text,BooleanSupplier available,BooleanSupplier owned,boolean rank) {
         var box=point.box;
         var button=point.button;
         box.setAllowHitTest(false);
@@ -223,7 +217,7 @@ public final class PathNodeBranches extends UIElement {
         var label=new Label().setText(text.get());
         label.addClass("inline-branch-label");
         label.setAllowHitTest(false);
-        label.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(22).right(1).height(32));
+        label.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(22).right(1).top(rank?14:0).height(rank?22:32));
         if(snapshot==null && player.level().isClientSide())label.addEventListener(UIEvents.TICK,e -> {
             if(point.visible)label.setText(text.get());
         });
@@ -262,7 +256,9 @@ public final class PathNodeBranches extends UIElement {
         wire.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(origin).width(width).height(180-origin));
         for(var point:points) {
             if(point.visible)point.box.layout(l -> l.left(point.x).top(point.y));
+            boolean reveal=point.visible && !point.box.isDisplayed() && expandedAt!=0;
             point.box.setDisplay(point.visible);
+            if(reveal && player.level().isClientSide())PathUiMotion.reveal(point.box);
         }
         canvas.branchBounds(top,right);
     }
@@ -276,7 +272,6 @@ public final class PathNodeBranches extends UIElement {
         int columns=Math.clamp((int)(available/(parent.pitch*.9f)),1,parent.children.size());
         float cellWidth=Math.min(parent.pitch,available/columns);
         float spine=left+9,top=ceiling;
-        Point expanded=null;
         if(parent.x!=left)links.add(new Link(parent.x+9,parent.y+9,spine,parent.y-4));
         float start=parent.x==left?parent.y+9:parent.y-4;
         for(int row=Math.ceilDiv(parent.children.size(),columns)-1;row>=0;row--) {
@@ -285,6 +280,7 @@ public final class PathNodeBranches extends UIElement {
             float rail=y+spacing-7;
             links.add(new Link(spine,start,left+inset+9+(count-1)*cellWidth,rail));
             start=rail;top=y;
+            Point expanded=null;
             for(int col=0;col<count;col++) {
                 var child=parent.children.get(first+col);
                 float x=left+inset+col*cellWidth;
@@ -292,7 +288,19 @@ public final class PathNodeBranches extends UIElement {
                 links.add(new Link(x+9,rail,x+9,y+9));
                 if(child.open)expanded=child;
             }
+            if(expanded!=null)top=expanded.tierColumn?layoutTiers(expanded):layoutChildren(expanded,left+inset,boundary,top);
         }
-        return expanded==null?top:layoutChildren(expanded,left+inset,boundary,top);
+        return top;
+    }
+    private float layoutTiers(Point node) {
+        float center=node.x+9,spine=center-16,start=node.y+9,y=node.y-60;
+        links.add(new Link(center,start,spine,start,true));
+        for(var tier:node.children) {
+            place(tier,node.x,y,128);
+            links.add(new Link(spine,start,center,y+9,true));
+            start=y+9;
+            y-=28;
+        }
+        return y+28;
     }
 }

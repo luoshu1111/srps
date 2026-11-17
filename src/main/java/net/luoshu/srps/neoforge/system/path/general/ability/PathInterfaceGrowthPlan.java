@@ -36,6 +36,9 @@ public record PathInterfaceGrowthPlan(List<Upgrade> upgrades,List<Branch> branch
         }
     }
     public static PathInterfaceGrowthPlan forPath(PathType path) {Objects.requireNonNull(path);return DEFAULT;}
+    public int levelCapacity(long level,int limit) {
+        return level<20?0:Math.min(12,limit)+upgradeGrowth(level,limit);
+    }
     public int upgradeGrowth(long level,int limit) {
         int total=0,earned=0;
         for(var upgrade:upgrades) {total+=upgrade.weight();if(level>=upgrade.level())earned+=upgrade.weight();}

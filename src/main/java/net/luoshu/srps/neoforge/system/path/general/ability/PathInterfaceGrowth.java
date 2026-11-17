@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 public final class PathInterfaceGrowth {
     public static final int PRICE=10;
     public record View(List<Integer> capacities,int count) {
+        public int totalCapacity() {return capacities.stream().mapToInt(Integer::intValue).sum();}
         public int capacity(int root) {return root<0 || root>=count?0:capacities.get(root);}
     }
     private PathInterfaceGrowth() {}
@@ -23,7 +24,7 @@ public final class PathInterfaceGrowth {
         if(limit<1 || limit>1000 || purchased<0 || purchased>5000 || retained<0 || retained>5)
             throw Texts.error("srps.path_interface_growth.text_8");
         if(level<20)return new View(List.of(0,0,0,0,0),0);
-        long growth=Math.min(12,limit)+plan.upgradeGrowth(level,limit)+Math.min(purchased,branchBudget(limit));
+        long growth=plan.levelCapacity(level,limit)+Math.min(purchased,branchBudget(limit));
         var capacities=new ArrayList<Integer>();int count=1;
         for(int root=0;root<5;root++) {
             if(root>=count && root>=retained) {capacities.add(0);continue;}

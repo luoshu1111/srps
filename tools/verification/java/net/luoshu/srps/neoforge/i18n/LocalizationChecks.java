@@ -13,6 +13,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.FormattedCharSequence;
 import java.nio.charset.StandardCharsets;
 import net.luoshu.srps.neoforge.registry.SrpsRegistries;
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityPresets;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
@@ -35,8 +36,16 @@ public final class LocalizationChecks {
         for(var path:PathType.values()) {
             var milestones=path.definition().milestones().stream().map(value ->
                 new PathSkillTreeUI.Node(value.level(),value.title(),value.description())).toList();
-            for(int level:List.of(1,10,20,50,100))
-                require(!PathSkillTreeUI.describe(path,level,level,true,milestones).contains("srps."),"rendered_tree:"+path.getSerializedName());
+            var plan=PathInterfaceGrowthPlan.forPath(path);
+            int limit=PathAbilityConfig.interfaceCapacityLimit();
+            int currentTotal=PathInterfaceGrowth.project(50,2,0,limit,plan).totalCapacity();
+            for(int level:List.of(1,10,20,50,100)) {
+                String description=PathSkillTreeUI.describe(path,level,50,true,currentTotal,milestones);
+                require(!description.contains("srps."),"rendered_tree:"+path.getSerializedName());
+                int gain=PathInterfaceGrowth.project(level,0,0,limit,plan).totalCapacity()
+                    -PathInterfaceGrowth.project(level-1,0,0,limit,plan).totalCapacity();
+                require(description.contains(Texts.format("srps.skill_tree.node_capacity",gain,currentTotal)),"selected_level_gain_and_current_path_total");
+            }
         }
         for(var kind:PathAbilityDesign.Kind.availableTypes()) {
             var node=PathAbilityDesign.Node.module("localization",kind,0,0);

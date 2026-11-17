@@ -11,12 +11,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
 public final class PathNodeUnlocks {
-    public enum BranchType { NODE,TIER,OPTION }
+    public enum BranchType { NODE,TIER }
     public record Branch(BranchType type,String id,int level,int price,String prerequisite,Component label,
                          PathAbilityDesign.Node preview,Predicate<PathAbilityDesign.Node> required) {
         public boolean ownedBy(Set<String> owned) {
-            String alias=legacyOptions.get(id);
-            return owned.contains(id) || alias!=null && owned.contains(alias);
+            return owned.contains(id);
         }
         public Component label() {return label!=null?label:Texts.component("srps.node_unlock.setting",preview.kind().definition().parameterText(preview));}
     }
@@ -24,11 +23,16 @@ public final class PathNodeUnlocks {
         public Plan {branches=List.copyOf(branches);}
         public PathType owner() {return kind.definition().type().exclusivePath();}
         public String id() {return kind.getSerializedName();}
+        public Component tierLabel(Branch branch) {
+            if(branch.type()==BranchType.TIER)return branch.label();
+            var tier=kind.definition().tier(initial);
+            return tier==null?Texts.component("srps.node_unlock.setting",kind.definition().parameterText(initial)):
+                Texts.component("srps.node_unlock.tier",tier.current());
+        }
     }
-    private static final Map<String,String> legacyOptions=new HashMap<>();
     private static final Map<PathAbilityDesign.Kind,Plan> PLANS=new LinkedHashMap<>();
     private PathNodeUnlocks() {}
-    public static void register(PathAbilityDesign.Kind kind,int level,int[] tierPrices,int... optionLevels) {
+    public static void register(PathAbilityDesign.Kind kind,int level,int... tierPrices) {
         if(level<20 || level>100 || PLANS.containsKey(kind))throw Texts.error("srps.node_unlock.invalid_plan");
         var definition=kind.definition();var original=new PathAbilityDesign.Node("unlock",kind,0,0);
         var tier=definition.tier(original);
@@ -36,56 +40,26 @@ public final class PathNodeUnlocks {
         String base=kind.getSerializedName()+"/node";
         var branches=new ArrayList<Branch>();
         branches.add(new Branch(BranchType.NODE,base,level,definition.type().exclusivePath()==null?5:level,null,Texts.component(kind.label()),initial,n -> true));
-        int optionIndex=0;
         for(var control:definition.controls(initial)) {
-            if(control instanceof PathGraphNode.Choice choice) {
-                for(var option:choice.options()) {
-                    var variant=option.update().apply(initial);
-                    if(variant.configuration().equals(initial.configuration()))continue;
-                    int required=optionIndex<optionLevels.length?optionLevels[optionIndex]:level;
-                    optionIndex++;
-                    if(required==0)continue;
-                    boolean selected=option.selected().test(variant);
-                    branches.add(new Branch(BranchType.OPTION,base+"/option/"+option.id(),Math.max(level,required),Math.max(10,required/2),base,
-                        option.label(),variant,n -> option.selected().test(n)==selected));
-                }
-            } else if(control instanceof PathGraphNode.NumberControl number) {
-                double start=number.value().applyAsDouble(initial);
-                boolean rank=tier!=null && definition.tier(number.update().apply(initial,number.max())).current()!=tier.minimum();
-                var values=new TreeSet<Float>();
-                if(rank)for(float value=number.min();value<=number.max();value+=number.step())values.add(value);
-                else {for(float value:number.marks())values.add(value);values.add(number.max());}
-                String previous=base;int index=0;
-                for(float value:values) {
-                    if(value<=start)continue;
-                    int price=rank && index<tierPrices.length?tierPrices[index]:Math.min(50,level/2+10*(index+1));
-                    double threshold=index==0?start:values.lower(value);
-                    String id=base+"/number/"+number.id()+"/"+PathAbilityDesign.Node.number(value);
-                    var variant=number.update().apply(initial,value);
-                    branches.add(new Branch(BranchType.TIER,id,0,price,previous,
-                        rank?Texts.component("srps.node_unlock.tier",PathAbilityDesign.Node.number(value)):null,variant,n -> number.value().applyAsDouble(n)>threshold+1.0E-6));
-                    previous=id;index++;
-                }
+            if(!(control instanceof PathGraphNode.NumberControl number))continue;
+            double start=number.value().applyAsDouble(initial);
+            boolean rank=tier!=null && definition.tier(number.update().apply(initial,number.max())).current()!=tier.minimum();
+            var values=new TreeSet<Float>();
+            if(rank)for(float value=number.min();value<=number.max();value+=number.step())values.add(value);
+            else {for(float value:number.marks())values.add(value);values.add(number.max());}
+            String previous=base;int index=0;
+            for(float value:values) {
+                if(value<=start)continue;
+                int price=rank && index<tierPrices.length?tierPrices[index]:Math.min(50,level/2+10*(index+1));
+                double threshold=index==0?start:values.lower(value);
+                String id=base+"/number/"+number.id()+"/"+PathAbilityDesign.Node.number(value);
+                var variant=number.update().apply(initial,value);
+                branches.add(new Branch(BranchType.TIER,id,0,price,previous,
+                    rank?Texts.component("srps.node_unlock.tier",PathAbilityDesign.Node.number(value)):null,variant,n -> number.value().applyAsDouble(n)>threshold+1.0E-6));
+                previous=id;index++;
             }
         }
         PLANS.put(kind,new Plan(kind,level,branches,initial));
-    }
-    public static void option(PathAbilityDesign.Kind kind,String id,int level,Component label,PathAbilityDesign.Node preview,Predicate<PathAbilityDesign.Node> required) {
-        var plan=Objects.requireNonNull(plan(kind));var branches=new ArrayList<>(plan.branches());
-        branches.add(new Branch(BranchType.OPTION,kind.getSerializedName()+"/option/"+id,level,level/2,branches.getFirst().id(),label,preview,required));
-        PLANS.put(kind,new Plan(kind,plan.level(),branches,plan.initial()));
-    }
-    public static void shareOptions(PathAbilityDesign.Kind kind,String first,String second,Component label) {
-        var plan=Objects.requireNonNull(plan(kind));
-        String prefix=plan.branches().getFirst().id()+"/option/";
-        var branches=new ArrayList<>(plan.branches());
-        var common=branches.stream().filter(b -> b.id().equals(prefix+first)).findFirst().orElseThrow();
-        var alternative=branches.stream().filter(b -> b.id().equals(prefix+second)).findFirst().orElseThrow();
-        branches.set(branches.indexOf(common),new Branch(common.type(),common.id(),common.level(),common.price(),
-            common.prerequisite(),label,common.preview(),common.required().or(alternative.required())));
-        branches.remove(alternative);
-        legacyOptions.put(common.id(),alternative.id());
-        PLANS.put(kind,new Plan(kind,plan.level(),branches,plan.initial()));
     }
     public static List<Plan> plans() {return List.copyOf(PLANS.values());}
     public static Plan plan(PathAbilityDesign.Kind kind) {return PLANS.get(kind);}
@@ -99,7 +73,8 @@ public final class PathNodeUnlocks {
         if(!available(player,node))throw Texts.error("srps.node_unlock.locked",node.kind().label());
     }
     public static List<Branch> tierChain(Plan plan,Branch target) {
-        if(target.type()!=BranchType.TIER)throw Texts.error("srps.node_unlock.invalid_plan");
+        var base=plan.branches().getFirst();
+        if(target==base)return List.of(base);
         var chain=new ArrayList<Branch>();
         String next=target.id();
         for(var branch:plan.branches().reversed()) {
@@ -109,14 +84,10 @@ public final class PathNodeUnlocks {
             }
         }
         if(!plan.branches().getFirst().id().equals(next))throw Texts.error("srps.node_unlock.invalid_plan");
+        chain.add(base);
         return List.copyOf(chain.reversed());
     }
-    public static int tierPrice(Set<String> owned,List<Branch> chain) {
-        int price=0;
-        for(var part:chain)if(!owned.contains(part.id()))price=Math.addExact(price,part.price());
-        return price;
-    }
-    public record Selection(PathType owner,List<Branch> branches,String prerequisite,Component label) {
+    public record Selection(PathType owner,List<Branch> branches,Component label) implements PathTierPurchases.Target {
         public Selection {branches=List.copyOf(branches);}
         public static Selection subtree(List<Plan> plans,Component label) {
             var owner=plans.getFirst().owner();
@@ -125,11 +96,11 @@ public final class PathNodeUnlocks {
                 if(plan.owner()!=owner)throw Texts.error("srps.node_unlock.invalid_plan");
                 entries.addAll(plan.branches());
             }
-            return new Selection(owner,entries,null,label);
+            return new Selection(owner,entries,label);
         }
         public static Selection tier(Plan plan,Branch target) {
-            return new Selection(plan.owner(),tierChain(plan,target),plan.branches().getFirst().id(),
-                Texts.component("srps.node_unlock.tier_complete",plan.kind().label(),target.label()));
+            return new Selection(plan.owner(),tierChain(plan,target),
+                Texts.component("srps.node_unlock.tier_complete",plan.kind().label(),plan.tierLabel(target)));
         }
         public int requiredLevel(Set<String> owned) {
             int level=0;
@@ -142,7 +113,7 @@ public final class PathNodeUnlocks {
             return total;
         }
         public boolean available(Set<String> owned,PathType path,long level,double points) {
-            if((owner!=null && owner!=path) || (prerequisite!=null && !owned.contains(prerequisite)))return false;
+            if(owner!=null && owner!=path)return false;
             int cost=0;
             for(var branch:branches)if(!branch.ownedBy(owned)) {
                 if(level<branch.level())return false;
@@ -154,7 +125,7 @@ public final class PathNodeUnlocks {
             return PathAbilitySources.supported(path) && PathData.get(player).selection().unlocked().contains(path)
                 && available(owned(player),path,PathData.getLevel(player,path),PathData.getPathExp(player,path));
         }
-        void purchase(ServerPlayer player,PathType path) {
+        public void purchase(ServerPlayer player,PathType path) {
             if(!available(player,path))throw Texts.error("srps.node_unlock.purchase_unavailable");
             var previous=owned(player);
             var next=new HashSet<>(previous);
@@ -165,9 +136,8 @@ public final class PathNodeUnlocks {
     }
     public static boolean canPurchase(Set<String> owned,Plan plan,Branch branch,PathType path,long level,double points) {
         if((plan.owner()!=null && plan.owner()!=path) || branch.ownedBy(owned))return false;
-        if(branch.type()==BranchType.TIER)return owned.contains(plan.branches().getFirst().id())
-            && points>=tierPrice(owned,tierChain(plan,branch));
-        return level>=branch.level() && points>=branch.price() && (branch.prerequisite()==null || owned.contains(branch.prerequisite()));
+        if(branch.type()==BranchType.TIER)return Selection.tier(plan,branch).available(owned,path,level,points);
+        return level>=branch.level() && points>=branch.price();
     }
     public static boolean canPurchase(Player player,PathType path,Plan plan,Branch branch) {
         return PathAbilitySources.supported(path) && PathData.get(player).selection().unlocked().contains(path)
