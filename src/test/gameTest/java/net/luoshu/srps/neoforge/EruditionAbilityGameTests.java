@@ -5,6 +5,7 @@ import java.util.*;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.abundance.*;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
+import net.luoshu.srps.neoforge.system.path.erudition.EruditionRewards;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
@@ -23,12 +24,46 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.network.*;
 import net.minecraft.world.level.block.Blocks;
+import net.neoforged.bus.api.BusBuilder;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 @GameTestHolder("srps_erudition")
 @PrefixGameTestTemplate(false)
 public final class EruditionAbilityGameTests {
+    @GameTest(template="empty")
+    public static void advancementAndRecipeRewards(GameTestHelper h) {
+        var level = h.getLevel();
+        var server = level.getServer();
+        var player = new ServerPlayer(server, level, new GameProfile(UUID.randomUUID(), "EruditionRewards"), ClientInformation.createDefault());
+        player.connection = new ServerGamePacketListenerImpl(server, new Connection(PacketFlow.SERVERBOUND), player,
+            CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
+            @Override public void send(Packet<?> packet) {}
+        };
+        var path = SrpsPaths.ERUDITION;
+        var table = server.getRecipeManager().byKey(ResourceLocation.withDefaultNamespace("crafting_table")).orElseThrow();
+        var door = server.getRecipeManager().byKey(ResourceLocation.withDefaultNamespace("iron_door")).orElseThrow();
+        player.awardRecipes(List.of(table, door, table));
+        player.awardRecipes(List.of(door));
+        h.assertTrue(PathData.getPathExp(player, path) == 2, "two_new_recipes_reward_two_points");
+        var beforeAdvancement = PathData.get(player);
+        h.assertTrue(!beforeAdvancement.selection().unlocked().contains(path), "recipe_rewards_can_precede_unlock");
+
+        var ironTools = server.getAdvancements().get(ResourceLocation.withDefaultNamespace("story/iron_tools"));
+        for (var criterion : ironTools.value().criteria().keySet()) player.getAdvancements().award(ironTools, criterion);
+        h.assertTrue(PathData.get(player).selection().unlocked().contains(path), "iron_tools_unlocks_erudition");
+        PathData.set(player, beforeAdvancement);
+        var loginBus = BusBuilder.builder().build();
+        EruditionRewards.register(loginBus);
+        loginBus.post(new PlayerEvent.PlayerLoggedInEvent(player));
+        h.assertTrue(PathData.get(player).selection().unlocked().contains(path), "existing_iron_tools_unlocks_on_login");
+        h.assertTrue(PathData.getPathExp(player, path) == 2, "login_does_not_reward_known_recipes");
+        h.succeed();
+    }
+
     private static ServerPlayer player(GameTestHelper h) {
         var player=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"EruditionCheck"));
         player.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2,4,2))));

@@ -8,6 +8,7 @@ import net.luoshu.srps.neoforge.system.path.nihility.NihilityRewards;
 import net.luoshu.srps.neoforge.system.path.hunt.HuntRewards;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathNodeAffinities;
 import net.luoshu.srps.neoforge.system.path.elation.ElationRewards;
+import net.luoshu.srps.neoforge.system.path.erudition.EruditionRewards;
 import net.luoshu.srps.neoforge.system.path.destruction.DestructionRewards;
 import net.luoshu.srps.neoforge.system.path.abundance.*;
 import java.util.*;
@@ -35,11 +36,11 @@ public final class SrpsPaths {
 
     private static PathType erudition() {
         return PathType.register("erudition",new PathDefinition("srps.srps_paths.text_111",ResourceLocation.parse("srps:textures/path_logo/erudition.png"),true,true,
-            List.of(18,18,18,18,18),true,List.of(),List.of("srps.srps_paths.text_110"),List.of(
+            List.of(18,18,18,18,18),true,List.of("srps.erudition.unlock.iron_tools"),List.of("srps.erudition.points.recipe_unlock"),List.of(
                 new PathDefinition.Milestone(20,"srps.srps_paths.text_109","srps.srps_paths.text_108"),
                 new PathDefinition.Milestone(20,"srps.srps_paths.text_107","srps.srps_paths.text_106"),
                 new PathDefinition.Milestone(20,"srps.srps_paths.text_105","srps.srps_paths.text_104")),
-            bus -> {},Optional.of(new PathDefinition.Palette(0xFF0036,0x354354,0x668AA0,List.of(2,1,1,0,0,1,1,2))),PathNodeAffinities.Status.POOR,List.of(),new PathDefinition.AbilityAccess(true,true,true)));
+            EruditionRewards::register,Optional.of(new PathDefinition.Palette(0xFF0036,0x354354,0x668AA0,List.of(2,1,1,0,0,1,1,2))),PathNodeAffinities.Status.POOR,List.of(),new PathDefinition.AbilityAccess(true,true,true)));
     }
 
     private static PathType destruction() {
