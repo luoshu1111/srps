@@ -16,6 +16,11 @@ public final class SrpsPathData {
     private static final DeferredRegister<AttachmentType<?>> TYPES =
         DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SrpsNeoForge.MOD_ID);
 
+    public static final Supplier<AttachmentType<java.util.Set<String>>> NODE_UNLOCKS = TYPES.register("path_node_unlocks",
+        () -> AttachmentType.builder(() -> java.util.Set.<String>of())
+            .serialize(Codec.STRING.listOf().xmap(java.util.Set::copyOf,java.util.List::copyOf)).copyOnDeath()
+            .sync(ByteBufCodecs.fromCodec(Codec.STRING.listOf().xmap(java.util.Set::copyOf,java.util.List::copyOf))).build());
+
     public static final Supplier<AttachmentType<PathInterfaceProgress>> INTERFACE_PROGRESS = TYPES.register("path_interface_progress",
         () -> AttachmentType.builder(() -> PathInterfaceProgress.EMPTY)
             .serialize(PathInterfaceProgress.CODEC).copyOnDeath()

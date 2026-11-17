@@ -218,6 +218,7 @@ public final class PathAbilityExecution {
         for(String id:children) {
             if(!allowStep())return;
             var node=nodes.get(id);
+            PathNodeUnlocks.validate(player,node);
             node.kind().definition().validateParameters(node,input.pathParameters());
             settlement.ensureParameters(input.pathParameters());
             boolean passed=false;

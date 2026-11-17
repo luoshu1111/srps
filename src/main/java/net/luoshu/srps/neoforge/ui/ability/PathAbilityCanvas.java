@@ -335,8 +335,7 @@ public final class PathAbilityCanvas extends GraphView {
         var title=new Label();title.setId("detector-header");title.addClass("ability-node-heading");
         title.setText(Texts.component("srps.path_ability_canvas.text_10", path.displayName()));movable(box,detector);box.addChild(title);
         var note=new Label();note.addClass("ability-node-note");
-        if(snapshot==null)note.bind(DataBindingBuilder.componentS2C(() -> Texts.component(PathData.getLevel(player,path)<20?"srps.path_ability_canvas.text_9":"srps.path_ability_canvas.text_8")).build());
-        else note.setText(snapshot.getInt("level")<20?"srps.path_ability_canvas.text_9":"srps.path_ability_canvas.text_8");
+        note.setText(Texts.component("srps.path_ability_canvas.text_8"));
         box.addChild(note);
         var next=new Label();next.setId("ability-next-interface");next.addClass("ability-node-note");box.addChild(next);
         next.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(48).width(180).height(14));

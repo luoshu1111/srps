@@ -26,6 +26,7 @@ public final class PathPreviewSnapshot {
                 entry.putInt("grant",PathInterfaceGrowth.branchGrant(player,path,branch.id()));entry.putInt("amount",PathInterfaceGrowthPlan.forPath(path).amount(branch.id(),PathAbilityConfig.interfaceCapacityLimit()));branches.add(entry);
             }
             tag.put("branches",branches);
+            tag.putString("node_unlocks",String.join(";",net.luoshu.srps.neoforge.system.path.general.ability.PathNodeUnlocks.owned(player)));
         } else if(PathAbilitySources.supported(path)) {
             tag.put("graph",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,PathAbilityCircuits.graph(player,path)).getOrThrow());
             tag.putString("next",Component.Serializer.toJson(PathInterfaceGrowth.nextDescription(player,path),player.registryAccess()));

@@ -42,19 +42,22 @@ public final class PathAbilityNodeSettings {
         for(var control:definition.controls(node,player)) {
             if(control instanceof PathGraphNode.Choice choice) {
                 var choices=choice.options().stream().map(option -> new Choice(option.id(),option.label(),
-                    () -> option.selected().test(draft[0]),() -> draft[0]=option.update().apply(draft[0]),button -> {
+                    () -> option.selected().test(draft[0]),() -> {var next=option.update().apply(draft[0]);if(player==null || PathNodeUnlocks.available(player,next))draft[0]=next;},button -> {
+                        button.addEventListener(UIEvents.TICK,e -> button.setActive(player==null || PathNodeUnlocks.available(player,option.update().apply(draft[0]))));
                         button.addClass("graph-setting-state");tooltip.accept(button,() -> option.update().apply(draft[0]));
                     })).toList();
                 if(!choices.isEmpty())panel.addChild(optionList(choices,update));
             } else if(control instanceof PathGraphNode.NumberControl number) {
                 panel.addChild(slider(number.id(),number.min(),number.max(),number.step(),(float)number.value().applyAsDouble(node),v -> {
-                    draft[0]=number.update().apply(draft[0],v);update.run();
+                    var next=number.update().apply(draft[0],v);
+                    if(player==null || PathNodeUnlocks.available(player,next))draft[0]=next;update.run();return (float)number.value().applyAsDouble(draft[0]);
                 },number.marks(),number.labels()));
             }
         }
         var apply=new Button().setText(Texts.component("srps.path_ability_node_settings.text_1"));apply.setId("graph-setting-confirm-"+node.id());apply.addClass("ability-editor-choice");
         if(FMLEnvironment.dist.isClient())PathVisuals.button(apply);
-        apply.setOnClick(e -> {if(e.button==0)save.accept(draft[0]);});
+        apply.addEventListener(UIEvents.TICK,e -> apply.setActive(player==null || PathNodeUnlocks.available(player,draft[0])));
+        apply.setOnClick(e -> {if(e.button==0 && (player==null || PathNodeUnlocks.available(player,draft[0])))save.accept(draft[0]);});
         panel.addChildren(cost,apply);panel.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);update.run();return panel;
     }
     static UIElement optionList(List<Choice> choices,Runnable update) {
@@ -78,14 +81,14 @@ public final class PathAbilityNodeSettings {
         scroll.viewPort.layout(l -> l.paddingAll(3));scroll.viewContainer.addChildren(buttons.toArray(UIElement[]::new));
         scroll.addEventListener(UIEvents.MOUSE_WHEEL,UIEvent::stopPropagation);return scroll;
     }
-    private static UIElement slider(String id,float min,float max,float step,float initial,FloatConsumer changed,float[] marks,String[] labels) {
+    private static UIElement slider(String id,float min,float max,float step,float initial,Function<Float,Float> changed,float[] marks,String[] labels) {
         var slider=new Slider.Horizontal();slider.setId(id);slider.addClass("ability-slider");
         if(id.startsWith("graph-tier-slider-"))slider.addClass("motion-tier-slider");
         slider.setRange(min,max);slider.sliderStyle(st -> st.sliderStep(step/(max-min)));
         slider.setValue(initial,false);
         slider.setOnValueChanged(v -> {
             float snapped=Math.clamp(min+Math.round((v-min)/step)*step,min,max);
-            slider.setValue(snapped,false);changed.accept(snapped);
+            slider.setValue(changed.apply(snapped),false);
         });
         slider.addEventListener(UIEvents.MOUSE_WHEEL,UIEvent::stopPropagation);
         var scale=new UIElement().addClass("ability-slider-scale");scale.setAllowHitTest(false);

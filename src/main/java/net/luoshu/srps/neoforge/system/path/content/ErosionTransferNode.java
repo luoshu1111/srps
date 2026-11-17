@@ -20,6 +20,7 @@ public final class ErosionTransferNode extends PathGraphNode<Integer> {
             "srps.erosion_transfer_node.text_16","srps.erosion_transfer_node.text_15",Category.ACTION);
     }
     public static double ratio(int tier) {if(tier<1 || tier>10)throw Texts.error("srps.erosion_transfer_node.text_14");return RATIOS[tier-1];}
+    @Override public List<net.luoshu.srps.neoforge.system.path.general.PathDefinition.Parameter> requiredPathParameters(PathAbilityDesign.Node node) {return List.of(SrpsPaths.EROSION);}
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
         if(flow.target==null)throw Texts.error("srps.erosion_transfer_node.text_13");
         flow.value=true;flow.position=true;flow.target=node.kind();

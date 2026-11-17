@@ -257,12 +257,13 @@ public final class PathAbilityGraphEditor {
     private void addChoice(Category row,PathAbilityDesign.Kind kind) {
         var button=choiceButton(row,"graph-add-"+(kind.elementId()),kind.label(),description(kind));
         button.style(st -> st.tooltips(nodeTooltips(kind)));
-        choices.put(button,PathAbilityDesign.Node.module("preview",kind,0,0));
+        choices.put(button,PathNodeUnlocks.plan(kind)==null?PathAbilityDesign.Node.module("preview",kind,0,0):PathNodeUnlocks.plan(kind).initial().relocated("preview",0,0));
         tooltipNodes.put(button,choices.get(button));
         if(player.level().isClientSide())AbilityGraphVisuals.exclusive(button,choices.get(button));
         button.setOnClick(e -> {if(e.button==0)beginPlacement(choices.get(button),e);});
         if(player.level().isClientSide())AbilityGraphVisuals.icon((Button)button.getChildren().stream().filter(c -> c.hasClass("graph-choice-icon")).findFirst().orElseThrow(),kind);
     }
+    private Set<String> choiceUnlocks=Set.of();
     private void refreshChoices() {
         if(!paletteOpen)return;
         if(canvas.getContentHeight()>0 && paletteCanvasHeight!=canvas.getContentHeight()) {
@@ -272,7 +273,8 @@ public final class PathAbilityGraphEditor {
         }
         var source=canvas.selectedSource();var graph=PathAbilityCircuits.graph(player,path);var rules=IntStream.range(0,5).mapToObj(i -> PathAbilitySources.rule(player,path,i)).toList();
         if(finishExpected!=null && (!finishExpected.equals(graph) || !Objects.equals(finishSource,source)))resetFinish();
-        if(Objects.equals(source,paletteSource) && graph.equals(choiceGraph) && rules.equals(choiceRules))return;
+        if(Objects.equals(source,paletteSource) && graph.equals(choiceGraph) && rules.equals(choiceRules) && PathNodeUnlocks.owned(player).equals(choiceUnlocks))return;
+        choiceUnlocks=PathNodeUnlocks.owned(player);
         paletteSource=source;choiceGraph=graph;choiceRules=rules;int count=0;
         finishButton.setActive(PathAbilityCircuits.completion(player,path,source).filter(nodes -> !nodes.isEmpty()).isPresent());
         for(var entry:choices.entrySet()) {

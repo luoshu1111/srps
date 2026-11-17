@@ -99,6 +99,7 @@ public final class PathCommands {
             player.closeContainer();
             var state=PathData.get(player);
             if(unlock) {
+                player.setData(SrpsPathData.NODE_UNLOCKS,PathNodeUnlocks.plans().stream().flatMap(plan -> plan.branches().stream()).map(PathNodeUnlocks.Branch::id).collect(java.util.stream.Collectors.toUnmodifiableSet()));
                 for(var path:PathType.enabledValues()) {
                     state=state.withProgress(path,state.progress(path).withLevel(PathProgress.MAX_LEVEL))
                         .withSelection(state.selection().unlock(path));
@@ -115,6 +116,7 @@ public final class PathCommands {
                 player.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
                 player.getData(SrpsPathData.CIRCUIT_STATE).clear();
                 player.setData(SrpsPathData.INTERFACE_PROGRESS,PathInterfaceProgress.EMPTY);
+                player.setData(SrpsPathData.NODE_UNLOCKS,Set.of());
             }
             PathData.set(player,state);
         }

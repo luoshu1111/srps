@@ -90,7 +90,7 @@ public final class PathAbilityCircuits {
         return compatible(player,path,from,target);
     }
     private static boolean compatible(Player player,PathType path,String from,PathAbilityDesign.Node target) {
-        if(!PathAbilityDesign.Kind.availableTypes().contains(target.kind()))return false;
+        if(!PathAbilityDesign.Kind.availableTypes().contains(target.kind()) || !PathNodeUnlocks.available(player,target))return false;
         if(from==null || from.equals(target.id()))return false;
         try {
             var graph=graph(player,path);var byId=new HashMap<String,PathAbilityDesign.Node>();
@@ -128,7 +128,7 @@ public final class PathAbilityCircuits {
     public static List<PathAbilityDesign.Route> activeRoutes(Player player,PathType path) {
         var graph=graph(player,path);var enabled=new boolean[5];
         for(int root=0;root<5;root++)enabled[root]=descendantsCost(graph,path,PathAbilityDesign.rootId(root),PathData.getLevel(player,path))<=PathInterfaceGrowth.capacity(player,path,root);
-        return routes(player,path).stream().filter(route -> route.steps().stream().allMatch(node -> PathAbilityDesign.Kind.availableTypes().contains(node.kind())) && enabled[route.root()]).toList();
+        return routes(player,path).stream().filter(route -> route.steps().stream().allMatch(node -> PathAbilityDesign.Kind.availableTypes().contains(node.kind()) && PathNodeUnlocks.available(player,node)) && PathAbilitySources.rule(player,path,route.root()).modifiers().stream().allMatch(condition -> PathNodeUnlocks.available(player,condition.node())) && enabled[route.root()]).toList();
     }
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {validate(player,path,graph,-1,null);}
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph,int overrideRoot,PathAbilityRule overrideRule) {
@@ -169,8 +169,8 @@ public final class PathAbilityCircuits {
     private static void validateRules(Player player,PathType path,PathAbilityDesign.Graph graph,IntFunction<PathAbilityRule> rules) {
         graph.validateSize(graph(player,path),PathAbilityConfig.nodeLimit(),PathAbilityConfig.edgeLimit());
         graph.compile(PathInterfaceGrowth.slotCount(player,path));
-        for(var node:graph.nodes())node.configuration().validateAvailable(path);
-        for(int root=0;root<5;root++)rules.apply(root).validateAvailable(path);
+        for(var node:graph.nodes()) {node.configuration().validateAvailable(path);PathNodeUnlocks.validate(player,node); }
+        for(int root=0;root<5;root++) {rules.apply(root).validateAvailable(path);for(var condition:rules.apply(root).modifiers())PathNodeUnlocks.validate(player,condition.node());}
         for(int root=0;root<PathInterfaceGrowth.slotCount(player,path);root++)
             validateRulePrefix(graph,PathAbilityDesign.rootId(root),rules.apply(root),new HashSet<>(),new PathNodeFlow(rules.apply(root).trigger().pathParameters(path)));
     }
@@ -337,6 +337,7 @@ public final class PathAbilityCircuits {
         save(player,path,new PathAbilityDesign.Graph(before.nodes().stream().map(n -> n.id().equals(id)?changed:n).toList(),before.edges()));
     }
     public static String unavailable(Player player,PathType path,String from,PathAbilityDesign.Node node) {
+        if(!PathNodeUnlocks.available(player,node))return Texts.format("srps.node_unlock.locked",node.kind().label());
         if(from==null)return "srps.path_ability_circuits.text_6";
         if(interfaceJudgment(from,node) && PathAbilitySources.rule(player,path,Integer.parseInt(from.substring(5))).trigger()==SrpsTriggers.NONE)
             return "srps.path_ability_circuits.text_5";

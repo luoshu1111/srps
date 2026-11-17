@@ -81,3 +81,12 @@ tasks.named('check') {
     dependsOn tasks.named('testPathProgress')
 }
 
+
+tasks.register('testPathNodeUnlocks', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'net.luoshu.srps.neoforge.system.path.general.ability.PathNodeUnlockChecks'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+}
+tasks.named('check') { dependsOn tasks.named('testPathNodeUnlocks') }

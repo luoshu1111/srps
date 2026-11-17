@@ -93,7 +93,7 @@ public abstract class PathGraphNode<P> {
     public PathAbilityDesign.Node reset(PathAbilityDesign.Node node) {return new PathAbilityDesign.Node(node.id(),node.kind(),node.x(),node.y());}
     public PathType exclusivePath(PathAbilityDesign.Node node) {return node.configuration().exclusivePath();}
     public List<PathDefinition.Parameter> requiredPathParameters(PathAbilityDesign.Node node) {
-        var owner=exclusivePath(node);return owner==null?List.of():owner.definition().parameters();
+        return List.of();
     }
     public List<PathDefinition.Parameter> providedPathParameters(PathAbilityDesign.Node node) {return List.of();}
     public final void validateParameters(PathAbilityDesign.Node node,List<PathDefinition.Parameter> parameters) {

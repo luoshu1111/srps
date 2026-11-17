@@ -28,6 +28,46 @@ import net.luoshu.srps.neoforge.ui.energy.ImaginaryEnergyMenu;
 @GameTestHolder("srps_ui")
 @PrefixGameTestTemplate(false)
 public final class LocalizationMenuGameTests {
+    @GameTest(template="empty")
+    public static void cumulativeTierHold(GameTestHelper helper) {
+        var player=new FakePlayer(helper.getLevel(),new GameProfile(UUID.randomUUID(),"TierTest"));
+        player.containerMenu=new net.minecraft.world.inventory.HopperMenu(1,player.getInventory());
+        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        PathData.set(player,PathData.get(player).withSelection(PathData.get(player).selection().unlock(path)));
+        PathData.setLevel(player,path,20);
+        PathData.setPathExp(player,path,500);
+        var kind=net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.CONSTANT;
+        var plan=PathNodeUnlocks.plan(kind);
+        var target=plan.branches().getLast();
+        var selection=PathNodeUnlocks.Selection.tier(plan,target);
+        var chain=selection.branches();
+        var initial=Set.of(plan.branches().getFirst().id(),chain.getFirst().id());
+        player.setData(net.luoshu.srps.neoforge.registry.SrpsPathData.NODE_UNLOCKS,initial);
+        int price=PathNodeUnlocks.tierPrice(initial,chain);
+        PathTierPurchases.begin(player,path,selection,"cancel");
+        helper.runAtTickTime(3,() -> PathTierPurchases.cancel(player,"cancel"));
+        helper.runAtTickTime(5,() -> PathTierPurchases.begin(player,path,selection,"timeout"));
+        helper.runAtTickTime(15,() -> {
+            PathTierPurchases.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
+            helper.assertTrue(PathTierPurchases.progress(player,selection)==0,"missed_heartbeat_cancels");
+            PathTierPurchases.begin(player,path,selection,"finish");
+            PathTierPurchases.cancel(player,"cancel");
+        });
+        for(int tick=16;tick<=46;tick++) {
+            final int time=tick;
+            helper.runAtTickTime(time,() -> {
+                if(time%4==0)PathTierPurchases.heartbeat(player,"finish");
+                PathTierPurchases.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
+                if(time<45)helper.assertTrue(PathData.getPathExp(player,path)==500 && initial.equals(PathNodeUnlocks.owned(player)),"no_charge_before_completion");
+                if(time==46) {
+                    var expected=new HashSet<>(initial);
+                    chain.forEach(branch -> expected.add(branch.id()));
+                    helper.assertTrue(PathData.getPathExp(player,path)==500-price && expected.equals(PathNodeUnlocks.owned(player)),"one_charge_at_level_20");
+                    helper.succeed();
+                }
+            });
+        }
+    }
     @GameTest(template = "empty")
     public static void commandAndMenus(GameTestHelper helper) throws Exception {
         var player=new FakePlayer(helper.getLevel(),new GameProfile(UUID.randomUUID(),"LocalizationTest")) {

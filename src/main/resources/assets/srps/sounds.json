@@ -30,5 +30,7 @@
         "stream": false
       }
     ]
-  }
+  },
+  "charging": {"sounds": ["srps:charging"]},
+  "charging_end": {"sounds": ["srps:charging_end"]}
 }
