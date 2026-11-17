@@ -57,8 +57,9 @@ public final class AbilityPresetUISmokeTest {
                 require(((Label)element(screen,"ability-preset-feedback")).getText().getString().contains(Texts.resolve("srps.ability_preset_u_i_smoke_test.text_45")),"pasted_share_code_was_treated_as_a_preset_name");
                 require(((TextField)element(screen,"ability-preset-name")).getText().isEmpty(),"successful_import_did_not_clear_pasted_code");
                 server(p -> require(PathAbilityPresets.get(p,PATH,Texts.format("srps.path_ability_preset_u_i.text_10",1)).graph().equals(PathAbilityDesign.Graph.EMPTY),"pasted_code_did_not_save_on_server"));
-                click(screen,"ability-preset-apply");stage=904;ticks=0;return;
+                click(screen,"ability-preset-apply");stage=905;ticks=0;return;
             }
+            case 905 -> {click(screen,"ability-preset-replace");stage=904;ticks=0;return;}
             case 904 -> {
                 require(((Label)element(screen,"ability-preset-feedback")).getText().getString().contains(Texts.resolve("srps.ability_preset_u_i_smoke_test.text_40")),"imported_preset_could_not_be_applied");
                 Screenshot.grab(mc.gameDirectory,"ability-presets-pasted-code.png",mc.getMainRenderTarget(),message -> {});
@@ -129,8 +130,19 @@ public final class AbilityPresetUISmokeTest {
             }
             case 64 -> {
                 ((TextField)element(screen,"ability-preset-name")).setText(NAME);
-                click(screen,"ability-preset-apply");stage=7;ticks=0;return;
+                click(screen,"ability-preset-apply");stage=65;ticks=0;return;
             }
+            case 65 -> {
+                require(element(screen,"ability-preset-confirm").isDisplayed(),"apply_requires_confirmation");
+                require(!PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"preview_changed_live_graph");
+                click(screen,"ability-preset-cancel");stage=66;ticks=0;return;
+            }
+            case 66 -> {
+                require(!element(screen,"ability-preset-confirm").isDisplayed(),"cancel_kept_confirmation_open");
+                require(!PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"cancel_changed_live_graph");
+                click(screen,"ability-preset-apply");stage=67;ticks=0;return;
+            }
+            case 67 -> {click(screen,"ability-preset-backup");stage=7;ticks=0;return;}
             case 7 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).equals(PathAbilityDesign.Graph.EMPTY),"apply_did_not_synchronize_graph");
                 var field=element(screen,"ability-preset-name");var last=element(screen,"ability-preset-import");

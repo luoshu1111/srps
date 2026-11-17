@@ -135,10 +135,13 @@ public final class PathAbilityCircuits {
         validateAccess(player,path,graph);
         validateRules(player,path,graph,overrideRoot,overrideRule);
     }
-    private static void validateAccess(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {
+    static void validateEditorAccess(ServerPlayer player,PathType path) {
         if(player.getServer()==null || !player.getServer().isSameThread() || !player.isAlive() || player.isSpectator()
             || !PathAbilitySources.supported(path) || !PathData.get(player).selection().unlocked().contains(path) || PathData.getLevel(player,path)<20)
             throw Texts.error("srps.path_ability_circuits.text_20");
+    }
+    private static void validateAccess(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {
+        validateEditorAccess(player,path);
         for(var node:graph.nodes())if(!PathAbilityDesign.Kind.availableTypes().contains(node.kind()))throw Texts.error("srps.path_ability_circuits.text_19");
     }
     public static void applyPreset(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph,List<PathAbilityRule> rules) {

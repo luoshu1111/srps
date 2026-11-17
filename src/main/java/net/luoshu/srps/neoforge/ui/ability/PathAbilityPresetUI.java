@@ -97,36 +97,73 @@ public final class PathAbilityPresetUI {
         var local=new Label();local.setId("ability-preset-feedback");local.addClass("preset-hint");local.setText(Texts.component("srps.path_ability_preset_u_i.text_11"));
         var feedback=new Label();feedback.setDisplay(false);
         feedback.bind(DataBindingBuilder.componentS2C(() -> Texts.component(message[0])).onRemoteSyncReceived(value -> local.setText(value)).build());
+        var confirm=new Dialog() {
+            @Override public void close() {setDisplay(false);if(dialog.isDisplayed())dialog.focus();}
+        };
+        confirm.setId("ability-preset-confirm");confirm.addClass("path-confirm-dialog").addClass("danger-dialog");
+        confirm.setTitle(Texts.resolve("srps.preset.confirm_title"));
+        confirm.setAutoClose(true).setClickOutsideClose(false);confirm.setDisplay(false);
+        confirm.style(s -> s.zIndex(PathUiLayers.PRESETS+1));confirm.buttonContainer.setDisplay(false);
+        confirm.overlay.layout(l -> l.width(260).maxWidthPercent(94));
+        var warning=new Label();warning.addClass("path-confirm-copy");
+        warning.textStyle(s -> s.adaptiveHeight(true));
+        var pending=new String[]{null};
+        var cancel=new Button().setText(Texts.component("srps.path_ability_canvas.text_18"));
+        cancel.setId("ability-preset-cancel");
+        cancel.setOnClick(e -> {if(e.button==0)confirm.close();});
+        var replace=new Button().setText(Texts.component("srps.preset.replace"));
+        replace.setId("ability-preset-replace");replace.addClass("preset-danger");
+        var backup=new Button().setText(Texts.component("srps.preset.save_and_replace"));
+        backup.setId("ability-preset-backup");backup.addClass("preset-primary");
+        for(var action:List.of(replace,backup))action.setOnClick(e -> {
+            if(e.button!=0 || !player.level().isClientSide() || !confirm.isDisplayed())return;
+            var tag=new CompoundTag();tag.putString("op",action==backup?"backup_apply":"apply");
+            tag.putString("name",pending[0]);confirm.close();panel.sendMessage("preset.operation",tag);
+        });
+        confirm.contentContainer.addChildren(warning,new UIElement().addClass("path-confirm-actions").addChildren(cancel,replace,backup));
+        dialog.addExternalElement(confirm);
+        var prepared=new PathAbilityPresets.Load[1];
         panel.onMessage("preset.operation",tag -> {
             if(!(player instanceof ServerPlayer server))return;
             var response=new CompoundTag();
             try {
                 String key=tag.getString("name");
                 var op=tag.getString("op");
-                if(op.equals("save") || op.equals("import")) {
-                    if(key.isBlank()) {
-                        var entries=server.getData(SrpsPathData.ABILITY_PRESETS).entries(path);
-                        int index=1;while(entries.containsKey(Texts.format("srps.path_ability_preset_u_i.text_10", index)))index++;key=Texts.format("srps.path_ability_preset_u_i.text_10", index);
+                var literal=Component.literal(key);
+                message[0]=switch(op) {
+                    case "save", "import" -> {
+                        var savedName=op.equals("save")?PathAbilityPresets.store(server,path,key,PathAbilityPresets.capture(server,path))
+                            :PathAbilityPresets.importShare(server,path,key,tag.getString("code"));
+                        response.putString("selected",savedName);
+                        yield op.equals("save")?Texts.component("srps.path_ability_preset_u_i.text_8",Component.literal(savedName))
+                            :Texts.component("srps.path_ability_preset_u_i.text_5",Component.literal(savedName));
                     }
-                }
-                PathAbilityPresets.name(key);
-                switch(op) {
-                    case "save" -> PathAbilityPresets.store(server,path,key,PathAbilityPresets.capture(server,path));
-                    case "apply" -> {String nameKey=key;PathAbilityEditHistory.edit(server,path,() -> PathAbilityPresets.apply(server,path,nameKey));}
-                    case "delete" -> PathAbilityPresets.delete(server,path,key);
-                    case "import" -> PathAbilityPresets.store(server,path,key,PathAbilityPresets.unshare(path,tag.getString("code")));
-                    case "export" -> response.putString("code",PathAbilityPresets.share(path,PathAbilityPresets.get(server,path,key)));
+                    case "prepare" -> {
+                        prepared[0]=null;
+                        var target=PathAbilityPresets.prepare(server,path,key);
+                        prepared[0]=target;
+                        response.putString("confirm",key);
+                        response.putInt("nodes",target.skippedNodes());response.putInt("edges",target.skippedEdges());
+                        response.putInt("rules",target.skippedRules());
+                        yield message[0];
+                    }
+                    case "apply", "backup_apply" -> {
+                        var target=prepared[0];prepared[0]=null;
+                        if(target==null || !target.name().equals(key))throw Texts.error("srps.preset.selection_changed");
+                        var copy=PathAbilityPresets.applyConfirmed(server,path,target,op.equals("backup_apply"));
+                        yield copy.isPresent()?Texts.component("srps.preset.saved_and_applied",Component.literal(copy.get()),literal)
+                            :Texts.component("srps.path_ability_preset_u_i.text_7",literal);
+                    }
+                    case "delete" -> {
+                        PathAbilityPresets.delete(server,path,key);
+                        yield Texts.component("srps.path_ability_preset_u_i.text_6",literal);
+                    }
+                    case "export" -> {
+                        response.putString("code",PathAbilityPresets.share(server,path,key));
+                        yield Texts.component("srps.path_ability_preset_u_i.text_4");
+                    }
                     default -> throw Texts.error("srps.path_ability_preset_u_i.text_9");
-                }
-                if(op.equals("save") || op.equals("import"))response.putString("selected",key);
-                message[0]=Texts.component(switch(op) {
-                    case "save" -> Texts.component("srps.path_ability_preset_u_i.text_8", key);
-                    case "apply" -> Texts.component("srps.path_ability_preset_u_i.text_7", key);
-                    case "delete" -> Texts.component("srps.path_ability_preset_u_i.text_6", key);
-                    case "import" -> Texts.component("srps.path_ability_preset_u_i.text_5", key);
-                    default -> Texts.component("srps.path_ability_preset_u_i.text_4");
-                });
-
+                };
             } catch(IllegalArgumentException error) {message[0]=Texts.component(Texts.message(error));}
             response.putString("message",Component.Serializer.toJson(message[0],player.registryAccess()));
             panel.sendMessage("preset.result",response);
@@ -134,6 +171,14 @@ public final class PathAbilityPresetUI {
         panel.onMessage("preset.result",tag -> {
             if(!player.level().isClientSide())return;
             if(tag.contains("message"))local.setText(Component.Serializer.fromJson(tag.getString("message"),player.registryAccess()));
+            if(tag.contains("confirm") && dialog.isDisplayed() && tag.getString("confirm").equals(selected[0])) {
+                pending[0]=selected[0];
+                var prompt=Texts.component("srps.preset.replace_warning",Component.literal(pending[0]));
+                if(tag.getInt("nodes")!=0 || tag.getInt("rules")!=0)
+                    prompt.append("\n").append(Texts.component("srps.preset.partial_load",tag.getInt("nodes"),tag.getInt("edges"),tag.getInt("rules")));
+                warning.setText(prompt);
+                confirm.setDisplay(true);confirm.focus();
+            }
             if(tag.contains("code"))AbilityPresetClipboard.copy(tag.getString("code"));
             if(tag.contains("selected")) {
                 selected[0]=tag.getString("selected");selector.setSelected(selected[0],false);name.setText("");
@@ -149,17 +194,17 @@ public final class PathAbilityPresetUI {
             button.setOnClick(e -> {
                 if(e.button!=0 || !player.level().isClientSide())return;
                 if(op.equals("delete") && !delete.text.getText().getString().equals(Texts.resolve("srps.path_ability_preset_u_i.text_3"))) {
-                    delete.setText(Texts.component("srps.path_ability_preset_u_i.text_3"));local.setText(Texts.component("srps.path_ability_preset_u_i.text_2", selected[0]));return;
+                    delete.setText(Texts.component("srps.path_ability_preset_u_i.text_3"));local.setText(Texts.component("srps.path_ability_preset_u_i.text_2", Component.literal(selected[0])));return;
                 }
                 delete.setText(Texts.component("srps.path_ability_preset_u_i.text_1"));
-                var tag=new CompoundTag();tag.putString("op",op);
+                var tag=new CompoundTag();tag.putString("op",op.equals("apply")?"prepare":op);
                 tag.putString("name",op.equals("save") || op.equals("import")?name.getText().strip():Objects.toString(selected[0],""));
                 if(op.equals("import")) {
                     var entered=name.getText().strip();
                     boolean pastedCode=entered.startsWith("SRPS2:");
                     var code=pastedCode?entered:AbilityPresetClipboard.read();
                     if(pastedCode)tag.putString("name","");
-                    try {PathAbilityPresets.unshare(path,code);}catch(IllegalArgumentException error) {local.setText(Texts.message(error));return;}
+                    if(code.length()>45000) {local.setText(Texts.component("srps.path_ability_presets.text_9"));return;}
                     tag.putString("code",code);
                 }
                 panel.sendMessage("preset.operation",tag);
@@ -168,6 +213,6 @@ public final class PathAbilityPresetUI {
         controls.addScrollViewChild(saved);controls.addScrollViewChild(create);controls.addScrollViewChild(local);controls.addScrollViewChild(feedback);
         dialog.addContent(controls);
         if(player.level().isClientSide())PathVisuals.frame(dialog.overlay,false);
-        root.addChild(dialog);panel.addChild(more);return panel;
+        root.addChildren(dialog,confirm);panel.addChild(more);return panel;
     }
 }

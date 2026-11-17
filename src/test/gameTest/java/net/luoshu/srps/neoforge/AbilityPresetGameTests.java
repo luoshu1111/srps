@@ -76,7 +76,7 @@ public final class AbilityPresetGameTests {
         boolean rejected=false;try {PathAbilityPresets.store(p,PATH,"overflow",snapshot);}catch(IllegalArgumentException expected) {rejected=true;}
         h.assertTrue(rejected && p.getData(SrpsPathData.ABILITY_PRESETS).equals(before),"preset_capacity_failure_changed_stored_data");
         h.assertTrue(other.getData(SrpsPathData.ABILITY_PRESETS).equals(PathAbilityPresets.EMPTY),"presets_leaked_between_players");
-        h.assertTrue(before.paths().keySet().equals(Set.of(PATH)),"presets_leaked_between_paths");
+        h.assertTrue(before.paths().keySet().equals(Set.of(PATH.getSerializedName())),"presets_leaked_between_paths");
         PathAbilityPresets.delete(p,PATH,"preset_0");PathAbilityPresets.store(p,PATH,"replacement",snapshot);
         h.assertTrue(p.getData(SrpsPathData.ABILITY_PRESETS).entries(PATH).size()==16,"deleted_preset_did_not_release_capacity");
         var data=new PathAbilityPresets.ShareData(2,PATH,snapshot);
