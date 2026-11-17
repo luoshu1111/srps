@@ -20,6 +20,25 @@ public final class AmberCrystals {
     private static final Map<ServerLevel,Map<UUID,TransfiguredBlockEntity>> ENTITIES=new WeakHashMap<>();
     private static final Map<AmberCrystalBlockEntity,UUID> REGISTERED=new WeakHashMap<>();
     private AmberCrystals() {}
+    @net.neoforged.bus.api.SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGHEST)
+    public static void death(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+        var victim=event.getEntity();
+        if(!event.getSource().is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)
+            || event.getSource().getEntity()!=null || !(victim.level() instanceof ServerLevel level) || victim.noPhysics)return;
+        double width=victim.getBbWidth()*0.8F;
+        var eyes=AABB.ofSize(victim.getEyePosition(),width,1.0E-6,width);
+        for(var pos:BlockPos.betweenClosed(net.minecraft.util.Mth.floor(eyes.minX),net.minecraft.util.Mth.floor(eyes.minY),net.minecraft.util.Mth.floor(eyes.minZ),
+            net.minecraft.util.Mth.floor(eyes.maxX),net.minecraft.util.Mth.floor(eyes.maxY),net.minecraft.util.Mth.floor(eyes.maxZ))) {
+            if(!(level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal) || crystal.owner==null)continue;
+            var state=crystal.getBlockState();
+            if(!state.isSuffocating(level,pos) || !net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(
+                state.getCollisionShape(level,pos).move(pos.getX(),pos.getY(),pos.getZ()),
+                net.minecraft.world.phys.shapes.Shapes.create(eyes),net.minecraft.world.phys.shapes.BooleanOp.AND))continue;
+            if(level.getPlayerByUUID(crystal.owner) instanceof ServerPlayer owner) {
+                victim.setLastHurtByPlayer(owner);return;
+            }
+        }
+    }
     public static void register(ServerLevel level,AmberCrystalBlockEntity crystal) {
         if(crystal.isRemoved() || level.getBlockEntity(crystal.getBlockPos())!=crystal)return;
         if(crystal.retained && crystal.expires==Long.MAX_VALUE && crystal.algorithm.isEmpty())return;

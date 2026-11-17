@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "tag": "srps:amber_crystal_blocks"
+  },
+  "result": {
+    "id": "srps:amber_crystal_bricks",
+    "count": 1
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "srps:amber_crystal",
+    "srps:amber_crystal_block",
+    "srps:amber_crystal_faceted",
+    "srps:amber_crystal_bricks",
+    "srps:amber_crystal_cracked"
+  ]
+}

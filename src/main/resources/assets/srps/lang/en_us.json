@@ -891,5 +891,9 @@
   "srps.node.amber_state.usage": "Connect blocks or a position. Dissolve starts at the target and neighboring amber, includes diagonal neighbors, and spreads through loaded areas.",
   "srps.node.amber_state.example": "Example: Block Break → Amber State set to Dissolve clears neighboring amber when you mine a block.",
   "srps.amber.state.persist": "Persist",
-  "srps.amber.state.dissolve": "Dissolve"
+  "srps.amber.state.dissolve": "Dissolve",
+  "block.srps.amber_crystal_block": "Amber Crystal Block",
+  "block.srps.amber_crystal_faceted": "Faceted Amber Crystal",
+  "block.srps.amber_crystal_bricks": "Amber Crystal Bricks",
+  "block.srps.amber_crystal_cracked": "Cracked Amber Crystal"
 }

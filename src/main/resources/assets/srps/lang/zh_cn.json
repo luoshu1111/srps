@@ -891,5 +891,9 @@
   "srps.node.amber_state.usage": "接入方块或位置。瓦解从目标及紧邻琥珀开始，包含斜角相邻，沿已加载区域传播。",
   "srps.node.amber_state.example": "例：方块破坏 → 琥珀状态选择瓦解，挖掉一块即可清除相邻琥珀。",
   "srps.amber.state.persist": "存续",
-  "srps.amber.state.dissolve": "瓦解"
+  "srps.amber.state.dissolve": "瓦解",
+  "block.srps.amber_crystal_block": "琥珀晶块",
+  "block.srps.amber_crystal_faceted": "晶面琥珀晶",
+  "block.srps.amber_crystal_bricks": "琥珀晶砖",
+  "block.srps.amber_crystal_cracked": "裂纹琥珀晶"
 }
