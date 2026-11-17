@@ -85,6 +85,7 @@ public abstract class PathGraphNode<P> {
     public double parameterExtraCost(PathAbilityDesign.Node node) {return 0;}
     public int defaultCost() {return 1;}
     public double cost(PathAbilityDesign.Node node) {return defaultCost();}
+    public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,long level) {return 0;}
     public double initialValue() {return 1;}
     public PathAbilityDesign.Kind initialTarget() {return null;}
     public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of();}

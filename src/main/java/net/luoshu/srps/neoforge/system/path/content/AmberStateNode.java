@@ -37,6 +37,22 @@ public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
     @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
         return !flow.block && parameter.type()==PathNodeType.ValueType.BLOCK || !flow.position && parameter.type()==PathNodeType.ValueType.POSITION;
     }
+    @Override public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,long level) {
+        var visited=new HashSet<String>();String current=node.id();
+        while(visited.add(current)) {
+            String id=current;
+            var parentId=graph.edges().stream().filter(edge -> edge.to().equals(id)).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
+            if(parentId==null)return 0;
+            var parent=graph.nodes().stream().filter(candidate -> candidate.id().equals(parentId)).findFirst().orElse(null);
+            if(parent==null)return 0;
+            if(parent.kind().definition() instanceof AmberCrystalNode crystal) {
+                double seconds=AmberCrystalNode.cooldownTicks(level)/20.0;
+                return 48*(Math.pow(2,6/seconds)-Math.pow(2,.1))/(64-Math.pow(2,.1))*crystal.parameters(parent).tier()/10.0;
+            }
+            current=parentId;
+        }
+        return 0;
+    }
     @Override public int defaultCost() {return 3;}
     @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.resolve(parameters(node).label);}
     @Override public String presetLabel(PathAbilityDesign.Node node) {return parameterText(node);}

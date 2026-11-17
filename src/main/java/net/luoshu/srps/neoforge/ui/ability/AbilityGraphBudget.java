@@ -11,9 +11,12 @@ public final class AbilityGraphBudget {
     private final Map<String,Integer> roots=new HashMap<>();
     private final double[] remaining=new double[5];
     public AbilityGraphBudget(PathAbilityDesign.Graph graph,PathType path,IntUnaryOperator capacity) {
+        this(graph,path,capacity,20);
+    }
+    public AbilityGraphBudget(PathAbilityDesign.Graph graph,PathType path,IntUnaryOperator capacity,long level) {
         for(int root=0;root<5;root++) {
             String id=PathAbilityDesign.rootId(root);roots.put(id,root);
-            remaining[root]=Math.round((capacity.applyAsInt(root)-PathAbilityCircuits.descendantsCost(graph,path,id))*100)/100.0;
+            remaining[root]=Math.round((capacity.applyAsInt(root)-PathAbilityCircuits.descendantsCost(graph,path,id,level))*100)/100.0;
         }
         for(var node:graph.nodes())roots.put(node.id(),PathAbilityCircuits.rootOf(graph,node.id()));
     }

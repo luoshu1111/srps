@@ -154,8 +154,8 @@ public final class PreservationGameTests {
             positions.forEach(pos -> level.removeBlock(pos,false));level.removeBlock(center.below(),false);player.discard();h.succeed();
         });
     }
-    @GameTest(template="growth",timeoutTicks=120)
-    public static void crystalNodeCooldownLastsExactlyFiveSeconds(GameTestHelper h) {
+    @GameTest(template="growth",timeoutTicks=1220)
+    public static void crystalNodeCooldownLastsSixtySecondsAtLevelTwenty(GameTestHelper h) {
         var center=h.absolutePos(new BlockPos(10,14,10));var player=player(h,"AmberCooldown",center);
         PathData.setLevel(player,SrpsPaths.PRESERVATION,20);
         var node=new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0);
@@ -167,13 +167,13 @@ public final class PreservationGameTests {
         initial.forEach(value -> h.getLevel().removeBlock(value.getBlockPos(),false));
         PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
         h.assertTrue(crystals(h,center,player.getUUID()).isEmpty(),"cooldown_blocks_same_tick_recast");
-        h.runAfterDelay(99,() -> {
+        h.runAfterDelay(1199,() -> {
             PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
-            h.assertTrue(crystals(h,center,player.getUUID()).isEmpty(),"cooldown_blocks_tick_99");
+            h.assertTrue(crystals(h,center,player.getUUID()).isEmpty(),"cooldown_blocks_tick_1199");
         });
-        h.runAfterDelay(100,() -> {
+        h.runAfterDelay(1200,() -> {
             PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
-            h.assertTrue(crystals(h,center,player.getUUID()).size()==1,"cooldown_allows_tick_100");
+            h.assertTrue(crystals(h,center,player.getUUID()).size()==1,"cooldown_allows_tick_1200");
             player.discard();h.succeed();
         });
     }

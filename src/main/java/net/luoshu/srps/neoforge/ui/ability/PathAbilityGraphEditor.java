@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
@@ -73,6 +74,7 @@ public final class PathAbilityGraphEditor {
     private boolean paletteOpen;
     private final UIElement channel=new UIElement();
     private PathAbilityDesign.Graph rendered;
+    private long budgetLevel;
     private PathAbilityDesign.Graph budgetGraph;
     private AbilityGraphBudget budget;
     private final Map<PathAbilityDesign.Edge,PathVisuals.Curve> wireCurves=new HashMap<>();
@@ -385,7 +387,22 @@ public final class PathAbilityGraphEditor {
         if(player.level().isClientSide()) {PathVisuals.frame(body,false);AbilityGraphVisuals.exclusive(body,node);}return card;
     }
     private static int nodeWidth(PathAbilityDesign.Kind kind) {return kind.terminal()?220:78;}
-    private double nodeCost(PathAbilityDesign.Node node) {return PathAbilityCircuits.nodeCost(snapshot==null?PathAbilityCircuits.graph(player,path):rendered,path,node);}
+    private double nodeCost(PathAbilityDesign.Node node) {
+        var graph=snapshot==null?PathAbilityCircuits.graph(player,path):rendered;
+        String source=graph.nodes().stream().anyMatch(existing -> existing.id().equals(node.id()))?null:
+            placing!=null && placing.id().equals(node.id())?placingSource:canvas.selectedSource();
+        return nodeCost(node,source);
+    }
+    private double nodeCost(PathAbilityDesign.Node node,String source) {
+        var graph=snapshot==null?PathAbilityCircuits.graph(player,path):rendered;
+        if(source!=null) {
+            var nodes=new ArrayList<>(graph.nodes());
+            if(nodes.stream().noneMatch(existing -> existing.id().equals(node.id())))nodes.add(node);
+            var edges=new ArrayList<>(graph.edges());edges.removeIf(edge -> edge.to().equals(node.id()));
+            edges.add(new PathAbilityDesign.Edge(source,node.id()));graph=new PathAbilityDesign.Graph(nodes,edges);
+        }
+        return PathAbilityCircuits.nodeCost(graph,path,node,snapshot==null?PathData.getLevel(player,path):snapshot.getInt("level"));
+    }
     private void addActionDetails(UIElement body,PathAbilityDesign.Node node) {
         body.addClass("graph-action-node");
         var summary=new PathEllipsisLabel().setText(description(node.kind())).addClass("ability-node-note").addClass("graph-action-details");summary.setAllowHitTest(false);
@@ -460,9 +477,10 @@ public final class PathAbilityGraphEditor {
     }
     private AbilityGraphBudget budget() {
         var graph=PathAbilityCircuits.graph(player,path);
-        if(budget==null || budgetGraph!=graph) {
+        if(budget==null || budgetGraph!=graph || budgetLevel!=PathData.getLevel(player,path)) {
             var growth=PathInterfaceGrowth.view(player,path);
-            budget=new AbilityGraphBudget(graph,path,growth::capacity);budgetGraph=graph;
+            budgetLevel=PathData.getLevel(player,path);
+            budget=new AbilityGraphBudget(graph,path,growth::capacity,budgetLevel);budgetGraph=graph;
         }
         return budget;
     }
@@ -549,7 +567,7 @@ public final class PathAbilityGraphEditor {
         parameterPopup.style(st -> st.zIndex(PathUiLayers.PARAMETERS));
         var title=new Label().setText(Texts.component("srps.path_ability_graph_editor.format_2", node.label(), (interfaceCondition?"srps.path_ability_graph_editor.text_11":"srps.path_ability_graph_editor.text_10"))).addClass("ability-editor-title");parameterPopup.addChild(title);
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
-        var settings=PathAbilityNodeSettings.create(node,player,value -> interfaceCondition?0:nodeCost(value),value -> {submit.accept(value);closeParameterPopup();},
+        var settings=PathAbilityNodeSettings.create(node,player,value -> interfaceCondition?0:nodeCost(value,source),value -> {submit.accept(value);closeParameterPopup();},
             (button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),source)));
         settings.setId("graph-connection-setting");
         settings.select(".ability-slider").forEach(slider -> slider.setId(slider.hasClass("motion-tier-slider")?"graph-connection-tier-slider":"graph-connection-slider"));
