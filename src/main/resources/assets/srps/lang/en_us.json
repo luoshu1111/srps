@@ -1,4 +1,12 @@
 {
+  "srps.node.explosion.name": "Explosion",
+  "srps.node.explosion.description": "Creates an explosion at the specified position with strength 1–6. Damage Only leaves blocks intact.",
+  "srps.node.explosion.usage": "Choose a mode and strength. Position defaults to yourself; direction sets the knockback direction.",
+  "srps.node.explosion.example": "Example: Block Interaction → Explosion detonates at the interacted block.",
+  "srps.node.explosion.settings": "%1$s · Strength %2$s",
+  "srps.node.explosion.mode.tnt": "TNT",
+  "srps.node.explosion.mode.untyped": "Untyped",
+  "srps.node.explosion.mode.damage_only": "Damage Only",
   "srps.navigation.choose_page": "Switch Page",
   "entity.srps.condensed_zombie": "Abundance Incarnation",
   "config.jade.plugin_srps.erosion": "Mara-struck Status",
@@ -908,5 +916,14 @@
   "srps.node.teleport.name": "Teleport",
   "srps.node.teleport.unavailable": "Destination unavailable",
   "srps.node.teleport.usage": "Entities and position are optional. The selected Waystone takes priority, followed by the input position, then each entity’s current position.",
-  "srps.node.teleport.waystone": "Waystone selected"
+  "srps.node.teleport.waystone": "Waystone selected",
+  "srps.node.random_integer.name": "Random Integer 1–20",
+  "srps.node.random_integer.summary": "Generates a random integer from 1 to 20 each time.",
+  "srps.node.random_integer.example": "For example, two activations might produce 3 and 19.",
+  "srps.node.random_decimal.name": "Random Decimal",
+  "srps.node.random_decimal.summary": "Generates a random decimal greater than or equal to 0 and less than 1 each time.",
+  "srps.node.random_decimal.example": "For example, two activations might produce 0.25 and 0.8.",
+  "srps.node.random.usage": "Choose number or direction output, then connect a node that uses that parameter.",
+  "srps.node.random.direction_summary": "Generates a random unit direction in any spatial orientation, replacing the current direction.",
+  "srps.node.random.direction_example": "For example, choose direction output and connect Reverse to obtain the opposite random direction."
 }

@@ -24,6 +24,38 @@ public final class PathNodeRegistrationChecks {
         ).apply(i,Allocation::new));
     }
 
+    private static void randomChecks() {
+        var random=net.minecraft.util.RandomSource.create(741);
+        for(var kind:List.of(SrpsAbilityNodes.RANDOM_INTEGER,SrpsAbilityNodes.RANDOM_DECIMAL)) {
+            var definition=(net.luoshu.srps.neoforge.system.path.content.RandomNode)kind.definition();
+            var number=new PathAbilityDesign.Node("random",kind,0,0);
+            var direction=definition.configure(number,true);
+            check(number.configuration().exclusivePath()==(kind==SrpsAbilityNodes.RANDOM_INTEGER?SrpsPaths.ELATION:null),"random_owner");
+            var encoded=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,direction).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().equals(direction),"random_mode_roundtrip");
+            var flow=new PathNodeFlow();flow.positionalDirection=true;
+            definition.advance(direction,flow);
+            check(flow.direction && !flow.positionalDirection && !flow.value,"random_direction_flow");
+            definition.advance(number,flow);
+            check(flow.value && flow.direction,"random_number_preserves_direction_flow");
+            var input=PathAbilityExecution.Frame.empty().withValue(7.0).withCharge("stored")
+                .withMotionDirection(PathDirectionParameter.toward(new net.minecraft.world.phys.Vec3(1,2,3)));
+            boolean minimum=false,maximum=false,up=false,down=false;
+            for(int i=0;i<4096;i++) {
+                var sampled=definition.sample(random,number,input);
+                double value=sampled.value();
+                check(kind==SrpsAbilityNodes.RANDOM_INTEGER?value>=1 && value<=20 && value==Math.rint(value):value>=0 && value<1,"random_number_bounds");
+                minimum|=value==1;maximum|=value==20;
+                check(sampled.charge()==null && sampled.motionDirection().equals(input.motionDirection()),"random_number_preserves_direction");
+                var oriented=definition.sample(random,direction,input);
+                check(Math.abs(oriented.direction().lengthSqr()-1)<1e-12 && !oriented.motionDirection().positional(),"random_unit_direction");
+                check(oriented.value()==7 && oriented.charge().equals("stored"),"random_direction_preserves_number");
+                up|=oriented.direction().y>0;down|=oriented.direction().y<0;
+            }
+            check(up && down && (kind!=SrpsAbilityNodes.RANDOM_INTEGER || minimum && maximum),"random_full_range");
+        }
+    }
+
     private static void amberChecks() {
         check(SrpsPaths.PRESERVATION.definition().enabled() && SrpsPaths.PRESERVATION.definition().abilities(),"preservation_open");
         int previous=0;
@@ -248,10 +280,39 @@ public final class PathNodeRegistrationChecks {
         }
     }
 
+    private static void explosionChecks() {
+        var node=new PathAbilityDesign.Node("explosion",SrpsAbilityNodes.EXPLOSION,0,0);
+        var definition=(net.luoshu.srps.neoforge.system.path.content.ExplosionNode)node.kind().definition();
+        check(definition.type().inputs().size()==2 && definition.type().inputs().stream().allMatch(PathNodeType.Port::optional),"explosion_optional_inputs");
+        check(definition.paletteVariants(node).size()==6,"explosion_six_tiers");
+        check(definition.requirements(node,new PathNodeFlow(),SrpsTriggers.HIT,true,false).stream()
+            .filter(r -> !r.label().equals("srps.parameter.flow")).allMatch(r -> r.optional() && !r.available()),"explosion_defaults_without_inputs");
+        for(var mode:net.luoshu.srps.neoforge.system.path.content.ExplosionNode.Mode.values())for(int tier=1;tier<=6;tier++) {
+            var configured=definition.configure(node,new net.luoshu.srps.neoforge.system.path.content.ExplosionNode.Settings(mode,tier));
+            check(configured.configuration().exclusivePath()==SrpsPaths.ELATION && configured.affinity(SrpsPaths.ELATION)==PathNodeAffinities.Status.GOOD
+                && configured.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.CONFLICT,"explosion_exclusive_all_modes_and_tiers");
+            var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,configured).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow().equals(configured),"explosion_settings_round_trip");
+            check(definition.parameters(configured.withActionTier(6)).mode()==mode,"explosion_tier_preserves_mode");
+            check(configured.cost(SrpsPaths.ELATION)==4+2*(tier-1),"explosion_tier_cost");
+            encoded.getAsJsonObject().addProperty("tier",7);
+            check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).error().isPresent(),"explosion_rejects_invalid_tier_decode");
+        }
+        rejects(() -> definition.withActionTier(node,0));
+        rejects(() -> definition.withActionTier(node,7));
+        var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow();
+        encoded.getAsJsonObject().addProperty("mode","unknown");
+        check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).error().isPresent(),"explosion_rejects_unknown_mode");
+        check(definition.consumesTriggerParameter(node,new PathNodeFlow(),SrpsTriggers.BLOCK_INTERACT.outputs().stream()
+            .filter(p -> p.type()==PathNodeType.ValueType.POSITION).findFirst().orElseThrow()),"explosion_consumes_event_position");
+    }
+
     private PathNodeRegistrationChecks() {}
 
     public static void run() {
+        randomChecks();
         amberChecks();
+        explosionChecks();
         var elation=SrpsPaths.ELATION;
         check(elation.enabled() && elation.definition().abilities(),"elation_open");
         for(var kind:PathAbilityDesign.Kind.availableTypes()) {

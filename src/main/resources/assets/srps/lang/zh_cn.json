@@ -1,4 +1,12 @@
 {
+  "srps.node.explosion.name": "爆炸",
+  "srps.node.explosion.description": "在指定位置引发爆炸，强度可选 1–6。仅伤害模式不破坏方块。",
+  "srps.node.explosion.usage": "选择爆炸类型与程度。位置默认为自身，方向可指定击退方向。",
+  "srps.node.explosion.example": "例：方块互动 → 爆炸，在交互方块处引爆。",
+  "srps.node.explosion.settings": "%1$s · 强度 %2$s",
+  "srps.node.explosion.mode.tnt": "TNT",
+  "srps.node.explosion.mode.untyped": "无视防爆",
+  "srps.node.explosion.mode.damage_only": "仅伤害",
   "srps.navigation.choose_page": "切换页面",
   "entity.srps.condensed_zombie": "丰饶化身",
   "config.jade.plugin_srps.erosion": "魔阴身状态",
@@ -908,5 +916,14 @@
   "srps.node.teleport.name": "传送",
   "srps.node.teleport.unavailable": "目的地不可用",
   "srps.node.teleport.usage": "实体和位置均可省略。目的地优先使用所选石碑，其次传入位置，最后实体当前位置。",
-  "srps.node.teleport.waystone": "已选择传送石碑"
+  "srps.node.teleport.waystone": "已选择传送石碑",
+  "srps.node.random_integer.name": "随机数 1～20",
+  "srps.node.random_integer.summary": "每次生成 1～20 的随机整数。",
+  "srps.node.random_integer.example": "例如连续触发两次，可能分别得到 3 和 19。",
+  "srps.node.random_decimal.name": "随机小数",
+  "srps.node.random_decimal.summary": "每次生成大于等于 0、小于 1 的随机小数。",
+  "srps.node.random_decimal.example": "例如连续触发两次，可能分别得到 0.25 和 0.8。",
+  "srps.node.random.usage": "选择数字或方向输出，再连接需要该参数的节点。",
+  "srps.node.random.direction_summary": "每次生成任意空间朝向的随机单位方向，替换已有方向。",
+  "srps.node.random.direction_example": "例如选择方向输出，再连接反向，得到相反的随机方向。"
 }

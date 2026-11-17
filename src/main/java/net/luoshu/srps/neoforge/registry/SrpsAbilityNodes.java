@@ -1,50 +1,55 @@
 package net.luoshu.srps.neoforge.registry;
 
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.content.BuiltinNode;
-import net.luoshu.srps.neoforge.system.path.content.BuiltinGraphNode;
+import net.luoshu.srps.neoforge.system.path.content.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 
+import static net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind.register;
+
 public final class SrpsAbilityNodes {
-    public static final PathNodeRegistry REGISTRY=PathAbilityDesign.Kind.TYPES;
+    public static final PathNodeRegistry REGISTRY=Kind.TYPES;
     private SrpsAbilityNodes() {}
     public static void bootstrap() {}
-    public static final PathAbilityDesign.Kind EVENT_VALUE=builtin(BuiltinNode.EVENT_VALUE);
-    public static final PathAbilityDesign.Kind RATIO=builtin(BuiltinNode.RATIO);
-    public static final PathAbilityDesign.Kind COUNT=builtin(BuiltinNode.COUNT);
-    public static final PathAbilityDesign.Kind STORE=builtin(BuiltinNode.STORE);
-    public static final PathAbilityDesign.Kind SELF=builtin(BuiltinNode.SELF);
-    public static final PathAbilityDesign.Kind OTHER=builtin(BuiltinNode.OTHER);
-    public static final PathAbilityDesign.Kind HEAL=builtin(BuiltinNode.HEAL,SrpsPaths.ABUNDANCE);
-    public static final PathAbilityDesign.Kind EROSION_TRANSFER=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.ErosionTransferNode());
-    public static final PathAbilityDesign.Kind CONDENSATION=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.CondensationNode());
-    public static final PathAbilityDesign.Kind CURRENT_EROSION=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.CurrentErosionNode());
-    public static final PathAbilityDesign.Kind HARM=builtin(BuiltinNode.HARM);
-    public static final PathAbilityDesign.Kind READ=builtin(BuiltinNode.READ);
-    public static final PathAbilityDesign.Kind CONSTANT=builtin(BuiltinNode.CONSTANT);
-    public static final PathAbilityDesign.Kind DIRECTION=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.DirectionNode());
-    public static final PathAbilityDesign.Kind WAIT_TRIGGER=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.WaitTriggerNode());
-    public static final PathAbilityDesign.Kind RANGE=builtin(BuiltinNode.RANGE);
-    public static final PathAbilityDesign.Kind FILTER=builtin(BuiltinNode.FILTER);
-    public static final PathAbilityDesign.Kind MOTION=builtin(BuiltinNode.MOTION,SrpsPaths.TRAILBLAZE);
-    public static final PathAbilityDesign.Kind SUPPORT=builtin(BuiltinNode.SUPPORT,SrpsPaths.TRAILBLAZE);
-    public static final PathAbilityDesign.Kind IGNORE_COLLISION=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.IgnoreCollisionNode());
-    public static final PathAbilityDesign.Kind TELEPORT=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.TeleportNode());
-    public static final PathAbilityDesign.Kind SNEAKING=builtin(BuiltinNode.SNEAKING);
-    public static final PathAbilityDesign.Kind SPRINTING=builtin(BuiltinNode.SPRINTING);
-    public static final PathAbilityDesign.Kind JUMPING=builtin(BuiltinNode.JUMPING);
-    public static final PathAbilityDesign.Kind ENTITY_POSITION=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.EntityPositionNode());
-    public static final PathAbilityDesign.Kind ENTITY_TYPE_FILTER=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode());
-    public static final PathAbilityDesign.Kind ENTITY_BLOCK=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.EntityBlockNode());
-    public static final PathAbilityDesign.Kind BLOCK_RANGE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.BlockRangeNode());
+    public static final Kind EVENT_VALUE=builtin(BuiltinNode.EVENT_VALUE);
+    public static final Kind RATIO=builtin(BuiltinNode.RATIO);
+    public static final Kind COUNT=builtin(BuiltinNode.COUNT);
+    public static final Kind STORE=builtin(BuiltinNode.STORE);
+    public static final Kind SELF=builtin(BuiltinNode.SELF);
+    public static final Kind OTHER=builtin(BuiltinNode.OTHER);
+    public static final Kind HEAL=builtin(BuiltinNode.HEAL,SrpsPaths.ABUNDANCE);
+    public static final Kind EROSION_TRANSFER=register(new ErosionTransferNode());
+    public static final Kind CONDENSATION=register(new CondensationNode());
+    public static final Kind CURRENT_EROSION=register(new CurrentErosionNode());
+    public static final Kind HARM=builtin(BuiltinNode.HARM);
+    public static final Kind READ=builtin(BuiltinNode.READ);
+    public static final Kind CONSTANT=builtin(BuiltinNode.CONSTANT);
+    public static final Kind RANDOM_INTEGER=register(new RandomNode(true));
+    public static final Kind RANDOM_DECIMAL=register(new RandomNode(false));
+    public static final Kind DIRECTION=register(new DirectionNode());
+    public static final Kind WAIT_TRIGGER=register(new WaitTriggerNode());
+    public static final Kind RANGE=builtin(BuiltinNode.RANGE);
+    public static final Kind FILTER=builtin(BuiltinNode.FILTER);
+    public static final Kind MOTION=builtin(BuiltinNode.MOTION,SrpsPaths.TRAILBLAZE);
+    public static final Kind SUPPORT=builtin(BuiltinNode.SUPPORT,SrpsPaths.TRAILBLAZE);
+    public static final Kind IGNORE_COLLISION=register(new IgnoreCollisionNode());
+    public static final Kind TELEPORT=register(new TeleportNode());
+    public static final Kind SNEAKING=builtin(BuiltinNode.SNEAKING);
+    public static final Kind SPRINTING=builtin(BuiltinNode.SPRINTING);
+    public static final Kind JUMPING=builtin(BuiltinNode.JUMPING);
+    public static final Kind ENTITY_POSITION=register(new EntityPositionNode());
+    public static final Kind ENTITY_TYPE_FILTER=register(new EntityTypeFilterNode());
+    public static final Kind ENTITY_BLOCK=register(new EntityBlockNode());
+    public static final Kind BLOCK_RANGE=register(new BlockRangeNode());
 
-    public static final PathAbilityDesign.Kind TRANSFIGURE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.TransfigureNode());
-    public static final PathAbilityDesign.Kind EX_NIHILO=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.ExNihiloNode());
+    public static final Kind TRANSFIGURE=register(new TransfigureNode());
+    public static final Kind EXPLOSION=register(new ExplosionNode());
+    public static final Kind EX_NIHILO=register(new ExNihiloNode());
 
-    public static final PathAbilityDesign.Kind AMBER_CREATE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode());
-    public static final PathAbilityDesign.Kind AMBER_GROWTH=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.AmberGrowthNode());
+    public static final Kind AMBER_CREATE=register(new AmberCrystalNode());
+    public static final Kind AMBER_GROWTH=register(new AmberGrowthNode());
 
-    public static final PathAbilityDesign.Kind AMBER_STATE=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.AmberStateNode());
+    public static final Kind AMBER_STATE=register(new AmberStateNode());
 
     static {
         PathNodeAffinities.register(SrpsPaths.ERUDITION,"reasoning",node -> switch(node.kind().definition().category()) {
@@ -57,8 +62,8 @@ public final class SrpsAbilityNodes {
             node -> node.kind()==RATIO || node.kind()==COUNT || node.kind()==STORE || node.kind()==CONSTANT);
     }
 
-    private static PathAbilityDesign.Kind builtin(BuiltinNode node) {return builtin(node,null);}
-    private static PathAbilityDesign.Kind builtin(BuiltinNode node,PathType owner) {
-        return PathAbilityDesign.Kind.register(new BuiltinGraphNode(node,owner));
+    private static Kind builtin(BuiltinNode node) {return builtin(node,null);}
+    private static Kind builtin(BuiltinNode node,PathType owner) {
+        return register(new BuiltinGraphNode(node,owner));
     }
 }
