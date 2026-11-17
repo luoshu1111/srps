@@ -30,6 +30,7 @@ public final class BlockRangeNode extends PathGraphNode<Double> {
     }
     @Override public Iterable<PathAbilityExecution.Frame> executeFrames(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         var level=context.player().level();
+        if(input.position()!=null && input.position().dimension().filter(dimension -> !dimension.equals(level.dimension())).isPresent())return List.of();
         return select(input,parameters(node),pos -> level.isInWorldBounds(pos) && level.hasChunkAt(pos));
     }
     public static Iterable<PathAbilityExecution.Frame> select(PathAbilityExecution.Frame input,double radius,Predicate<BlockPos> available) {

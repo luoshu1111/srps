@@ -16,7 +16,9 @@ public abstract class PathGraphNode<P> {
         public Tier {if(minimum<1 || baseline<minimum || current<minimum)throw Texts.error("srps.path_graph_node.text_8");}
     }
     public sealed interface Control permits Choice,NumberControl {}
-    public record Option(String id,String label,Predicate<PathAbilityDesign.Node> selected,UnaryOperator<PathAbilityDesign.Node> update) {}
+    public record Option(String id,net.minecraft.network.chat.Component label,Predicate<PathAbilityDesign.Node> selected,UnaryOperator<PathAbilityDesign.Node> update) {
+        public Option(String id,String label,Predicate<PathAbilityDesign.Node> selected,UnaryOperator<PathAbilityDesign.Node> update) {this(id,Texts.component(label),selected,update);}
+    }
     public record Choice(List<Option> options) implements Control {public Choice {options=List.copyOf(options);}}
     public record NumberControl(String id,float min,float max,float step,ToDoubleFunction<PathAbilityDesign.Node> value,
         BiFunction<PathAbilityDesign.Node,Float,PathAbilityDesign.Node> update,float[] marks,String[] labels) implements Control {
@@ -77,6 +79,7 @@ public abstract class PathGraphNode<P> {
     public int maximumPreset() {return 0;}
     public List<String> presets() {return List.of();}
     public List<Control> controls(PathAbilityDesign.Node node) {return List.of();}
+    public List<Control> controls(PathAbilityDesign.Node node,Player player) {return controls(node);}
     public String presetLabel(PathAbilityDesign.Node node) {return "";}
     public double setting(PathAbilityDesign.Node node) {return 1;}
     public double parameterExtraCost(PathAbilityDesign.Node node) {return 0;}

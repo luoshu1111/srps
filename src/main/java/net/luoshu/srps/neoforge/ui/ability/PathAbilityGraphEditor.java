@@ -372,7 +372,7 @@ public final class PathAbilityGraphEditor {
         if(node.kind().configurable()) {
             if(snapshot==null) {
                 var options=new UIElement().addClass("graph-node-options");options.setDisplay(false);
-                options.addChild(PathAbilityNodeSettings.create(node,this::nodeCost,value -> {
+                options.addChild(PathAbilityNodeSettings.create(node,player,this::nodeCost,value -> {
                     var tag=new CompoundTag();tag.putString("operation","setting");tag.putString("id",node.id());tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,value).getOrThrow());channel.sendMessage("ability.graph",tag);
                 },(button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),null))));body.addChild(options);
             }
@@ -549,7 +549,7 @@ public final class PathAbilityGraphEditor {
         parameterPopup.style(st -> st.zIndex(PathUiLayers.PARAMETERS));
         var title=new Label().setText(Texts.component("srps.path_ability_graph_editor.format_2", node.label(), (interfaceCondition?"srps.path_ability_graph_editor.text_11":"srps.path_ability_graph_editor.text_10"))).addClass("ability-editor-title");parameterPopup.addChild(title);
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
-        var settings=PathAbilityNodeSettings.create(node,value -> interfaceCondition?0:nodeCost(value),value -> {submit.accept(value);closeParameterPopup();},
+        var settings=PathAbilityNodeSettings.create(node,player,value -> interfaceCondition?0:nodeCost(value),value -> {submit.accept(value);closeParameterPopup();},
             (button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),source)));
         settings.setId("graph-connection-setting");
         settings.select(".ability-slider").forEach(slider -> slider.setId(slider.hasClass("motion-tier-slider")?"graph-connection-tier-slider":"graph-connection-slider"));

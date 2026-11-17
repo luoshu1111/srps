@@ -29,6 +29,7 @@ public final class SrpsAbilityNodes {
     public static final PathAbilityDesign.Kind MOTION=builtin(BuiltinNode.MOTION,SrpsPaths.TRAILBLAZE);
     public static final PathAbilityDesign.Kind SUPPORT=builtin(BuiltinNode.SUPPORT,SrpsPaths.TRAILBLAZE);
     public static final PathAbilityDesign.Kind IGNORE_COLLISION=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.IgnoreCollisionNode());
+    public static final PathAbilityDesign.Kind TELEPORT=PathAbilityDesign.Kind.register(new net.luoshu.srps.neoforge.system.path.content.TeleportNode());
     public static final PathAbilityDesign.Kind SNEAKING=builtin(BuiltinNode.SNEAKING);
     public static final PathAbilityDesign.Kind SPRINTING=builtin(BuiltinNode.SPRINTING);
     public static final PathAbilityDesign.Kind JUMPING=builtin(BuiltinNode.JUMPING);

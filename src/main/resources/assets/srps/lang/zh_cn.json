@@ -901,5 +901,12 @@
   "srps.trigger.entity_death.entity": "死亡实体",
   "srps.trigger.entity_death.summary": "周围 16 格内的玩家或生物死亡时触发，能力次生伤害除外",
   "srps.trigger.entity_death.usage": "连接死亡次数读取数值 1，或以死亡实体为范围中心。",
-  "srps.trigger.entity_death.example": "示例：实体死亡时 → 获取任何生物的方块 → 幻化，将自己脚下的方块幻化。"
+  "srps.trigger.entity_death.example": "示例：实体死亡时 → 获取任何生物的方块 → 幻化，将自己脚下的方块幻化。",
+  "srps.node.teleport.description": "将实体传送至目的地，默认传送自己，不消耗经验，并提供到达位置。",
+  "srps.node.teleport.example": "例如：触发器 → 传送，选择基地石碑即可将自己传送回去。",
+  "srps.node.teleport.input_position": "不选择石碑",
+  "srps.node.teleport.name": "传送",
+  "srps.node.teleport.unavailable": "目的地不可用",
+  "srps.node.teleport.usage": "实体和位置均可省略。目的地优先使用所选石碑，其次传入位置，最后实体当前位置。",
+  "srps.node.teleport.waystone": "已选择传送石碑"
 }

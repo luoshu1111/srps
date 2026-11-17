@@ -54,3 +54,10 @@ type="optional"
 versionRange="[15.10.5,16)"
 ordering="AFTER"
 side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="waystones"
+type="optional"
+versionRange="[21.1.47,21.2)"
+ordering="AFTER"
+side="BOTH"

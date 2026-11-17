@@ -901,5 +901,12 @@
   "srps.trigger.entity_death.entity": "Dead Entity",
   "srps.trigger.entity_death.summary": "Triggers when a player or mob within 16 blocks dies, excluding secondary ability damage",
   "srps.trigger.entity_death.usage": "Connect Death Count to read a value of 1, or center a Range on the dead entity.",
-  "srps.trigger.entity_death.example": "Example: Entity Death → Get Entity Block → Transfigure transforms the block beneath you."
+  "srps.trigger.entity_death.example": "Example: Entity Death → Get Entity Block → Transfigure transforms the block beneath you.",
+  "srps.node.teleport.description": "Teleport entities, defaulting to yourself, without spending experience and provide the arrival position.",
+  "srps.node.teleport.example": "Example: Trigger → Teleport, selecting your base Waystone to teleport yourself there.",
+  "srps.node.teleport.input_position": "No Waystone",
+  "srps.node.teleport.name": "Teleport",
+  "srps.node.teleport.unavailable": "Destination unavailable",
+  "srps.node.teleport.usage": "Entities and position are optional. The selected Waystone takes priority, followed by the input position, then each entity’s current position.",
+  "srps.node.teleport.waystone": "Waystone selected"
 }

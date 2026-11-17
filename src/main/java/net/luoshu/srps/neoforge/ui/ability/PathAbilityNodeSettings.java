@@ -15,10 +15,13 @@ import java.util.function.ToDoubleFunction;
 
 public final class PathAbilityNodeSettings {
     private PathAbilityNodeSettings() {}
-    record Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change,Consumer<Button> decorate) {
-        Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change) {this(id,label,selected,change,button -> {});}
+    record Choice(String id,net.minecraft.network.chat.Component label,java.util.function.BooleanSupplier selected,Runnable change,Consumer<Button> decorate) {
+        Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change) {this(id,Texts.component(label),selected,change,button -> {});}
     }
     public static UIElement create(PathAbilityDesign.Node node,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,java.util.function.BiConsumer<UIElement,java.util.function.Supplier<PathAbilityDesign.Node>> tooltip) {
+        return create(node,null,nodeCost,save,tooltip);
+    }
+    public static UIElement create(PathAbilityDesign.Node node,net.minecraft.world.entity.player.Player player,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,java.util.function.BiConsumer<UIElement,java.util.function.Supplier<PathAbilityDesign.Node>> tooltip) {
         var panel=new UIElement().addClass("graph-node-setting");panel.setId("graph-setting-"+node.id());
         var value=new Label();value.addClass("ability-node-note");
         var cost=new Label();cost.addClass("ability-node-note");
@@ -34,7 +37,7 @@ public final class PathAbilityNodeSettings {
         };
         panel.addEventListener(UIEvents.TICK,e -> {if(displayedCost[0]!=nodeCost.applyAsDouble(draft[0]))update.run();});
         panel.addChild(value);
-        for(var control:definition.controls(node)) {
+        for(var control:definition.controls(node,player)) {
             if(control instanceof net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.Choice choice) {
                 var choices=choice.options().stream().map(option -> new Choice(option.id(),option.label(),
                     () -> option.selected().test(draft[0]),() -> draft[0]=option.update().apply(draft[0]),button -> {
