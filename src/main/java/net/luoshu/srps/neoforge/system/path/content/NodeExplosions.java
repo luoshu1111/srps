@@ -29,13 +29,13 @@ public final class NodeExplosions {
         var center=position==null?player.position():position.pos();
         var block=BlockPos.containing(center);
         if(!level.isInWorldBounds(block) || !level.getWorldBorder().isWithinBounds(block) || !level.hasChunkAt(block))return false;
-        if(settings.tier()<1 || settings.tier()>6 || settings.mode()==null)return false;
+        if(settings.tier()<1 || settings.tier()>5 || settings.mode()==null)return false;
         Entity direct=settings.mode()==ExplosionNode.Mode.TNT?new PrimedTnt(level,center.x,center.y,center.z,player):null;
         var previous=ACTIVE.get();
         ACTIVE.set(new Active(player,input.hasDirection()?input.motionDirection():null));
         try {
             PathAbilityEffects.secondary(() -> level.explode(direct,player.damageSources().explosion(direct,player),null,
-                center.x,center.y,center.z,settings.tier(),false,settings.mode().interaction()));
+                center.x,center.y,center.z,settings.strength(),false,settings.mode().interaction()));
         } finally {if(previous==null)ACTIVE.remove();else ACTIVE.set(previous);}
         return true;
     }

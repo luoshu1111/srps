@@ -15,10 +15,13 @@ public final class PathThemeSettings {
         var open=new Button() {
             @Override protected void onLayoutChanged() {
                 super.onLayoutChanged();
-                float reserved=Math.max(34,getSizeWidth()+4);
+                float reserved=getSizeWidth()+4;
                 shell.select(".tree-header").forEach(header -> header.layout(l -> l.marginRight(reserved)));
             }
-        }.setText(Texts.component("srps.path_theme_settings.text_5"));open.setId("path-theme-settings");open.addClass("path-theme-settings").addClass("transition-with-text");
+        };open.removeChild(open.text);open.setId("path-theme-settings");
+        open.addClass("path-theme-settings").addClass("path-icon-action").addClass("path-return-action").addClass("transition-with-text");
+        open.style(s -> s.tooltips(Texts.component("srps.path_theme_settings.text_5")));
+        PathVisuals.actionIcon(open,"appearance",() -> 0);
         open.setOnClick(event -> {if(event.button==0)show(shell);});
         shell.addChild(open);PathVisuals.button(open);
     }

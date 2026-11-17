@@ -21,10 +21,11 @@ public final class PathDetailActions {
     private PathDetailActions() {}
     static final class Confirmation {
         PathType previous;
+        boolean emptyPrimary;
         long holdStarted;
         boolean confirm(PathSelection selection) {
-            var expected=previous;previous=null;
-            return expected!=null && selection.primary().filter(expected::equals).isPresent();
+            var expected=previous;boolean empty=emptyPrimary;previous=null;emptyPrimary=false;
+            return empty?selection.primary().isEmpty():expected!=null && selection.primary().filter(expected::equals).isPresent();
         }
         void startHold(long now) {if(holdStarted==0)holdStarted=now;}
         void cancelHold() {holdStarted=0;}
@@ -93,21 +94,23 @@ public final class PathDetailActions {
             PathData.get(player).selection().unlocked().contains(path)?1:0).build());tools.addChild(state);
         tools.onMessage("path.select",tag -> {
             if(!(player instanceof ServerPlayer server) || !available(server))return;
-            confirmation.previous=null;
+            confirmation.previous=null;confirmation.emptyPrimary=false;
             if(!PathData.get(server).selection().unlocked().contains(path)) {message[0]=Texts.component("srps.path_selection.text_2");return;}
             var primary=PathData.get(server).selection().primary();
             if(primary.filter(path::equals).isPresent())return;
-            if(primary.isEmpty()) {MainPathManager.select(server,path);message[0]=Texts.component("srps.path_detail_actions.text_2");return;}
-            confirmation.previous=primary.get();var response=new CompoundTag();response.putString("previous",primary.get().displayName());
+            if(primary.isEmpty() && !tag.getBoolean("confirm")) {MainPathManager.select(server,path);message[0]=Texts.component("srps.path_detail_actions.text_2");return;}
+            confirmation.previous=primary.orElse(null);confirmation.emptyPrimary=primary.isEmpty();
+            var response=new CompoundTag();primary.ifPresent(value -> response.putString("previous",value.displayName()));
             tools.sendMessage("path.warning",response);
         });
         tools.onMessage("path.warning",tag -> {
             if(!player.level().isClientSide())return;
-            warning.setText(Texts.component("srps.path_detail_actions.text_4", tag.getString("previous"), path.displayName()));
+            warning.setText(tag.contains("previous")?Texts.component("srps.path_detail_actions.text_4", tag.getString("previous"), path.displayName())
+                :Texts.component("srps.inactive_path.confirm",path.displayName()));
             if(root.getModularUI()!=null)root.getModularUI().select("#ability-node-tooltip").forEach(tooltip -> tooltip.setDisplay(false));
             dialog.setDisplay(true);dialog.focus();
         });
-        tools.onMessage("path.cancel",tag -> {if(player instanceof ServerPlayer)confirmation.previous=null;});
+        tools.onMessage("path.cancel",tag -> {if(player instanceof ServerPlayer) {confirmation.previous=null;confirmation.emptyPrimary=false;}});
         tools.onMessage("path.confirm",tag -> {
             if(!(player instanceof ServerPlayer server) || !available(server))return;
             if(!confirmation.confirm(PathData.get(server).selection())) {message[0]=Texts.component("srps.path_detail_actions.text_3");return;}
@@ -135,6 +138,9 @@ public final class PathDetailActions {
             PathVisuals.actionIcon(select,"select",() -> 0);PathVisuals.actionIcon(back,"back",() -> 0);
             PathVisuals.actionIcon(abandon,"abandon",() -> clientStart[0]==0?0:Math.min(1,(System.nanoTime()-clientStart[0])/3_000_000_000.0));
             tools.addEventListener(UIEvents.TICK,e -> {
+                if(select.isActive() && InactivePathNotice.consume(path)) {
+                    var request=new CompoundTag();request.putBoolean("confirm",true);tools.sendMessage("path.select",request);
+                }
                 if(!pressing[0])return;
                 var minecraft=Minecraft.getInstance();
                 if(!minecraft.isWindowActive() || !abandon.isSelfOrChildHover() || !abandon.isDisplayed() || !abandon.isActive()

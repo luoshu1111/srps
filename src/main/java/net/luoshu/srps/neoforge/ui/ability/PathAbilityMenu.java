@@ -21,6 +21,18 @@ import net.luoshu.srps.neoforge.client.ui.PathPageTransition;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 
 public final class PathAbilityMenu {
+    private record Editing(PathType path,PathAbilityPresets.Snapshot initial) {}
+    private static final java.util.Map<ServerPlayer,Editing> EDITING=new java.util.WeakHashMap<>();
+    public static void closed(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Close event) {
+        if(!(event.getEntity() instanceof ServerPlayer player)
+            || !(event.getContainer() instanceof com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu menu)
+            || menu.getModularUI().select("#ability-shell").findAny().isEmpty())return;
+        var editing=EDITING.remove(player);
+        if(editing!=null && player.isAlive() && !PathData.get(player).selection().primary().filter(editing.path()::equals).isPresent()
+            && !editing.initial().equals(PathAbilityPresets.capture(player,editing.path())))
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                new net.luoshu.srps.neoforge.network.InactivePathNoticePayload(editing.path()));
+    }
     private PathAbilityMenu() {}
     private static ResourceLocation id(PathType path) {return path.resourceId().withPath("ability_"+path.resourceId().getPath());}
     public static void register() {
@@ -34,7 +46,10 @@ public final class PathAbilityMenu {
     public static ModularUI create(Player player,PathType path) {
         path.requireEnabled();
         var root=new UIElement().setId("ability-shell");
-        if(player instanceof ServerPlayer server)PathAbilityEditHistory.begin(server,path);
+        if(player instanceof ServerPlayer server) {
+            PathAbilityEditHistory.begin(server,path);
+            EDITING.put(server,new Editing(path,PathAbilityPresets.capture(player,path)));
+        }
         Component[] message={Texts.component("srps.path_ability_menu.text_8")};
         var header=new UIElement().addClass("tree-header");
         header.addChild(new Label().setText(Texts.component("srps.path_ability_menu.text_7", path.displayName())).addClass("tree-heading"));

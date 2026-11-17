@@ -6,6 +6,7 @@ import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.luoshu.srps.neoforge.client.ui.PathTransitionChecks;
 
 public final class PathDetailChecks {
+    public static void main(String[] args) {run();}
     public static void run() {
         PathTransitionChecks.run();
         var state=PathSelection.EMPTY.unlock(SrpsPaths.TRAILBLAZE).unlock(SrpsPaths.ABUNDANCE).select(SrpsPaths.TRAILBLAZE);
@@ -16,6 +17,10 @@ public final class PathDetailChecks {
         require(!guard.confirm(state),"stale_confirmation_is_consumed");
         guard.previous=SrpsPaths.TRAILBLAZE;
         require(guard.confirm(state) && !guard.confirm(state),"confirmation_is_single_use");
+        guard.emptyPrimary=true;
+        require(guard.confirm(PathSelection.EMPTY) && !guard.confirm(PathSelection.EMPTY),"empty_primary_confirmation_is_single_use");
+        guard.emptyPrimary=true;
+        require(!guard.confirm(state),"new_primary_invalidates_empty_confirmation");
         require(!guard.finishHold(4_000_000_000L),"finish_without_press_is_rejected");
         guard.startHold(1);
         require(!guard.finishHold(3_000_000_000L),"less_than_three_seconds_is_rejected");

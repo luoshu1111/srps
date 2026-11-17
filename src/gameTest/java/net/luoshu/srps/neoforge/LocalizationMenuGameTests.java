@@ -73,8 +73,10 @@ public final class LocalizationMenuGameTests {
         helper.assertTrue(dispatcher.execute("srps get",source)==1,"get_command_result");
         helper.assertTrue(!messages.isEmpty(),"get_command_keeps_feedback");
         for(var path:PathType.enabledValues()) {
-            PathMenu.open(player,path);
+            helper.assertTrue(dispatcher.execute(PathCommands.OPEN_UI+" "+path.getSerializedName(),source)==1,"targeted_path_command");
             verifyMenu(helper,player,"paths-shell");
+            helper.assertTrue(((ModularUIContainerMenu)player.containerMenu).getModularUI()
+                .getElementById("path-page-"+path.elementId())!=null,"targeted_path_destination");
             var state=PathData.get(player);
             PathData.set(player,state.withSelection(state.selection().unlock(path)));
             for(int level:new int[]{1,20,100}) {

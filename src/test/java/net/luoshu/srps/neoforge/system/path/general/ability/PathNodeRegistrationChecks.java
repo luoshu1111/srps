@@ -291,17 +291,21 @@ public final class PathNodeRegistrationChecks {
         var node=new PathAbilityDesign.Node("explosion",SrpsAbilityNodes.EXPLOSION,0,0);
         var definition=(ExplosionNode)node.kind().definition();
         check(definition.type().inputs().size()==2 && definition.type().inputs().stream().allMatch(PathNodeType.Port::optional),"explosion_optional_inputs");
-        check(definition.paletteVariants(node).size()==6,"explosion_six_tiers");
+        check(definition.paletteVariants(node).size()==5,"explosion_five_tiers");
         check(definition.requirements(node,new PathNodeFlow(),SrpsTriggers.HIT,true,false).stream()
             .filter(r -> !r.label().equals("srps.parameter.flow")).allMatch(r -> r.optional() && !r.available()),"explosion_defaults_without_inputs");
-        for(var mode:ExplosionNode.Mode.values())for(int tier=1;tier<=6;tier++) {
+        for(var mode:ExplosionNode.Mode.values())for(int tier=1;tier<=5;tier++) {
             var configured=definition.configure(node,new ExplosionNode.Settings(mode,tier));
             check(configured.configuration().exclusivePath()==SrpsPaths.ELATION && configured.affinity(SrpsPaths.ELATION)==PathNodeAffinities.Status.GOOD
                 && configured.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.CONFLICT,"explosion_exclusive_all_modes_and_tiers");
             var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,configured).getOrThrow();
             check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow().equals(configured),"explosion_settings_round_trip");
-            check(definition.parameters(configured.withActionTier(6)).mode()==mode,"explosion_tier_preserves_mode");
-            check(configured.cost(SrpsPaths.ELATION)==4+2*(tier-1),"explosion_tier_cost");
+            check(definition.parameters(configured.withActionTier(5)).mode()==mode,"explosion_tier_preserves_mode");
+            check(definition.parameters(configured).strength()==new int[]{1,4,8,16,32}[tier-1],"explosion_tier_strength");
+            check(configured.cost(SrpsPaths.ELATION)==new int[]{5,8,11,14,17}[tier-1],"explosion_tier_cost");
+            encoded.getAsJsonObject().addProperty("tier",6);
+            var legacy=PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow();
+            check(definition.parameters(legacy).tier()==5 && definition.parameters(legacy).mode()==mode,"explosion_legacy_sixth_tier_maps_to_fifth");
             encoded.getAsJsonObject().addProperty("tier",7);
             check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).error().isPresent(),"explosion_rejects_invalid_tier_decode");
         }

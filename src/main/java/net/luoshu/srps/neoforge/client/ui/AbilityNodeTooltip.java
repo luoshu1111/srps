@@ -147,7 +147,8 @@ public final class AbilityNodeTooltip {
             display(incompatibility,incompatible);
             display(footer,incompatible || !content.progress().isEmpty());
             title.setText(Texts.component(content.title()).withStyle(style -> style.withBold(pathInfo)));
-            summary.setText(Texts.component(content.summary()).withStyle(style -> style.withBold(pathInfo && !shift)));
+            summary.setText((pathInfo && !shift?Texts.component(content.summary(),PathKeyHints.shift(),PathKeyHints.control()):Texts.component(content.summary()))
+                .withStyle(style -> style.withBold(pathInfo && !shift)));
             display(summary,!content.summary().isBlank());
             if(shown==null || !shown.provided().equals(content.provided()))parameterLines(provided,"srps.ability_node_tooltip.text_5",content.provided(),"ability-tooltip-provided");
             if(shown==null || !shown.required().equals(content.required()))parameterLines(required,"srps.ability_node_tooltip.text_4",content.required(),"ability-tooltip-required");
@@ -157,7 +158,7 @@ public final class AbilityNodeTooltip {
         }
         if(changed || expanded!=shift) {
             display(details,shift && !content.details().isEmpty());
-            text(hint,shift?"srps.ability_node_tooltip.text_3":"srps.ability_node_tooltip.text_2");
+            hint.setText(Texts.component(shift?"srps.ability_node_tooltip.text_3":"srps.ability_node_tooltip.text_2",PathKeyHints.shift()));
         }
         shown=content;expanded=shift;
         float width=Math.min(shift?(root.getSizeHeight()<260?320:254):210,Math.max(1,root.getSizeWidth()-12));

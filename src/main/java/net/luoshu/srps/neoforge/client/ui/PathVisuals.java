@@ -51,6 +51,13 @@ public final class PathVisuals {
                     line(g,cx-r*.45f,cy-r*.75f,cx-r*.45f,cy+r*.75f,1.2f,color);
                     line(g,cx+r*.45f,cy-r*.75f,cx+r*.45f,cy+r*.75f,1.2f,color);
                 }
+            } else if(action.equals("appearance")) {
+                for(int row=-1;row<=1;row++) {
+                    float sy=cy+row*r*.75f,sx=cx+(row==0?r*.4f:-r*.4f);
+                    line(g,cx-r,sy,sx-r*.2f,sy,.9f,color);
+                    line(g,sx+r*.2f,sy,cx+r,sy,.9f,color);
+                    line(g,sx,sy-r*.25f,sx,sy+r*.25f,1.2f,color);
+                }
             } else if(action.equals("navigation")) {
                 for(int row=-1;row<=1;row++)
                     line(g,cx-r,cy+row*r*.7f,cx+r,cy+row*r*.7f,.9f,color);

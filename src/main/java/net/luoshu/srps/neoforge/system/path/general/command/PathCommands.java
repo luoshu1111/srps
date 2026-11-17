@@ -38,7 +38,9 @@ public final class PathCommands {
             .then(ErosionCommands.root())
             .then(allChange("unlock_all",true))
             .then(allChange("lock_all",false))
-            .then(Commands.literal("ui").executes(context -> perform(context, PathMenu::open, false)))
+            .then(Commands.literal("ui").executes(context -> perform(context, PathMenu::open, false))
+                .then(Commands.argument("path",StringArgumentType.word())
+                    .executes(context -> perform(context,player -> PathMenu.open(player,path(context)),false))))
             .then(Commands.literal("node_demo").executes(context -> perform(context, player -> {
                 BuiltinAbilityPresets.storeTrials(player);
                 PathAbilityMenu.open(player,SrpsPaths.TRAILBLAZE);

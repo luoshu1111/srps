@@ -81,3 +81,6 @@ description: 新增或修改 srps 任意 UI 外观、组件或布局时使用，
 遵循 [验证技能](../srps-project-verification/SKILL.md) 的最小验证与桌面输入授权规则。普通配色、光源排列、文案及局部样式调整默认静态核对和适用编译，不启动游戏；`verifyUiTheme` 保留，编译通过不宣称已经实机验收。
 
 仅在确有必要且符合上述规则时使用客户端检查源码：`SelectionUISmokeTest` 检查框选、移动和缩放，`AbilityPresetUISmokeTest` 检查预设，`TransitionUISmokeTest` 检查转场。专项启动脚本已清理；运行前按源码中的测试开关配置独立游戏目录。这些不是每次 UI 修改的必跑清单，不因桌面输入失败自动重启游戏。
+
+- 非主命途节点图编辑后退出，由服务端比较编辑前后快照触发十秒提示。提示沿用当前皮肤的公共浮窗与描边，再叠加红色滤镜，显示于屏幕右上侧并缓慢上下移动；减少动效时静止。快捷键读取实际命途入口绑定，进入对应档案并复用服务端切换确认。
+- 按键提示统一由 PathKeyHints 加粗高亮，不加方括号，Shift、Ctrl 等修饰键不显示左右前缀，颜色读取主题 key_hint 角色；Shift 介绍及星图 Ctrl 说明仍共用 AbilityNodeTooltip。

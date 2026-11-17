@@ -11,6 +11,7 @@ public final class ModInputHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.getConnection() == null) return;
         while (ModKeyMappings.OPEN.consumeClick()) {
+            if(net.luoshu.srps.neoforge.client.ui.InactivePathNotice.activate())continue;
             if (mc.screen == null) mc.getConnection().sendCommand(PathCommands.OPEN_UI);
         }
     }

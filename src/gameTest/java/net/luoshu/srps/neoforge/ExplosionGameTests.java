@@ -50,6 +50,7 @@ public final class ExplosionGameTests {
                 h.assertTrue(NodeExplosions.apply(player,new ExplosionNode.Settings(mode,2),frame),"explosion_applied");
             } finally {NeoForge.EVENT_BUS.unregister(listener);}
             h.assertTrue(captured.size()==1 && captured.getFirst().center().distanceTo(center)<1e-8,"explosion_position_input_or_default");
+            h.assertTrue(captured.getFirst().radius()==4,"explosion_second_tier_has_strength_four");
             h.assertTrue((captured.getFirst().getDirectSourceEntity() instanceof PrimedTnt)==(mode==ExplosionNode.Mode.TNT),"explosion_tnt_source_only_in_tnt_mode");
             h.assertTrue(target.getHealth()<200,"explosion_damages_target");
             h.assertTrue(target.getDeltaMovement().y>0 && Math.abs(target.getDeltaMovement().x)<1e-8 && Math.abs(target.getDeltaMovement().z)<1e-8,"explosion_direction_controls_knockback");

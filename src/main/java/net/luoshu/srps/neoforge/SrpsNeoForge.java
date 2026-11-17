@@ -25,12 +25,14 @@ public final class SrpsNeoForge {
         modBus.addListener(PathMovementSync::register);
         modBus.addListener(SkillActivationPayload::register);
         modBus.addListener(ErosionDarknessSync::register);
+        modBus.addListener(InactivePathNoticePayload::register);
         modBus.addListener(ErosionPossessionSync::register);
         PathMenu.register();
         NeoForge.EVENT_BUS.addListener(PathCombat::attack);
         NeoForge.EVENT_BUS.addListener(PathCombat::defend);
         PathGameplay.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(PathCommands::register);
+        NeoForge.EVENT_BUS.addListener(net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu::closed);
         ImaginaryEnergyRecovery.register(NeoForge.EVENT_BUS);
         ImaginaryEnergyRelease.register(NeoForge.EVENT_BUS);
     }

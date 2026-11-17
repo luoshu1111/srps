@@ -25,7 +25,10 @@ public final class ExplosionNode extends PathGraphNode<ExplosionNode.Settings> {
         public String label() {return label;}
         public Level.ExplosionInteraction interaction() {return interaction;}
     }
-    public record Settings(Mode mode,int tier) {}
+    public record Settings(Mode mode,int tier) {
+        public Settings {if(tier==6)tier=5;}
+        public int strength() {return tier==1?1:1<<tier;}
+    }
     private static final MapCodec<Settings> FIELDS=RecordCodecBuilder.mapCodec(i -> i.group(
         StringRepresentable.fromEnum(Mode::values).optionalFieldOf("mode",Mode.TNT).forGetter(Settings::mode),
         Codec.intRange(1,6).optionalFieldOf("tier",1).forGetter(Settings::tier)
@@ -54,18 +57,18 @@ public final class ExplosionNode extends PathGraphNode<ExplosionNode.Settings> {
     @Override public Tier tier(PathAbilityDesign.Node node) {return new Tier(parameters(node).tier(),1,1);}
     @Override public int actionTier(PathAbilityDesign.Node node) {return parameters(node).tier();}
     @Override public PathAbilityDesign.Node withActionTier(PathAbilityDesign.Node node,int tier) {return configure(node,new Settings(parameters(node).mode(),tier));}
-    @Override public double setting(PathAbilityDesign.Node node) {return parameters(node).tier();}
-    @Override public int defaultCost() {return 4;}
-    @Override public double parameterExtraCost(PathAbilityDesign.Node node) {return 2*(parameters(node).tier()-1);}
+    @Override public double setting(PathAbilityDesign.Node node) {return parameters(node).strength();}
+    @Override public int defaultCost() {return 5;}
+    @Override public double parameterExtraCost(PathAbilityDesign.Node node) {return 3*(parameters(node).tier()-1);}
     @Override public double cost(PathAbilityDesign.Node node) {return defaultCost()+parameterExtraCost(node);}
-    @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.format("srps.node.explosion.settings",parameters(node).mode().label(),parameters(node).tier());}
+    @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.format("srps.node.explosion.settings",parameters(node).mode().label(),parameters(node).strength());}
     @Override public String presetLabel(PathAbilityDesign.Node node) {return parameterText(node);}
     @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.explosion.usage","srps.node.explosion.example");}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new Choice(Arrays.stream(Mode.values()).map(mode -> new Option("explosion-"+mode.id,mode.label(),
             n -> parameters(n).mode()==mode,n -> configure(n,new Settings(mode,parameters(n).tier())))).toList()),
-            new NumberControl("explosion-tier",1,6,1,n -> parameters(n).tier(),(n,value) -> withActionTier(n,Math.round(value)),
-                new float[]{1,2,3,4,5,6},new String[]{"1","2","3","4","5","6"}));
+            new NumberControl("explosion-tier",1,5,1,n -> parameters(n).tier(),(n,value) -> withActionTier(n,Math.round(value)),
+                new float[]{1,2,3,4,5},new String[]{"1","4","8","16","32"}));
     }
-    @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return IntStream.rangeClosed(1,6).mapToObj(node::withActionTier).toList();}
+    @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return IntStream.rangeClosed(1,5).mapToObj(node::withActionTier).toList();}
 }
