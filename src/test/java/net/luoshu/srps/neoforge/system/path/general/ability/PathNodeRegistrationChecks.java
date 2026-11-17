@@ -200,6 +200,22 @@ public final class PathNodeRegistrationChecks {
 
     public static void run() {
         amberChecks();
+        var elation=SrpsPaths.ELATION;
+        check(elation.enabled() && elation.definition().abilities(),"elation_open");
+        for(var kind:PathAbilityDesign.Kind.availableTypes()) {
+            var node=new PathAbilityDesign.Node("elation_check",kind,0,0);
+            if(node.configuration().exclusivePath()==null)check(node.affinity(elation)==PathNodeAffinities.Status.POOR,"elation_common_nodes_poor");
+        }
+        var illusion=new PathAbilityDesign.Node("elation_transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0);
+        check(illusion.configuration().exclusivePath()==elation && illusion.affinity(elation)==PathNodeAffinities.Status.GOOD,"transfigure_elation_exclusive");
+        check(illusion.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.CONFLICT,"foreign_transfigure_conflicts");
+        check(elation.definition().palette().orElseThrow().equals(new net.luoshu.srps.neoforge.system.path.general.PathDefinition.Palette(0x54232C,0xC4392D,0xFFB27B)),"elation_palette");
+        var death=SrpsTriggers.ENTITY_DEATH;
+        check(death.exclusivePath()==elation && death.available(elation) && !death.available(SrpsPaths.TRAILBLAZE),"death_trigger_ownership");
+        check(death.hasEventEntity() && death.hasEventValue() && death.instantiate().accepts(1)
+            && !death.instantiate().accepts(0) && !death.instantiate().accepts(Double.NaN),"death_trigger_contract");
+        var deathRule=new PathAbilityRule(death,List.of());
+        check(PathAbilityRule.CODEC.parse(JsonOps.INSTANCE,PathAbilityRule.CODEC.encodeStart(JsonOps.INSTANCE,deathRule).getOrThrow()).getOrThrow().equals(deathRule),"death_trigger_round_trip");
         waitChecks();
         graphLimitChecks();
         blockChecks();

@@ -19,6 +19,12 @@ public final class SrpsTriggers {
     public static final Trigger<Boolean> BLOCK_BREAK=block("block_break","srps.srps_triggers.text_24","srps.srps_triggers.text_23",List.of("srps.trigger.block_break.usage","srps.trigger.block_break.example"));
     public static final Trigger<Boolean> BLOCK_PLACE=block("block_place","srps.srps_triggers.text_22","srps.srps_triggers.text_21",List.of("srps.trigger.block_place.usage","srps.trigger.block_place.example"));
 
+    public static final Trigger<Boolean> ENTITY_DEATH=Trigger.register(new Trigger<>("entity_death","srps.trigger.entity_death.name",SrpsPaths.ELATION,
+        List.of(new Trigger.Parameter("event_value","srps.trigger.entity_death.count",PathNodeType.ValueType.NUMBER),
+            new Trigger.Parameter("event_entity","srps.trigger.entity_death.entity",PathNodeType.ValueType.ENTITY)),
+        "srps.trigger.entity_death.summary",List.of("srps.trigger.entity_death.usage","srps.trigger.entity_death.example"),
+        Codec.BOOL,false,p -> !p,(p,v) -> v==1));
+
     private static Trigger<Boolean> block(String id,String label,String summary,List<String> details) {
         return Trigger.register(new Trigger<>(id,label,null,List.of(new Trigger.Parameter("position","srps.parameter.position",PathNodeType.ValueType.POSITION),
             new Trigger.Parameter("block","srps.parameter.block",PathNodeType.ValueType.BLOCK)),summary,details,Codec.BOOL.optionalFieldOf("parameters",false),false,p -> !p,(p,v) -> v==1,new Trigger.Group("block","srps.parameter.block")));

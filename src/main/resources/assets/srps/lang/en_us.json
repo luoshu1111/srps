@@ -895,5 +895,11 @@
   "block.srps.amber_crystal_block": "Amber Crystal Block",
   "block.srps.amber_crystal_faceted": "Faceted Amber Crystal",
   "block.srps.amber_crystal_bricks": "Amber Crystal Bricks",
-  "block.srps.amber_crystal_cracked": "Cracked Amber Crystal"
+  "block.srps.amber_crystal_cracked": "Cracked Amber Crystal",
+  "srps.trigger.entity_death.name": "Entity Death",
+  "srps.trigger.entity_death.count": "Death Count",
+  "srps.trigger.entity_death.entity": "Dead Entity",
+  "srps.trigger.entity_death.summary": "Triggers when a player or mob within 16 blocks dies, excluding secondary ability damage",
+  "srps.trigger.entity_death.usage": "Connect Death Count to read a value of 1, or center a Range on the dead entity.",
+  "srps.trigger.entity_death.example": "Example: Entity Death → Get Entity Block → Transfigure transforms the block beneath you."
 }

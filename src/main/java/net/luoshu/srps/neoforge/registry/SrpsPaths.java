@@ -95,7 +95,7 @@ public final class SrpsPaths {
             PreservationRewards::register,java.util.Optional.of(new PathDefinition.Palette(0xF08C49,0xFFFF87,0xFFFFD5)),PathNodeAffinities.Status.GOOD,List.of(AMBER_CRYSTAL)));
     }
     private static PathType elation() {
-        return PathType.register("elation",new PathDefinition("srps.srps_paths.text_49",net.minecraft.resources.ResourceLocation.parse("srps:textures/path_logo/elation.png"),false,false,
+        return PathType.register("elation",new PathDefinition("srps.srps_paths.text_49",net.minecraft.resources.ResourceLocation.parse("srps:textures/path_logo/elation.png"),true,true,
             List.of(0, 0, 0, 15, 75),true,List.of("srps.srps_paths.text_48", "srps.srps_paths.text_47", "srps.srps_paths.text_46", "srps.srps_paths.text_45"),List.of(
                 "srps.srps_paths.text_44",
                 "srps.srps_paths.text_43",
@@ -104,7 +104,7 @@ public final class SrpsPaths {
                 "srps.srps_paths.text_40",
                 "srps.srps_paths.text_39"),
             List.of(
-            new PathDefinition.Milestone(0, "srps.srps_paths.text_38", "srps.srps_paths.text_37")),ElationRewards::register,java.util.Optional.empty(),PathNodeAffinities.Status.GOOD));
+            new PathDefinition.Milestone(0, "srps.srps_paths.text_38", "srps.srps_paths.text_37")),ElationRewards::register,java.util.Optional.of(new PathDefinition.Palette(0x54232C,0xC4392D,0xFFB27B)),PathNodeAffinities.Status.POOR));
     }
     private static PathType voracity() {
         return PathType.register("voracity",new PathDefinition("srps.srps_paths.text_36",net.minecraft.resources.ResourceLocation.parse("srps:textures/path_logo/voracity.png"),false,false,

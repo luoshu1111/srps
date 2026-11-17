@@ -48,6 +48,14 @@ public final class BuiltinAbilityEvents {
             PathAbilityExecution.trigger(player,SrpsTriggers.HURT,event.getSource().getEntity(),event.getNewDamage());
     }
 
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void death(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+        if(PathAbilityEffects.isSecondary() || event.isCanceled()
+            || !(event.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level))return;
+        for(var player:level.players())if(player!=event.getEntity() && player.distanceToSqr(event.getEntity())<=16*16)
+            PathAbilityExecution.trigger(player,SrpsTriggers.ENTITY_DEATH,event.getEntity(),1);
+    }
+
     public static void healthChanged(ServerPlayer player,float before,float after) {
         if(player.connection==null)return;
         PathAbilityExecution.trigger(player,SrpsTriggers.HEALTH_CHANGE,player,(double)after-before);

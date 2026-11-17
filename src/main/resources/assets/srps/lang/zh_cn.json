@@ -895,5 +895,11 @@
   "block.srps.amber_crystal_block": "琥珀晶块",
   "block.srps.amber_crystal_faceted": "晶面琥珀晶",
   "block.srps.amber_crystal_bricks": "琥珀晶砖",
-  "block.srps.amber_crystal_cracked": "裂纹琥珀晶"
+  "block.srps.amber_crystal_cracked": "裂纹琥珀晶",
+  "srps.trigger.entity_death.name": "实体死亡时",
+  "srps.trigger.entity_death.count": "死亡次数",
+  "srps.trigger.entity_death.entity": "死亡实体",
+  "srps.trigger.entity_death.summary": "周围 16 格内的玩家或生物死亡时触发，能力次生伤害除外",
+  "srps.trigger.entity_death.usage": "连接死亡次数读取数值 1，或以死亡实体为范围中心。",
+  "srps.trigger.entity_death.example": "示例：实体死亡时 → 获取任何生物的方块 → 幻化，将自己脚下的方块幻化。"
 }
