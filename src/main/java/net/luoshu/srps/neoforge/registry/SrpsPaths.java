@@ -76,7 +76,7 @@ public final class SrpsPaths {
                 "srps.srps_paths.text_75",
                 "srps.srps_paths.text_74"),
             List.of(
-            new PathDefinition.Milestone(20, "srps.srps_paths.text_73", "srps.srps_paths.text_72")),AbundanceRewards::register,Optional.of(new PathDefinition.Palette(0x7B7B01,0xCBC004,0xFFEEA9)),PathNodeAffinities.Status.GOOD,List.of(EROSION)));
+            new PathDefinition.Milestone(20, "srps.srps_paths.text_73", "srps.srps_paths.text_72")),AbundanceRewards::register,Optional.of(new PathDefinition.Palette(0x7B7B01,0xCBC004,0xFFEEA9)),PathNodeAffinities.Status.POOR,List.of(EROSION)));
     }
     private static PathType nihility() {
         return PathType.register("nihility",new PathDefinition("srps.srps_paths.text_71",ResourceLocation.parse("srps:textures/path_logo/nihility.png"),false,false,

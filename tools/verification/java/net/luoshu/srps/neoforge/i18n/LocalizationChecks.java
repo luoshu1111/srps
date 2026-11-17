@@ -16,7 +16,6 @@ import net.luoshu.srps.neoforge.registry.SrpsRegistries;
 import net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityPresets;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
-import net.luoshu.srps.neoforge.ui.AbilityParameterFeedbackChecks;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeUI;
 
 public final class LocalizationChecks {
@@ -44,9 +43,6 @@ public final class LocalizationChecks {
             for(var value:List.of(node.label(),kind.definition().summary(node),kind.definition().configurable()?kind.definition().parameterText(node):""))
                 require(!Texts.resolve(value).contains("srps."),"rendered_node:"+kind.getSerializedName());
         }
-        AbilityParameterFeedbackChecks.run();
-        PathNodeRegistrationChecks.run();
-        ContentExtensionChecks.run();
         for(var name:BuiltinAbilityPresets.trialPresets().keySet())
             PathAbilityPresets.name(name);
         System.out.println("localization_checks_passed:"+source.size());

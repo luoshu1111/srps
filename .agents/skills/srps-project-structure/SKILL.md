@@ -25,7 +25,7 @@ srps 使用 LDLib2，注释与 Mixin 约定按本地 AGENTS.md 执行。结构�
 - 自定义实体按职责放 entity/misc、entity/mob；实体渲染器放 render/entity，模型按需放 render/entity/model。实体类型由 registry/SrpsEntities 注册，渲染器在客户端事件入口注册。事件监听随所属模块维护，不能仅因使用事件总线就放入统一 event 包；system/event 仅在存在独立事件玩法系统时使用。
 - system/path/<命途英文名> 放命途专属实现；system/path/general 根目录保留 PathType、PathDefinition 和内容目录契约。共享状态放 data，成长、命途点数、升级与开启放 progression，玩法事件与奖励放 gameplay，命令放 command，当前节点契约、图编辑与执行放 ability；不保留退役系统的解码包。
 - 正式资源在 src/main/resources，元数据模板在 src/main/templates；数据生成产物在 src/generated/resources，由生成器维护。build、run、logs、.gradle 是产物或运行状态，不作为源码整理。
-- src/test 保留轻量检查，src/gameTest 保留依赖游戏环境的检查，tools 放仓库开发工具；不将这些类混入主源码。
+- src/test 保留轻量检查，src/test/gameTest 保留依赖游戏环境的检查，tools 放仓库开发工具；不将这些类混入主源码。
 - docs 放维护文档，docs/for-human 放设计资料；搬迁时同步链接。项目本地 skill 放 .agents/skills/<skill-name>/SKILL.md。
 
 ## 职责与依赖

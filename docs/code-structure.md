@@ -88,8 +88,13 @@ PathAbilitySources 管理来源规则、使用资格和状态清理；PathAbilit
 
 ## 验证入口
 
-正式资源在 src/main/resources，生成资源在 src/generated/resources；轻量检查在 src/test，游戏环境检查在 src/gameTest，辅助入口在 tools。build、run、logs、.gradle 是产物。
+正式资源在 src/main/resources，生成资源在 src/generated/resources；轻量检查在 src/test，游戏环境检查在 src/test/gameTest，辅助入口在 tools。build、run、logs、.gradle 是产物。
 
 build 包含节点注册、当前数据往返、接口成长、输出包络和 UI 主题检查；包迁移同时编译 GameTest。服务端测试覆盖试玩执行、预设、来源配置隔离、预算重载和菜单结构。客户端专项只在必要且满足输入授权时运行，共用 UiTestInteractions，不再依赖旧专有技能测试。
 
 维护约定见[项目结构技能](../.agents/skills/srps-project-structure/SKILL.md)、[验证技能](../.agents/skills/srps-project-verification/SKILL.md)和[节点注册理念](../.agents/skills/srps-node-registration/SKILL.md)。
+
+
+## 构建与测试边界
+
+正式源码只依赖 main 与外部依赖。轻量和游戏检查统一放在可删除的 src/test，测试装配脚本也随目录移除；普通 client/server/data 仅装载 main，专项运行才装载 gameTest。强制本地化检查迁至 tools/verification/java，使用独立 verification 源集，不进入发布包；节点注册与参数反馈检查由 testPathProgress 执行，不再混入本地化入口。build.gradle 管理正式构建，gradle/verification.gradle 管理强制检查，src/test/testing.gradle 管理可选测试。

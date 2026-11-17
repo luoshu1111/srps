@@ -63,13 +63,6 @@ dependencies {
     localRuntime "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
 }
 
-sourceSets {
-    gameTest {
-        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
-        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
-    }
-}
-
 neoForge {
     version = '21.1.259'
     parchment {
@@ -84,48 +77,9 @@ neoForge {
                 systemProperty 'jdk.net.unixdomain.tmpdir', socketDirectory.absolutePath
             }
         }
-        gameTestServer {
-            type = 'gameTestServer'
-            sourceSet = sourceSets.gameTest
-            gameDirectory = layout.buildDirectory.dir('gameTestRun')
-            systemProperty 'neoforge.enabledGameTestNamespaces', providers.gradleProperty('gameTestNamespaces').getOrElse("${mod_id},srps_ui,srps_movement,srps_abundance,srps_nodes,srps_transfigure,srps_direction")
-            ideName = 'srps Server Game Tests'
-        }
         client {
             client()
             ideName = 'srps NeoForge 1.21.1 Client'
-            if (providers.gradleProperty('verifyPathUi').isPresent()) {
-                sourceSet = sourceSets.gameTest
-                gameDirectory = layout.buildDirectory.dir('uiSmokeRun')
-                systemProperty 'srps.uiSmoke', 'true'
-                programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
-            }
-        }
-        uiSmoke {
-            client()
-            sourceSet = sourceSets.gameTest
-            gameDirectory = layout.buildDirectory.dir('uiSmokeRun')
-            systemProperty 'srps.uiSmoke', 'true'
-            programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
-            ideName = 'srps UI Smoke Test'
-        }
-        amberSyncClient {
-            client()
-            sourceSet = sourceSets.gameTest
-            gameDirectory = layout.buildDirectory.dir('amberSyncClientRun')
-            systemProperty 'srps.amberSyncClientCheck', 'true'
-            programArguments.addAll '--width', '1280', '--height', '720'
-            ideName = 'srps Amber Sync Client Check'
-        }
-        transfigurePerformance {
-            client()
-            sourceSet = sourceSets.gameTest
-            gameDirectory = layout.buildDirectory.dir('transfigurePerformanceRun')
-            systemProperty 'srps.transfigurePerformanceCheck', 'true'
-            systemProperty 'srps.amberPerformanceCheck', providers.gradleProperty('amberPerformance').isPresent().toString()
-            systemProperty 'srps.transfigureProfile', providers.gradleProperty('profileTransfigure').isPresent().toString()
-            programArguments.addAll '--width', '1920', '--height', '1080'
-            ideName = 'srps Transfigure Performance Check'
         }
         server {
             server()
@@ -142,7 +96,6 @@ neoForge {
     mods {
         "${mod_id}" {
             sourceSet sourceSets.main
-            sourceSet sourceSets.gameTest
         }
     }
 }
@@ -192,62 +145,8 @@ idea.module {
     downloadJavadoc = false
 }
 
-sourceSets.test {
-    compileClasspath += sourceSets.main.compileClasspath
-    runtimeClasspath += sourceSets.main.runtimeClasspath
+apply from: 'gradle/verification.gradle'
+if (file('src/test/testing.gradle').isFile()) {
+    ext.testMod = objects.newInstance(net.neoforged.moddevgradle.dsl.ModModel, mod_id)
+    apply from: 'src/test/testing.gradle'
 }
-
-tasks.register('testPathProgress', JavaExec) {
-    group = 'verification'
-    description = 'verify_path_progress'
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'net.luoshu.srps.neoforge.system.path.general.data.PathProgressChecks'
-    javaLauncher = javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
-}
-
-tasks.named('check') {
-    dependsOn tasks.named('testPathProgress')
-}
-
-def verifyUiTheme = tasks.register('verifyUiTheme') {
-    group = 'verification'
-    description = 'verify_ui_theme'
-    def layouts = fileTree('src/main/resources/assets/srps/lss') {
-        include '**/*.lss'
-        exclude 'path_theme.lss'
-        exclude 'themes/*.lss'
-    }
-    def themes = fileTree('src/main/resources/assets/srps/lss/themes') { include '*.lss' }
-    inputs.files(layouts)
-    inputs.files(themes)
-    doLast {
-        layouts.each { layout ->
-            if (layout.getText('UTF-8') =~ /(?m)(?:^|[;{])\s*(?:background|base-background|hover-background|pressed-background|focus-overlay|text-color|text-shadow|font-size|line-spacing)\s*:/) {
-                throw new GradleException("${layout.name}: appearance belongs in path_theme.lss")
-            }
-        }
-        themes.each { theme ->
-            def allowed = ['background', 'base-background', 'hover-background', 'pressed-background',
-                'overlay', 'focus-overlay', 'color', 'text-color', 'text-shadow', 'font-size', 'line-spacing', 'slider-track-size', 'slider-handle-size']
-            def declarations = theme.getText('UTF-8') =~ /(?:^|[;{])\s*([\w-]+)\s*:/
-            declarations.each { match ->
-                if (!allowed.contains(match[1])) throw new GradleException("${theme.name}: theme skins must not change page layout: ${match[1]}")
-            }
-        }
-    }
-}
-tasks.named('check') { dependsOn verifyUiTheme }
-
-def verifyLocalization = tasks.register('verifyLocalization', JavaExec) {
-    group = 'verification'
-    description = 'verify_localization'
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'net.luoshu.srps.neoforge.i18n.LocalizationChecks'
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
-    inputs.files(fileTree('src') { include '**/*.java', '**/lang/*.json' })
-}
-tasks.named('check') { dependsOn verifyLocalization }

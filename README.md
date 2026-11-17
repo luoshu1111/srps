@@ -11,6 +11,9 @@ K 打开 LDLib2 命途菜单。当前开放开拓和丰饶，20级可编辑能�
 节点、来源配置、注册和执行使用当前数据结构；已删除旧词条、购买时长、专有技能空链和兼容层，不支持旧存档或旧分享码。现行分享码使用 SRPS2。详细玩法见[当前能力节点](docs/dynamic-path-abilities.md)。
 
 ## 构建与测试
+源码分为 `src/main` 和可选的 `src/test`：正式逻辑、服务与资源全部在 main；轻量检查在 test/java，游戏检查在 test/gameTest。整个 `src/test` 可直接删除，正式构建、客户端与服务端不依赖它；删除后不再提供专项测试任务。普通开发运行不加载测试类。
+
+构建入口为 `build.gradle`，`build-local.ps1` 仅包装 Windows 环境，`gradlew` / `gradlew.bat` 是同一 Gradle Wrapper 的平台入口。强制检查在 `gradle/verification.gradle` 和 `tools/verification/java`，始终执行本地化与 UI 主题检查；测试任务及专用运行配置集中在 `src/test/testing.gradle`。产物统一在 `build`，发布包在 `build/libs`，测试运行数据在 `build/runs`；正常游戏存档继续保留在 `run`。
 
 ```powershell
 .\build-local.ps1 build compileGameTestJava --offline --console=plain

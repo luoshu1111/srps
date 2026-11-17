@@ -222,7 +222,32 @@ public final class PathMovementChecks {
             check(math.affinity(abundance)==PathNodeAffinities.Status.POOR,"abundance_mathematics_affinity_is_poor");
             check(Math.abs(math.cost(abundance)-Math.round(math.cost()*1.3*100)/100.0)<1e-8,"default_mathematics_fee_adds_thirty_percent");
         }
-        check(node(EVENT_VALUE).affinity(abundance)==PathNodeAffinities.Status.GOOD,"event_input_retains_good_affinity");
+        check(node(EVENT_VALUE).affinity(abundance)==PathNodeAffinities.Status.POOR,"generic_event_value_has_no_life_affinity");
+        for(var kind:List.of(DIRECTION,EVENT_VALUE,READ,CONSTANT,RANDOM_DECIMAL,RATIO,COUNT,STORE))
+            for(var candidate:kind.definition().paletteVariants(node(kind))) {
+                check(candidate.affinity(SrpsPaths.PRESERVATION)==PathNodeAffinities.Status.POOR,"preservation_rejects_directions_and_numbers");
+                check(!PathNodeAffinities.paths(candidate).contains(SrpsPaths.PRESERVATION),"preservation_numbers_excluded_from_good_affinity");
+                check(candidate.cost(SrpsPaths.PRESERVATION)==Math.round((candidate.cost()+Math.max(candidate.defaultCost(),candidate.cost()-candidate.parameterExtraCost())*.3)*100)/100.0,
+                    "preservation_numbers_apply_poor_affinity_cost");
+            }
+        var decimal=(net.luoshu.srps.neoforge.system.path.content.RandomNode)RANDOM_DECIMAL.definition();
+        check(decimal.configure(node(RANDOM_DECIMAL),true).affinity(SrpsPaths.PRESERVATION)==PathNodeAffinities.Status.POOR,"preservation_rejects_random_direction");
+        for(var kind:List.of(HARM,ENTITY_BLOCK,BLOCK_RANGE,AMBER_CREATE,AMBER_GROWTH,AMBER_STATE))
+            check(node(kind).affinity(SrpsPaths.PRESERVATION)==PathNodeAffinities.Status.POOR,"preservation_rejects_damage_and_blocks");
+        for(var kind:List.of(HARM,ENTITY_BLOCK,BLOCK_RANGE,RANDOM_DECIMAL,WAIT_TRIGGER))
+            check(node(kind).affinity(abundance)==PathNodeAffinities.Status.POOR,"abundance_rejects_non_life_nodes");
+        for(var kind:List.of(SELF,OTHER,RANGE,ENTITY_POSITION,HEAL,CONDENSATION,CURRENT_EROSION,EROSION_TRANSFER))
+            check(node(kind).affinity(abundance)==PathNodeAffinities.Status.GOOD,"abundance_accepts_life_nodes");
+        var entityFilter=(net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode)ENTITY_TYPE_FILTER.definition();
+        for(int type=0;type<3;type++)for(var lifePath:List.of(SrpsPaths.PRESERVATION,abundance)) {
+            var filtered=entityFilter.configure(node(ENTITY_TYPE_FILTER),type);
+            check(filtered.affinity(lifePath)==(type==2?PathNodeAffinities.Status.POOR:PathNodeAffinities.Status.GOOD),"life_affinity_tracks_entity_filter_mode");
+            check(PathNodeAffinities.paths(filtered).contains(lifePath)==(type!=2),"life_affinity_filter_matches_status");
+        }
+        for(var kind:List.of(RANDOM_INTEGER,RANDOM_DECIMAL)) {
+            var random=(net.luoshu.srps.neoforge.system.path.content.RandomNode)kind.definition();
+            for(boolean direction:List.of(false,true))check(random.configure(node(kind),direction).affinity(SrpsPaths.ELATION)==PathNodeAffinities.Status.GOOD,"elation_accepts_random_numbers_and_directions");
+        }
         check(node(MOTION).withPreset(1).affinity(abundance)==PathNodeAffinities.Status.CONFLICT,"motion_setting_mode_retains_exclusive_ownership");
         for(var kind:List.of(MOTION,SUPPORT))
             check(node(kind).affinity(abundance)==PathNodeAffinities.Status.CONFLICT,"exclusive_movement_overrides_poor_affinity");

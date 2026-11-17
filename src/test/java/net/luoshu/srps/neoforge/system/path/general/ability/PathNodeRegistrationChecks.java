@@ -120,19 +120,19 @@ public final class PathNodeRegistrationChecks {
             previousCooldown=cooldown;previousCost=cost;
         }
         var lowGraph=new PathAbilityDesign.Graph(List.of(create.withActionTier(1),costGrowth,state,duplicate),edges);
-        check(PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,state,20)==3
-            && PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,state,80)==7.8,"state_low_quantity_remains_affordable");
+        check(PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,state,20)==3.9
+            && PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,state,80)==8.7,"state_low_quantity_remains_affordable");
         var fullGraph=new PathAbilityDesign.Graph(List.of(create.withActionTier(10),costGrowth,state,duplicate),edges);
-        check(PathAbilityCircuits.nodeCost(fullGraph,SrpsPaths.PRESERVATION,state,80)==51,"state_full_quantity_fast_cooldown_cost");
-        check(PathAbilityCircuits.nodeCost(PathAbilityDesign.Graph.EMPTY,SrpsPaths.PRESERVATION,state,80)==3,"state_without_crystal_preserves_cost");
+        check(PathAbilityCircuits.nodeCost(fullGraph,SrpsPaths.PRESERVATION,state,80)==51.9,"state_full_quantity_fast_cooldown_cost");
+        check(PathAbilityCircuits.nodeCost(PathAbilityDesign.Graph.EMPTY,SrpsPaths.PRESERVATION,state,80)==3.9,"state_without_crystal_preserves_cost");
         var nearestGraph=new PathAbilityDesign.Graph(List.of(create.withActionTier(10),create.relocated("near",0,0).withActionTier(1),state),
             List.of(new PathAbilityDesign.Edge(create.id(),"near"),new PathAbilityDesign.Edge("near",state.id())));
-        check(PathAbilityCircuits.nodeCost(nearestGraph,SrpsPaths.PRESERVATION,state,80)==7.8,"state_uses_nearest_upstream_crystal");
+        check(PathAbilityCircuits.nodeCost(nearestGraph,SrpsPaths.PRESERVATION,state,80)==8.7,"state_uses_nearest_upstream_crystal");
         var detached=new PathAbilityDesign.Graph(fullGraph.nodes(),List.of(new PathAbilityDesign.Edge("root.0",state.id())));
-        check(PathAbilityCircuits.nodeCost(detached,SrpsPaths.PRESERVATION,state,80)==3,"unrelated_crystal_does_not_raise_state_cost");
+        check(PathAbilityCircuits.nodeCost(detached,SrpsPaths.PRESERVATION,state,80)==3.9,"unrelated_crystal_does_not_raise_state_cost");
         var stateDefinition=(AmberStateNode)state.kind().definition();
         var dissolve=stateDefinition.configure(state,AmberStateNode.Mode.DISSOLVE);
-        check(PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,dissolve,80)==7.8,"state_modes_share_dynamic_cost");
+        check(PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,dissolve,80)==8.7,"state_modes_share_dynamic_cost");
         var cooldownState=new PathAbilityCircuitState();cooldownState.activate(SrpsPaths.PRESERVATION);
         for(int level:new int[]{20,50,80,100}) {
             int ticks=definition.cooldownTicks(level);cooldownState.cooldown(create.id(),2000,ticks);
@@ -276,7 +276,7 @@ public final class PathNodeRegistrationChecks {
         for(var kind:List.of(SrpsAbilityNodes.AMBER_CREATE,SrpsAbilityNodes.AMBER_GROWTH)) {
             var node=new PathAbilityDesign.Node("amber",kind,0,0);
             check(node.configuration().exclusivePath()==SrpsPaths.PRESERVATION,"amber_exclusive");
-            check(node.affinity(SrpsPaths.PRESERVATION)==PathNodeAffinities.Status.GOOD,"amber_visible_in_preservation_compatible_filter");
+            check(node.affinity(SrpsPaths.PRESERVATION)==PathNodeAffinities.Status.POOR,"amber_blocks_have_poor_preservation_affinity");
             node.configuration().validateAvailable(SrpsPaths.PRESERVATION);
             node.configuration().validateAvailable(SrpsPaths.ERUDITION);
             node.configuration().validateAvailable(SrpsPaths.TRAILBLAZE);
@@ -328,7 +328,8 @@ public final class PathNodeRegistrationChecks {
         check(elation.enabled() && elation.definition().abilities(),"elation_open");
         for(var kind:PathAbilityDesign.Kind.availableTypes()) {
             var node=new PathAbilityDesign.Node("elation_check",kind,0,0);
-            if(node.configuration().exclusivePath()==null)check(node.affinity(elation)==PathNodeAffinities.Status.POOR,"elation_common_nodes_poor");
+            if(node.configuration().exclusivePath()==null)check(node.affinity(elation)==(kind==SrpsAbilityNodes.RANDOM_DECIMAL
+                ?PathNodeAffinities.Status.GOOD:PathNodeAffinities.Status.POOR),"elation_common_affinity_distinguishes_randomness");
         }
         var illusion=new PathAbilityDesign.Node("elation_transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0);
         check(illusion.configuration().exclusivePath()==elation && illusion.affinity(elation)==PathNodeAffinities.Status.GOOD,"transfigure_elation_exclusive");

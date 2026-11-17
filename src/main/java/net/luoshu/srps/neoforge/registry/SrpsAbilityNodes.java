@@ -56,10 +56,19 @@ public final class SrpsAbilityNodes {
             case NUMBER,OPERATOR,JUDGMENT -> true;
             default -> false;
         });
-        PathNodeAffinities.register(SrpsPaths.ABUNDANCE,"movement",PathNodeAffinities.Status.POOR,
-            node -> node.kind().definition().affinityPaths(node).contains(SrpsPaths.TRAILBLAZE));
-        PathNodeAffinities.register(SrpsPaths.ABUNDANCE,"mathematics",PathNodeAffinities.Status.POOR,
-            node -> node.kind()==RATIO || node.kind()==COUNT || node.kind()==STORE || node.kind()==CONSTANT);
+        PathNodeAffinities.register(SrpsPaths.PRESERVATION,"life_continuance",PathNodeAffinities.Status.POOR,
+            node -> node.kind()==HARM || node.kind()==ENTITY_BLOCK || node.kind()==BLOCK_RANGE
+                || node.kind()==AMBER_CREATE || node.kind()==AMBER_GROWTH || node.kind()==AMBER_STATE
+                || node.kind()==DIRECTION || node.kind().definition().category()==PathGraphNode.Category.NUMBER
+                || node.kind()==RATIO || node.kind()==COUNT || node.kind()==STORE
+                || node.kind().definition() instanceof EntityTypeFilterNode filter && filter.parameters(node)==2);
+        PathNodeAffinities.register(SrpsPaths.ELATION,"unpredictability",
+            node -> node.kind()==RANDOM_INTEGER || node.kind()==RANDOM_DECIMAL);
+        PathNodeAffinities.register(SrpsPaths.ABUNDANCE,"life",
+            node -> node.configuration().exclusivePath()==SrpsPaths.ABUNDANCE
+                || node.kind()==SELF || node.kind()==OTHER || node.kind()==RANGE || node.kind()==ENTITY_POSITION
+                || node.kind()==READ && node.preset()!=0
+                || node.kind().definition() instanceof EntityTypeFilterNode filter && filter.parameters(node)!=2);
     }
 
     private static Kind builtin(BuiltinNode node) {return builtin(node,null);}
