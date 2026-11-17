@@ -1,10 +1,8 @@
 package net.luoshu.srps.neoforge.ui.tree;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan;
 
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.progression.PathGrowth;
@@ -15,11 +13,11 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.TaffyPosition;
-import java.util.List;
-import net.luoshu.srps.neoforge.client.ui.PathVisuals;
-import net.luoshu.srps.neoforge.client.ui.PathUiSkin;
+import java.util.*;
+import net.luoshu.srps.neoforge.client.ui.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.nbt.CompoundTag;
+import java.util.stream.Collectors;
 
 public final class PathSkillTreeUI {
     public record Node(long level,String title,String description) {}
@@ -78,7 +76,7 @@ public final class PathSkillTreeUI {
         var end=new Button().setText(Texts.component("srps.path_skill_tree_u_i.text_12")).setOnClick(e -> {if(e.button==0)canvas.focusLevel(100);});end.setId("tree-end");
         navigation.addChildren(home,begin,end,new Label().setText(Texts.component("srps.path_skill_tree_u_i.text_11")).addClass("micro"));
         if(PathAbilitySources.supported(path)) {
-            var growth=new Button().setText(Texts.component("srps.path_skill_tree_u_i.text_10")).setOnClick(e -> {if(e.button==0) {var branch=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.nextBranch(player,path);canvas.setScale(1);canvas.panTo(branch.x()-134,Math.clamp(branch.y()-115,-1000,80));}});
+            var growth=new Button().setText(Texts.component("srps.path_skill_tree_u_i.text_10")).setOnClick(e -> {if(e.button==0) {var branch=PathInterfaceGrowth.nextBranch(player,path);canvas.setScale(1);canvas.panTo(branch.x()-134,Math.clamp(branch.y()-115,-1000,80));}});
             growth.setId("tree-interface-growth");navigation.addChild(growth);
         }
         root.addChildren(detail,canvas,navigation,level,active);
@@ -95,11 +93,11 @@ public final class PathSkillTreeUI {
         String reward=n%10==0?"":PathGrowth.smallNode(path,n).description();
         String status=n>current?"srps.path_skill_tree_u_i.text_9":active?"srps.path_skill_tree_u_i.text_8":"srps.path_skill_tree_u_i.text_7";
         String abilities=nodes.stream().filter(v -> v.level()==n).map(v -> Texts.format("srps.path_skill_tree_u_i.format_3", v.title(), v.description()))
-            .collect(java.util.stream.Collectors.joining("；"));
+            .collect(Collectors.joining("；"));
         return Texts.format("srps.path_skill_tree_u_i.format_2", n, (n%10==0?"srps.path_skill_tree_u_i.text_6":"srps.path_skill_tree_u_i.text_5"), status, allowanceGrowth(path,n), (reward.isEmpty()?"":"\n"+Texts.resolve(reward)), (abilities.isEmpty()?"":"\n"+abilities));
     }
     private static String allowanceGrowth(PathType path,int level) {
-        var text=new java.util.ArrayList<String>();int total=0;
+        var text=new ArrayList<String>();int total=0;
         var plan=PathInterfaceGrowthPlan.forPath(path);int limit=PathAbilityConfig.interfaceCapacityLimit();
         var now=PathInterfaceGrowth.project(level,0,0,limit,plan);
         var before=PathInterfaceGrowth.project(level-1,0,0,limit,plan);
@@ -112,8 +110,8 @@ public final class PathSkillTreeUI {
             String description=parameter.levelDescription().apply(level);if(!description.isBlank())return description;
             if(level<20)return "";
             double points=parameter.sourcePoints(level),increase=points-parameter.sourcePoints(level-1);
-            return Texts.format("srps.path_skill_tree_u_i.text_3", parameter.label(), net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node.number(points), (increase>0?Texts.format("srps.path_skill_tree_u_i.text_2", net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node.number(increase)):""));
-        }).collect(java.util.stream.Collectors.joining("\n"));
+            return Texts.format("srps.path_skill_tree_u_i.text_3", parameter.label(), PathAbilityDesign.Node.number(points), (increase>0?Texts.format("srps.path_skill_tree_u_i.text_2", PathAbilityDesign.Node.number(increase)):""));
+        }).collect(Collectors.joining("\n"));
         return Texts.format("srps.path_skill_tree_u_i.format_1", (total>0?Texts.format("srps.path_skill_tree_u_i.text_1", total):""), (text.isEmpty()?"srps.path_interface_growth.text_3":String.join(" · ",text)), (parameters.isEmpty()?"":"\n"+parameters));
     }
 

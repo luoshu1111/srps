@@ -2,14 +2,10 @@ package net.luoshu.srps.neoforge.client.ui;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
-import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
-import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
-import com.lowdragmc.lowdraglib2.gui.ui.style.Stylesheet;
-import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import com.lowdragmc.lowdraglib2.gui.ui.style.*;
+import java.util.*;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
 import net.luoshu.srps.neoforge.registry.SrpsUiThemes;
 import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
@@ -31,7 +27,7 @@ public final class PathUiSkin {
         registerRenderer(ResourceLocation.parse("srps:plain"),(surface,element,original) -> IGuiTexture.EMPTY);
 
     }
-    private static final Map<PathUiTheme,Stylesheet> PALETTES=new java.util.WeakHashMap<>();
+    private static final Map<PathUiTheme,Stylesheet> PALETTES=new WeakHashMap<>();
     private PathUiSkin() {}
     public static boolean reducedMotion() {return Boolean.getBoolean("srps.ui.reducedMotion") || !current().animated();}
     public static int color(String role,int fallback) {return current().color(role,fallback);}
@@ -52,9 +48,9 @@ public final class PathUiSkin {
                 {"slider_tick",".ability-slider-tick","background"}
             };
             for(var role:roles)if(key.colors().containsKey(role[0])) {
-                var value=String.format(java.util.Locale.ROOT,"#%06x",key.colors().get(role[0]));
+                var value=String.format(Locale.ROOT,"#%06x",key.colors().get(role[0]));
                 var properties=role[0].equals("port_selected") || role[0].equals("port_disconnect")
-                    ?java.util.List.of("base-background","hover-background","pressed-background"):java.util.List.of(role[2]);
+                    ?List.of("base-background","hover-background","pressed-background"):List.of(role[2]);
                 for(var property:properties)rules.append(".path-themed.path-themed ").append(role[1]).append(" { ")
                     .append(property).append(": rect(").append(value).append("); }\n");
             }
@@ -62,11 +58,11 @@ public final class PathUiSkin {
         });
     }
     public static void registerTheme(ResourceLocation id,PathUiTheme theme) {
-        if(JAVA_THEMES.putIfAbsent(java.util.Objects.requireNonNull(id),java.util.Objects.requireNonNull(theme))!=null)
+        if(JAVA_THEMES.putIfAbsent(Objects.requireNonNull(id),Objects.requireNonNull(theme))!=null)
             throw Texts.error("srps.path_ui_skin.text_2", id);
     }
     public static void registerRenderer(ResourceLocation id,Renderer renderer) {
-        if(RENDERERS.putIfAbsent(id,java.util.Objects.requireNonNull(renderer))!=null)
+        if(RENDERERS.putIfAbsent(id,Objects.requireNonNull(renderer))!=null)
             throw Texts.error("srps.path_ui_skin.text_1", id);
     }
     public static Map<ResourceLocation,PathUiTheme> themes() {
@@ -75,7 +71,7 @@ public final class PathUiSkin {
         result.putAll(JAVA_THEMES);
         var connection=Minecraft.getInstance().getConnection();
         if(connection!=null)connection.registryAccess().registry(SrpsUiThemes.KEY).ifPresent(registry ->
-            registry.entrySet().stream().sorted(java.util.Comparator.comparing(entry -> entry.getKey().location().toString()))
+            registry.entrySet().stream().sorted(Comparator.comparing(entry -> entry.getKey().location().toString()))
                 .forEach(entry -> result.put(entry.getKey().location(),entry.getValue())));
         return result;
     }
@@ -95,14 +91,14 @@ public final class PathUiSkin {
         return (g,mx,my,x,y,w,h,pt) -> {
             var theme=current();
             if(!theme.equals(previous[0])) {
-                selected[0]=java.util.Objects.requireNonNull(RENDERERS.get(theme.renderer()).texture(surface,element,original));previous[0]=theme;
+                selected[0]=Objects.requireNonNull(RENDERERS.get(theme.renderer()).texture(surface,element,original));previous[0]=theme;
             }
             selected[0].draw(g,mx,my,x,y,w,h,pt);
         };
     }
     public static List<Stylesheet> stylesheets() {
         var manager=StylesheetManager.INSTANCE;
-        var sheets=new java.util.ArrayList<>(List.of(manager.getStylesheetSafe(StylesheetManager.MC),
+        var sheets=new ArrayList<>(List.of(manager.getStylesheetSafe(StylesheetManager.MC),
             manager.getStylesheetSafe(ResourceLocation.parse("srps:lss/paths.lss")),
             manager.getStylesheetSafe(ResourceLocation.parse("srps:lss/ability_graph.lss")),manager.getStylesheetSafe(BASE)));
         var selected=current().stylesheet();

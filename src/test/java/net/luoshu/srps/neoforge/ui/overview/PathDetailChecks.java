@@ -3,10 +3,11 @@ package net.luoshu.srps.neoforge.ui.overview;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.path.general.data.PathSelection;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
+import net.luoshu.srps.neoforge.client.ui.PathTransitionChecks;
 
 public final class PathDetailChecks {
     public static void run() {
-        net.luoshu.srps.neoforge.client.ui.PathTransitionChecks.run();
+        PathTransitionChecks.run();
         var state=PathSelection.EMPTY.unlock(SrpsPaths.TRAILBLAZE).unlock(SrpsPaths.ABUNDANCE).select(SrpsPaths.TRAILBLAZE);
         var guard=new PathDetailActions.Confirmation();
         require(!guard.confirm(state),"confirmation_requires_a_pending_choice");

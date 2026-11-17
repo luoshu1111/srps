@@ -2,11 +2,7 @@ package net.luoshu.srps.neoforge.system.path.general.data;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 public record PathHistory(Map<String, Set<String>> discoveries, Map<String, Long> counters) {
     public static final PathHistory EMPTY = new PathHistory(Map.of(), Map.of());

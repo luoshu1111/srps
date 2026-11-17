@@ -5,6 +5,7 @@ import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import java.util.*;
 import java.util.function.Predicate;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
 
 public final class PathNodeAffinities {
     public enum Status {
@@ -17,7 +18,7 @@ public final class PathNodeAffinities {
         public double extraPercent() {return switch(this) {case POOR -> PathAbilityConfig.mismatchPercent();case CONFLICT -> PathAbilityConfig.conflictPercent();default -> 0;};}
     }
     private record Rule(String concept,Status status,Predicate<PathAbilityDesign.Node> matches) {}
-    private static final Map<PathType,List<Rule>> RULES=new java.util.LinkedHashMap<>();
+    private static final Map<PathType,List<Rule>> RULES=new LinkedHashMap<>();
     private PathNodeAffinities() {}
     public static AutoCloseable register(PathType path,String concept,Predicate<PathAbilityDesign.Node> matches) {
         return register(path,concept,Status.GOOD,matches);
@@ -32,7 +33,7 @@ public final class PathNodeAffinities {
     public static synchronized Status status(PathAbilityDesign.Node node,PathType path) {
         if(path==null)return Status.GOOD;
         var owner=node.configuration().exclusivePath();
-        if(owner!=null && owner!=path)return path==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION?Status.POOR:Status.CONFLICT;
+        if(owner!=null && owner!=path)return path==SrpsPaths.ERUDITION?Status.POOR:Status.CONFLICT;
         var rules=RULES.get(path);
         var fallback=node.kind().definition().affinityPaths(node).contains(path)?Status.GOOD:path.definition().defaultAffinity();
         if(rules==null || rules.isEmpty())return fallback;
@@ -40,7 +41,7 @@ public final class PathNodeAffinities {
             .max(Comparator.comparingInt(Status::ordinal)).orElse(fallback);
     }
     public static synchronized Set<PathType> paths(PathAbilityDesign.Node node) {
-        var result=new java.util.LinkedHashSet<>(node.kind().definition().affinityPaths(node));
+        var result=new LinkedHashSet<>(node.kind().definition().affinityPaths(node));
         RULES.forEach((path,rules) -> {if(!rules.isEmpty() && status(node,path)==Status.GOOD)result.add(path);});
         result.removeIf(path -> status(node,path)!=Status.GOOD);
         return Collections.unmodifiableSet(result);

@@ -1,20 +1,27 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.network.PathMovementSync;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.registry.*;
 
 import java.util.*;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.*;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.*;
+import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
+import net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback;
+import net.minecraft.core.*;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 
 public final class PathMovementChecks {
     private static void primaryPathAccess() {
-        var paths=net.luoshu.srps.neoforge.system.path.general.PathType.enabledValues();
-        var state=net.luoshu.srps.neoforge.system.path.general.data.PathState.EMPTY;
+        var paths=PathType.enabledValues();
+        var state=PathState.EMPTY;
         for(var path:paths)state=state.withSelection(state.selection().unlock(path))
-            .withProgress(path,new net.luoshu.srps.neoforge.system.path.general.data.PathProgress(625,20));
+            .withProgress(path,new PathProgress(625,20));
         for(var path:paths)check(!PathAbilitySources.eligible(state,path),"no_primary_disables_all_circuits");
         for(var primary:paths) {
             state=state.withSelection(state.selection().select(primary));
@@ -22,18 +29,18 @@ public final class PathMovementChecks {
             for(var kind:PathAbilityDesign.Kind.availableTypes())for(var candidate:kind.definition().paletteVariants(node(kind))) {
                 candidate.configuration().validateAvailable(primary);
                 var owner=candidate.configuration().exclusivePath();
-                if(owner!=null && owner!=primary)check(candidate.affinity(primary)==(primary==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION
+                if(owner!=null && owner!=primary)check(candidate.affinity(primary)==(primary==SrpsPaths.ERUDITION
                     ?PathNodeAffinities.Status.POOR:PathNodeAffinities.Status.CONFLICT),"foreign_exclusive_affinity_for_every_path");
             }
             for(var trigger:PathAbilityRule.Trigger.availableTypes())check(trigger.available(primary)==(trigger.exclusivePath()==null
-                || trigger.exclusivePath()==primary || primary==net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION),"trigger_ownership_restrictions_retained");
+                || trigger.exclusivePath()==primary || primary==SrpsPaths.ERUDITION),"trigger_ownership_restrictions_retained");
         }
         state=state.withSelection(state.selection().abandon(state.selection().primary().orElseThrow()));
         for(var path:paths)check(!PathAbilitySources.eligible(state,path),"abandon_disables_all_circuits");
     }
 
     private static void erudition() {
-        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.ERUDITION;
+        var path=SrpsPaths.ERUDITION;
         check(PathAbilitySources.supported(path) && path.definition().growthWeights().equals(List.of(18,18,18,18,18)),"erudition_opens_with_balanced_growth");
         for(var kind:PathAbilityDesign.Kind.availableTypes())for(var candidate:kind.definition().paletteVariants(node(kind))) {
             candidate.configuration().validateAvailable(path);
@@ -50,23 +57,23 @@ public final class PathMovementChecks {
             var rule=new PathAbilityRule(trigger,List.of());rule.validateAvailable(path);
             check(trigger.pathParameters(path).isEmpty(),"borrowed_trigger_does_not_inherit_erosion");
         }
-        check(!net.luoshu.srps.neoforge.registry.SrpsTriggers.NONE.available(path),"empty_source_remains_unavailable");
-        rejects(() -> new PathAbilityRule(net.luoshu.srps.neoforge.registry.SrpsTriggers.HEALTH_CHANGE.instantiate(PathAbilityRule.ChangeDirection.NEGATIVE),List.of()).validateAvailable(path));
-        var state=net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks.apply(
-            net.luoshu.srps.neoforge.system.path.general.data.PathState.EMPTY.withProgress(path,new net.luoshu.srps.neoforge.system.path.general.data.PathProgress(625,20)));
+        check(!SrpsTriggers.NONE.available(path),"empty_source_remains_unavailable");
+        rejects(() -> new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE.instantiate(PathAbilityRule.ChangeDirection.NEGATIVE),List.of()).validateAvailable(path));
+        var state=PathUnlocks.apply(
+            PathState.EMPTY.withProgress(path,new PathProgress(625,20)));
         check(!PathAbilitySources.eligible(state,path),"secondary_erudition_cannot_trigger");
         var active=state.withSelection(state.selection().select(path));
         check(PathAbilitySources.eligible(active,path),"primary_erudition_can_trigger");
-        check(!PathAbilitySources.eligible(active.withProgress(path,new net.luoshu.srps.neoforge.system.path.general.data.PathProgress(625,19)),path),"primary_still_needs_level_twenty");
-        var codec=net.luoshu.srps.neoforge.system.path.general.data.PathState.CODEC;
-        check(codec.parse(net.minecraft.nbt.NbtOps.INSTANCE,codec.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,active).getOrThrow()).getOrThrow().equals(active),"erudition_state_roundtrip");
+        check(!PathAbilitySources.eligible(active.withProgress(path,new PathProgress(625,19)),path),"primary_still_needs_level_twenty");
+        var codec=PathState.CODEC;
+        check(codec.parse(NbtOps.INSTANCE,codec.encodeStart(NbtOps.INSTANCE,active).getOrThrow()).getOrThrow().equals(active),"erudition_state_roundtrip");
         var target=node(SELF);var heal=node(HEAL);
         var graph=new PathAbilityDesign.Graph(List.of(target,heal),List.of(new PathAbilityDesign.Edge("root.0",target.id()),new PathAbilityDesign.Edge(target.id(),heal.id())));
-        var feedback=net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,heal,true,path);
+        var feedback=AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,heal,true,path);
         check(feedback.required().stream().anyMatch(p -> p.label().equals("srps.parameter.erosion") && !p.available() && !p.optional()),"borrowed_heal_requires_erosion");
         var generator=node(EX_NIHILO);
         var generatedFlow=new PathNodeFlow();generatedFlow.advance(generator);
-        check(!generatedFlow.value && generatedFlow.parameters.equals(List.of(net.luoshu.srps.neoforge.registry.SrpsPaths.EROSION)),"ex_nihilo_provides_only_erosion");
+        check(!generatedFlow.value && generatedFlow.parameters.equals(List.of(SrpsPaths.EROSION)),"ex_nihilo_provides_only_erosion");
         rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(generator,node(RATIO),node(STORE))));
         generatedFlow.value=true;generatedFlow.stores=2;generatedFlow.advance(generator);
         check(generatedFlow.value && generatedFlow.stores==2,"ex_nihilo_preserves_upstream_number_and_accumulation_binding");
@@ -77,13 +84,13 @@ public final class PathMovementChecks {
         PathAbilityDesign.Graph.validateRoute(List.of(generator,reader,node(RATIO),node(STORE)));
         check(generator.kind().definition().type().outputs().stream().noneMatch(port -> port.type()==PathNodeType.ValueType.NUMBER),"ex_nihilo_has_no_numerical_output_port");
         graph=new PathAbilityDesign.Graph(List.of(generator,target,heal),List.of(new PathAbilityDesign.Edge("root.0",generator.id()),new PathAbilityDesign.Edge(generator.id(),target.id()),new PathAbilityDesign.Edge(target.id(),heal.id())));
-        feedback=net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,heal,true,path);
+        feedback=AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,heal,true,path);
         check(feedback.required().stream().allMatch(p -> p.available() || p.optional()),"generated_erosion_satisfies_foreign_heal");
-        var generated=net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(graph,"root.0",SrpsTriggers.HEALTH_CHANGE,generator,true,path);
+        var generated=AbilityParameterFeedback.evaluate(graph,"root.0",SrpsTriggers.HEALTH_CHANGE,generator,true,path);
         check(generated.provided().stream().anyMatch(p -> p.label().equals("srps.parameter.erosion") && p.available()),"erosion_output_is_used_by_downstream_nodes");
         check(generated.provided().stream().noneMatch(p -> p.label().equals("srps.parameter.number")),"ex_nihilo_tooltip_has_no_number_output");
         check(generator.configuration().exclusivePath()==path && generator.affinity(path)==PathNodeAffinities.Status.GOOD,"own_processing_node_remains_good");
-        var empty=PathAbilityExecution.Frame.empty();var supplied=empty.provideParameters(List.of(net.luoshu.srps.neoforge.registry.SrpsPaths.EROSION));
+        var empty=PathAbilityExecution.Frame.empty();var supplied=empty.provideParameters(List.of(SrpsPaths.EROSION));
         check(generator.kind().definition().execute(null,generator,empty)==empty,"ex_nihilo_does_not_create_a_runtime_number");
         var charged=supplied.withValue(7.125).withCharge("stored");
         check(generator.kind().definition().execute(null,generator,charged)==charged,"ex_nihilo_preserves_the_full_runtime_input");
@@ -101,12 +108,12 @@ public final class PathMovementChecks {
         portDisconnection();
         var phase=node(IGNORE_COLLISION);
         check(phase.kind().definition().category()==PathGraphNode.Category.ACTION,"ignore_collision_is_an_action");
-        check(phase.configuration().exclusivePath()==net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE,"ignore_collision_belongs_to_trailblaze");
+        check(phase.configuration().exclusivePath()==SrpsPaths.TRAILBLAZE,"ignore_collision_belongs_to_trailblaze");
         PathAbilityDesign.Graph.validateRoute(List.of(phase));
         check(phase.initialTarget()==SELF && phase.kind().definition().type().inputs().getFirst().optional(),"ignore_collision_accepts_an_optional_entity_and_defaults_to_self");
         PathAbilityDesign.Graph.validateRoute(List.of(node(SELF),phase,node(SUPPORT)));
-        check(PathAbilityDesign.Node.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,
-            PathAbilityDesign.Node.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,phase).getOrThrow()).getOrThrow().equals(phase),"ignore_collision_roundtrip");
+        check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,
+            PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,phase).getOrThrow()).getOrThrow().equals(phase),"ignore_collision_roundtrip");
         for(var kinds:List.of(List.of(SELF,FILTER,SUPPORT),List.of(SELF,SUPPORT),
             List.of(READ,RATIO,DIRECTION,SELF,FILTER,MOTION),List.of(READ,RATIO,DIRECTION,SELF,MOTION),
             List.of(READ,RATIO,RANGE,FILTER,HARM),List.of(READ,RATIO,DIRECTION,RANGE,MOTION))) {
@@ -126,11 +133,11 @@ public final class PathMovementChecks {
         check(motion.setting()==1 && motion.withPreset(1).setting()==1,"existing_movement_modes_retain_default_strength");
         for(int mode=0;mode<2;mode++)for(int tier=1;tier<=PathAbilityDesign.Node.MAX_ACTION_TIER;tier++) {
             var configured=motion.withMotion(mode,tier);
-            check(configured.configuration().exclusivePath()==net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE,"all_motion_modes_and_tiers_share_trailblaze_ownership");
+            check(configured.configuration().exclusivePath()==SrpsPaths.TRAILBLAZE,"all_motion_modes_and_tiers_share_trailblaze_ownership");
             check(configured.motionMode()==mode && configured.actionTier()==tier,"mode_and_tier_are_independent");
-            for(var candidatePath:net.luoshu.srps.neoforge.system.path.general.PathType.values()) {
+            for(var candidatePath:PathType.values()) {
                 var heal=node(HEAL).withActionTier(tier);
-                check(heal.configuration().exclusivePath()==net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE,"healing_belongs_to_abundance_at_every_tier");
+                check(heal.configuration().exclusivePath()==SrpsPaths.ABUNDANCE,"healing_belongs_to_abundance_at_every_tier");
                 heal.configuration().validateAvailable(candidatePath);
                 configured.configuration().validateAvailable(candidatePath);
                 node(SUPPORT).withActionTier(tier).configuration().validateAvailable(candidatePath);
@@ -141,11 +148,11 @@ public final class PathMovementChecks {
             var edges=new ArrayList<PathAbilityDesign.Edge>();
             for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
             var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(nodes,edges),Collections.nCopies(5,PathAbilityRule.DEFAULT));
-            var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+            var path=SrpsPaths.TRAILBLAZE;
             check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"movement_tier_survives_share_roundtrip");
         }
         rejects(() -> motion.withMotion(2,5));rejects(() -> motion.withMotion(0,0));rejects(() -> motion.withMotion(0,11));rejects(() -> motion.withPreset(20));
-        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        var path=SrpsPaths.TRAILBLAZE;
         check(PathNodeAffinities.Status.POOR.extraPercent()==30,"poor_affinity_adds_thirty_percent");
         check(PathNodeAffinities.Status.CONFLICT.extraPercent()==80,"conflict_affinity_adds_eighty_percent");
         try(var affinity=PathNodeAffinities.register(path,"tier-check",PathNodeAffinities.Status.CONFLICT,n -> n.kind()==MOTION)) {
@@ -156,14 +163,14 @@ public final class PathMovementChecks {
         check(node(RANGE).withRange(new PathAbilityDesign.RangeSettings(60,true,false)).setting()==8,"oversized_range_is_capped_without_losing_saved_nodes");
         check(node(RANGE).withRange(new PathAbilityDesign.RangeSettings(.01,false,true)).setting()==.01,"positive_fractional_radius_is_retained");
         for(double invalid:new double[]{0,-1,Double.NaN,Double.POSITIVE_INFINITY})rejects(() -> new PathAbilityDesign.RangeSettings(invalid,false,true));
-        rejects(() -> new PathAbilityRule(SrpsTriggers.MOVE,List.of()).validateAvailable(net.luoshu.srps.neoforge.registry.SrpsPaths.HUNT));
+        rejects(() -> new PathAbilityRule(SrpsTriggers.MOVE,List.of()).validateAvailable(SrpsPaths.HUNT));
         var state=new PathAbilityCircuitState();state.cooldown("a",10);state.clear();
         check(!state.ready("a",29) && state.ready("a",30) && state.ready("b",10),"independent_cooldown_survives_editing");
         check(state.accumulate("charge",12,10,2)==12,"charge_retains_overflow");
         check(state.charge("charge",210)==0,"charge_expires_after_200_ticks");
         var shared=new PathAbilityCircuitState();
-        var abundance=net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE;
-        var trailblaze=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        var abundance=SrpsPaths.ABUNDANCE;
+        var trailblaze=SrpsPaths.TRAILBLAZE;
         shared.activate(abundance);shared.accumulate("same",2,10);shared.cooldown("same",10);
         check(!shared.count("same",2),"first_abundance_count_waits");
         shared.activate(trailblaze);
@@ -173,8 +180,8 @@ public final class PathMovementChecks {
         check(shared.charge("same",10)==2 && !shared.ready("same",10) && shared.count("same",2),"other_path_events_preserve_runtime_state");
         shared.clearPath(trailblaze);
         check(shared.charge("same",10)==2,"editing_another_path_preserves_charge");
-        var encoded=PathAbilityCircuitState.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,shared).getOrThrow();
-        var restored=PathAbilityCircuitState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,encoded).getOrThrow();
+        var encoded=PathAbilityCircuitState.CODEC.encodeStart(NbtOps.INSTANCE,shared).getOrThrow();
+        var restored=PathAbilityCircuitState.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow();
         restored.activate(abundance);check(!restored.ready("same",10),"path_cooldown_survives_reload");
         restored.activate(trailblaze);check(restored.ready("same",10),"reloaded_cooldown_stays_isolated");
         shared.activate(trailblaze);
@@ -195,7 +202,7 @@ public final class PathMovementChecks {
         check(impulse.apply(current).distanceTo(new Vec3(-.19,-.0784,.08))<1e-10,"relative_impulse_preserves_gravity_and_newer_controls");
         check(Math.abs(new PathMovementSync.Impulse(.1,0,0).apply(new Vec3(1.99,0,0)).length()-2.09)<1e-10,"client_does_not_cap_impulses");
         check(new PathMovementSync.Impulse(.1,0,0).apply(new Vec3(3,0,0)).equals(new Vec3(3.1,0,0)),"do_not_erase_faster_vanilla_flight_or_knockback");
-        var buffer=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),net.minecraft.core.RegistryAccess.EMPTY);
+        var buffer=new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),RegistryAccess.EMPTY);
         try {
             PathMovementSync.Impulse.CODEC.encode(buffer,impulse);
             check(PathMovementSync.Impulse.CODEC.decode(buffer).equals(impulse),"relative_impulse_network_roundtrip");
@@ -204,8 +211,8 @@ public final class PathMovementChecks {
         } finally {buffer.release();}
         rejects(() -> new PathMovementSync.Impulse(Double.NaN,0,0));
         check(new PathMovementSync.Impulse(20,20,0).apply(Vec3.ZERO).equals(new Vec3(20,20,0)),"large_impulse_is_not_truncated");
-        check(node(READ).affinity(net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.GOOD,"speed_has_movement_affinity");
-        check(node(READ).withPreset(1).affinity(net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.POOR,"health_is_not_movement_affinity");
+        check(node(READ).affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.GOOD,"speed_has_movement_affinity");
+        check(node(READ).withPreset(1).affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.POOR,"health_is_not_movement_affinity");
         for(var kind:List.of(DIRECTION,SNEAKING,SPRINTING,JUMPING,FILTER))
             check(node(kind).affinity(abundance)==PathNodeAffinities.Status.POOR,"abundance_movement_affinity_is_poor");
         check(node(READ).affinity(abundance)==PathNodeAffinities.Status.POOR,"abundance_speed_reading_is_poor");
@@ -277,9 +284,9 @@ public final class PathMovementChecks {
         rejects(() -> PathDirectionParameter.toward(new Vec3(Double.NaN,0,0)));
         for(int preset=0;preset<=6;preset++) {
             var configured=node(DIRECTION).withPreset(preset);
-            var json=com.google.gson.JsonParser.parseString("{\"kind\":\"direction\",\"id\":\"direction\",\"x\":0,\"y\":0,\"preset\":"+preset+"}");
-            check(PathAbilityDesign.Node.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,json).getOrThrow().equals(configured),"legacy_direction_fields_retain_preset_identity");
-            var encoded=PathAbilityDesign.Node.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,configured).getOrThrow();
+            var json=JsonParser.parseString("{\"kind\":\"direction\",\"id\":\"direction\",\"x\":0,\"y\":0,\"preset\":"+preset+"}");
+            check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow().equals(configured),"legacy_direction_fields_retain_preset_identity");
+            var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,configured).getOrThrow();
             check(encoded.equals(json),"direction_writes_the_existing_fields_without_migration");
             check(configured.cost()==1,"direction_modes_preserve_base_cost");
             check(definition.consumes(configured,"srps.parameter.entities")== (preset==1),"only_look_direction_reads_entity_input");
@@ -292,7 +299,7 @@ public final class PathMovementChecks {
         var graph=new PathAbilityDesign.Graph(nodes,edges);
         check(graph.compile(1).size()==1,"position_and_transformed_direction_compose_with_range_motion");
         var snapshot=new PathAbilityPresets.Snapshot(graph,Collections.nCopies(5,PathAbilityRule.DEFAULT));
-        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        var path=SrpsPaths.TRAILBLAZE;
         check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"position_direction_survives_srps2_share");
     }
     private static void parameterReplacement() {
@@ -322,9 +329,9 @@ public final class PathMovementChecks {
         var graph=new PathAbilityDesign.Graph(nodes,edges);
         check(graph.compile(1).size()==3,"transfigure_and_phasing_can_use_an_earlier_constant_while_motion_uses_a_later_one");
         var snapshot=new PathAbilityPresets.Snapshot(graph,Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_PLACE,List.of())));
-        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        var path=SrpsPaths.TRAILBLAZE;
         check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"replacement_graph_survives_sharing");
-        var block=new PathBlockParameter(new net.minecraft.core.BlockPos(3,4,5));
+        var block=new PathBlockParameter(new BlockPos(3,4,5));
         var input=PathAbilityExecution.Frame.empty().withBlock(block).withDirection(new Vec3(0,1,0)).withFilters(2).withCharge("old_charge");
         var earlier=node(CONSTANT).withPreset(19).execute(null,input).withCharge("old_charge");
         var later=node(CONSTANT).withPreset(2).execute(null,earlier);

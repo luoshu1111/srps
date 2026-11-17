@@ -1,54 +1,49 @@
 package net.luoshu.srps.neoforge.system.path.general.data;
 
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathGrowth;
-import net.luoshu.srps.neoforge.system.path.general.data.PathHistory;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling;
-import net.luoshu.srps.neoforge.system.path.general.data.PathProgress;
-import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.system.path.general.data.PathSelection;
-import net.luoshu.srps.neoforge.system.path.general.data.PathState;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySourceConfig;
+import net.luoshu.srps.neoforge.system.path.general.progression.*;
+import net.luoshu.srps.neoforge.system.path.general.data.*;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
 
 import io.netty.buffer.Unpooled;
 import net.luoshu.srps.neoforge.system.path.nihility.NihilityConversion;
-import net.luoshu.srps.neoforge.system.path.general.gameplay.PathCombat;
-import net.luoshu.srps.neoforge.system.path.general.progression.ImaginaryEnergyRecovery;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.*;
+import java.util.*;
+import net.luoshu.srps.neoforge.client.ui.PathGalaxyChecks;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.luoshu.srps.neoforge.render.entity.ErosionCrackChecks;
+import net.luoshu.srps.neoforge.system.path.abundance.ErosionChecks;
+import net.luoshu.srps.neoforge.ui.*;
+import net.luoshu.srps.neoforge.ui.overview.PathDetailChecks;
 
 public final class PathProgressChecks {
     private static void interfaceGrowthChecks() {
-        var alternative=new net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan(
-            java.util.List.of(new net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan.Upgrade(21,1),
-                new net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan.Upgrade(44,2),
-                new net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan.Upgrade(77,3),
-                new net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan.Upgrade(100,2)),
-            java.util.List.of(new net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan.Branch("early",20,1,-54,190),
-                new net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan.Branch("middle",51,2,0,220),
-                new net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan.Branch("late",97,4,54,170)));
+        var alternative=new PathInterfaceGrowthPlan(
+            List.of(new PathInterfaceGrowthPlan.Upgrade(21,1),
+                new PathInterfaceGrowthPlan.Upgrade(44,2),
+                new PathInterfaceGrowthPlan.Upgrade(77,3),
+                new PathInterfaceGrowthPlan.Upgrade(100,2)),
+            List.of(new PathInterfaceGrowthPlan.Branch("early",20,1,-54,190),
+                new PathInterfaceGrowthPlan.Branch("middle",51,2,0,220),
+                new PathInterfaceGrowthPlan.Branch("late",97,4,54,170)));
         for(int limit:new int[]{1,13,30,1000}) {
             int amount=alternative.branches().stream().mapToInt(branch -> alternative.amount(branch.id(),limit)).sum();
-            check(amount==net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.branchBudget(limit),"nonuniform_three_branch_plan_preserves_purchase_total");
+            check(amount==PathInterfaceGrowth.branchBudget(limit),"nonuniform_three_branch_plan_preserves_purchase_total");
             for(int level=20;level<=100;level++) {
-                var view=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.project(level,amount,0,limit,alternative);
+                var view=PathInterfaceGrowth.project(level,amount,0,limit,alternative);
                 int total=Math.min(12,limit)+alternative.upgradeGrowth(level,limit)+amount;
                 check(view.capacities().stream().mapToInt(Integer::intValue).sum()==total && total<=5*limit,"nonuniform_upgrade_and_branch_plan_conserves_all_growth");
                 if(level==100)check(view.capacity(4)==limit,"alternative_plan_finishes_every_interface_exactly_full");
             }
         }
         for(int limit:new int[]{1,12,13,30,60,1000})for(int level=0;level<=100;level++)for(int purchased:new int[]{0,1,18,80,5000}) {
-            var view=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.project(level,purchased,0,limit);
+            var view=PathInterfaceGrowth.project(level,purchased,0,limit);
             check(view.count()>=0 && view.count()<=5,"interface_count_bounds");
             int sum=view.capacities().stream().mapToInt(Integer::intValue).sum();
-            int total=level<20?0:Math.min(12,limit)+net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.upgradeGrowth(level,limit)+Math.min(purchased,net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.branchBudget(limit));
+            int total=level<20?0:Math.min(12,limit)+PathInterfaceGrowth.upgradeGrowth(level,limit)+Math.min(purchased,PathInterfaceGrowth.branchBudget(limit));
             check(sum==total && sum<=5*limit,"all_earned_growth_is_allocated_without_overflow");
             if(level<20)check(view.count()==0,"purchased_growth_cannot_bypass_level_twenty");
             for(int root=0;root<5;root++) {
@@ -59,33 +54,33 @@ public final class PathProgressChecks {
         }
         for(int limit=1;limit<=1000;limit++) {
             int branches=0;
-            for(var branch:net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan.DEFAULT.branches())branches+=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan.DEFAULT.amount(branch.id(),limit);
-            check(branches==net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.branchBudget(limit),"nine_branches_exactly_exhaust_purchase_budget");
-            var all=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.project(100,branches,0,limit);
+            for(var branch:PathInterfaceGrowthPlan.DEFAULT.branches())branches+=PathInterfaceGrowthPlan.DEFAULT.amount(branch.id(),limit);
+            check(branches==PathInterfaceGrowth.branchBudget(limit),"nine_branches_exactly_exhaust_purchase_budget");
+            var all=PathInterfaceGrowth.project(100,branches,0,limit);
             check(all.capacities().stream().allMatch(value -> value==all.capacity(0)) && all.capacity(4)==limit,"all_configurations_finish_exactly_full");
-            var natural=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.project(100,0,0,limit);
+            var natural=PathInterfaceGrowth.project(100,0,0,limit);
             check(natural.count()==5 && natural.capacity(4)==Math.min(12,limit),"upgrades_give_every_interface_capacity");
         }
-        var full=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.project(100,18,0,30);
-        check(full.capacities().equals(java.util.List.of(30,30,30,30,30)),"level_one_hundred_can_finish_final_interface_with_eighteen_branch_growth");
-        var retained=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.project(20,18,5,60);
+        var full=PathInterfaceGrowth.project(100,18,0,30);
+        check(full.capacities().equals(List.of(30,30,30,30,30)),"level_one_hundred_can_finish_final_interface_with_eighteen_branch_growth");
+        var retained=PathInterfaceGrowth.project(20,18,5,60);
         check(retained.count()==5 && retained.capacity(0)==30 && retained.capacity(4)==0,"raised_limit_retains_interfaces_and_purchased_growth");
-        var data=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceProgress.EMPTY.with(SrpsPaths.TRAILBLAZE,
-            new net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceProgress.Entry(18,2));
-        var codec=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceProgress.CODEC;
+        var data=PathInterfaceProgress.EMPTY.with(SrpsPaths.TRAILBLAZE,
+            new PathInterfaceProgress.Entry(18,2));
+        var codec=PathInterfaceProgress.CODEC;
         check(codec.parse(NbtOps.INSTANCE,codec.encodeStart(NbtOps.INSTANCE,data).getOrThrow()).getOrThrow().equals(data),"interface_growth_nbt_round_trip");
         var buffer=Unpooled.buffer();
         try {
-            var stream=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceProgress.STREAM_CODEC;
+            var stream=PathInterfaceProgress.STREAM_CODEC;
             stream.encode(buffer,data);check(stream.decode(buffer).equals(data) && !buffer.isReadable(),"interface_growth_network_isolation");
         } finally {buffer.release();}
-        check(codec.parse(NbtOps.INSTANCE,new CompoundTag()).getOrThrow().equals(net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceProgress.EMPTY),"empty_progress_map_is_valid");
+        check(codec.parse(NbtOps.INSTANCE,new CompoundTag()).getOrThrow().equals(PathInterfaceProgress.EMPTY),"empty_progress_map_is_valid");
     }
     private static void abilityRuleChecks() {
-        var sneaking=new PathAbilityRule.Condition(net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.SNEAKING,1);
-        var sprinting=new PathAbilityRule.Condition(net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.SPRINTING);
-        var jumping=new PathAbilityRule.Condition(net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.JUMPING);
-        var rule=new PathAbilityRule(SrpsTriggers.HIT,java.util.List.of(sneaking,sprinting,jumping));
+        var sneaking=new PathAbilityRule.Condition(SrpsAbilityNodes.SNEAKING,1);
+        var sprinting=new PathAbilityRule.Condition(SrpsAbilityNodes.SPRINTING);
+        var jumping=new PathAbilityRule.Condition(SrpsAbilityNodes.JUMPING);
+        var rule=new PathAbilityRule(SrpsTriggers.HIT,List.of(sneaking,sprinting,jumping));
         var sources=PathAbilitySourceConfig.EMPTY.with(SrpsPaths.TRAILBLAZE,0,rule);
         var tag=PathAbilitySourceConfig.CODEC.encodeStart(NbtOps.INSTANCE,sources).getOrThrow();
         check(PathAbilitySourceConfig.CODEC.parse(NbtOps.INSTANCE,tag).getOrThrow().equals(sources),"source_config_nbt_round_trip");
@@ -95,34 +90,34 @@ public final class PathProgressChecks {
             check(PathAbilitySourceConfig.STREAM_CODEC.decode(buffer).equals(sources) && !buffer.isReadable(),"source_network_round_trip");
         } finally {buffer.release();}
         for(var path:PathType.values())if(path!=SrpsPaths.TRAILBLAZE)
-            check(sources.rules(path).equals(java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT)),"source_path_isolation");
-        rejects(() -> new PathAbilityRule(SrpsTriggers.NONE,java.util.List.of(sneaking)));
-        rejects(() -> new PathAbilityRule(SrpsTriggers.HIT,java.util.List.of(sneaking,new PathAbilityRule.Condition(sneaking.kind()))));
-        rejects(() -> sources.with(SrpsPaths.TRAILBLAZE,java.util.List.of(rule)));
-        var mutable=new java.util.ArrayList<>(sources.rules(SrpsPaths.TRAILBLAZE));
+            check(sources.rules(path).equals(Collections.nCopies(5,PathAbilityRule.DEFAULT)),"source_path_isolation");
+        rejects(() -> new PathAbilityRule(SrpsTriggers.NONE,List.of(sneaking)));
+        rejects(() -> new PathAbilityRule(SrpsTriggers.HIT,List.of(sneaking,new PathAbilityRule.Condition(sneaking.kind()))));
+        rejects(() -> sources.with(SrpsPaths.TRAILBLAZE,List.of(rule)));
+        var mutable=new ArrayList<>(sources.rules(SrpsPaths.TRAILBLAZE));
         var copied=sources.with(SrpsPaths.HUNT,mutable);mutable.set(0,PathAbilityRule.DEFAULT);
         check(copied.rules(SrpsPaths.HUNT).getFirst().equals(rule),"source_config_owns_rule_lists");
         var malformed=(CompoundTag)PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,rule).getOrThrow();malformed.putString("trigger","sprint");
         check(PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,malformed).error().isPresent(),"removed_trigger_rejected");
     }
     private static void trialContentChecks() {
-        check(PathAbilityRule.Trigger.availableTypes().equals(java.util.List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE,SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE)),"combat_movement_health_and_block_triggers_are_open");
+        check(PathAbilityRule.Trigger.availableTypes().equals(List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE,SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE)),"combat_movement_health_and_block_triggers_are_open");
         check(PathAbilityRule.Condition.availableTypes().size()==3,"shared_crouch_sprint_and_jump_judgments");
-        check(net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind.availableTypes().size()==31,"built_in_and_registered_extension_nodes_are_available_as_graph_nodes");
+        check(PathAbilityDesign.Kind.availableTypes().size()==31,"built_in_and_registered_extension_nodes_are_available_as_graph_nodes");
     }
     public static void main(String[] args) {
-        net.luoshu.srps.neoforge.registry.SrpsRegistries.bootstrapContent();
-        net.luoshu.srps.neoforge.ui.AbilityParameterFeedbackChecks.run();
-        net.luoshu.srps.neoforge.ui.AbilityGraphBudgetChecks.run();
-        net.luoshu.srps.neoforge.ui.PathThemeChecks.run();
-        net.luoshu.srps.neoforge.client.ui.PathGalaxyChecks.run();
-        net.luoshu.srps.neoforge.ui.overview.PathDetailChecks.run();
+        SrpsRegistries.bootstrapContent();
+        AbilityParameterFeedbackChecks.run();
+        AbilityGraphBudgetChecks.run();
+        PathThemeChecks.run();
+        PathGalaxyChecks.run();
+        PathDetailChecks.run();
         trialContentChecks();
-        net.luoshu.srps.neoforge.system.path.general.ability.PathNodeRegistrationChecks.run();
-        net.luoshu.srps.neoforge.system.path.general.ability.AbilityBalanceChecks.run();
-        net.luoshu.srps.neoforge.system.path.general.ability.PathMovementChecks.run();
-        net.luoshu.srps.neoforge.system.path.abundance.ErosionChecks.run();
-        net.luoshu.srps.neoforge.render.entity.ErosionCrackChecks.run();
+        PathNodeRegistrationChecks.run();
+        AbilityBalanceChecks.run();
+        PathMovementChecks.run();
+        ErosionChecks.run();
+        ErosionCrackChecks.run();
         for (var path : PathType.values()) {
             String[] conditions=PathUnlocks.condition(path).split("\n");
             check(conditions.length==PathUnlocks.specialConditions(path).size()+(PathUnlocks.hasFallback(path)?1:0),"numbered_conditions_include_applicable_fallback");
@@ -160,7 +155,7 @@ public final class PathProgressChecks {
             PathLeveling.upgrade(new PathProgress(5,8));
             throw new AssertionError("insufficient_points_accepted");
         } catch(IllegalArgumentException expected) {
-            check(net.luoshu.srps.neoforge.i18n.Texts.message(expected).getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_10")),"upgrade_error_is_localized");
+            check(Texts.message(expected).getString().equals(Texts.resolve("srps.path_u_i_smoke_test.text_10")),"upgrade_error_is_localized");
         }
         long total = 0;
         for (long level = 0; level < PathProgress.MAX_LEVEL; level++) {
@@ -229,7 +224,7 @@ public final class PathProgressChecks {
         check(PathHistory.CODEC.parse(NbtOps.INSTANCE, PathHistory.CODEC.encodeStart(NbtOps.INSTANCE, history).getOrThrow())
             .getOrThrow().equals(history), "personal_history");
         System.out.println("path_checks_passed_independent_levels_square_difference_spending_conversion_attributes_nbt_and_network");
-        net.luoshu.srps.neoforge.system.path.general.ability.ContentExtensionChecks.run();
+        ContentExtensionChecks.run();
     }
     private static void check(boolean condition, String message) { if (!condition) throw new AssertionError(message); }
     private static void growthChecks() {

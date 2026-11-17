@@ -1,9 +1,11 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import net.luoshu.srps.neoforge.registry.*;
+import java.nio.file.*;
 import java.util.*;
+import com.google.gson.GsonBuilder;
+import com.mojang.serialization.JsonOps;
+import java.io.IOException;
 
 public final class AbilityBalanceChecks {
     private AbilityBalanceChecks() {}
@@ -22,7 +24,7 @@ public final class AbilityBalanceChecks {
             check(Double.isFinite(node.setting()) && node.setting()>0,"invalid_parameter_domain");
             if(kind==SrpsAbilityNodes.RATIO)check(node.setting()<=2,"ratio_preset_exceeded_amplification_cap");
         }
-        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        var path=SrpsPaths.TRAILBLAZE;
         var constant=PathAbilityDesign.Node.module("constant",SrpsAbilityNodes.CONSTANT,0,0);
         check(constant.kind().configurable() && !constant.kind().discrete(),"constant_has_its_own_numeric_slider");
         for(int value=1;value<=20;value++) {
@@ -89,12 +91,12 @@ public final class AbilityBalanceChecks {
         var report=Map.of("sixtySecondEnvelopes",simulations);
         try {
             var target=Path.of("build/reports/ability-balance/balance.json");Files.createDirectories(target.getParent());
-            Files.writeString(target,new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(report));
-        }catch(java.io.IOException error) {throw new AssertionError("could_not_write_balance_report",error);}
+            Files.writeString(target,new GsonBuilder().setPrettyPrinting().create().toJson(report));
+        }catch(IOException error) {throw new AssertionError("could_not_write_balance_report",error);}
         System.out.println("ability_balance_checks_passed_independent_node_cooldowns_and_uncapped_outputs");
     }
     private static void duplicateActionChecks() {
-        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        var path=SrpsPaths.TRAILBLAZE;
         for(var kind:PathAbilityDesign.Kind.availableTypes())if(kind.terminal()) {
             var first=PathAbilityDesign.Node.module("first",kind,0,0);
             var second=first.relocated("second",100,0);
@@ -119,8 +121,8 @@ public final class AbilityBalanceChecks {
             near(1.5,PathAbilityCircuits.duplicateMultiplier(removed,third),"Deletion recalculates following copies");
             var moved=new PathAbilityDesign.Graph(nodes.stream().map(n -> n.relocated(n.id(),n.x()+10,20)).toList(),edges);
             near(PathAbilityCircuits.nodeCost(graph,path,second),PathAbilityCircuits.nodeCost(moved,path,second),"Moving nodes does not reorder their fees");
-            var data=PathAbilityDesign.Graph.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,graph).getOrThrow();
-            var restored=PathAbilityDesign.Graph.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,data).getOrThrow();
+            var data=PathAbilityDesign.Graph.CODEC.encodeStart(JsonOps.INSTANCE,graph).getOrThrow();
+            var restored=PathAbilityDesign.Graph.CODEC.parse(JsonOps.INSTANCE,data).getOrThrow();
             near(PathAbilityCircuits.nodeCost(graph,path,third),PathAbilityCircuits.nodeCost(restored,path,third),"Stored node order retains duplicate fees");
         }
         var heal=PathAbilityDesign.Node.module("heal",SrpsAbilityNodes.HEAL,0,0);

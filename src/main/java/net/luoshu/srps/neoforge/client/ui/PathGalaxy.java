@@ -5,13 +5,11 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import java.util.List;
-import java.util.Random;
+import java.util.*;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.*;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 

@@ -1,19 +1,15 @@
 package net.luoshu.srps.neoforge.render.entity;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import java.util.ArrayList;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.ShaderInstance;
+import com.mojang.blaze3d.vertex.*;
+import java.util.*;
+import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import java.io.IOException;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.opengl.GL31;
 
 final class ErosionBranchGpu {
     private record Draw(PoseStack.Pose pose,int light) {}
@@ -28,7 +24,7 @@ final class ErosionBranchGpu {
             .setTextureState(new RenderStateShard.TextureStateShard(TextureAtlas.LOCATION_BLOCKS,false,false))
             .setLightmapState(RenderStateShard.LIGHTMAP).setOverlayState(RenderStateShard.OVERLAY).createCompositeState(false));
 
-    static void shaders(RegisterShadersEvent event) throws java.io.IOException {
+    static void shaders(RegisterShadersEvent event) throws IOException {
         event.registerShader(new ShaderInstance(event.getResourceProvider(),ResourceLocation.parse("srps:erosion_branch"),DefaultVertexFormat.NEW_ENTITY),
             loaded -> shader=loaded);
     }
@@ -52,10 +48,10 @@ final class ErosionBranchGpu {
         TYPE.setupRenderState();buffer.bind();
         try {
             shader.setDefaultUniforms(VertexFormat.Mode.QUADS,RenderSystem.getModelViewMatrix(),RenderSystem.getProjectionMatrix(),
-                net.minecraft.client.Minecraft.getInstance().getWindow());
-            var transform=java.util.Objects.requireNonNull(shader.getUniform("BranchMat"));
-            var normal=java.util.Objects.requireNonNull(shader.getUniform("BranchNormalMat"));
-            var light=java.util.Objects.requireNonNull(shader.getUniform("BranchLight"));
+                Minecraft.getInstance().getWindow());
+            var transform=Objects.requireNonNull(shader.getUniform("BranchMat"));
+            var normal=Objects.requireNonNull(shader.getUniform("BranchNormalMat"));
+            var light=Objects.requireNonNull(shader.getUniform("BranchLight"));
             for(int start=0;start<draws.size();start+=16) {
                 int count=Math.min(16,draws.size()-start);
                 for(int i=0;i<count;i++) {
@@ -63,7 +59,7 @@ final class ErosionBranchGpu {
                     lights[i*2]=draw.light()&65535;lights[i*2+1]=draw.light()>>>16;
                 }
                 transform.set(transforms);normal.set(normals);light.set(lights);shader.apply();
-                org.lwjgl.opengl.GL31.glDrawElementsInstanced(VertexFormat.Mode.QUADS.asGLMode,indices,
+                GL31.glDrawElementsInstanced(VertexFormat.Mode.QUADS.asGLMode,indices,
                     RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type().asGLType,0L,count);
             }
         } finally {

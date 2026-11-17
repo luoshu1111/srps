@@ -1,8 +1,7 @@
 package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
@@ -10,14 +9,12 @@ import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.*;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
 
 @GameTestHolder("srps_elation")
 @PrefixGameTestTemplate(false)
@@ -34,7 +31,7 @@ public final class ElationGameTests {
             PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
             var nodes=List.of(new PathAbilityDesign.Node("block",SrpsAbilityNodes.ENTITY_BLOCK,0,0),
                 new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0));
-            var rules=new java.util.ArrayList<>(java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+            var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
             rules.set(0,new PathAbilityRule(SrpsTriggers.ENTITY_DEATH,List.of()));
             PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,List.of(
                 new PathAbilityDesign.Edge("root.0","block"),new PathAbilityDesign.Edge("block","transfigure"))),rules);

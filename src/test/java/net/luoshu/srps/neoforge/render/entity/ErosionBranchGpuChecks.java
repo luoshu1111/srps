@@ -4,19 +4,22 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.*;
 import net.minecraft.server.packs.repository.PackSource;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceProvider;
+import net.minecraft.server.packs.resources.*;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
+import java.util.zip.ZipFile;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.*;
 
 public final class ErosionBranchGpuChecks {
     public static void main(String[] args) throws Exception {
@@ -27,9 +30,9 @@ public final class ErosionBranchGpuChecks {
         long window=glfwCreateWindow(64,64,"srps hidden shader check",0,0);
         if(window==0) {glfwTerminate();throw new AssertionError("cannot_create_hidden_opengl_context");}
         try {
-            glfwMakeContextCurrent(window);org.lwjgl.opengl.GL.createCapabilities();RenderSystem.initRenderThread();
-            try(var zip=new java.util.zip.ZipFile(args[0]);var pack=new PathPackResources(new PackLocationInfo("srps-check",
-                net.minecraft.network.chat.Component.literal("srps check"),PackSource.BUILT_IN,Optional.empty()),Path.of("src/main/resources"))) {
+            glfwMakeContextCurrent(window);GL.createCapabilities();RenderSystem.initRenderThread();
+            try(var zip=new ZipFile(args[0]);var pack=new PathPackResources(new PackLocationInfo("srps-check",
+                Component.literal("srps check"),PackSource.BUILT_IN,Optional.empty()),Path.of("src/main/resources"))) {
                 ResourceProvider resources=id -> {
                     String name="assets/"+id.getNamespace()+"/"+id.getPath();
                     var local=ErosionBranchGpuChecks.class.getResource("/"+name);
@@ -50,9 +53,9 @@ public final class ErosionBranchGpuChecks {
             int at=i*8;for(int axis=0;axis<3;axis++)data[at+axis]=Float.floatToIntBits(corners[i][axis]);
             data[at+3]=-1;data[at+4]=Float.floatToIntBits(.5F);data[at+5]=Float.floatToIntBits(.5F);data[at+7]=0x7F0000;
         }
-        var mesh=new ErosionBranchMesh(List.of(new net.minecraft.client.renderer.block.model.BakedQuad(data,-1,Direction.SOUTH,null,true)));
+        var mesh=new ErosionBranchMesh(List.of(new BakedQuad(data,-1,Direction.SOUTH,null,true)));
         int texture=glGenTextures();glBindTexture(GL_TEXTURE_2D,texture);
-        var pixels=org.lwjgl.BufferUtils.createByteBuffer(16*16*4);while(pixels.hasRemaining())pixels.put((byte)255);pixels.flip();
+        var pixels=BufferUtils.createByteBuffer(16*16*4);while(pixels.hasRemaining())pixels.put((byte)255);pixels.flip();
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,16,16,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
         for(int i=0;i<3;i++)RenderSystem.setShaderTexture(i,texture);
@@ -89,16 +92,16 @@ public final class ErosionBranchGpuChecks {
             buffer.bind();var geometry=out.buildOrThrow();int indices=geometry.drawState().indexCount();buffer.upload(geometry);
             shader.setDefaultUniforms(VertexFormat.Mode.QUADS,new Matrix4f(),new Matrix4f(),null);
             if(gpu) {
-                java.util.Objects.requireNonNull(shader.getUniform("BranchMat")).set(transforms);
-                java.util.Objects.requireNonNull(shader.getUniform("BranchNormalMat")).set(normals);
-                java.util.Objects.requireNonNull(shader.getUniform("BranchLight")).set(lights);
+                Objects.requireNonNull(shader.getUniform("BranchMat")).set(transforms);
+                Objects.requireNonNull(shader.getUniform("BranchNormalMat")).set(normals);
+                Objects.requireNonNull(shader.getUniform("BranchLight")).set(lights);
             }
             shader.apply();
-            if(gpu)org.lwjgl.opengl.GL31.glDrawElementsInstanced(VertexFormat.Mode.QUADS.asGLMode,indices,
+            if(gpu)GL31.glDrawElementsInstanced(VertexFormat.Mode.QUADS.asGLMode,indices,
                 RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type().asGLType,0L,count);
             else buffer.draw();
             shader.clear();VertexBuffer.unbind();glFinish();
-            var pixels=org.lwjgl.BufferUtils.createByteBuffer(64*64*4);glReadPixels(0,0,64,64,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+            var pixels=BufferUtils.createByteBuffer(64*64*4);glReadPixels(0,0,64,64,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
             var result=new int[pixels.remaining()];for(int i=0;i<result.length;i++)result[i]=pixels.get(i)&255;return result;
         }
     }
@@ -109,10 +112,10 @@ public final class ErosionBranchGpuChecks {
         var simple=ErosionBranchMeshChecks.outlineLod();
         int glowQuads=(int)quads.stream().filter(quad -> quad.getTintIndex()==1).count();
         var pose=new PoseStack();pose.translate(0,-.8,0);pose.scale(.2F,.2F,.2F);
-        var transform=java.util.Objects.requireNonNull(shader.getUniform("BranchMat"));
-        var normal=java.util.Objects.requireNonNull(shader.getUniform("BranchNormalMat"));
-        var light=java.util.Objects.requireNonNull(shader.getUniform("BranchLight"));
-        var transforms=new float[256];var normals=new float[144];var lights=new float[32];java.util.Arrays.fill(lights,240);
+        var transform=Objects.requireNonNull(shader.getUniform("BranchMat"));
+        var normal=Objects.requireNonNull(shader.getUniform("BranchNormalMat"));
+        var light=Objects.requireNonNull(shader.getUniform("BranchLight"));
+        var transforms=new float[256];var normals=new float[144];var lights=new float[32];Arrays.fill(lights,240);
         for(int i=0;i<16;i++) {pose.last().pose().get(transforms,i*16);pose.last().normal().get(normals,i*9);}
         light.set(lights);
         try(var memory=new ByteBufferBuilder(1<<20);var buffer=new VertexBuffer(VertexBuffer.Usage.STATIC);
@@ -133,14 +136,14 @@ public final class ErosionBranchGpuChecks {
                     }
                     for(int startInstance=0;startInstance<branches;startInstance+=16) {
                         transform.set(transforms);normal.set(normals);light.set(lights);shader.apply();
-                        org.lwjgl.opengl.GL31.glDrawElementsInstanced(VertexFormat.Mode.QUADS.asGLMode,indices,
+                        GL31.glDrawElementsInstanced(VertexFormat.Mode.QUADS.asGLMode,indices,
                             RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type().asGLType,0L,Math.min(16,branches-startInstance));
                     }
                     try(var built=glowOut.buildOrThrow()) {built.sortQuads(glowMemory,VertexSorting.DISTANCE_TO_ORIGIN);}
                     glFinish();if(frame>=10)times[frame-10]=System.nanoTime()-start;
                 }
-                java.util.Arrays.sort(times);
-                System.out.printf(java.util.Locale.ROOT,"GPU cached solids + sorted glow submission%s: 100 entities, %d branches, median %.3f ms (excludes glow upload/draw and the rest of the game)%n",
+                Arrays.sort(times);
+                System.out.printf(Locale.ROOT,"GPU cached solids + sorted glow submission%s: 100 entities, %d branches, median %.3f ms (excludes glow upload/draw and the rest of the game)%n",
                     distance?" with distance detail":"",branches,times[10]/1e6);
             }
             shader.clear();VertexBuffer.unbind();

@@ -7,12 +7,12 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class PathAbilityEditHistory {
-    private static final Map<ServerPlayer,java.util.Map<PathType,HistoryStack<PathAbilityPresets.Snapshot>>> HISTORIES=new WeakHashMap<>();
+    private static final Map<ServerPlayer,Map<PathType,HistoryStack<PathAbilityPresets.Snapshot>>> HISTORIES=new WeakHashMap<>();
     private PathAbilityEditHistory() {}
     public static void begin(ServerPlayer player,PathType path) {
         var history=new HistoryStack<PathAbilityPresets.Snapshot>(65);
         history.record(PathAbilityPresets.capture(player,path));
-        HISTORIES.computeIfAbsent(player,p -> new java.util.LinkedHashMap<>()).put(path,history);
+        HISTORIES.computeIfAbsent(player,p -> new LinkedHashMap<>()).put(path,history);
     }
     private static HistoryStack<PathAbilityPresets.Snapshot> history(ServerPlayer player,PathType path) {
         var paths=HISTORIES.get(player);

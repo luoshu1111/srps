@@ -4,7 +4,7 @@ import java.util.function.Consumer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.item.PrimedTnt;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -31,7 +31,7 @@ public final class IgnitionChecks {
         });
     }
 
-    private static boolean tool(net.minecraft.world.item.ItemStack stack) {
+    private static boolean tool(ItemStack stack) {
         return stack.is(Items.FLINT_AND_STEEL) || stack.is(Items.FIRE_CHARGE);
     }
 }

@@ -2,24 +2,27 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.*;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
-import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MoverType;
+import net.minecraft.core.*;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
+import net.luoshu.srps.neoforge.network.PathMovementSync;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.*;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.server.network.*;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 @GameTestHolder("srps_phase")
 @PrefixGameTestTemplate(false)
@@ -52,7 +55,7 @@ public final class IgnoreCollisionGameTests {
             h.getLevel().setBlock(pos.east().above(),block.defaultBlockState(),3);
             mob.setPos(Vec3.atBottomCenterOf(pos));
             mob.move(MoverType.SELF,new Vec3(3,-2,0));
-            double floor=pos.getY()-1+block.defaultBlockState().getCollisionShape(h.getLevel(),pos.below()).max(net.minecraft.core.Direction.Axis.Y);
+            double floor=pos.getY()-1+block.defaultBlockState().getCollisionShape(h.getLevel(),pos.below()).max(Direction.Axis.Y);
             h.assertTrue(mob.getX()<pos.getX()+1 && Math.abs(mob.getY()-floor)<.001,"Unbreakable wall and floor block sweeping movement: "+block);
         }
         h.getLevel().setBlock(pos.below(),Blocks.STONE.defaultBlockState(),3);
@@ -66,28 +69,28 @@ public final class IgnoreCollisionGameTests {
     public static void playerPacketsCrossWallsAndClearOnTeleport(GameTestHelper h) {
         var player=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"PhasePackets"));
         var pos=h.absolutePos(new BlockPos(2,4,2));player.setPos(Vec3.atBottomCenterOf(pos));
-        var packets=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
-        player.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(h.getLevel().getServer(),
-            new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),player,
-            net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(),false)) {
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {packets.add(packet);}
+        var packets=new ArrayList<Packet<?>>();
+        player.connection=new ServerGamePacketListenerImpl(h.getLevel().getServer(),
+            new Connection(PacketFlow.SERVERBOUND),player,
+            CommonListenerCookie.createInitial(player.getGameProfile(),false)) {
+            @Override public void send(Packet<?> packet) {packets.add(packet);}
         };
         h.getLevel().addNewPlayer(player);
         h.getLevel().setBlock(pos.east(),Blocks.STONE.defaultBlockState(),3);
         h.getLevel().setBlock(pos.east().above(),Blocks.STONE.defaultBlockState(),3);
         PhasingEntities.apply(player,List.of(player),3);
-        h.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
-            && custom.payload() instanceof net.luoshu.srps.neoforge.network.PathMovementSync.Phase phase && phase.ticks()==60),"explicit_duration_synchronized");
+        h.assertTrue(packets.stream().anyMatch(packet -> packet instanceof ClientboundCustomPayloadPacket custom
+            && custom.payload() instanceof PathMovementSync.Phase phase && phase.ticks()==60),"explicit_duration_synchronized");
         double destination=player.getX()+1;
-        player.connection.handleMovePlayer(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(destination,player.getY(),player.getZ(),false));
+        player.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(destination,player.getY(),player.getZ(),false));
         h.assertTrue(Math.abs(player.getX()-destination)<.001,"server_accepts_phased_movement_into_a_wall");
         h.getLevel().setBlock(pos.east().below(),Blocks.BARRIER.defaultBlockState(),3);
         double beforeY=player.getY();
-        player.connection.handleMovePlayer(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(player.getX(),beforeY-2,player.getZ(),false));
+        player.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(player.getX(),beforeY-2,player.getZ(),false));
         h.assertTrue(Math.abs(player.getY()-beforeY)<.001,"server_rejects_vertical_packets_crossing_a_barrier");
         player.connection.teleport(player.getX(),player.getY()+2,player.getZ(),0,0,Set.of());
         h.assertTrue(!PhasingEntities.active(player),"teleport_clears_phase_state");
-        h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        h.getLevel().removePlayerImmediately(player,Entity.RemovalReason.DISCARDED);
         h.succeed();
     }
     @GameTest(template="empty",timeoutTicks=40)
@@ -121,7 +124,7 @@ public final class IgnoreCollisionGameTests {
         }
         mob.fallDistance=7;
         PhasingEntities.apply(owner,List.of(mob),.05);
-        PhasingEntities.tick(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(mob));
+        PhasingEntities.tick(new EntityTickEvent.Pre(mob));
         h.assertTrue(mob.fallDistance==7,"activation_and_ticking_retain_falling_distance");
         mob.fallDistance=0;
         mob.setDeltaMovement(Vec3.ZERO);owner.push(mob);

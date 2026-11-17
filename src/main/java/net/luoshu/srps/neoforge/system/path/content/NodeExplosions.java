@@ -3,13 +3,12 @@ package net.luoshu.srps.neoforge.system.path.content;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.PrimedTnt;
-import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.level.ExplosionEvent;
-import net.neoforged.neoforge.event.level.ExplosionKnockbackEvent;
+import net.neoforged.neoforge.event.level.*;
+import net.minecraft.world.level.Explosion;
 
 @EventBusSubscriber(modid="srps")
 public final class NodeExplosions {
@@ -18,7 +17,7 @@ public final class NodeExplosions {
     private static final class Active {
         private final ServerPlayer player;
         private final PathDirectionParameter direction;
-        private net.minecraft.world.level.Explosion explosion;
+        private Explosion explosion;
         Active(ServerPlayer player,PathDirectionParameter direction) {
             this.player=player;this.direction=direction;
         }
@@ -40,7 +39,7 @@ public final class NodeExplosions {
         } finally {if(previous==null)ACTIVE.remove();else ACTIVE.set(previous);}
         return true;
     }
-    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGHEST)
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void start(ExplosionEvent.Start event) {
         var active=ACTIVE.get();
         if(active!=null && active.explosion==null)active.explosion=event.getExplosion();

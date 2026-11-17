@@ -3,7 +3,7 @@ package net.luoshu.srps.neoforge.ui.common;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.client.ui.PathVisuals;
+import net.luoshu.srps.neoforge.client.ui.*;
 import net.luoshu.srps.neoforge.ui.energy.ImaginaryEnergyMenu;
 import net.luoshu.srps.neoforge.ui.overview.PathMenu;
 import net.minecraft.network.chat.Component;
@@ -37,7 +37,7 @@ public final class MainPageNavigation {
         choices.addChildren(paths, configuration);
         navigation.addChildren(toggle, choices);
         if (player.level().isClientSide()) {
-            net.luoshu.srps.neoforge.client.ui.PathUiMotion.navigation(toggle, choices);
+            PathUiMotion.navigation(toggle, choices);
             PathVisuals.actionIcon(toggle, "navigation", () -> 0);
             PathVisuals.frame(choices, false);
             (energy ? configuration : paths).setOnClick(event -> {
@@ -45,7 +45,7 @@ public final class MainPageNavigation {
             });
         }
         if (player.level().isClientSide())
-            net.luoshu.srps.neoforge.client.ui.MainPageTransition.bind(energy ? paths : configuration, !energy);
+            MainPageTransition.bind(energy ? paths : configuration, !energy);
         return navigation;
     }
 }

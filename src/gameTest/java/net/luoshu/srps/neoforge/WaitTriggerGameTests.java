@@ -2,19 +2,16 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.*;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.*;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
+import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 
 @GameTestHolder("srps_wait")
 @PrefixGameTestTemplate(false)
@@ -24,7 +21,7 @@ public final class WaitTriggerGameTests {
             @Override public boolean hasDisconnected() {return false;}
         };
         PathRewards.unlock(player,SrpsPaths.ABUNDANCE);PathData.setLevel(player,SrpsPaths.ABUNDANCE,100);
-        net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager.select(player,SrpsPaths.ABUNDANCE);
+        MainPathManager.select(player,SrpsPaths.ABUNDANCE);
         player.setHealth(4);
         var nodes=List.of(new PathAbilityDesign.Node("value",EVENT_VALUE,0,0),
             new PathAbilityDesign.Node("self",SELF,0,0),new PathAbilityDesign.Node("wait",WAIT_TRIGGER,0,0),

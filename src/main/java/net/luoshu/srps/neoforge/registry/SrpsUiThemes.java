@@ -2,8 +2,7 @@ package net.luoshu.srps.neoforge.registry;
 
 import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
 import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.*;
 import net.neoforged.neoforge.registries.DataPackRegistryEvent;
 
 public final class SrpsUiThemes {

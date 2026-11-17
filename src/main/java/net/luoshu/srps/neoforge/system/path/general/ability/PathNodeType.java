@@ -1,12 +1,8 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.MapCodec;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
+import com.mojang.serialization.*;
+import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.resources.ResourceLocation;
 

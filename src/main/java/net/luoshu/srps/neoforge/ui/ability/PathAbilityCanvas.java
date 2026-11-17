@@ -1,18 +1,11 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
-import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
-import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
+import net.luoshu.srps.neoforge.ui.common.*;
 
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEditHistory;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
@@ -20,21 +13,21 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.*;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.*;
 import java.util.function.Supplier;
-import net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip;
-import net.luoshu.srps.neoforge.client.ui.PathVisuals;
+import net.luoshu.srps.neoforge.client.ui.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Vector2f;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
+import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 
 public final class PathAbilityCanvas extends GraphView {
     private final Player player;
     private final PathType path;
-    private final net.minecraft.network.chat.Component[] message;
+    private final Component[] message;
     private final CompoundTag snapshot;
     private final Card detector=new Card();
     private final UIElement editor=new UIElement();
@@ -45,8 +38,8 @@ public final class PathAbilityCanvas extends GraphView {
     private int editingSlot=-1,visibleSlots;
     private final UIElement triggerPanel=new UIElement(),conditionPanel=new UIElement(),conditionSettings=new UIElement(),ruleActions=new UIElement();
     private final UIElement triggerOptions=new UIElement();
-    private final java.util.Map<PathAbilityRule.Trigger<?>,Button> triggerChoices=new java.util.LinkedHashMap<>();
-    private final java.util.Map<PathAbilityDesign.Kind,Button> modifierChoices=new java.util.LinkedHashMap<>();
+    private final Map<PathAbilityRule.Trigger<?>,Button> triggerChoices=new LinkedHashMap<>();
+    private final Map<PathAbilityDesign.Kind,Button> modifierChoices=new LinkedHashMap<>();
     private UIElement editorAnchor;
     private int editorPlacementTicks;
     private final List<UIElement> socketRows=new ArrayList<>();
@@ -68,10 +61,10 @@ public final class PathAbilityCanvas extends GraphView {
         float x,y;
         boolean moved;
     }
-    public PathAbilityCanvas(Player player,PathType path,net.minecraft.network.chat.Component[] message) {
+    public PathAbilityCanvas(Player player,PathType path,Component[] message) {
         this(player,path,message,null);
     }
-    public PathAbilityCanvas(Player player,PathType path,net.minecraft.network.chat.Component[] message,CompoundTag snapshot) {
+    public PathAbilityCanvas(Player player,PathType path,Component[] message,CompoundTag snapshot) {
         this.player=player;this.path=path;this.message=message;this.snapshot=snapshot;localHint.setText("");
         setId("ability-canvas");addClass("ability-canvas");
         graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.35f).maxScale(1.5f)
@@ -95,7 +88,7 @@ public final class PathAbilityCanvas extends GraphView {
             } catch(IllegalArgumentException exception) {message[0]=Texts.component(Texts.message(exception));}
         });
         var wires=new UIElement() {
-            @Override protected boolean isInsideTheScissorView(com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext context) {return true;}
+            @Override protected boolean isInsideTheScissorView(GUIContext context) {return true;}
         };wires.setId("ability-wire-layer");wires.setAllowHitTest(false);
         wires.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(1800).height(1400));
         addContentChild(wires);
@@ -133,7 +126,7 @@ public final class PathAbilityCanvas extends GraphView {
     @Override public void screenTick() {if(snapshot==null)super.screenTick();}
     private PathAbilityRule installedRule(int slot) {
         if(snapshot==null)return PathAbilitySources.rule(player,path,slot);
-        var slots=snapshot.getList("slots",net.minecraft.nbt.Tag.TAG_COMPOUND);
+        var slots=snapshot.getList("slots",Tag.TAG_COMPOUND);
         return slot<slots.size()?PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,slots.getCompound(slot).getCompound("rule")).getOrThrow():PathAbilityRule.DEFAULT;
     }
     private void buildEditor() {
@@ -287,7 +280,7 @@ public final class PathAbilityCanvas extends GraphView {
                     new AbilityNodeTooltip.Content("srps.path_ability_canvas.text_14","srps.path_ability_canvas.text_13",AbilityParameterFeedback.providedParameters(false,"srps.parameter.flow"),AbilityParameterFeedback.parameters(active,"srps.parameter.flow"),List.of());
             });
             if(!player.level().isClientSide())continue;
-            socket.style(st -> st.overlayTexture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.texture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.Surface.PANEL_FRAME,socket,new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF596B79))));
+            socket.style(st -> st.overlayTexture(PathUiSkin.texture(PathUiSkin.Surface.PANEL_FRAME,socket,new ColorBorderTexture(1,0xFF596B79))));
             var icons=new ArrayList<UIElement>();
             int count=trigger?PathAbilityRule.Trigger.values().length:PathAbilityRule.Condition.availableTypes().size();
             for(int value=0;value<count;value++) {
@@ -365,7 +358,7 @@ public final class PathAbilityCanvas extends GraphView {
             budget.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(100).top(0).width(58).height(18));
             Runnable updateBudget=() -> {
                 String id=PathAbilityDesign.rootId(slot);
-                var saved=snapshot==null?null:snapshot.getList("slots",net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(slot);
+                var saved=snapshot==null?null:snapshot.getList("slots",Tag.TAG_COMPOUND).getCompound(slot);
                 int capacity=saved==null?PathInterfaceGrowth.capacity(player,path,slot):saved.getInt("capacity");
                 double remaining=saved==null?PathAbilityCircuits.remaining(player,path,id):saved.getDouble("remaining");
                 int color=remaining<0?0xFF6464:remaining==0?0x72D69A:remaining<4?0xFFD36B:0xD5E7EF;
@@ -400,7 +393,7 @@ public final class PathAbilityCanvas extends GraphView {
                 if(editingSlot>=value)closeEditor();if(pendingSlot>=value)pendingSlot=-1;
             });count.bind(DataBindingBuilder.intValS2C(() -> PathInterfaceGrowth.slotCount(player,path)).build());box.addChild(count);
         }
-        visibleSlots=snapshot==null?PathInterfaceGrowth.slotCount(player,path):snapshot.getList("slots",net.minecraft.nbt.Tag.TAG_COMPOUND).size();
+        visibleSlots=snapshot==null?PathInterfaceGrowth.slotCount(player,path):snapshot.getList("slots",Tag.TAG_COMPOUND).size();
         for(int i=0;i<socketRows.size();i++)socketRows.get(i).setDisplay(i<visibleSlots);
         box.layout(l -> l.height(72+visibleSlots*28));next.layout(l -> l.top(48+visibleSlots*28));
         addContentChild(box);

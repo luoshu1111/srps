@@ -1,14 +1,13 @@
 package net.luoshu.srps.neoforge.system.path.abundance;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.*;
+import java.util.function.DoubleConsumer;
 
-public final class ErosionTransfer implements java.util.function.DoubleConsumer {
+public final class ErosionTransfer implements DoubleConsumer {
     private final ServerPlayer player;
     private final List<Share> shares=new ArrayList<>();
     private double multiplier=-1;
@@ -41,7 +40,7 @@ public final class ErosionTransfer implements java.util.function.DoubleConsumer 
         else AbundanceErosion.add(player,raw,0);
     }
     private double gross(double raw) {return raw*multiplier*(1-shares.stream().filter(share -> share.fraction<0).mapToDouble(share -> share.fraction).sum());}
-    private double paid() {return shares.stream().mapToDouble(share -> java.util.Arrays.stream(share.paid).sum()).sum();}
+    private double paid() {return shares.stream().mapToDouble(share -> Arrays.stream(share.paid).sum()).sum();}
     private double distribute(Share share,double raw) {
         double each=raw*multiplier*share.fraction/share.targets.size();
         var current=AbundanceErosion.syncLevel(player);
@@ -62,6 +61,6 @@ public final class ErosionTransfer implements java.util.function.DoubleConsumer 
             } else share.paid[index]+=MobErosion.add(target,amount);
         }
         withdrawn+=AbundanceErosion.withdraw(player,Math.max(0,paid()-gross(raw)-withdrawn));
-        return java.util.Arrays.stream(share.paid).sum();
+        return Arrays.stream(share.paid).sum();
     }
 }

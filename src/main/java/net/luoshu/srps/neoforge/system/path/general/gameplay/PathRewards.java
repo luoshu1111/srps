@@ -3,18 +3,13 @@ package net.luoshu.srps.neoforge.system.path.general.gameplay;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 
-import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.system.path.general.data.PathHistory;
-import net.luoshu.srps.neoforge.system.path.general.data.PathProgress;
-import net.luoshu.srps.neoforge.system.path.general.data.PathSelection;
-import net.luoshu.srps.neoforge.system.path.general.data.PathState;
+import net.luoshu.srps.neoforge.system.path.general.data.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 
 import java.math.BigDecimal;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.projectile.Projectile;
 
 public final class PathRewards {

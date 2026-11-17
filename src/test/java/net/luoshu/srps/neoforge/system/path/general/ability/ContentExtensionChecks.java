@@ -1,14 +1,11 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import com.google.gson.JsonParser;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.*;
 import io.netty.buffer.Unpooled;
 import java.util.*;
 import net.luoshu.srps.neoforge.client.ui.PathThemes;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.*;
 import net.luoshu.srps.neoforge.system.path.general.data.*;
 import net.luoshu.srps.neoforge.system.path.general.progression.*;
@@ -16,6 +13,9 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback;
+import net.minecraft.core.BlockPos;
 
 public final class ContentExtensionChecks {
     private static final PathDefinition.Parameter FLAG=new PathDefinition.Parameter(ResourceLocation.parse("extension:flag"),"srps.content_extension_checks.text_51");
@@ -41,7 +41,7 @@ public final class ContentExtensionChecks {
             return parameters.stream().anyMatch(parameter -> parameter.id().equals(FLAG.id())) && matches(player,node);
         }
         @Override public double cost(PathAbilityDesign.Node node) {return parameters(node).value();}
-        @Override public String parameterText(PathAbilityDesign.Node node) {return net.luoshu.srps.neoforge.i18n.Texts.format("srps.content_extension_checks.text_17",parameters(node).value());}
+        @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.format("srps.content_extension_checks.text_17",parameters(node).value());}
         @Override public List<Control> controls(PathAbilityDesign.Node node) {
             return List.of(new NumberControl("example-amount",1,9,1,n -> parameters(n).value(),
                 (n,value) -> configure(n,new Amount(Math.round(value))),new float[]{1,9},new String[]{"1","9"}));
@@ -89,24 +89,24 @@ public final class ContentExtensionChecks {
         check(rule.matches(null) && PathAbilityRule.Condition.availableTypes().contains(conditionKind),"typed_judgments_use_the_shared_catalog");
         check(rule.matches(null,path) && !rule.matches(null,SrpsPaths.ABUNDANCE),"interface_judgments_receive_only_the_legal_source_path_parameters");
         var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0",node.id())));
-        var sourceParameters=net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.triggerParameters(graph,"root.0",baseRule,true,path);
+        var sourceParameters=AbilityParameterFeedback.triggerParameters(graph,"root.0",baseRule,true,path);
         check(sourceParameters.get(sourceParameters.size()-2).available() && sourceParameters.getLast().available(),"extension_nodes_require_every_registered_path_parameter_without_opting_in");
-        var conditionParameters=net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.triggerParameters(PathAbilityDesign.Graph.EMPTY,"root.0",rule,true,path);
+        var conditionParameters=AbilityParameterFeedback.triggerParameters(PathAbilityDesign.Graph.EMPTY,"root.0",rule,true,path);
         check(conditionParameters.get(conditionParameters.size()-2).available() && conditionParameters.getLast().available(),"interface_conditions_require_every_registered_path_parameter");
-        check(net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.triggerParameters(graph,"root.0",baseRule,false,path).stream()
-            .noneMatch(net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.Parameter::available),"uninstalled_extension_source_remains_gray");
+        check(AbilityParameterFeedback.triggerParameters(graph,"root.0",baseRule,false,path).stream()
+            .noneMatch(AbilityParameterFeedback.Parameter::available),"uninstalled_extension_source_remains_gray");
         check(SrpsTriggers.HIT.pathParameters(path).equals(path.definition().parameters()) && trigger.pathParameters(SrpsPaths.ABUNDANCE).isEmpty(),"generic_sources_inherit_current_path_and_exclusive_sources_cannot_cross_paths");
         check(graph.compile(1).getFirst().output().equals(node) && PathAbilityCircuits.descendantsCost(graph,path,"root.0")==7,"registered_output_compiles_and_contributes_its_cost");
         check(definition.consumes(node,new PathNodeFlow(),"srps.parameter.number"),"extension_stacking_declaration_consumes_upstream_without_changing_consumers");
-        check(net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(graph,"root.0",trigger,node,true).provided().getFirst().stacked(),
+        check(AbilityParameterFeedback.evaluate(graph,"root.0",trigger,node,true).provided().getFirst().stacked(),
             "extension_stacking_declaration_reaches_shared_tooltip_feedback_without_a_node_specific_branch");
         check(PathAbilityCircuits.descendantsCost(graph,"root.0")==7,"generic_graph_cost_needs_no_selected_path");
         node.configuration().validateAvailable(path);node.configuration().validateAvailable(SrpsPaths.ABUNDANCE);
         var control=(PathGraphNode.NumberControl)definition.controls(node).getFirst();
         var edited=control.update().apply(node,5f);
-        check(definition.parameters(edited).value()==5 && definition.parameterText(edited).equals(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.content_extension_checks.text_16")),"parameter_ui_consumes_definition_callbacks");
+        check(definition.parameters(edited).value()==5 && definition.parameterText(edited).equals(Texts.resolve("srps.content_extension_checks.text_16")),"parameter_ui_consumes_definition_callbacks");
         check(node.relocated("copy",10,20).configuration().equals(node.configuration()),"layout_and_copy_retain_typed_parameters");
-        var block=new PathBlockParameter(new net.minecraft.core.BlockPos(4,65,-2));
+        var block=new PathBlockParameter(new BlockPos(4,65,-2));
         var input=PathAbilityExecution.Frame.empty().withValue(3.0).withBlock(block).withDirection(new Vec3(1,0,0)).withCharge("stored").withFilters(3);
         var output=node.execute(null,input);
         check(output.value()==10 && output.targets().isEmpty(),"shared_runtime_dispatch_executes_new_node");

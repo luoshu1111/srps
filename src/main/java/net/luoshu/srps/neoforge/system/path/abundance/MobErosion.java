@@ -1,34 +1,28 @@
 package net.luoshu.srps.neoforge.system.path.abundance;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import java.util.Comparator;
-import java.util.EnumSet;
+import java.util.*;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.NeutralMob;
-import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent;
-import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.*;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.luoshu.srps.neoforge.entity.monster.CondensedZombie;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 
 @EventBusSubscriber(modid="srps")
 public final class MobErosion {
@@ -51,7 +45,7 @@ public final class MobErosion {
         if(previous!=stage)entity.setData(SrpsPathData.EROSION_STAGE,stage);
     }
     public static boolean canAttack(LivingEntity attacker,LivingEntity target) {
-        if(attacker instanceof net.luoshu.srps.neoforge.entity.monster.CondensedZombie summon && !summon.isRemnant())return summon.acceptsTarget(target);
+        if(attacker instanceof CondensedZombie summon && !summon.isRemnant())return summon.acceptsTarget(target);
         if(attacker instanceof Player && target instanceof Player)return attacker!=target;
         int own=stage(attacker),other=stage(target);
         return other<own || other==own && attacker.getType()!=target.getType();
@@ -101,7 +95,7 @@ public final class MobErosion {
         modifier(entity,Attributes.ATTACK_DAMAGE,curve.attackBonus());
         modifier(entity,Attributes.MOVEMENT_SPEED,speedModifier(points));
         preventBreeding(entity);
-        if(entity instanceof net.luoshu.srps.neoforge.entity.monster.CondensedZombie summon && !summon.isRemnant())return;
+        if(entity instanceof CondensedZombie summon && !summon.isRemnant())return;
         if(entity instanceof Mob mob && points>=20 && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof ErodedAttack))
             mob.goalSelector.addGoal(-1,new ErodedAttack(mob));
         if(entity instanceof Mob mob && points>0 && mob.goalSelector.getAvailableGoals().stream().noneMatch(goal -> goal.getGoal() instanceof ErodedAvoid))
@@ -116,9 +110,9 @@ public final class MobErosion {
         if(!event.getEntity().level().isClientSide() && event.getEntity() instanceof AgeableMob mob)preventBreeding(mob);
         if(!event.getEntity().level().isClientSide() && event.getEntity() instanceof Mob mob && stage(mob)>0) {
             if(mob.getTarget()!=null && !canAttack(mob,mob.getTarget())) {mob.setTarget(null);mob.getNavigation().stop();}
-            var remembered=mob.getBrain().getMemoryInternal(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET);
+            var remembered=mob.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET);
             if(remembered!=null && remembered.isPresent() && !canAttack(mob,remembered.get())) {
-                mob.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET);mob.getNavigation().stop();
+                mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);mob.getNavigation().stop();
             }
         }
     }
@@ -155,8 +149,8 @@ public final class MobErosion {
         if(entity instanceof Player || entity.level().isClientSide() || points(entity)<MAX_POINTS)return;
         long now=entity.getServer().overworld().getGameTime();
         if(!ErosionPossession.isRemnant(entity)) {
-            var level=(net.minecraft.server.level.ServerLevel)entity.level();var position=entity.position();
-            net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.later(() -> {
+            var level=(ServerLevel)entity.level();var position=entity.position();
+            PathTasks.later(() -> {
                 if(!event.isCanceled() && entity.isDeadOrDying())ErosionPossession.deathEffect(level,position);
             });
         }
@@ -210,7 +204,7 @@ public final class MobErosion {
             if(cooldown>0)cooldown--;
             double reach=Math.max(1.5,mob.getBbWidth()+target.getBbWidth()*.5);
             if(cooldown==0 && mob.distanceToSqr(target)<=reach*reach && mob.hasLineOfSight(target)) {
-                cooldown=20;mob.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                cooldown=20;mob.swing(InteractionHand.MAIN_HAND);
                 if(mob.getAttribute(Attributes.ATTACK_DAMAGE)!=null)mob.doHurtTarget(target);
                 else target.hurt(mob.damageSources().mobAttack(mob),(float)(2*(1+AbundanceErosion.curve(points(mob)).attackBonus())));
             }

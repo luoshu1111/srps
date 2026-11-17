@@ -2,24 +2,28 @@ package net.luoshu.srps.neoforge.ui.overview;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
-import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
+import net.luoshu.srps.neoforge.ui.common.*;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling;
+import net.luoshu.srps.neoforge.system.path.general.progression.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
 
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.*;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
-import net.luoshu.srps.neoforge.client.ui.PathVisuals;
+import net.luoshu.srps.neoforge.client.ui.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import java.util.*;
+import net.luoshu.srps.neoforge.ui.energy.ImaginaryEnergyMenu;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.nbt.*;
+import net.neoforged.api.distmarker.*;
 
 public final class PathMenu {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("srps", "paths");
@@ -29,7 +33,7 @@ public final class PathMenu {
         for (var path : PathType.enabledValues()) PlayerUIMenuType.register(detailId(path), player -> uiPlayer -> create(uiPlayer, path));
         PathSkillTreeMenu.register();
         PathAbilityMenu.register();
-        net.luoshu.srps.neoforge.ui.energy.ImaginaryEnergyMenu.register();
+        ImaginaryEnergyMenu.register();
     }
     private static ResourceLocation detailId(PathType path) { return path.resourceId().withPath("path_"+path.resourceId().getPath()); }
     public static void open(ServerPlayer player, PathType path) {
@@ -39,7 +43,7 @@ public final class PathMenu {
     public static ModularUI create(Player player, PathType path) {
         if (path != null) path.requireEnabled();
         var root = new UIElement().setId("paths-shell");
-        net.minecraft.network.chat.Component[] message = {Texts.component("")};
+        Component[] message = {Texts.component("")};
         root.addChild(path == null ? overview(player, message, root) : page(player, path, message));
         var status=new Label(); status.addClass("menu-status");
         if (path == null) status.addClass("path-selection-summary");
@@ -47,38 +51,38 @@ public final class PathMenu {
         root.addChild(status);
         if(player.level().isClientSide()) {
             if(path==null)PathVisuals.galaxySpace(root);
-            net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip.install(root,PathMenu::pathTooltip);
-            if(path!=null)net.luoshu.srps.neoforge.client.ui.PathPageTransition.destination(root,path,"detail");
+            AbilityNodeTooltip.install(root,PathMenu::pathTooltip);
+            if(path!=null)PathPageTransition.destination(root,path,"detail");
         }
         return path == null ? PathUiSupport.finish(root, player,
-            net.luoshu.srps.neoforge.ui.common.MainPageNavigation.create(player, false, message))
+            MainPageNavigation.create(player, false, message))
             : PathUiSupport.finish(root, player);
     }
     private static Component selectionSummary(Player player) {
         var selection = PathData.get(player).selection();
-        var unlocked = new java.util.ArrayList<String>();
-        var locked = new java.util.ArrayList<String>();
+        var unlocked = new ArrayList<String>();
+        var locked = new ArrayList<String>();
         for (var path : PathType.enabledValues()) {
             (selection.unlocked().contains(path) ? unlocked : locked).add(path.displayName());
         }
         return Texts.component("srps.path_menu.text_24", selection.primary().filter(PathType::enabled).map(PathType::displayName).orElse("srps.path_menu.text_23"), (unlocked.isEmpty() ? "srps.path_menu.text_23" : Texts.list(",", unlocked)), (locked.isEmpty() ? "srps.path_menu.text_23" : Texts.list(",", locked)));
     }
-    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
-    private static net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip.Content pathTooltip(UIElement element) {
+    @OnlyIn(Dist.CLIENT)
+    private static AbilityNodeTooltip.Content pathTooltip(UIElement element) {
         if(!element.hasClass("path-card"))return null;
         var path=PathType.enabledValues().stream().filter(value -> element.getId().equals("path-card-"+value.elementId())).findFirst().orElse(null);
         if(path==null)return null;
         String title=path.displayName(),copy="srps.path_menu.text_22";
-        if(net.minecraft.client.gui.screens.Screen.hasControlDown()) {
+        if(Screen.hasControlDown()) {
             title="srps.path_menu.text_21";
             copy=Texts.join("\n",PathPointSources.entries(path))+"\n"+PathPointSources.note(path);
-        } else if(net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
+        } else if(Screen.hasShiftDown()) {
             title="srps.path_menu.text_20";
             copy=Texts.format("srps.path_menu.text_19", PathUnlocks.condition(path));
         }
-        return new net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip.Content(title,copy,java.util.List.of(),java.util.List.of(),java.util.List.of());
+        return new AbilityNodeTooltip.Content(title,copy,List.of(),List.of(),List.of());
     }
-    private static UIElement overview(Player player, net.minecraft.network.chat.Component[] message, UIElement root) {
+    private static UIElement overview(Player player, Component[] message, UIElement root) {
         var overview = new UIElement().addClass("overview");
         overview.addChild(new UIElement().addClass("page-heading-row").addChild(new Label().setText(Texts.component("srps.path_menu.text_18")).addClass("page-heading")));
         var orbit = new UIElement().addClass("constellation").addClass("tooltip-icon-list");
@@ -101,7 +105,7 @@ public final class PathMenu {
             card.addChildren(marker,label,state);
             orbit.addChild(card);
             if (player.level().isClientSide()) {
-                net.luoshu.srps.neoforge.client.ui.PathConstellationTransition.bind(card,path,false);
+                PathConstellationTransition.bind(card,path,false);
                 PathVisuals.emblem(marker, state::getValue);
                 logo.getStyle().backgroundTexture(PathVisuals.logo(path,"galaxy_logo"));
                 logo.getStyle().color(state.getValue()==0?0xFF626973:0xFFFFFFFF);
@@ -115,9 +119,9 @@ public final class PathMenu {
         if(player.level().isClientSide()) PathVisuals.orbit(orbit,rotation);
         return overview;
     }
-    private static UIElement page(Player player, PathType path, net.minecraft.network.chat.Component[] message) {
+    private static UIElement page(Player player, PathType path, Component[] message) {
         var page=new UIElement().addClass("path-page").setId("path-page-"+path.elementId());
-        page.addChild(new UIElement().addClass("page-heading-row").addChild(new Label().setText(Texts.component("srps.path_menu.format_1", path.displayName(), path.getSerializedName().toUpperCase(java.util.Locale.ROOT))).addClass("page-heading")));
+        page.addChild(new UIElement().addClass("page-heading-row").addChild(new Label().setText(Texts.component("srps.path_menu.format_1", path.displayName(), path.getSerializedName().toUpperCase(Locale.ROOT))).addClass("page-heading")));
         var body=new UIElement().addClass("dossier-body");
         var dossier=new UIElement().addClass("dossier");
         var portrait=new UIElement().addClass("path-portrait");
@@ -159,7 +163,7 @@ public final class PathMenu {
         if(player.level().isClientSide())PathVisuals.actionIcon(button,warning?"warning":"information",() -> 0);
         return button;
     }
-    private static UIElement preview(Player player,PathType path,boolean tree,net.minecraft.network.chat.Component[] message) {
+    private static UIElement preview(Player player,PathType path,boolean tree,Component[] message) {
         var button=PathUiSupport.action(player,"",target -> {
             if(tree)PathSkillTreeMenu.open(target,path);else PathAbilityMenu.open(target,path);
         },message);
@@ -169,14 +173,14 @@ public final class PathMenu {
         var view=new UIElement().addClass("path-preview-view");view.setAllowHitTest(false);
         button.addChildren(label,view);
         int[] capturedLevel={(int)PathData.getLevel(player,path)};
-        var snapshot=new net.minecraft.nbt.CompoundTag[]{PathPreviewSnapshot.capture(player,path,tree)};
-        var value=new BindableValue<net.minecraft.nbt.Tag>(new net.minecraft.nbt.CompoundTag());value.setDisplay(false);
+        var snapshot=new CompoundTag[]{PathPreviewSnapshot.capture(player,path,tree)};
+        var value=new BindableValue<Tag>(new CompoundTag());value.setDisplay(false);
         value.bind(DataBindingBuilder.tagS2C(() -> {
             int level=(int)PathData.getLevel(player,path);
             if(level!=capturedLevel[0]) {capturedLevel[0]=level;snapshot[0]=PathPreviewSnapshot.capture(player,path,tree);}
             return snapshot[0];
         }).onRemoteSyncReceived(tag -> {
-            if(player.level().isClientSide() && tag instanceof net.minecraft.nbt.CompoundTag data)
+            if(player.level().isClientSide() && tag instanceof CompoundTag data)
                 PathPreviewSnapshot.show(view,player,path,tree,data);
         }).build());
         button.addChild(value);
@@ -184,7 +188,7 @@ public final class PathMenu {
         button.style(style -> style.tooltips(Texts.component(tree?"srps.path_ability_menu.text_4":"srps.path_menu.text_1")));
         if(player.level().isClientSide()) {
             PathVisuals.frame(button,false);
-            net.luoshu.srps.neoforge.client.ui.PathPageTransition.preview(button,path,tree?"tree":"graph");
+            PathPageTransition.preview(button,path,tree?"tree":"graph");
         }
         return button;
     }

@@ -15,7 +15,7 @@ public record PathAbilitySourceConfig(Map<PathType,List<PathAbilityRule>> paths)
         .xmap(PathAbilitySourceConfig::new,PathAbilitySourceConfig::paths);
     public static final StreamCodec<ByteBuf,PathAbilitySourceConfig> STREAM_CODEC=ByteBufCodecs.fromCodec(CODEC);
     public PathAbilitySourceConfig {
-        var copy=new java.util.LinkedHashMap<PathType,List<PathAbilityRule>>();
+        var copy=new LinkedHashMap<PathType,List<PathAbilityRule>>();
         paths.forEach((path,rules) -> {
             if(rules.size()!=SLOT_COUNT)throw Texts.error("srps.path_ability_source_config.text_1");
             rules.forEach(PathAbilityRule::validateAvailable);copy.put(path,List.copyOf(rules));
@@ -24,7 +24,7 @@ public record PathAbilitySourceConfig(Map<PathType,List<PathAbilityRule>> paths)
     }
     public List<PathAbilityRule> rules(PathType path) {return paths.getOrDefault(path,DEFAULTS);}
     public PathAbilitySourceConfig with(PathType path,List<PathAbilityRule> rules) {
-        var copy=new java.util.LinkedHashMap<PathType,List<PathAbilityRule>>();copy.putAll(paths);copy.put(path,rules);
+        var copy=new LinkedHashMap<PathType,List<PathAbilityRule>>();copy.putAll(paths);copy.put(path,rules);
         return new PathAbilitySourceConfig(copy);
     }
     public PathAbilitySourceConfig with(PathType path,int index,PathAbilityRule rule) {

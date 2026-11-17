@@ -1,11 +1,9 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.IntStream;
+import com.mojang.serialization.*;
+import java.util.*;
+import java.util.stream.*;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.path.abundance.ErosionTransfer;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
@@ -54,7 +52,7 @@ public final class ErosionTransferNode extends PathGraphNode<Integer> {
         return List.of(new NumberControl("erosion-transfer-tier",1,10,1,n -> parameters(n),(n,value) -> configure(n,Math.round(value)),marks,labels));
     }
     @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {
-        return java.util.stream.Stream.concat(java.util.stream.Stream.of(node),IntStream.rangeClosed(1,10).filter(tier -> tier!=parameters(node)).mapToObj(node::withActionTier)).toList();
+        return Stream.concat(Stream.of(node),IntStream.rangeClosed(1,10).filter(tier -> tier!=parameters(node)).mapToObj(node::withActionTier)).toList();
     }
     @Override public List<String> details(PathAbilityDesign.Node node) {
         return List.of("srps.node.erosion_transfer.usage","srps.node.erosion_transfer.example");

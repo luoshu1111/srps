@@ -2,10 +2,10 @@ package net.luoshu.srps.neoforge.system.path.general.data;
 
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathNodeAttributes;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
+import net.luoshu.srps.neoforge.system.path.general.progression.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth;
 
 public final class PathData {
     private PathData() {}
@@ -67,7 +67,7 @@ public final class PathData {
         progress = PathUnlocks.apply(progress);
         entity.setData(SrpsPathData.PROGRESS, progress);
         if (entity instanceof ServerPlayer player) {
-            net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.reconcile(player);
+            PathInterfaceGrowth.reconcile(player);
             PathNodeAttributes.refresh(player);
         }
     }

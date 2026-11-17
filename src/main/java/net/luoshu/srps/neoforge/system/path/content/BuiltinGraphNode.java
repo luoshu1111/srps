@@ -3,17 +3,16 @@ package net.luoshu.srps.neoforge.system.path.content;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.registry.*;
 import java.util.*;
 
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
+import com.mojang.serialization.DataResult;
+import java.util.stream.IntStream;
 
 public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     private final BuiltinNode builtin;
@@ -25,7 +24,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             int preset=settings.preset();
             boolean valid=preset>=0 && preset<(kind==BuiltinNode.CONSTANT?20:kind.terminal()?(kind==BuiltinNode.MOTION?2:1)*10:Math.max(1,kind.presets().size()))
                 || !kind.terminal() && !kind.presets().isEmpty() && !kind.discrete() && preset>=1000 && preset<=kind.maximumPreset();
-            return valid?com.mojang.serialization.DataResult.success(settings):com.mojang.serialization.DataResult.error(() -> "srps.builtin_graph_node.text_67");
+            return valid?DataResult.success(settings):DataResult.error(() -> "srps.builtin_graph_node.text_67");
         });
         return new PathNodeType<>(ResourceLocation.fromNamespaceAndPath("srps",kind.getSerializedName()),role(kind),codec,BuiltinNodeSettings.DEFAULT,
             List.of(new PathNodeType.Port("in",PathNodeType.ValueType.FLOW,false)),List.of(new PathNodeType.Port("next",PathNodeType.ValueType.FLOW,false)),
@@ -338,7 +337,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         return node.withPreset(mode).withActionTier(tier);
     }
     @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {
-        return discrete()?java.util.stream.IntStream.range(0,presets().size()).mapToObj(node::withPreset).toList():List.of(node);
+        return discrete()?IntStream.range(0,presets().size()).mapToObj(node::withPreset).toList():List.of(node);
     }
     @Override public List<List<Kind>> completionPrefixes() {
         var self=SrpsAbilityNodes.SELF;var ratio=SrpsAbilityNodes.RATIO;

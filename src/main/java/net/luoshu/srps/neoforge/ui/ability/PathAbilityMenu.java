@@ -5,7 +5,7 @@ import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.luoshu.srps.neoforge.ui.overview.PathMenu;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
 
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
@@ -17,6 +17,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.luoshu.srps.neoforge.client.ui.PathPageTransition;
+import net.luoshu.srps.neoforge.registry.SrpsPathData;
 
 public final class PathAbilityMenu {
     private PathAbilityMenu() {}
@@ -32,8 +34,8 @@ public final class PathAbilityMenu {
     public static ModularUI create(Player player,PathType path) {
         path.requireEnabled();
         var root=new UIElement().setId("ability-shell");
-        if(player instanceof ServerPlayer server)net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEditHistory.begin(server,path);
-        net.minecraft.network.chat.Component[] message={Texts.component("srps.path_ability_menu.text_8")};
+        if(player instanceof ServerPlayer server)PathAbilityEditHistory.begin(server,path);
+        Component[] message={Texts.component("srps.path_ability_menu.text_8")};
         var header=new UIElement().addClass("tree-header");
         header.addChild(new Label().setText(Texts.component("srps.path_ability_menu.text_7", path.displayName())).addClass("tree-heading"));
         var info=new Label();info.addClass("tree-summary");
@@ -42,8 +44,8 @@ public final class PathAbilityMenu {
         var tools=new UIElement().addClass("ability-toolbar");
         var back=PathUiSupport.action(player,"srps.path_ability_menu.text_5",p -> PathMenu.open(p,path),message);back.setId("ability-back");tools.addChild(back);
         if(player.level().isClientSide()) {
-            net.luoshu.srps.neoforge.client.ui.PathPageTransition.back(back,path,"graph");
-            net.luoshu.srps.neoforge.client.ui.PathPageTransition.destination(root,path,"graph");
+            PathPageTransition.back(back,path,"graph");
+            PathPageTransition.destination(root,path,"graph");
         }
         var skills=PathUiSupport.action(player,"srps.path_ability_menu.text_4",p -> PathSkillTreeMenu.open(p,path),message);
         skills.setId("ability-skill-tree");tools.addChild(skills);
@@ -62,7 +64,7 @@ public final class PathAbilityMenu {
             canvas.attachNodeTooltips(root);
         }
         var status=new Label();status.setId("ability-status");status.addClass("ability-status");
-        status.bind(DataBindingBuilder.componentS2C(() -> Texts.component("srps.path_ability_menu.format_1", message[0], player.getData(net.luoshu.srps.neoforge.registry.SrpsPathData.CIRCUIT_STATE).status())).build());root.addChild(status);
+        status.bind(DataBindingBuilder.componentS2C(() -> Texts.component("srps.path_ability_menu.format_1", message[0], player.getData(SrpsPathData.CIRCUIT_STATE).status())).build());root.addChild(status);
         return PathUiSupport.finish(root,player);
     }
 }

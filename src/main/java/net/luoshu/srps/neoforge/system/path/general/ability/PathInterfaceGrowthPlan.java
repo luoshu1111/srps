@@ -1,9 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.IntStream;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 

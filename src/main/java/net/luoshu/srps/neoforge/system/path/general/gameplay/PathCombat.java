@@ -2,15 +2,15 @@ package net.luoshu.srps.neoforge.system.path.general.gameplay;
 
 import net.luoshu.srps.neoforge.registry.SrpsAttributes;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEffects;
 
 public final class PathCombat {
     private PathCombat() {}
     public static double attackMultiplier(double attack) { return 1 + (Math.clamp(attack, 1, 5000) - 1) * 4 / 4999; }
     public static double damageReduction(double defense) { return Math.clamp(defense, 0, 9000) / 10000; }
     public static void attack(LivingIncomingDamageEvent event) {
-        if(net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEffects.isSecondary())return;
+        if(PathAbilityEffects.isSecondary())return;
         if (event.getSource().getEntity() instanceof LivingEntity attacker && attacker.getAttribute(SrpsAttributes.ATTACK) != null) {
             double multiplier=attackMultiplier(attacker.getAttributeValue(SrpsAttributes.ATTACK));
             event.setAmount((float)(event.getAmount()*multiplier));

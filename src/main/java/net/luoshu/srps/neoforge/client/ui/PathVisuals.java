@@ -1,31 +1,34 @@
 package net.luoshu.srps.neoforge.client.ui;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.*;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.util.DrawerHelper;
 import com.mojang.blaze3d.platform.NativeImage;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.IntSupplier;
+import java.util.*;
+import java.util.function.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.*;
 import org.joml.Vector2f;
+import org.joml.Matrix4f;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.io.IOException;
+import net.minecraft.client.renderer.RenderType;
 
 @OnlyIn(Dist.CLIENT)
 public final class PathVisuals {
-    private static final java.util.Map<PathType, ResourceLocation> LOGOS = new java.util.LinkedHashMap<>();
+    private static final Map<PathType, ResourceLocation> LOGOS = new LinkedHashMap<>();
     private static final int ICON_LOCKED=0xFF536B7D,ICON_NORMAL=0xFF9DB4C5,ICON_BRIGHT=0xFFE4EFF5,ICON_SELECTED=0xFFD5B77B;
     private PathVisuals() {}
     public static double time() { return PathUiSkin.reducedMotion() ? 0 : System.nanoTime() / 1e9; }
-    public static void actionIcon(UIElement button,String action,java.util.function.DoubleSupplier progress) {
+    public static void actionIcon(UIElement button,String action,DoubleSupplier progress) {
         var icon=new UIElement().addClass("path-action-glyph");icon.setAllowHitTest(false);button.addChild(icon);
         if(action.equals("warning"))icon.addClass("path-warning-glyph");
         icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
@@ -93,7 +96,7 @@ public final class PathVisuals {
                 for (int y = 0; y < pixels.getHeight(); y++) for (int x = 0; x < pixels.getWidth(); x++)
                     pixels.setPixelRGBA(x, y,logoPixel(pixels.getPixelRGBA(x,y),lightForeground));
                 return Minecraft.getInstance().getTextureManager().register("srps_path_" + key.elementId(), new DynamicTexture(pixels));
-            } catch (java.io.IOException e) { throw new IllegalStateException(Texts.format("srps.path_visuals.text_1", source), e); }
+            } catch (IOException e) { throw new IllegalStateException(Texts.format("srps.path_visuals.text_1", source), e); }
         });
         var texture=SpriteTexture.of(id);
         return new IGuiTexture() {
@@ -154,7 +157,7 @@ public final class PathVisuals {
         var control=element.hasClass("graph-choice-icon") && element.getParent()!=null?element.getParent():element;
         exclusiveState(element,path,control::isActive,() -> control.hasClass("selected-rule"));
     }
-    public static void exclusiveState(UIElement element,PathType path,java.util.function.BooleanSupplier available,java.util.function.BooleanSupplier selected) {
+    public static void exclusiveState(UIElement element,PathType path,BooleanSupplier available,BooleanSupplier selected) {
         if(path!=null) {
             for(var parent=element.getParent();parent!=null;parent=parent.getParent())if(parent.getChildren().stream().anyMatch(child -> child.hasClass("path-exclusive-wash"))) {
                 removeThemeLayers(element);return;
@@ -171,7 +174,7 @@ public final class PathVisuals {
             glow=new UIElement().addClass("path-exclusive-glow");glow.setAllowHitTest(false);
             glow.style(s -> s.zIndex(35));element.addChild(glow);
         }
-        java.util.function.BooleanSupplier highlight=() -> selected.getAsBoolean() || element.hasClass("graph-selected") || element.isSelfOrChildHover();
+        BooleanSupplier highlight=() -> selected.getAsBoolean() || element.hasClass("graph-selected") || element.isSelfOrChildHover();
         wash.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             boolean active=available.getAsBoolean();int alpha=active?(highlight.getAsBoolean()?255:230):75;
             var palette=PathThemes.forPath(path);
@@ -179,7 +182,7 @@ public final class PathVisuals {
         });
         glow.getStyle().overlayTexture(themeBorder(path,available,highlight));
     }
-    public static IGuiTexture themeBorder(PathType path,java.util.function.BooleanSupplier available,java.util.function.BooleanSupplier highlighted) {
+    public static IGuiTexture themeBorder(PathType path,BooleanSupplier available,BooleanSupplier highlighted) {
         return (g,mx,my,x,y,w,h,pt) -> {
             if(w<6 || h<6)return;
             boolean active=available.getAsBoolean(),bright=active && highlighted.getAsBoolean();
@@ -220,8 +223,8 @@ public final class PathVisuals {
     }
     private static void lightField(GuiGraphics g,float x,float y,float w,float h,int rgb,int alpha,int light,List<Integer> order) {
         if(w<=0 || h<=0)return;
-        var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.guiOverlay());var pose=g.pose().last().pose();
-        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        var buffer=g.bufferSource().getBuffer(RenderType.guiOverlay());var pose=g.pose().last().pose();
+        RenderSystem.disableDepthTest();
         for(int column=0;column<16;column++) {
             float left=column/16f,right=(column+1)/16f;
             int leftAlpha=lightAlpha(alpha,left,0,light,order),rightAlpha=lightAlpha(alpha,right,0,light,order);
@@ -296,13 +299,13 @@ public final class PathVisuals {
             }
         }));
     }
-    public static void orbit(UIElement element,com.lowdragmc.lowdraglib2.gui.ui.elements.Button rotation) {
+    public static void orbit(UIElement element,Button rotation) {
         new PathGalaxy(element,rotation);
     }
     public static void galaxySpace(UIElement root) {
         PathGalaxy.addSpace(root);
     }
-    public static void node(UIElement element, IntSupplier level, int required, boolean major, java.util.function.BooleanSupplier selected) {
+    public static void node(UIElement element, IntSupplier level, int required, boolean major, BooleanSupplier selected) {
         element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
             float r=major?9:3.5f,cx=x+w/2,cy=y+h/2;
             int color=level.getAsInt()>=required?ICON_BRIGHT:ICON_LOCKED;
@@ -312,10 +315,10 @@ public final class PathVisuals {
             if(selected.getAsBoolean() || element.isSelfOrChildHover()) arc(g,cx,cy,r+5,(float)(time()*30),280,1,selected.getAsBoolean()?ICON_SELECTED:ICON_BRIGHT);
         });
     }
-    public static void branch(UIElement element,java.util.function.BooleanSupplier available,java.util.function.BooleanSupplier owned) {
+    public static void branch(UIElement element,BooleanSupplier available,BooleanSupplier owned) {
         branch(element,available,owned,() -> false);
     }
-    public static void branch(UIElement element,java.util.function.BooleanSupplier available,java.util.function.BooleanSupplier owned,java.util.function.BooleanSupplier selected) {
+    public static void branch(UIElement element,BooleanSupplier available,BooleanSupplier owned,BooleanSupplier selected) {
         element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
             float cx=x+w/2,cy=y+h/2;
             int color=selected.getAsBoolean()?ICON_SELECTED:owned.getAsBoolean()?ICON_BRIGHT:available.getAsBoolean()?ICON_NORMAL:ICON_LOCKED;
@@ -347,11 +350,11 @@ public final class PathVisuals {
         line(g,x,y,ex,ey,width,color,color);
     }
     private static void line(GuiGraphics g,float x,float y,float ex,float ey,float width,int startColor,int endColor) {
-        var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.guiOverlay());
-        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        var buffer=g.bufferSource().getBuffer(RenderType.guiOverlay());
+        RenderSystem.disableDepthTest();
         lineVertices(buffer,g.pose().last().pose(),x,y,ex,ey,width,startColor,endColor);
     }
-    static void lineVertices(com.mojang.blaze3d.vertex.VertexConsumer buffer,org.joml.Matrix4f pose,
+    static void lineVertices(VertexConsumer buffer,Matrix4f pose,
                              float x,float y,float ex,float ey,float width,int startColor,int endColor) {
         float dx=ex-x,dy=ey-y,lengthSquared=dx*dx+dy*dy;
         if(lengthSquared<1.0e-12f)return;
@@ -365,7 +368,7 @@ public final class PathVisuals {
     public static void abilityRuleIcon(UIElement button,PathAbilityRule.Trigger<?> trigger) {
         pixelIcon(button,trigger.icon(),0);
     }
-    public static void abilityRuleIcon(UIElement button,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind kind) {
+    public static void abilityRuleIcon(UIElement button,PathAbilityDesign.Kind kind) {
         pixelIcon(button,kind.definition().icon(),0);
     }
     private static void abilityRuleIcon(UIElement button,String id) {
@@ -375,7 +378,7 @@ public final class PathVisuals {
         var icon=new UIElement().addClass("ability-rule-icon");icon.setAllowHitTest(false);
         icon.layout(l -> l.positionType(dev.vfyjxf.taffy.style.TaffyPosition.ABSOLUTE).left(0).top(0).widthPercent(100).heightPercent(100));
         var texture=SpriteTexture.of(atlas).setSprite(column*16,0,16,16);
-        var selection=new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,ICON_SELECTED);
+        var selection=new ColorBorderTexture(1,ICON_SELECTED);
         icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             var control=button.hasClass("graph-choice-icon") && button.getParent()!=null?button.getParent():button;
             boolean selected=control.hasClass("selected-rule");
@@ -385,7 +388,7 @@ public final class PathVisuals {
         });
         button.addChild(icon);
     }
-    public static void expandIcon(UIElement element,java.util.function.BooleanSupplier selected) {
+    public static void expandIcon(UIElement element,BooleanSupplier selected) {
         element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
             String state=!element.isActive()?"disabled":selected.getAsBoolean()?"selected":element.isSelfOrChildHover()?"hover":"normal";
             int color=PathUiSkin.color("expand_"+state,!element.isActive()?ICON_LOCKED:selected.getAsBoolean()?ICON_SELECTED:element.isSelfOrChildHover()?ICON_BRIGHT:ICON_NORMAL);
@@ -403,7 +406,7 @@ public final class PathVisuals {
         private boolean initialized;
         public void draw(GuiGraphics g,float x1,float y1,float x2,float y2,int color) {
             if(!initialized || x1!=startX || y1!=startY || x2!=endX || y2!=endY)rebuild(x1,y1,x2,y2);
-            var buffer=g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
+            var buffer=g.bufferSource().getBuffer(RenderType.gui());
             var pose=g.pose().last().pose();
             for(int i=0;i<size;i+=2)buffer.addVertex(pose,vertices[i],vertices[i+1],0).setColor(color);
         }

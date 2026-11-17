@@ -2,13 +2,13 @@ package net.luoshu.srps.neoforge.network;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.codec.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.luoshu.srps.neoforge.client.ErosionDarkness;
 
 public record ErosionDarknessSync(int ticks) implements CustomPacketPayload {
     public static final Type<ErosionDarknessSync> TYPE=new Type<>(ResourceLocation.parse("srps:erosion_darkness"));
@@ -17,7 +17,7 @@ public record ErosionDarknessSync(int ticks) implements CustomPacketPayload {
     @Override public Type<? extends CustomPacketPayload> type() {return TYPE;}
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToClient(TYPE,CODEC,(payload,context) ->
-            net.luoshu.srps.neoforge.client.ErosionDarkness.show(context.player(),payload.ticks()));
+            ErosionDarkness.show(context.player(),payload.ticks()));
     }
     public static void send(ServerPlayer player,int ticks) {
         if(player.connection!=null)PacketDistributor.sendToPlayer(player,new ErosionDarknessSync(ticks));

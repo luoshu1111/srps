@@ -2,72 +2,90 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.*;
-import net.luoshu.srps.neoforge.network.ErosionDarknessSync;
+import net.luoshu.srps.neoforge.network.*;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.abundance.*;
-import net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode;
+import net.luoshu.srps.neoforge.system.path.content.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.*;
+import net.minecraft.gametest.framework.*;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.*;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.event.tick.*;
+import net.neoforged.neoforge.gametest.*;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
+import com.lowdragmc.photon.command.*;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.function.Consumer;
+import net.minecraft.core.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.*;
+import net.minecraft.network.*;
+import net.minecraft.network.protocol.*;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.*;
+import net.minecraft.server.network.*;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.enchantment.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.phys.*;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.entity.player.*;
 
 @GameTestHolder("srps_erosion")
 @PrefixGameTestTemplate(false)
 public final class ErosionGameTests {
     @GameTest(template="empty",timeoutTicks=20) public static void mobRevivalDoesNotFertilize(GameTestHelper helper) {
-        var crop=new net.minecraft.core.BlockPos(2,2,2);
-        helper.setBlock(crop.below(),net.minecraft.world.level.block.Blocks.FARMLAND);
-        helper.setBlock(crop,net.minecraft.world.level.block.Blocks.WHEAT);
+        var crop=new BlockPos(2,2,2);
+        helper.setBlock(crop.below(),Blocks.FARMLAND);
+        helper.setBlock(crop,Blocks.WHEAT);
         var mob=helper.spawn(EntityType.COW,2,2,2);mob.setNoAi(true);
         MobErosion.replace(mob,100);mob.setHealth(0);
-        var revived=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(mob,mob.damageSources().genericKill());
+        var revived=new LivingDeathEvent(mob,mob.damageSources().genericKill());
         MobErosion.death(revived);
-        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
+        PathTasks.tick(null);
         helper.assertTrue(revived.isCanceled() && mob.isAlive(),"full_erosion_revives_the_first_lethal_hit");
-        helper.assertTrue(helper.getBlockState(crop).getValue(net.minecraft.world.level.block.CropBlock.AGE)==0,"revival_does_not_apply_bone_meal");
+        helper.assertTrue(helper.getBlockState(crop).getValue(CropBlock.AGE)==0,"revival_does_not_apply_bone_meal");
         mob.setHealth(0);
-        var death=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(mob,mob.damageSources().genericKill());
+        var death=new LivingDeathEvent(mob,mob.damageSources().genericKill());
         MobErosion.death(death);
-        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
-        int age=helper.getBlockState(crop).getValue(net.minecraft.world.level.block.CropBlock.AGE);
+        PathTasks.tick(null);
+        int age=helper.getBlockState(crop).getValue(CropBlock.AGE);
         helper.assertTrue(!death.isCanceled() && age>=2 && age<=5,"death_during_revival_cooldown_applies_one_bone_meal");
-        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
-        helper.assertTrue(helper.getBlockState(crop).getValue(net.minecraft.world.level.block.CropBlock.AGE)==age,"bone_meal_does_not_repeat");
+        PathTasks.tick(null);
+        helper.assertTrue(helper.getBlockState(crop).getValue(CropBlock.AGE)==age,"bone_meal_does_not_repeat");
         mob.discard();helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=20) public static void remnantDeathFertilizesOnce(GameTestHelper helper) {
-        var center=new net.minecraft.core.BlockPos(2,2,2);
+        var center=new BlockPos(2,2,2);
         var edge=center.offset(3,0,0);var outside=center.offset(3,0,1);
         for(var pos:List.of(center,edge,outside)) {
-            helper.setBlock(pos.below(),net.minecraft.world.level.block.Blocks.FARMLAND);
-            helper.setBlock(pos,net.minecraft.world.level.block.Blocks.WHEAT);
+            helper.setBlock(pos.below(),Blocks.FARMLAND);
+            helper.setBlock(pos,Blocks.WHEAT);
         }
         var zombie=helper.spawn(EntityType.ZOMBIE,2,2,2);zombie.setNoAi(true);
         zombie.getPersistentData().putBoolean("srps:erosion_remnant",true);
         zombie.setHealth(0);
-        var canceled=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(zombie,zombie.damageSources().genericKill());
+        var canceled=new LivingDeathEvent(zombie,zombie.damageSources().genericKill());
         ErosionPossession.death(canceled);canceled.setCanceled(true);
-        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
-        helper.assertTrue(helper.getBlockState(center).getValue(net.minecraft.world.level.block.CropBlock.AGE)==0,"canceled_death_does_not_fertilize");
-        ErosionPossession.death(new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(zombie,zombie.damageSources().genericKill()));
-        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
-        int age=helper.getBlockState(center).getValue(net.minecraft.world.level.block.CropBlock.AGE);
+        PathTasks.tick(null);
+        helper.assertTrue(helper.getBlockState(center).getValue(CropBlock.AGE)==0,"canceled_death_does_not_fertilize");
+        ErosionPossession.death(new LivingDeathEvent(zombie,zombie.damageSources().genericKill()));
+        PathTasks.tick(null);
+        int age=helper.getBlockState(center).getValue(CropBlock.AGE);
         helper.assertTrue(age>=2 && age<=5,"death_applies_one_vanilla_bone_meal_to_each_crop");
-        helper.assertTrue(helper.getBlockState(edge).getValue(net.minecraft.world.level.block.CropBlock.AGE)>0,"radius_includes_the_three_block_boundary");
-        helper.assertTrue(helper.getBlockState(outside).getValue(net.minecraft.world.level.block.CropBlock.AGE)==0,"outside_the_sphere_stays_unchanged");
-        net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks.tick(null);
-        helper.assertTrue(helper.getBlockState(center).getValue(net.minecraft.world.level.block.CropBlock.AGE)==age,"fertilization_does_not_repeat_next_tick");
+        helper.assertTrue(helper.getBlockState(edge).getValue(CropBlock.AGE)>0,"radius_includes_the_three_block_boundary");
+        helper.assertTrue(helper.getBlockState(outside).getValue(CropBlock.AGE)==0,"outside_the_sphere_stays_unchanged");
+        PathTasks.tick(null);
+        helper.assertTrue(helper.getBlockState(center).getValue(CropBlock.AGE)==age,"fertilization_does_not_repeat_next_tick");
         zombie.discard();helper.succeed();
     }
     private static ServerPlayer player(GameTestHelper helper,List<Integer> darkness) {
@@ -76,24 +94,24 @@ public final class ErosionGameTests {
     private static ServerPlayer player(GameTestHelper helper,List<Integer> darkness,boolean real) {
         return player(helper,darkness,real,packet -> {});
     }
-    private static ServerPlayer player(GameTestHelper helper,List<Integer> darkness,boolean real,java.util.function.Consumer<net.minecraft.network.protocol.Packet<?>> received) {
+    private static ServerPlayer player(GameTestHelper helper,List<Integer> darkness,boolean real,Consumer<Packet<?>> received) {
         var profile=new GameProfile(UUID.randomUUID(),"ErosionCheck");
-        var player=real?new ServerPlayer(helper.getLevel().getServer(),helper.getLevel(),profile,net.minecraft.server.level.ClientInformation.createDefault()):new FakePlayer(helper.getLevel(),profile) {
+        var player=real?new ServerPlayer(helper.getLevel().getServer(),helper.getLevel(),profile,ClientInformation.createDefault()):new FakePlayer(helper.getLevel(),profile) {
             @Override public boolean hasDisconnected() {return false;}
         };
-        player.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(helper.getLevel().getServer(),
-            new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),player,
-            net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(),false)) {
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {
+        player.connection=new ServerGamePacketListenerImpl(helper.getLevel().getServer(),
+            new Connection(PacketFlow.SERVERBOUND),player,
+            CommonListenerCookie.createInitial(player.getGameProfile(),false)) {
+            @Override public void send(Packet<?> packet) {
                 received.accept(packet);
-                if(packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+                if(packet instanceof ClientboundCustomPayloadPacket custom
                     && custom.payload() instanceof ErosionDarknessSync pulse)darkness.add(pulse.ticks());
             }
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet,net.minecraft.network.PacketSendListener listener) {send(packet);}
+            @Override public void send(Packet<?> packet,PacketSendListener listener) {send(packet);}
         };
         PathRewards.unlock(player,SrpsPaths.ABUNDANCE);PathData.setLevel(player,SrpsPaths.ABUNDANCE,100);
         AbundanceErosion.tick(new PlayerTickEvent.Post(player));player.tickCount=1;player.setHealth(4);
-        var pos=helper.absolutePos(new net.minecraft.core.BlockPos(2,2,2));player.setPos(pos.getX(),pos.getY(),pos.getZ());
+        var pos=helper.absolutePos(new BlockPos(2,2,2));player.setPos(pos.getX(),pos.getY(),pos.getZ());
         return player;
     }
     private static PathAbilityDesign.Node node(String id,PathAbilityDesign.Kind kind) {return new PathAbilityDesign.Node(id,kind,0,0);}
@@ -106,48 +124,48 @@ public final class ErosionGameTests {
     private static void near(GameTestHelper helper,double actual,double expected) {
         helper.assertTrue(Math.abs(actual-expected)<.0001,"Expected "+expected+", got "+actual);
     }
-    private static void attackOnce(GameTestHelper helper,ServerPlayer player,net.minecraft.world.entity.LivingEntity target) {
+    private static void attackOnce(GameTestHelper helper,ServerPlayer player,LivingEntity target) {
         float health=target.getHealth();
         for(int tick=0;tick<40 && target.getHealth()==health;tick++) {player.doTick();ErosionPossession.tick(player);}
         helper.assertTrue(target.getHealth()<health,"possession_turns_toward_the_target_and_then_attacks");
     }
     @GameTest(template="empty",timeoutTicks=60) public static void entityCommandsAndParticlePackets(GameTestHelper helper) throws Exception {
-        var packets=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
+        var packets=new ArrayList<Packet<?>>();
         var player=player(helper,new ArrayList<>(),true,packets::add);helper.getLevel().addNewPlayer(player);
         var cow=helper.spawn(EntityType.COW,3,2,2);cow.setNoAi(true);
         var commands=helper.getLevel().getServer().getCommands().getDispatcher();var source=player.createCommandSourceStack().withPermission(2);
         String tag="erosion_"+UUID.randomUUID().toString().replace("-","");cow.addTag(tag);
         commands.execute("srps erosion set 20 @e[tag="+tag+"]",source);near(helper,MobErosion.points(cow),20);
         helper.assertTrue(commands.execute("srps erosion get @e[tag="+tag+"]",source)==1,"entity_selector_queries_non_player_erosion");
-        packets.clear();cow.tickCount=80;MobErosion.particles(new net.neoforged.neoforge.event.tick.EntityTickEvent.Post(cow));
-        var particles=packets.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
-            && custom.payload() instanceof com.lowdragmc.photon.command.BlockEffectCommand)
-            .map(packet -> (com.lowdragmc.photon.command.BlockEffectCommand)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).toList();
+        packets.clear();cow.tickCount=80;MobErosion.particles(new EntityTickEvent.Post(cow));
+        var particles=packets.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
+            && custom.payload() instanceof BlockEffectCommand)
+            .map(packet -> (BlockEffectCommand)((ClientboundCustomPayloadPacket)packet).payload()).toList();
         helper.assertTrue(particles.size()==4,"stage_two_mobs_send_four_photon_effects_to_tracking_observers");
-        var posField=com.lowdragmc.photon.command.BlockEffectCommand.class.getDeclaredField("pos");posField.setAccessible(true);
-        var offsetField=com.lowdragmc.photon.command.EffectCommand.class.getDeclaredField("offset");offsetField.setAccessible(true);
-        var idField=com.lowdragmc.photon.command.EffectCommand.class.getDeclaredField("location");idField.setAccessible(true);
+        var posField=BlockEffectCommand.class.getDeclaredField("pos");posField.setAccessible(true);
+        var offsetField=EffectCommand.class.getDeclaredField("offset");offsetField.setAccessible(true);
+        var idField=EffectCommand.class.getDeclaredField("location");idField.setAccessible(true);
         for(var particle:particles) {
-            helper.assertTrue(net.minecraft.resources.ResourceLocation.parse("eff_yx_idle:eff_yx_idle").equals(idField.get(particle)),"idle_fx_pack_is_used");
-            var position=net.minecraft.world.phys.Vec3.atCenterOf((net.minecraft.core.BlockPos)posField.get(particle)).add((net.minecraft.world.phys.Vec3)offsetField.get(particle));
+            helper.assertTrue(ResourceLocation.parse("eff_yx_idle:eff_yx_idle").equals(idField.get(particle)),"idle_fx_pack_is_used");
+            var position=Vec3.atCenterOf((BlockPos)posField.get(particle)).add((Vec3)offsetField.get(particle));
             helper.assertTrue(position.y>cow.getY() && position.y<cow.getY()+cow.getBbHeight(),"effects_spawn_at_body_height");
             double dx=position.x-cow.getX(),dz=position.z-cow.getZ();
             helper.assertTrue(dx*dx+dz*dz>cow.getBbWidth()*cow.getBbWidth()/4,"effects_spawn_outside_the_body");
         }
         player.addTag(tag);double previous=AbundanceErosion.snapshot(player).points();boolean rejected=false;
-        try {commands.execute("srps erosion set 101 @e[tag="+tag+"]",source);}catch(com.mojang.brigadier.exceptions.CommandSyntaxException expected) {rejected=true;}
+        try {commands.execute("srps erosion set 101 @e[tag="+tag+"]",source);}catch(CommandSyntaxException expected) {rejected=true;}
         helper.assertTrue(rejected,"mixed_targets_reject_amounts_beyond_the_mob_limit_before_modifying_anyone");
         near(helper,MobErosion.points(cow),20);near(helper,AbundanceErosion.snapshot(player).points(),previous);player.removeTag(tag);
         commands.execute("srps erosion set 0 @e[tag="+tag+"]",source);near(helper,MobErosion.points(cow),0);
         helper.assertTrue(cow.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER)==null,"clearing_mob_erosion_removes_its_attributes");
-        packets.clear();MobErosion.particles(new net.neoforged.neoforge.event.tick.EntityTickEvent.Post(cow));
-        helper.assertTrue(packets.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom && custom.payload() instanceof com.lowdragmc.photon.command.BlockEffectCommand),"cleared_mobs_stop_emitting");
+        packets.clear();MobErosion.particles(new EntityTickEvent.Post(cow));
+        helper.assertTrue(packets.stream().noneMatch(packet -> packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof BlockEffectCommand),"cleared_mobs_stop_emitting");
         commands.execute("srps erosion set 350 @s",source);packets.clear();player.tickCount=80;AbundanceErosion.tick(new PlayerTickEvent.Post(player));
-        helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom && custom.payload() instanceof com.lowdragmc.photon.command.BlockEffectCommand),"player_erosion_emits_through_the_shared_photon_executor");
+        helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof BlockEffectCommand),"player_erosion_emits_through_the_shared_photon_executor");
         player.discard();helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=80) public static void terminalAttacksSameStagePlayer(GameTestHelper helper) {
-        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,net.minecraft.world.level.block.Blocks.STONE);
+        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,Blocks.STONE);
         var player=player(helper,new ArrayList<>(),true);var peer=player(helper,new ArrayList<>(),true);
         helper.getLevel().addNewPlayer(player);helper.getLevel().addNewPlayer(peer);
         peer.setPos(player.getX()+1,player.getY(),player.getZ());
@@ -160,8 +178,8 @@ public final class ErosionGameTests {
         helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=80) public static void terminalFacesBeforeAttack(GameTestHelper helper) {
-        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,net.minecraft.world.level.block.Blocks.STONE);
-        var packets=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
+        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,Blocks.STONE);
+        var packets=new ArrayList<Packet<?>>();
         var player=player(helper,new ArrayList<>(),true,packets::add);helper.getLevel().addNewPlayer(player);
         var cow=helper.spawn(EntityType.COW,4,2,2);cow.setNoAi(true);cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);cow.setHealth(1000);
         cow.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);player.setYRot(90);player.setXRot(0);
@@ -175,10 +193,10 @@ public final class ErosionGameTests {
         int poseIndex=-1,swingIndex=-1;
         for(int index=0;index<packets.size();index++) {
             var packet=packets.get(index);
-            if(packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom && custom.payload() instanceof net.luoshu.srps.neoforge.network.ErosionPossessionSync pose) {
+            if(packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof ErosionPossessionSync pose) {
                 poseIndex=index;
             }
-            if(packet instanceof net.minecraft.network.protocol.game.ClientboundAnimatePacket)swingIndex=index;
+            if(packet instanceof ClientboundAnimatePacket)swingIndex=index;
         }
         helper.assertTrue(poseIndex>=0 && swingIndex>poseIndex,"owner_receives_target_facing_pose_before_the_attack_animation");
         player.discard();helper.succeed();
@@ -213,7 +231,7 @@ public final class ErosionGameTests {
                 if(cast==8) {
                     helper.assertTrue(darkness.isEmpty(),"normal_use_does_not_trigger_darkness");
                     helper.assertTrue(!AbundanceErosion.terminal(player) && Math.abs(points-321.5)<.0001,"nine_complex_casts_add_their_full_121_5_node_points");
-                    helper.assertTrue(!player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS),"no_vanilla_darkness_effect_is_installed");helper.succeed();
+                    helper.assertTrue(!player.hasEffect(MobEffects.DARKNESS),"no_vanilla_darkness_effect_is_installed");helper.succeed();
                 }
             });
         }
@@ -221,7 +239,7 @@ public final class ErosionGameTests {
     @GameTest(template="empty",timeoutTicks=80) public static void allDelayedBranchesFinish(GameTestHelper helper) {
         var player=player(helper,new ArrayList<>());
         var wait=node("later",WAIT_TRIGGER);
-        wait=((net.luoshu.srps.neoforge.system.path.content.WaitTriggerNode)WAIT_TRIGGER.definition()).configure(wait,2);
+        wait=((WaitTriggerNode)WAIT_TRIGGER.definition()).configure(wait,2);
         var graph=new PathAbilityDesign.Graph(List.of(node("self",SELF),node("soon",WAIT_TRIGGER),wait,node("heal_a",HEAL),node("heal_b",HEAL)),
             List.of(edge("root.0","self"),edge("self","soon"),edge("self","later"),edge("soon","heal_a"),edge("later","heal_b")));
         install(player,graph);PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
@@ -260,8 +278,8 @@ public final class ErosionGameTests {
         });
     }
     @GameTest(template="empty",timeoutTicks=300) public static void terminalControlAndConversion(GameTestHelper helper) {
-        for(int x=0;x<10;x++)for(int z=0;z<8;z++)helper.setBlock(x,1,z,net.minecraft.world.level.block.Blocks.STONE);
-        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,5,z,net.minecraft.world.level.block.Blocks.STONE);
+        for(int x=0;x<10;x++)for(int z=0;z<8;z++)helper.setBlock(x,1,z,Blocks.STONE);
+        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,5,z,Blocks.STONE);
         var player=player(helper,new ArrayList<>(),true);player.setHealth(20);player.setOnGround(true);
         player.getAttribute(Attributes.MAX_HEALTH).addTransientModifier(new AttributeModifier(ResourceLocation.parse("srps_test:health"),60,AttributeModifier.Operation.ADD_VALUE));
         helper.getLevel().addNewPlayer(player);
@@ -273,11 +291,11 @@ public final class ErosionGameTests {
         near(helper,player.getAttributeValue(Attributes.ATTACK_DAMAGE),baseline*4);
         helper.assertTrue(player.getSpeed()>0,"possession_blocks_manual_input_without_disabling_native_sword_sweep_checks");
         var start=player.position();
-        player.connection.handleMovePlayer(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(start.x+20,start.y,start.z,true));
+        player.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(start.x+20,start.y,start.z,true));
         helper.assertTrue(player.position().equals(start),"forged_movement_packet_cannot_control_the_body");
         player.attack(cow);near(helper,cow.getHealth(),200);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.APPLE));
-        player.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.APPLE));
+        player.startUsingItem(InteractionHand.MAIN_HAND);
         helper.assertTrue(!player.isUsingItem(),"terminal_player_cannot_eat");
         for(int tick=1;tick<=100;tick++)helper.runAfterDelay(tick,player.connection::tick);
         helper.runAfterDelay(101,() -> {
@@ -287,11 +305,11 @@ public final class ErosionGameTests {
             var position=player.position();double attack=player.getAttributeValue(Attributes.ATTACK_DAMAGE),pathAttack=player.getAttributeValue(SrpsAttributes.ATTACK),maximum=player.getMaxHealth();
             var state=player.getData(SrpsPathData.CIRCUIT_STATE);state.activate(SrpsPaths.ABUNDANCE);
             long summonedAt=PathRewards.time(player);
-            int cooldown=net.luoshu.srps.neoforge.system.path.content.CondensationNode.cooldownTicks(AbundanceErosion.snapshot(player));
+            int cooldown=CondensationNode.cooldownTicks(AbundanceErosion.snapshot(player));
             state.cooldown("summon",summonedAt,cooldown);
             player.setHealth(0);player.die(player.damageSources().genericKill());
             helper.runAfterDelay(1,() -> {
-                var zombies=helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class,new net.minecraft.world.phys.AABB(position,position).inflate(1),
+                var zombies=helper.getLevel().getEntitiesOfClass(Zombie.class,new AABB(position,position).inflate(1),
                     entity -> entity.hasCustomName() && entity.getCustomName().getString().equals(player.getDisplayName().getString()));
                 helper.assertTrue(!state.ready("summon",PathRewards.time(player)),"condensation_cooldown_is_still_active_at_terminal_death");
                 helper.assertTrue(zombies.size()==1,"confirmed_terminal_death_creates_exactly_one_zombie_despite_active_condensation_cooldown");
@@ -307,14 +325,14 @@ public final class ErosionGameTests {
                 helper.assertTrue(zombie.getMainHandItem().isEmpty(),"death_does_not_duplicate_the_held_item");
                 var replacement=player(helper,new ArrayList<>());replacement.restoreFrom(player,false);
                 helper.assertTrue(AbundanceErosion.terminal(replacement),"lifetime_terminal_erosion_survives_death_and_cloning");player.discard();
-                var saved=new net.minecraft.nbt.CompoundTag();zombie.saveWithoutId(saved);zombie.discard();
-                helper.assertTrue(zombie.getType()==net.luoshu.srps.neoforge.registry.SrpsEntities.CONDENSED_ZOMBIE.get(),"death_creates_the_independent_abundance_remnant");
-                var loaded=net.luoshu.srps.neoforge.registry.SrpsEntities.CONDENSED_ZOMBIE.get().create(helper.getLevel());loaded.load(saved);helper.getLevel().addFreshEntity(loaded);
+                var saved=new CompoundTag();zombie.saveWithoutId(saved);zombie.discard();
+                helper.assertTrue(zombie.getType()==SrpsEntities.CONDENSED_ZOMBIE.get(),"death_creates_the_independent_abundance_remnant");
+                var loaded=SrpsEntities.CONDENSED_ZOMBIE.get().create(helper.getLevel());loaded.load(saved);helper.getLevel().addFreshEntity(loaded);
                 helper.assertTrue(loaded.skinProfile().getId().equals(player.getUUID()),"death_remnant_retains_the_player_s_skin_after_reload");
                 near(helper,loaded.getMaxHealth(),maximum);near(helper,loaded.getAttributeValue(Attributes.ATTACK_DAMAGE),attack);
                 near(helper,loaded.getAttributeValue(Attributes.MOVEMENT_SPEED),ErosionPossession.SPEED);
                 near(helper,loaded.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE),player.entityInteractionRange());
-                var destination=helper.absolutePos(new net.minecraft.core.BlockPos(5,2,6));cow.moveTo(destination.getX()+.5,destination.getY(),destination.getZ()+.5);
+                var destination=helper.absolutePos(new BlockPos(5,2,6));cow.moveTo(destination.getX()+.5,destination.getY(),destination.getZ()+.5);
                 var origin=loaded.position();float before=cow.getHealth();
                 helper.runAfterDelay(140,() -> {
                     helper.assertTrue(loaded.position().distanceTo(origin)>1,"reloaded_remnant_actually_moves_through_normal_mob_navigation");
@@ -326,17 +344,17 @@ public final class ErosionGameTests {
     }
     @GameTest(template="empty",timeoutTicks=30) public static void canceledTerminalDeath(GameTestHelper helper) {
         var player=player(helper,new ArrayList<>());AbundanceErosion.replace(player,1000,1);
-        var death=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(player,player.damageSources().genericKill());
+        var death=new LivingDeathEvent(player,player.damageSources().genericKill());
         ErosionPossession.death(death);death.setCanceled(true);player.setHealth(0);
         helper.runAfterDelay(2,() -> {
-            helper.assertTrue(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class,player.getBoundingBox().inflate(2)).isEmpty(),"canceled_death_cannot_create_a_zombie");
+            helper.assertTrue(helper.getLevel().getEntitiesOfClass(Zombie.class,player.getBoundingBox().inflate(2)).isEmpty(),"canceled_death_cannot_create_a_zombie");
             helper.succeed();
         });
     }
     @GameTest(template="empty",timeoutTicks=160) public static void terminalNavigatesStep(GameTestHelper helper) {
         for(int x=0;x<7;x++)for(int z=0;z<7;z++) {
-            helper.setBlock(x,1,z,net.minecraft.world.level.block.Blocks.STONE);
-            if(x>=4)helper.setBlock(x,2,z,net.minecraft.world.level.block.Blocks.STONE);
+            helper.setBlock(x,1,z,Blocks.STONE);
+            if(x>=4)helper.setBlock(x,2,z,Blocks.STONE);
         }
         var player=player(helper,new ArrayList<>(),true);player.setHealth(20);helper.getLevel().addNewPlayer(player);
         var cow=helper.spawn(EntityType.COW,5,3,2);cow.setNoAi(true);cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);cow.setHealth(200);
@@ -350,8 +368,8 @@ public final class ErosionGameTests {
         });
     }
     @GameTest(template="empty",timeoutTicks=60) public static void automaticAttackUsesPlayerAttributesAndReach(GameTestHelper helper) {
-        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,net.minecraft.world.level.block.Blocks.STONE);
-        var packets=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
+        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,Blocks.STONE);
+        var packets=new ArrayList<Packet<?>>();
         var player=player(helper,new ArrayList<>(),true,packets::add);helper.getLevel().addNewPlayer(player);
         player.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(12);
         player.getAttribute(SrpsAttributes.ATTACK).setBaseValue(1000);
@@ -360,51 +378,51 @@ public final class ErosionGameTests {
         var cow=helper.spawn(EntityType.COW,6,2,2);cow.setNoAi(true);cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);cow.setHealth(1000);
         for(int tick=0;tick<30;tick++)player.doTick();
         ErosionPossession.tick(player);near(helper,cow.getHealth(),1000);
-        helper.assertTrue(packets.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundAnimatePacket),"no_swing_beyond_the_player_s_interaction_range");
+        helper.assertTrue(packets.stream().noneMatch(packet -> packet instanceof ClientboundAnimatePacket),"no_swing_beyond_the_player_s_interaction_range");
         player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE).setBaseValue(8);
-        double damage=player.getAttributeValue(Attributes.ATTACK_DAMAGE)*net.luoshu.srps.neoforge.system.path.general.gameplay.PathCombat.attackMultiplier(player.getAttributeValue(SrpsAttributes.ATTACK));
+        double damage=player.getAttributeValue(Attributes.ATTACK_DAMAGE)*PathCombat.attackMultiplier(player.getAttributeValue(SrpsAttributes.ATTACK));
         attackOnce(helper,player,cow);near(helper,cow.getHealth(),1000-damage);
-        helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundAnimatePacket),"autonomous_swing_is_sent_to_the_controlling_player_s_own_client");
+        helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof ClientboundAnimatePacket),"autonomous_swing_is_sent_to_the_controlling_player_s_own_client");
         helper.assertTrue(player.swinging,"autonomous_attack_actually_starts_the_arm_animation");
         player.discard();helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=60) public static void terminalHeldItemAndBareHandStayAuthoritative(GameTestHelper helper) {
-        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,net.minecraft.world.level.block.Blocks.STONE);
-        var packets=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
+        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,Blocks.STONE);
+        var packets=new ArrayList<Packet<?>>();
         var player=player(helper,new ArrayList<>(),true,packets::add);helper.getLevel().addNewPlayer(player);player.initInventoryMenu();
         PathRewards.unlock(player,SrpsPaths.TRAILBLAZE);PathData.setLevel(player,SrpsPaths.TRAILBLAZE,100);
         PathData.set(player,PathData.get(player).withSelection(PathData.get(player).selection().select(SrpsPaths.TRAILBLAZE)));
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD));
+        player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.NETHERITE_SWORD));
         AbundanceErosion.replace(player,1000,800);
         for(int tick=0;tick<30;tick++)player.doTick();
         near(helper,player.getAttributeValue(Attributes.ATTACK_DAMAGE),32);
         packets.clear();
-        player.connection.handleSetCarriedItem(new net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket(1));
-        helper.assertTrue(player.getInventory().selected==0 && player.getMainHandItem().is(net.minecraft.world.item.Items.NETHERITE_SWORD),"possession_rejects_switching_to_an_empty_slot");
-        helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket carried && carried.getSlot()==0),"rejected_switch_restores_the_client_s_actual_selected_slot");
-        for(var action:List.of(net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.DROP_ITEM,
-            net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS,
-            net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND)) {
+        player.connection.handleSetCarriedItem(new ServerboundSetCarriedItemPacket(1));
+        helper.assertTrue(player.getInventory().selected==0 && player.getMainHandItem().is(Items.NETHERITE_SWORD),"possession_rejects_switching_to_an_empty_slot");
+        helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof ClientboundSetCarriedItemPacket carried && carried.getSlot()==0),"rejected_switch_restores_the_client_s_actual_selected_slot");
+        for(var action:List.of(ServerboundPlayerActionPacket.Action.DROP_ITEM,
+            ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS,
+            ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND)) {
             packets.clear();
-            player.connection.handlePlayerAction(new net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(action,net.minecraft.core.BlockPos.ZERO,net.minecraft.core.Direction.DOWN));
-            helper.assertTrue(player.getMainHandItem().is(net.minecraft.world.item.Items.NETHERITE_SWORD),"rejected_inventory_action_retains_the_real_weapon");
-            helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket),"rejected_inventory_prediction_receives_authoritative_contents");
+            player.connection.handlePlayerAction(new ServerboundPlayerActionPacket(action,BlockPos.ZERO,Direction.DOWN));
+            helper.assertTrue(player.getMainHandItem().is(Items.NETHERITE_SWORD),"rejected_inventory_action_retains_the_real_weapon");
+            helper.assertTrue(packets.stream().anyMatch(packet -> packet instanceof ClientboundContainerSetContentPacket),"rejected_inventory_prediction_receives_authoritative_contents");
         }
         AbundanceErosion.replace(player,200,800);
-        packets.clear();player.connection.handleSetCarriedItem(new net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket(1));
+        packets.clear();player.connection.handleSetCarriedItem(new ServerboundSetCarriedItemPacket(1));
         helper.assertTrue(player.getInventory().selected==1 && player.getMainHandItem().isEmpty(),"normal_state_can_genuinely_switch_to_an_empty_hand");
         helper.assertTrue(packets.isEmpty(),"normal_hotbar_changes_are_not_intercepted");
         AbundanceErosion.replace(player,1000,800);
         for(int tick=0;tick<30;tick++)player.doTick();
         near(helper,player.getAttributeValue(Attributes.ATTACK_DAMAGE),4);
         helper.assertTrue(player.getAttribute(Attributes.ATTACK_DAMAGE).getModifier(ErosionPossession.INHERITANCE)==null,"a_living_terminal_player_never_receives_corpse_inheritance");
-        double damage=4*net.luoshu.srps.neoforge.system.path.general.gameplay.PathCombat.attackMultiplier(player.getAttributeValue(SrpsAttributes.ATTACK));
+        double damage=4*PathCombat.attackMultiplier(player.getAttributeValue(SrpsAttributes.ATTACK));
         var cow=helper.spawn(EntityType.COW,3,2,2);cow.setNoAi(true);cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);cow.setHealth(1000);
         cow.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
         attackOnce(helper,player,cow);near(helper,cow.getHealth(),1000-damage);
         var position=player.position();player.setHealth(0);player.die(player.damageSources().genericKill());
         helper.runAfterDelay(1,() -> {
-            var remnants=helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class,new net.minecraft.world.phys.AABB(position,position).inflate(2),
+            var remnants=helper.getLevel().getEntitiesOfClass(Zombie.class,new AABB(position,position).inflate(2),
                 entity -> entity.hasCustomName() && entity.getCustomName().getString().equals(player.getDisplayName().getString()));
             helper.assertTrue(remnants.size()==1,"only_confirmed_death_creates_the_inherited_remnant");
             var zombie=remnants.getFirst();near(helper,zombie.getAttributeValue(Attributes.ATTACK_DAMAGE),4);
@@ -414,15 +432,15 @@ public final class ErosionGameTests {
         });
     }
     @GameTest(template="empty",timeoutTicks=80) public static void terminalSwordRetainsDamageSweepAndCooldown(GameTestHelper helper) {
-        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,net.minecraft.world.level.block.Blocks.STONE);
-        var packets=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
+        for(int x=0;x<7;x++)for(int z=0;z<7;z++)helper.setBlock(x,1,z,Blocks.STONE);
+        var packets=new ArrayList<Packet<?>>();
         var player=player(helper,new ArrayList<>(),true,packets::add);helper.getLevel().addNewPlayer(player);
-        var sword=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
-        var enchantments=helper.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
-        sword.enchant(enchantments.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS),3);
-        sword.enchant(enchantments.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SWEEPING_EDGE),3);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
-        var origin=helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5,2,2.5));player.setPos(origin);player.setYRot(-90);
+        var sword=new ItemStack(Items.DIAMOND_SWORD);
+        var enchantments=helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        sword.enchant(enchantments.getHolderOrThrow(Enchantments.SHARPNESS),3);
+        sword.enchant(enchantments.getHolderOrThrow(Enchantments.SWEEPING_EDGE),3);
+        player.setItemInHand(InteractionHand.MAIN_HAND,sword);
+        var origin=helper.absoluteVec(new Vec3(2.5,2,2.5));player.setPos(origin);player.setYRot(-90);
         var target=helper.spawn(EntityType.COW,3,2,2);var adjacent=helper.spawn(EntityType.COW,3,2,3);var behind=helper.spawn(EntityType.COW,2,2,4);
         target.setPos(origin.add(1,0,0));adjacent.setPos(origin.add(1,0,.7));
         behind.setPos(origin.add(-.3,0,1.1));behind.setNoAi(true);behind.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);behind.setHealth(1000);
@@ -434,9 +452,9 @@ public final class ErosionGameTests {
         for(int tick=0;tick<30;tick++)player.doTick();
         near(helper,player.getAttributeValue(Attributes.ATTACK_DAMAGE),28);
         int cooldown=(int)Math.ceil(player.getCurrentItemAttackStrengthDelay());helper.assertTrue(cooldown==13,"vanilla_sword_takes_thirteen_ticks_to_fully_recharge");
-        float raw=net.minecraft.world.item.enchantment.EnchantmentHelper.modifyDamage(helper.getLevel(),sword,target,player.damageSources().playerAttack(player),28);
+        float raw=EnchantmentHelper.modifyDamage(helper.getLevel(),sword,target,player.damageSources().playerAttack(player),28);
         near(helper,raw,30);
-        double damage=raw*net.luoshu.srps.neoforge.system.path.general.gameplay.PathCombat.attackMultiplier(player.getAttributeValue(SrpsAttributes.ATTACK));
+        double damage=raw*PathCombat.attackMultiplier(player.getAttributeValue(SrpsAttributes.ATTACK));
         attackOnce(helper,player,target);near(helper,target.getHealth(),1000-damage);
         helper.assertTrue(adjacent.getHealth()<1000,"native_sword_sweep_and_sweeping_edge_affect_the_adjacent_creature");
         near(helper,behind.getHealth(),1000);near(helper,behind.getDeltaMovement().lengthSqr(),0);
@@ -447,19 +465,19 @@ public final class ErosionGameTests {
                 near(helper,target.getHealth(),1000-damage*(elapsed==cooldown?2:1));
                 if(elapsed==cooldown) {
                     helper.assertTrue(player.getMainHandItem().getDamageValue()==2,"both_autonomous_hits_consume_normal_sword_durability");
-                    helper.assertTrue(packets.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundAnimatePacket animation && animation.getId()==player.getId() && animation.getAction()==net.minecraft.network.protocol.game.ClientboundAnimatePacket.SWING_MAIN_HAND).count()==2,"both_sword_swings_are_visible_to_the_player_s_client");
+                    helper.assertTrue(packets.stream().filter(packet -> packet instanceof ClientboundAnimatePacket animation && animation.getId()==player.getId() && animation.getAction()==ClientboundAnimatePacket.SWING_MAIN_HAND).count()==2,"both_sword_swings_are_visible_to_the_player_s_client");
                     player.discard();helper.succeed();
                 }
             });
         }
     }
-    @GameTest(template="empty",timeoutTicks=60) public static void lifetimeDeathAndCommands(GameTestHelper helper) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    @GameTest(template="empty",timeoutTicks=60) public static void lifetimeDeathAndCommands(GameTestHelper helper) throws CommandSyntaxException {
         var player=player(helper,new ArrayList<>());var source=player.createCommandSourceStack().withPermission(2);
         var commands=helper.getLevel().getServer().getCommands().getDispatcher();
         commands.execute("srps erosion rate 100 @s",source);near(helper,AbundanceErosion.snapshot(player).multiplier(),100);
         commands.execute("srps erosion set 50",source);
         boolean rejected=false;
-        try {commands.execute("srps erosion rate 0",source.withPermission(0));} catch(com.mojang.brigadier.exceptions.CommandSyntaxException expected) {rejected=true;}
+        try {commands.execute("srps erosion rate 0",source.withPermission(0));} catch(CommandSyntaxException expected) {rejected=true;}
         helper.assertTrue(rejected,"only_operators_may_change_erosion_multipliers");
         install(player,new PathAbilityDesign.Graph(List.of(node("self",SELF),node("wait",WAIT_TRIGGER),node("heal",HEAL)),
             List.of(edge("root.0","self"),edge("self","wait"),edge("wait","heal"))));
@@ -469,7 +487,7 @@ public final class ErosionGameTests {
         var copied=AbundanceErosion.snapshot(replacement);
         helper.assertTrue(copied.points()>200,"death_settles_already_passed_nodes_before_copying_lifetime_erosion");
         near(helper,copied.multiplier(),100);near(helper,copied.workload(),2);
-        helper.assertTrue(ErosionState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,ErosionState.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,copied).getOrThrow()).getOrThrow().equals(copied),"points_workload_and_multiplier_survive_saving");
+        helper.assertTrue(ErosionState.CODEC.parse(NbtOps.INSTANCE,ErosionState.CODEC.encodeStart(NbtOps.INSTANCE,copied).getOrThrow()).getOrThrow().equals(copied),"points_workload_and_multiplier_survive_saving");
         AbundanceErosion.replace(replacement,copied.points(),1);
         helper.runAfterDelay(2,() -> {
             AbundanceErosion.tick(new PlayerTickEvent.Post(replacement));near(helper,AbundanceErosion.snapshot(replacement).points(),copied.points());near(helper,AbundanceErosion.activePoints(replacement),200);
@@ -479,7 +497,7 @@ public final class ErosionGameTests {
                 commands.execute("srps erosion get",replacementSource);
                 commands.execute("srps erosion set 0",replacementSource);helper.assertTrue(!AbundanceErosion.terminal(replacement),"debug_set_zero_can_safely_leave_terminal_stage");
                 near(helper,AbundanceErosion.snapshot(replacement).multiplier(),100);
-            } catch(com.mojang.brigadier.exceptions.CommandSyntaxException exception) {throw new RuntimeException(exception);}
+            } catch(CommandSyntaxException exception) {throw new RuntimeException(exception);}
             helper.succeed();
         });
     }
@@ -489,20 +507,20 @@ public final class ErosionGameTests {
         AbundanceErosion.replace(player,1000,800);player.kill();
         helper.assertTrue(!player.isAlive(),"terminal_players_still_use_normal_death_processing");
         var replacement=player(helper,darkness,true);replacement.restoreFrom(player,false);replacement.setHealth(replacement.getMaxHealth());
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent(replacement,false));
+        NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerRespawnEvent(replacement,false));
         var effect=replacement.getEffect(SrpsMobEffects.LAST_REPRIEVE);
         helper.assertTrue(effect!=null && effect.getDuration()==1200 && effect.showIcon(),"a_terminal_respawn_grants_exactly_one_minute_of_hud_visible_reprieve");
         helper.assertTrue(AbundanceErosion.snapshot(replacement).terminal() && !AbundanceErosion.terminal(replacement),"lifetime_terminal_state_persists_while_possession_is_suspended");
         near(helper,replacement.getAttribute(Attributes.ATTACK_DAMAGE).getModifier(AbundanceErosion.MODIFIER).amount(),AbundanceErosion.curve(1000).attackBonus());
         near(helper,replacement.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(AbundanceErosion.MODIFIER).amount(),-AbundanceErosion.curve(1000).speedLoss());
-        var attack=new net.neoforged.neoforge.event.entity.player.AttackEntityEvent(replacement,other);ErosionPossession.attack(attack);
+        var attack=new AttackEntityEvent(replacement,other);ErosionPossession.attack(attack);
         helper.assertTrue(!attack.isCanceled(),"reprieve_permits_manual_attacks");
-        var apple=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.APPLE);
-        var use=new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Start(replacement,apple,net.minecraft.world.InteractionHand.MAIN_HAND,32);ErosionPossession.use(use);
+        var apple=new ItemStack(Items.APPLE);
+        var use=new LivingEntityUseItemEvent.Start(replacement,apple,InteractionHand.MAIN_HAND,32);ErosionPossession.use(use);
         helper.assertTrue(!use.isCanceled(),"reprieve_permits_eating");
         for(int tick=0;tick<1199;tick++)replacement.doTick();
         helper.assertTrue(replacement.hasEffect(SrpsMobEffects.LAST_REPRIEVE) && !AbundanceErosion.terminal(replacement),"reprieve_lasts_until_its_final_tick");
-        var saved=new net.minecraft.nbt.CompoundTag();replacement.saveWithoutId(saved);
+        var saved=new CompoundTag();replacement.saveWithoutId(saved);
         var loaded=player(helper,new ArrayList<>(),true);loaded.load(saved);
         helper.assertTrue(loaded.getEffect(SrpsMobEffects.LAST_REPRIEVE).getDuration()==1,"saving_and_loading_preserves_remaining_reprieve_rather_than_granting_another_minute");
         replacement.doTick();AbundanceErosion.tick(new PlayerTickEvent.Post(replacement));
@@ -510,10 +528,10 @@ public final class ErosionGameTests {
         near(helper,replacement.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(AbundanceErosion.MODIFIER).amount(),-AbundanceErosion.curve(1000).speedLoss());
         near(helper,replacement.getAttribute(Attributes.ATTACK_DAMAGE).getModifier(AbundanceErosion.MODIFIER).amount(),3);
         var normal=player(helper,new ArrayList<>());AbundanceErosion.replace(normal,500,800);
-        AbundanceErosion.respawn(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent(normal,false));
+        AbundanceErosion.respawn(new PlayerEvent.PlayerRespawnEvent(normal,false));
         helper.assertTrue(!normal.hasEffect(SrpsMobEffects.LAST_REPRIEVE),"normal_respawns_do_not_grant_terminal_reprieve");
         var endReturn=player(helper,new ArrayList<>());AbundanceErosion.replace(endReturn,1000,800);
-        AbundanceErosion.respawn(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent(endReturn,true));
+        AbundanceErosion.respawn(new PlayerEvent.PlayerRespawnEvent(endReturn,true));
         helper.assertTrue(!endReturn.hasEffect(SrpsMobEffects.LAST_REPRIEVE),"returning_from_the_end_does_not_reset_the_reprieve_timer");
         helper.succeed();
     }
@@ -526,7 +544,7 @@ public final class ErosionGameTests {
         near(helper,AbundanceErosion.snapshot(player).points(),200);near(helper,AbundanceErosion.snapshot(player).workload(),0);
         AbundanceErosion.add(player,2);var used=AbundanceErosion.snapshot(player);near(helper,used.points(),202);near(helper,used.workload(),2);
         var replacement=player(helper,new ArrayList<>());player.setHealth(0);replacement.restoreFrom(player,false);
-        AbundanceErosion.respawn(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent(replacement,false));
+        AbundanceErosion.respawn(new PlayerEvent.PlayerRespawnEvent(replacement,false));
         near(helper,AbundanceErosion.snapshot(replacement).points(),used.points());near(helper,AbundanceErosion.snapshot(replacement).levelBase(),200);
         var younger=player(helper,new ArrayList<>());PathData.setLevel(younger,SrpsPaths.ABUNDANCE,20);younger.setData(SrpsPathData.EROSION,ErosionState.EMPTY);
         AbundanceErosion.syncLevel(younger);AbundanceErosion.add(younger,2);var before=AbundanceErosion.snapshot(younger);
@@ -556,7 +574,7 @@ public final class ErosionGameTests {
             nodes.add(node("self"+root,SELF));nodes.add(node("heal"+root,HEAL));
             edges.add(edge("root."+root,"self"+root));edges.add(edge("self"+root,"heal"+root));
         }
-        var rules=java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE,List.of()));
+        var rules=Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE,List.of()));
         PathAbilityCircuits.applyPreset(player,SrpsPaths.ABUNDANCE,new PathAbilityDesign.Graph(nodes,edges),rules);
         for(int tick=1;tick<=160;tick++) {
             int count=tick;

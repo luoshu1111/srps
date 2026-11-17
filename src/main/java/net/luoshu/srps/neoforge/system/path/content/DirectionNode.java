@@ -1,13 +1,10 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import java.util.List;
-import java.util.Set;
+import com.mojang.serialization.*;
+import java.util.*;
 import java.util.stream.IntStream;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.resources.ResourceLocation;

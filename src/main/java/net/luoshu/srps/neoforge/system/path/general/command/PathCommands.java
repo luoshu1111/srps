@@ -3,37 +3,28 @@ package net.luoshu.srps.neoforge.system.path.general.command;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityPresets;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
-import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling;
-import net.luoshu.srps.neoforge.system.path.general.data.PathProgress;
-import net.luoshu.srps.neoforge.system.path.general.data.PathState;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.system.path.general.progression.*;
+import net.luoshu.srps.neoforge.system.path.general.data.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
-import net.luoshu.srps.neoforge.system.path.general.data.PathSelection;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.server.level.ServerPlayer;
 
-import com.mojang.brigadier.arguments.ArgumentType;
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.LongArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.*;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.function.BiFunction;
-import java.util.function.Function;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import com.mojang.brigadier.exceptions.*;
+import java.util.*;
+import java.util.function.*;
+import net.minecraft.commands.*;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.luoshu.srps.neoforge.system.path.abundance.ErosionCommands;
+import net.luoshu.srps.neoforge.system.path.nihility.NihilityConversion;
+import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
+import net.luoshu.srps.neoforge.ui.overview.PathMenu;
 
 public final class PathCommands {
     public static final String OPEN_UI = "srps ui";
@@ -44,14 +35,14 @@ public final class PathCommands {
 
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("srps")
-            .then(net.luoshu.srps.neoforge.system.path.abundance.ErosionCommands.root())
+            .then(ErosionCommands.root())
             .then(allChange("unlock_all",true))
             .then(allChange("lock_all",false))
-            .then(Commands.literal("ui").executes(context -> perform(context, net.luoshu.srps.neoforge.ui.overview.PathMenu::open)))
+            .then(Commands.literal("ui").executes(context -> perform(context, PathMenu::open, false)))
             .then(Commands.literal("node_demo").executes(context -> perform(context, player -> {
                 BuiltinAbilityPresets.storeTrials(player);
-                net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu.open(player,SrpsPaths.TRAILBLAZE);
-            })))
+                PathAbilityMenu.open(player,SrpsPaths.TRAILBLAZE);
+            }, false)))
             .then(Commands.literal("get")
                 .executes(context -> show(context.getSource(), context.getSource().getEntityOrException()))
                 .then(Commands.argument("target", EntityArgument.entity()).requires(source -> source.hasPermission(2))
@@ -73,7 +64,7 @@ public final class PathCommands {
                         PathType.enabledValues().stream().filter(value -> value != SrpsPaths.NIHILITY).map(PathType::getSerializedName), builder))
                     .then(Commands.argument("value", DoubleArgumentType.doubleArg(0.000001, PathProgress.MAX_PATH_EXP))
                         .executes(context -> perform(context, player ->
-                            net.luoshu.srps.neoforge.system.path.nihility.NihilityConversion.convert(player, path(context),
+                            NihilityConversion.convert(player, path(context),
                                 DoubleArgumentType.getDouble(context, "value")))))))
             .then(Commands.literal("exp").requires(source -> source.hasPermission(2))
                 .then(progressChange("set", DoubleArgumentType.doubleArg(0, PathProgress.MAX_PATH_EXP),
@@ -97,7 +88,7 @@ public final class PathCommands {
 
     private static LiteralArgumentBuilder<CommandSourceStack> allChange(String name,boolean unlock) {
         return Commands.literal(name).requires(source -> source.hasPermission(2))
-            .executes(context -> changeAll(context.getSource(),java.util.List.of(context.getSource().getPlayerOrException()),unlock))
+            .executes(context -> changeAll(context.getSource(),List.of(context.getSource().getPlayerOrException()),unlock))
             .then(Commands.argument("targets",EntityArgument.players())
                 .executes(context -> changeAll(context.getSource(),EntityArgument.getPlayers(context,"targets"),unlock)));
     }
@@ -111,17 +102,17 @@ public final class PathCommands {
                         .withSelection(state.selection().unlock(path));
                     if(!PathAbilitySources.supported(path))continue;
                     var interfaces=player.getData(SrpsPathData.INTERFACE_PROGRESS);
-                    int growth=net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth.branchBudget(PathAbilityConfig.interfaceCapacityLimit());
-                    player.setData(SrpsPathData.INTERFACE_PROGRESS,interfaces.with(path,new net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceProgress.Entry(Math.max(interfaces.entry(path).purchased(),growth),5)));
+                    int growth=PathInterfaceGrowth.branchBudget(PathAbilityConfig.interfaceCapacityLimit());
+                    player.setData(SrpsPathData.INTERFACE_PROGRESS,interfaces.with(path,new PathInterfaceProgress.Entry(Math.max(interfaces.entry(path).purchased(),growth),5)));
                 }
                 if(state.selection().primary().filter(PathType::enabled).isEmpty() && !PathType.enabledValues().isEmpty())
                     state=state.withSelection(state.selection().select(PathType.enabledValues().getFirst()));
             } else {
-                state=new PathState(java.util.Map.of(),state.imaginaryEnergy(),state.baseMaxImaginaryEnergy(),PathSelection.EMPTY);
-                player.setData(SrpsPathData.ABILITY_SOURCES,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySourceConfig.EMPTY);
-                player.setData(SrpsPathData.ABILITY_DESIGNS,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.EMPTY);
+                state=new PathState(Map.of(),state.imaginaryEnergy(),state.baseMaxImaginaryEnergy(),PathSelection.EMPTY);
+                player.setData(SrpsPathData.ABILITY_SOURCES,PathAbilitySourceConfig.EMPTY);
+                player.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY);
                 player.getData(SrpsPathData.CIRCUIT_STATE).clear();
-                player.setData(SrpsPathData.INTERFACE_PROGRESS,net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceProgress.EMPTY);
+                player.setData(SrpsPathData.INTERFACE_PROGRESS,PathInterfaceProgress.EMPTY);
             }
             PathData.set(player,state);
         }
@@ -171,7 +162,12 @@ public final class PathCommands {
     }
 
     private static int perform(CommandContext<CommandSourceStack> context,
-            java.util.function.Consumer<net.minecraft.server.level.ServerPlayer> action) throws CommandSyntaxException {
+            Consumer<ServerPlayer> action) throws CommandSyntaxException {
+        return perform(context, action, true);
+    }
+
+    private static int perform(CommandContext<CommandSourceStack> context,
+            Consumer<ServerPlayer> action, boolean feedback) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
         try {
             if (!player.isAlive() || player.isSpectator()) throw Texts.error("srps.path_commands.text_3");
@@ -179,7 +175,7 @@ public final class PathCommands {
         } catch (IllegalArgumentException | ArithmeticException exception) {
             throw INVALID_VALUE.create(Texts.message(exception));
         }
-        context.getSource().sendSuccess(() -> Texts.component("srps.path_commands.text_2"), false);
+        if (feedback) context.getSource().sendSuccess(() -> Texts.component("srps.path_commands.text_2"), false);
         return 1;
     }
 

@@ -3,21 +3,13 @@ package net.luoshu.srps.neoforge.ui.ability;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
-import net.luoshu.srps.neoforge.ui.common.PathEllipsisLabel;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.ui.common.*;
 
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEditHistory;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathNodeAffinities;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
-import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
-import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
+import com.lowdragmc.lowdraglib2.gui.ui.data.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.*;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.*;
@@ -28,6 +20,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Vector2f;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
+import java.util.function.*;
+import java.util.stream.IntStream;
+import net.minecraft.client.gui.GuiGraphics;
 
 public final class PathAbilityGraphEditor {
     private enum Category {
@@ -54,7 +50,7 @@ public final class PathAbilityGraphEditor {
     private final Map<UIElement,String> choiceIssues=new WeakHashMap<>();
     private boolean showUnavailable,compatibleOnly;
     private final Map<Button,PathAbilityDesign.Node> choices=new LinkedHashMap<>();
-    private final Map<UIElement,java.util.function.Supplier<AbilityNodeTooltip.Content>> settingTooltips=new WeakHashMap<>();
+    private final Map<UIElement,Supplier<AbilityNodeTooltip.Content>> settingTooltips=new WeakHashMap<>();
     private final Map<UIElement,PathAbilityDesign.Node> tooltipNodes=new WeakHashMap<>();
     private final Map<Button,Category> choiceCategories=new HashMap<>();
     private final Map<Button,String> choiceNames=new HashMap<>();
@@ -81,10 +77,10 @@ public final class PathAbilityGraphEditor {
     private PathAbilityDesign.Edge pendingDisconnect;
     private UIElement parameterPopup;
     private PathAbilitySelection selection;
-    public PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,net.minecraft.network.chat.Component[] message) {
+    public PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,Component[] message) {
         this(canvas,player,path,message,null);
     }
-    PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,net.minecraft.network.chat.Component[] message,CompoundTag snapshot) {
+    PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,Component[] message,CompoundTag snapshot) {
         this.canvas=canvas;this.player=player;this.path=path;this.snapshot=snapshot;
         if(snapshot!=null) {
             rendered=PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,snapshot.getCompound("graph")).getOrThrow();
@@ -146,7 +142,7 @@ public final class PathAbilityGraphEditor {
         });
         canvas.addEventListener(UIEvents.TICK,e -> refresh());
         preview.setId("graph-placement-preview");preview.addClass("graph-placement-preview");preview.setAllowHitTest(false);preview.setDisplay(false);canvas.addContentChild(preview);
-        if(player.level().isClientSide())preview.style(st -> st.overlayTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFFE8CC92)));
+        if(player.level().isClientSide())preview.style(st -> st.overlayTexture(new ColorBorderTexture(1,0xFFE8CC92)));
         canvas.addEventListener(UIEvents.MOUSE_MOVE,e -> {if(placing!=null)updatePreview(e.x,e.y);},true);
         canvas.addEventListener(UIEvents.MOUSE_DOWN,e -> {
             if(placing==null || e.button!=0)return;
@@ -255,7 +251,7 @@ public final class PathAbilityGraphEditor {
         var button=new Button().setText("");button.setId(id);button.addClass("graph-choice");button.addClass("ability-square");
         var icon=new Button().setText("");icon.addClass("ability-square");icon.addClass("graph-choice-icon");icon.setAllowHitTest(false);button.addChild(icon);
         button.style(st -> st.tooltips(Texts.component(name),Texts.component(hint)));
-        if(player.level().isClientSide())button.style(st -> st.overlayTexture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.texture(net.luoshu.srps.neoforge.client.ui.PathUiSkin.Surface.PANEL_FRAME,button,new com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture(1,0xFF3A4D5D))));
+        if(player.level().isClientSide())button.style(st -> st.overlayTexture(PathUiSkin.texture(PathUiSkin.Surface.PANEL_FRAME,button,new ColorBorderTexture(1,0xFF3A4D5D))));
         paletteScroll.addScrollViewChild(button);choiceCategories.put(button,group);choiceNames.put(button,name+" "+hint);return button;
     }
     private void addChoice(Category row,PathAbilityDesign.Kind kind) {
@@ -274,7 +270,7 @@ public final class PathAbilityGraphEditor {
             float height=Math.min(148,Math.max(80,paletteCanvasHeight-24));
             palette.layout(l -> l.height(height));
         }
-        var source=canvas.selectedSource();var graph=PathAbilityCircuits.graph(player,path);var rules=java.util.stream.IntStream.range(0,5).mapToObj(i -> net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources.rule(player,path,i)).toList();
+        var source=canvas.selectedSource();var graph=PathAbilityCircuits.graph(player,path);var rules=IntStream.range(0,5).mapToObj(i -> PathAbilitySources.rule(player,path,i)).toList();
         if(finishExpected!=null && (!finishExpected.equals(graph) || !Objects.equals(finishSource,source)))resetFinish();
         if(Objects.equals(source,paletteSource) && graph.equals(choiceGraph) && rules.equals(choiceRules))return;
         paletteSource=source;choiceGraph=graph;choiceRules=rules;int count=0;
@@ -416,7 +412,7 @@ public final class PathAbilityGraphEditor {
         var node=PathAbilityCircuits.graph(player,path).nodes().stream().filter(n -> n.id().equals(to)).findFirst().orElse(null);
         if(node==null)return;
         if(!PathAbilityCircuits.canConnect(player,path,from,node)) {canvas.rejectWire(from,to);canvas.placementHint(PathAbilityCircuits.unavailable(player,path,from,node));return;}
-        java.util.function.Consumer<PathAbilityDesign.Node> submit=preset -> {
+        Consumer<PathAbilityDesign.Node> submit=preset -> {
             var tag=new CompoundTag();tag.putString("operation","connect");tag.putString("from",from);tag.putString("to",to);tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,preset).getOrThrow());channel.sendMessage("ability.graph",tag);closePalette();canvas.clearNodeWire();
         };
         if(!node.kind().configurable())submit.accept(node);else chooseParameters(node,submit,PathAbilityCircuits.interfaceJudgment(from,node),from);
@@ -463,7 +459,7 @@ public final class PathAbilityGraphEditor {
         pendingDisconnect=null;canvas.select(".ability-port").forEach(port -> port.removeClass("disconnect-pending"));
         canvas.placementHint("");return true;
     }
-    public void drawWires(net.minecraft.client.gui.GuiGraphics graphics,float x,float y) {
+    public void drawWires(GuiGraphics graphics,float x,float y) {
         var graph=snapshot==null?PathAbilityCircuits.graph(player,path):rendered;
         if(placing!=null) {
             var from=canvas.portPosition(placingSource,true);
@@ -553,14 +549,14 @@ public final class PathAbilityGraphEditor {
         String id="node-"+UUID.randomUUID().toString().replace("-","").substring(0,12);
         var node=template.relocated(id,(int)previewX,(int)previewY);
         placing=null;placingSource=null;preview.setDisplay(false);
-        java.util.function.Consumer<PathAbilityDesign.Node> submit=preset -> {
+        Consumer<PathAbilityDesign.Node> submit=preset -> {
             var configured=preset;
             var tag=new CompoundTag();tag.putString("operation","place");tag.putString("from",source);tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,configured).getOrThrow());channel.sendMessage("ability.graph",tag);
             canvas.clearNodeWire();canvas.placementHint("srps.path_ability_graph_editor.text_13");
         };
         if(!node.kind().configurable())submit.accept(node);else chooseParameters(node,submit,false,source);
     }
-    private void chooseParameters(PathAbilityDesign.Node node,java.util.function.Consumer<PathAbilityDesign.Node> submit,boolean interfaceCondition,String source) {
+    private void chooseParameters(PathAbilityDesign.Node node,Consumer<PathAbilityDesign.Node> submit,boolean interfaceCondition,String source) {
         closeParameterPopup();closePalette();canvas.clearNodeWire();canvas.placementHint("srps.path_ability_graph_editor.text_12");
         parameterPopup=new UIElement().addClass("ability-link-editor");parameterPopup.setId("graph-parameter-popup");
         parameterPopup.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(220));
@@ -601,7 +597,7 @@ public final class PathAbilityGraphEditor {
             var graph=PathAbilityCircuits.graph(player,path);int rootIndex=PathAbilityCircuits.rootOf(graph,budgetId);
             String source=choiceIssues.containsKey(element)?canvas.selectedSource():graph.edges().stream()
                 .filter(edge -> edge.to().equals(node.id())).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
-            var trigger=rootIndex<0?SrpsTriggers.NONE:net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources.rule(player,path,rootIndex).trigger();
+            var trigger=rootIndex<0?SrpsTriggers.NONE:PathAbilitySources.rule(player,path,rootIndex).trigger();
             var parameters=AbilityParameterFeedback.evaluate(graph,source,trigger,node,
                 true,path);
             var basic=tooltipContent(node,parameters);
@@ -620,7 +616,7 @@ public final class PathAbilityGraphEditor {
         var graph=PathAbilityCircuits.graph(player,path);
         if(source==null)source=graph.edges().stream().filter(edge -> edge.to().equals(node.id())).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
         int rootIndex=source==null?-1:PathAbilityCircuits.rootOf(graph,source);
-        var trigger=rootIndex<0?SrpsTriggers.NONE:net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources.rule(player,path,rootIndex).trigger();
+        var trigger=rootIndex<0?SrpsTriggers.NONE:PathAbilitySources.rule(player,path,rootIndex).trigger();
         var preview=new PathAbilityDesign.Graph(graph.nodes().stream().map(current -> current.id().equals(node.id())?node:current).toList(),graph.edges());
         var parameters=AbilityParameterFeedback.evaluate(preview,source,trigger,node,true,path);
         return new AbilityNodeTooltip.Content(node.label(),node.kind().definition().parameterText(node),parameters.provided(),parameters.required(),List.of());

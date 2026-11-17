@@ -1,7 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.voracity;
 
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.registry.*;
 
 import net.luoshu.srps.neoforge.system.path.general.data.PathHistory;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;

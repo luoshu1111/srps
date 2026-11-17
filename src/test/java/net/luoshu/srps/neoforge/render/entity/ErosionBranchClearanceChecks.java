@@ -1,20 +1,16 @@
 package net.luoshu.srps.neoforge.render.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.world.entity.LivingEntity;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import javax.imageio.ImageIO;
 
 final class ErosionBranchClearanceChecks {
     private static ErosionBranchClearance.Box box(float x,float y,float z,float hx,float hy,float hz) {
@@ -24,15 +20,15 @@ final class ErosionBranchClearanceChecks {
     private static ErosionBranchClearance importedBranch() {
         var vertices=new ErosionCrackLayer.SurfaceVertices();vertices.clear();var positions=new ArrayList<Vector3f>();
         var textureU=new ArrayList<Float>();
-        java.util.Map<String,ErosionBranchClearance.Box> bounds;
-        try(var reader=new InputStreamReader(java.util.Objects.requireNonNull(ErosionBranchClearanceChecks.class.getResourceAsStream(
+        Map<String,ErosionBranchClearance.Box> bounds;
+        try(var reader=new InputStreamReader(Objects.requireNonNull(ErosionBranchClearanceChecks.class.getResourceAsStream(
             "/assets/srps/models/entity/erosion_branch.json")),StandardCharsets.UTF_8)) {
             bounds=ErosionBranchClearance.branchBounds(reader);
-        }catch(java.io.IOException exception) {throw new AssertionError(exception);}
+        }catch(IOException exception) {throw new AssertionError(exception);}
         var names=new ArrayList<>(bounds.keySet());
         float branchMaximum=Float.NEGATIVE_INFINITY;String object="",material="";int outlines=0,cores=0,leaves=0;
         try(var stream=ErosionBranchClearanceChecks.class.getResourceAsStream("/assets/srps/models/entity/erosion_branch.obj");
-            var reader=new BufferedReader(new InputStreamReader(java.util.Objects.requireNonNull(stream),StandardCharsets.UTF_8))) {
+            var reader=new BufferedReader(new InputStreamReader(Objects.requireNonNull(stream),StandardCharsets.UTF_8))) {
             for(String line;(line=reader.readLine())!=null;) {
                 String[] parts=line.split("\\s+");
                 if(parts[0].equals("o")) {
@@ -72,7 +68,7 @@ final class ErosionBranchClearanceChecks {
                     }
                 }
             }
-        }catch(java.io.IOException exception) {throw new AssertionError(exception);}
+        }catch(IOException exception) {throw new AssertionError(exception);}
         check(outlines==14 && cores==14 && leaves==8*15 && vertices.count==120*24 && bounds.size()==28,
             "clipped_surfaces_preserve_original_branch_bounds_and_eight_complete_fifteen_part_leaves");
         float minimum=Float.POSITIVE_INFINITY,maximum=Float.NEGATIVE_INFINITY;
@@ -82,7 +78,7 @@ final class ErosionBranchClearanceChecks {
         var boxes=new ArrayList<>(bounds.values());boxes.addAll(ErosionBranchClearance.boxes(vertices));int[] attachments={4,5,8,10,13,7,11,12};
         for(int i=0;i<attachments.length;i++) {
             var stem=boxes.get(names.indexOf("ginkgo_"+(i+1)+"_15"));
-            var branch=boxes.get(names.indexOf(String.format(java.util.Locale.ROOT,"branch_core_%02d",attachments[i])));
+            var branch=boxes.get(names.indexOf(String.format(Locale.ROOT,"branch_core_%02d",attachments[i])));
             check(stem.intersects(branch),"each_curved_leaf_stem_intersects_its_solid_branch_instead_of_floating_beside_the_negative_outline");
         }
         return new ErosionBranchClearance(boxes);
@@ -151,23 +147,23 @@ final class ErosionBranchClearanceChecks {
         try(var material=ErosionBranchClearanceChecks.class.getResourceAsStream("/assets/srps/models/entity/erosion_branch.mtl");
             var texture=ErosionBranchClearanceChecks.class.getResourceAsStream("/assets/srps/textures/entities/erosion_branch.png");
             var staticTexture=ErosionBranchClearanceChecks.class.getResourceAsStream("/assets/srps/textures/entities/erosion_branch_static.png")) {
-            String mtl=new String(java.util.Objects.requireNonNull(material).readAllBytes(),StandardCharsets.UTF_8);
+            String mtl=new String(Objects.requireNonNull(material).readAllBytes(),StandardCharsets.UTF_8);
             check(mtl.lines().filter(line -> line.startsWith("newmtl ")).count()==3,
                 "static_bark_caps_and_leaves_share_one_material_animated_cracks_and_outlines_share_one_sprite");
             check(mtl.lines().filter(line -> line.equals("Ka 1 1 1")).count()==3 && mtl.contains("neoforge_TintIndex 1"),
                 "all_materials_retain_emissive_lighting_and_only_negative_outlines_select_the_translucent_pass");
-            byte[] png=java.util.Objects.requireNonNull(texture).readAllBytes();
-            byte[] staticPng=java.util.Objects.requireNonNull(staticTexture).readAllBytes();
+            byte[] png=Objects.requireNonNull(texture).readAllBytes();
+            byte[] staticPng=Objects.requireNonNull(staticTexture).readAllBytes();
             check(png.length+staticPng.length<4096,"split_static_and_animated_textures_together_remain_below_4_kib");
-            var image=javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
-            var still=javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(staticPng));
+            var image=ImageIO.read(new ByteArrayInputStream(png));
+            var still=ImageIO.read(new ByteArrayInputStream(staticPng));
             check(image.getWidth()==32 && image.getHeight()==48*16,"animated_cracks_and_glow_use_sixteen_32_by_48_frames");
             check(still.getWidth()==64 && still.getHeight()==48,"static_bark_leaves_and_caps_are_stored_once");
             check(ErosionBranchClearanceChecks.class.getResource("/assets/srps/textures/entities/erosion_branch_static.png.mcmeta")==null,
                 "static_pixels_are_not_uploaded_as_an_animation");
-            var alpha=new java.util.HashSet<Integer>();var frames=new java.util.HashSet<Integer>();
+            var alpha=new HashSet<Integer>();var frames=new HashSet<Integer>();
             for(int frame=0;frame<16;frame++) {
-                frames.add(java.util.Arrays.hashCode(image.getRGB(0,frame*48,32,48,null,0,32)));
+                frames.add(Arrays.hashCode(image.getRGB(0,frame*48,32,48,null,0,32)));
                 for(int y=0;y<28;y++)for(int x=0;x<24;x++) {
                     int crack=image.getRGB(x,y+frame*48),bark=still.getRGB(x+36,y+18);
                     int crackAlpha=crack>>>24,barkAlpha=bark>>>24;
@@ -184,7 +180,7 @@ final class ErosionBranchClearanceChecks {
             }
             check(alpha.size()==1 && alpha.contains(166),"all_outline_faces_share_one_small_flow_strip");
             check(frames.size()==16,"whole_branch_glow_advances_through_sixteen_distinct_frames");
-        }catch(java.io.IOException exception) {throw new AssertionError(exception);}
+        }catch(IOException exception) {throw new AssertionError(exception);}
     }
     private static Vector3f point(ErosionCrackLayer.SurfaceVertices vertices,int index) {
         return new Vector3f(vertices.data[index*6],vertices.data[index*6+1],vertices.data[index*6+2]);

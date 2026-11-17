@@ -2,18 +2,16 @@ package net.luoshu.srps.neoforge.entity.misc;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.nbt.*;
+import net.minecraft.network.syncher.*;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.*;
+import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 
 public final class TransfiguredBlockEntity extends Entity {
     private static final EntityDataAccessor<BlockState> BLOCK_STATE=SynchedEntityData.defineId(TransfiguredBlockEntity.class,EntityDataSerializers.BLOCK_STATE);
@@ -67,17 +65,17 @@ public final class TransfiguredBlockEntity extends Entity {
     @Override public boolean displayFireAnimation() {return false;}
     @Override public boolean onlyOpCanSetNbt() {return true;}
     @Override protected MovementEmission getMovementEmission() {return MovementEmission.NONE;}
-    @Override protected net.minecraft.network.chat.Component getTypeName() {
-        return net.minecraft.network.chat.Component.translatable("entity.minecraft.falling_block_type",getBlockState().getBlock().getName());
+    @Override protected Component getTypeName() {
+        return Component.translatable("entity.minecraft.falling_block_type",getBlockState().getBlock().getName());
     }
     @Override public void lerpTo(double x,double y,double z,float yRot,float xRot,int steps) {
         lerpTarget=new Vec3(x,y,z);lerpSteps=Math.max(1,steps);setRot(yRot,xRot);
     }
-    @Override public void recreateFromPacket(net.minecraft.network.protocol.game.ClientboundAddEntityPacket packet) {
+    @Override public void recreateFromPacket(ClientboundAddEntityPacket packet) {
         super.recreateFromPacket(packet);refreshBounds();
     }
     @Override public void tick() {
-        if(!level().isClientSide) {net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks.tick(this);return;}
+        if(!level().isClientSide) {TransfiguredBlocks.tick(this);return;}
         baseTick();
         if(lerpSteps>0) {setPos(position().lerp(lerpTarget,1.0/lerpSteps));lerpSteps--;}
     }

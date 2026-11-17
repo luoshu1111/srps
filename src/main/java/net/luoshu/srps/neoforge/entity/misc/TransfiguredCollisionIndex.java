@@ -1,23 +1,24 @@
 package net.luoshu.srps.neoforge.entity.misc;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
+import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.bus.api.SubscribeEvent;
+import net.minecraft.world.phys.shapes.*;
+import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.EventBusSubscriber;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.neoforged.neoforge.entity.PartEntity;
+import net.neoforged.neoforge.event.entity.*;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 @EventBusSubscriber(modid="srps")
 public final class TransfiguredCollisionIndex {
     private static final HashMap<ServerLevel,TransfiguredCollisionIndex> LEVELS=new HashMap<>();
-    private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<ArrayList<Entry>> cells=new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<ArrayList<Entry>> cells=new Long2ObjectOpenHashMap<>();
     private final IdentityHashMap<Entity,Entry> entries=new IdentityHashMap<>();
     private long tick=Long.MIN_VALUE,query;
     private boolean usable=true;
@@ -51,7 +52,7 @@ public final class TransfiguredCollisionIndex {
                 if(entry.seen==query)continue;entry.seen=query;
                 var entity=entry.entity;
                 if(entity==source || !entry.bounds.intersects(box))continue;
-                boolean added=entity instanceof net.neoforged.neoforge.entity.PartEntity<?> part?part.getParent().isAddedToLevel():entity.isAddedToLevel();
+                boolean added=entity instanceof PartEntity<?> part?part.getParent().isAddedToLevel():entity.isAddedToLevel();
                 if(entity.isRemoved() || !added || entity.level()!=level
                     || entity.isSpectator() || !source.canCollideWith(entity))continue;
                 if(entry.shape==null)entry.shape=Shapes.create(entry.bounds);
@@ -84,7 +85,7 @@ public final class TransfiguredCollisionIndex {
         var index=LEVELS.get(level);if(index==null)return;
         var entry=index.entries.get(entity);if(entry!=null)index.update(entry);
     }
-    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST) public static void joined(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void joined(EntityJoinLevelEvent event) {
         if(!(event.getLevel() instanceof ServerLevel level))return;
         var index=LEVELS.get(level);if(index!=null)index.add(event.getEntity());
     }
@@ -96,14 +97,14 @@ public final class TransfiguredCollisionIndex {
         }
         if(entity.isMultipartEntity())for(var part:entity.getParts())remove(part);
     }
-    @SubscribeEvent public static void left(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+    @SubscribeEvent public static void left(EntityLeaveLevelEvent event) {
         if(!(event.getLevel() instanceof ServerLevel level))return;
         var index=LEVELS.get(level);if(index!=null)index.remove(event.getEntity());
     }
-    @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         LEVELS.entrySet().removeIf(entry -> entry.getValue().tick<entry.getKey().getGameTime()-1);
     }
-    @SubscribeEvent public static void unloaded(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
+    @SubscribeEvent public static void unloaded(LevelEvent.Unload event) {
         if(event.getLevel() instanceof ServerLevel level)LEVELS.remove(level);
     }
 }

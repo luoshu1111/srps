@@ -2,10 +2,10 @@ package net.luoshu.srps.neoforge.client.ui;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
-import net.luoshu.srps.neoforge.config.PathUiConfig;
-import net.luoshu.srps.neoforge.config.PathAbilityConfig;
+import net.luoshu.srps.neoforge.config.*;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.Minecraft;
 
 public final class PathConfigScreen {
     private PathConfigScreen() {}
@@ -20,7 +20,7 @@ public final class PathConfigScreen {
                 (int)Math.round(PathUiConfig.SUB_UI_SCALE.get()*100),25,200)
                 .setDefaultValue(100).setTextGetter(value -> Texts.component(value+"%"))
                 .setSaveConsumer(value -> PathUiConfig.SUB_UI_SCALE.set(value/100.0)).build());
-        boolean editable=net.minecraft.client.Minecraft.getInstance().hasSingleplayerServer() && PathAbilityConfig.SPEC.isLoaded();
+        boolean editable=Minecraft.getInstance().hasSingleplayerServer() && PathAbilityConfig.SPEC.isLoaded();
         var nodeLimitEntry=builder.entryBuilder().startIntField(Component.translatable("srps.config.nodeLimit"),PathAbilityConfig.nodeLimit())
             .setDefaultValue(PathAbilityConfig.NODE_LIMIT.getDefault()).setMin(1).setMax(PathAbilityConfig.MAX_NODE_LIMIT)
             .setTooltip(Texts.component("srps.path_config_screen.text_5"))

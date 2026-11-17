@@ -2,33 +2,20 @@ package net.luoshu.srps.neoforge.entity.monster;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.authlib.GameProfile;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.*;
 import net.minecraft.world.item.component.ResolvableProfile;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
-import net.luoshu.srps.neoforge.system.path.abundance.MobErosion;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundEvent;
+import net.luoshu.srps.neoforge.system.path.abundance.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
+import net.minecraft.core.*;
+import net.minecraft.core.particles.*;
+import net.minecraft.network.syncher.*;
+import net.minecraft.server.level.*;
+import net.minecraft.sounds.*;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.ZombieAttackGoal;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -94,7 +81,7 @@ public final class CondensedZombie extends Zombie {
         if(!level().isClientSide() && !isRemnant()) {
             var server=(ServerLevel)level();
             if(server.getServer().overworld().getGameTime()>=expiresAt) {
-                if(returnsErosion && ownerId!=null && isAlive())net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion.queueSummonReturn(server,ownerId,
+                if(returnsErosion && ownerId!=null && isAlive())AbundanceErosion.queueSummonReturn(server,ownerId,
                     Math.max(0,MobErosion.points(this)-INITIAL_EROSION));
                 discard();return;
             }
@@ -128,7 +115,7 @@ public final class CondensedZombie extends Zombie {
         super.readAdditionalSaveData(tag);entityData.set(PROFILE,tag.getCompound("SkinProfile").copy());ownerId=tag.hasUUID("Summoner")?tag.getUUID("Summoner"):null;
         returnsErosion=!tag.contains("ReturnsErosion") || tag.getBoolean("ReturnsErosion");
         entityData.set(EMERGING,Math.clamp(tag.getInt("Emerging"),0,EMERGE_TICKS));
-        if(tag.contains("ExpiresAt",net.minecraft.nbt.Tag.TAG_LONG))expiresAt=Math.max(0,tag.getLong("ExpiresAt"));
+        if(tag.contains("ExpiresAt",Tag.TAG_LONG))expiresAt=Math.max(0,tag.getLong("ExpiresAt"));
     }
     public static List<Entity> summon(ServerPlayer owner,int count) {
         return summon(owner,count,null);
@@ -139,7 +126,7 @@ public final class CondensedZombie extends Zombie {
     public static List<Entity> summon(ServerPlayer owner,int count,Vec3 position,boolean returnsErosion) {
         if(count<1 || count>5)throw Texts.error("srps.condensed_zombie.text_2");
         var center=position==null?owner.position():position;
-        if(!net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityMovement.finite(center))throw Texts.error("srps.condensed_zombie.text_1");
+        if(!PathAbilityMovement.finite(center))throw Texts.error("srps.condensed_zombie.text_1");
         var level=owner.serverLevel();var result=new ArrayList<Entity>();
         if(!owner.isAlive() || owner.isSpectator())return result;
         for(int radius=position==null?2:0;radius<=5 && result.size()<count;radius++)for(int step=0;step<(radius==0?1:16) && result.size()<count;step++) {

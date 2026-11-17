@@ -2,44 +2,42 @@ package net.luoshu.srps.neoforge.system.path.abundance;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.network.ErosionDarknessSync;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.registry.SrpsMobEffects;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.ai.attributes.*;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import java.util.*;
+import net.minecraft.world.entity.player.Player;
 
 @EventBusSubscriber(modid="srps")
 public final class AbundanceErosion {
     public static final ResourceLocation MODIFIER=ResourceLocation.parse("srps:erosion");
     public static final double DARKNESS_THRESHOLD=650;
     public static final double TERMINAL_THRESHOLD=1000;
-    private static final java.util.Map<ServerPlayer,Long> DARKNESS_SENT=new java.util.WeakHashMap<>();
+    private static final Map<ServerPlayer,Long> DARKNESS_SENT=new WeakHashMap<>();
     public record Curve(double attackBonus,double speedLoss,double healingLoss,int durationTicks) {}
     private AbundanceErosion() {}
     public static int stage(double points,boolean terminal) {
         return terminal || points>=TERMINAL_THRESHOLD?4:points>=DARKNESS_THRESHOLD?3:points>=350?2:points>0?1:0;
     }
     public static double fixedBase(long level) {return Math.round(ErosionState.MAX_LEVEL_BASE*100*Math.expm1(Math.clamp(level,0,100)*Math.log(2)/20)/31)/100.0;}
-    public static String levelDescription(long level) {return Texts.format("srps.abundance_erosion.text_8",String.format(java.util.Locale.ROOT,"%.2f",fixedBase(level)),String.format(java.util.Locale.ROOT,"%.2f",fixedBase(level)-fixedBase(level-1)));}
+    public static String levelDescription(long level) {return Texts.format("srps.abundance_erosion.text_8",String.format(Locale.ROOT,"%.2f",fixedBase(level)),String.format(Locale.ROOT,"%.2f",fixedBase(level)-fixedBase(level-1)));}
     public static ErosionState syncLevel(ServerPlayer player) {
         requireServer(player);
         var previous=snapshot(player);var current=previous.withLevel(PathData.getLevel(player,SrpsPaths.ABUNDANCE));
         if(current!=previous)player.setData(SrpsPathData.EROSION,current);
         return current;
     }
-    public static boolean terminal(net.minecraft.world.entity.player.Player player) {
+    public static boolean terminal(Player player) {
         return player.isAlive() && player.hasData(SrpsPathData.EROSION) && player.getData(SrpsPathData.EROSION).terminal()
             && !player.hasEffect(SrpsMobEffects.LAST_REPRIEVE);
     }
@@ -93,13 +91,13 @@ public final class AbundanceErosion {
     public static void receive(ServerPlayer player,double points) {
         add(player,points,1);
     }
-    public static void queueSummonReturn(net.minecraft.server.level.ServerLevel level,java.util.UUID owner,double points) {
+    public static void queueSummonReturn(ServerLevel level,UUID owner,double points) {
         if(!Double.isFinite(points) || points<0)throw Texts.error("srps.srps_path_data.text_1");
         if(points==0)return;
         var world=level.getServer().overworld();
-        var returns=new java.util.HashMap<>(world.getData(SrpsPathData.SUMMON_EROSION_RETURNS));
+        var returns=new HashMap<>(world.getData(SrpsPathData.SUMMON_EROSION_RETURNS));
         returns.merge(owner.toString(),Math.min(ErosionState.MAX_POINTS,points),(before,added) -> Math.min(ErosionState.MAX_POINTS,before+added));
-        world.setData(SrpsPathData.SUMMON_EROSION_RETURNS,java.util.Map.copyOf(returns));
+        world.setData(SrpsPathData.SUMMON_EROSION_RETURNS,Map.copyOf(returns));
     }
     public static void collectSummonReturns(ServerPlayer player) {
         if(!player.isAlive())return;
@@ -108,8 +106,8 @@ public final class AbundanceErosion {
         var pending=world.getData(SrpsPathData.SUMMON_EROSION_RETURNS);var points=pending.get(player.getStringUUID());
         if(points==null)return;
         receive(player,points);
-        var returns=new java.util.HashMap<>(pending);returns.remove(player.getStringUUID());
-        world.setData(SrpsPathData.SUMMON_EROSION_RETURNS,java.util.Map.copyOf(returns));
+        var returns=new HashMap<>(pending);returns.remove(player.getStringUUID());
+        world.setData(SrpsPathData.SUMMON_EROSION_RETURNS,Map.copyOf(returns));
     }
     public static double withdraw(ServerPlayer player,double points) {
         requireServer(player);

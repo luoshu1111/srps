@@ -9,8 +9,9 @@ import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.nbt.*;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.*;
+import java.util.List;
+import net.minecraft.network.chat.Component;
 
 public final class PathPreviewSnapshot {
     private PathPreviewSnapshot() {}
@@ -27,7 +28,7 @@ public final class PathPreviewSnapshot {
             tag.put("branches",branches);
         } else if(PathAbilitySources.supported(path)) {
             tag.put("graph",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,PathAbilityCircuits.graph(player,path)).getOrThrow());
-            tag.putString("next",net.minecraft.network.chat.Component.Serializer.toJson(PathInterfaceGrowth.nextDescription(player,path),player.registryAccess()));
+            tag.putString("next",Component.Serializer.toJson(PathInterfaceGrowth.nextDescription(player,path),player.registryAccess()));
             var slots=new ListTag();
             for(int i=0;i<PathInterfaceGrowth.slotCount(player,path);i++) {
                 var slot=new CompoundTag();slot.put("rule",PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,PathAbilitySources.rule(player,path,i)).getOrThrow());
@@ -43,7 +44,7 @@ public final class PathPreviewSnapshot {
     public static void show(UIElement view,Player player,PathType path,boolean tree,CompoundTag data) {
         if(!data.contains("level"))return;
         view.clearAllChildren();
-        var canvas=tree?PathSkillTreeUI.create(player,path,java.util.List.of(),data):new PathAbilityCanvas(player,path,new net.minecraft.network.chat.Component[]{net.minecraft.network.chat.Component.empty()},data);
+        var canvas=tree?PathSkillTreeUI.create(player,path,List.of(),data):new PathAbilityCanvas(player,path,new Component[]{Component.empty()},data);
         canvas.addClass("path-snapshot-canvas");
         view.addChild(canvas);
     }

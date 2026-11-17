@@ -1,7 +1,6 @@
 package net.luoshu.srps.neoforge.render.entity;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;

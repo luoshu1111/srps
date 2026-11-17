@@ -6,11 +6,17 @@ import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.*;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.nbt.CompoundTag;
+import net.neoforged.bus.api.*;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.*;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-@net.neoforged.fml.common.EventBusSubscriber(modid="srps")
+@EventBusSubscriber(modid="srps")
 public final class AmberStates {
     private static final Map<ServerLevel,ArrayDeque<Dissolve>> WORK=new HashMap<>();
     private record Dissolve(UUID owner,BlockPos origin,ArrayDeque<BlockPos> queue,Set<BlockPos> seen,Set<UUID> batches) {
@@ -56,11 +62,11 @@ public final class AmberStates {
         }
         return true;
     }
-    private static void cancel(ServerLevel level,Dissolve job,net.minecraft.nbt.CompoundTag algorithm) {
+    private static void cancel(ServerLevel level,Dissolve job,CompoundTag algorithm) {
         if(algorithm.hasUUID("batch") && job.batches().add(algorithm.getUUID("batch")))AmberCrystalGrowth.cancel(level,algorithm.getUUID("batch"));
     }
-    @net.neoforged.bus.api.SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGH)
-    public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+    @SubscribeEvent(priority=EventPriority.HIGH)
+    public static void tick(ServerTickEvent.Post event) {
         for(var entry:WORK.entrySet()) {
             var level=entry.getKey();var jobs=entry.getValue();int budget=128;
             while(budget-->0 && !jobs.isEmpty()) {
@@ -70,8 +76,8 @@ public final class AmberStates {
                 if(accessible(owner,pos)) {
                     boolean removed=false;
                     if(level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal) {
-                        var broken=new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level,pos,crystal.getBlockState(),owner);
-                        PathAbilityEffects.secondary(() -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(broken));
+                        var broken=new BlockEvent.BreakEvent(level,pos,crystal.getBlockState(),owner);
+                        PathAbilityEffects.secondary(() -> NeoForge.EVENT_BUS.post(broken));
                         if(!broken.isCanceled() && level.getBlockEntity(pos)==crystal) {
                             cancel(level,job,crystal.algorithm);removed=level.removeBlock(pos,false);
                         }
@@ -89,6 +95,6 @@ public final class AmberStates {
         }
         WORK.values().removeIf(ArrayDeque::isEmpty);
     }
-    @net.neoforged.bus.api.SubscribeEvent public static void unload(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {WORK.remove(event.getLevel());}
-    @net.neoforged.bus.api.SubscribeEvent public static void stop(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {WORK.clear();}
+    @SubscribeEvent public static void unload(LevelEvent.Unload event) {WORK.remove(event.getLevel());}
+    @SubscribeEvent public static void stop(ServerStoppedEvent event) {WORK.clear();}
 }

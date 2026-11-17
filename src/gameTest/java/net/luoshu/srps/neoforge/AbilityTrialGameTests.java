@@ -1,36 +1,33 @@
 package net.luoshu.srps.neoforge;
 
-import net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityPresets;
-import net.luoshu.srps.neoforge.system.path.content.EntityBlockNode;
+import net.luoshu.srps.neoforge.system.path.content.*;
 import net.luoshu.srps.neoforge.system.path.content.EntityBlockNode.Mode;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuitState;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import com.mojang.authlib.GameProfile;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
-import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.*;
+import net.minecraft.gametest.framework.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Cow;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
+import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.*;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -38,8 +35,8 @@ public final class AbilityTrialGameTests {
     private static final PathType PATH=SrpsPaths.TRAILBLAZE;
     private static ServerPlayer player(GameTestHelper h) {
         var player=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"NodeTrial")) {
-            @Override public boolean isInvulnerableTo(net.minecraft.world.damagesource.DamageSource source) {return getAbilities().invulnerable;}
-            @Override public boolean canHarmPlayer(net.minecraft.world.entity.player.Player other) {return !isAlliedTo(other);}
+            @Override public boolean isInvulnerableTo(DamageSource source) {return getAbilities().invulnerable;}
+            @Override public boolean canHarmPlayer(Player other) {return !isAlliedTo(other);}
         };
         try {
             var protection=ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");protection.setAccessible(true);protection.setInt(player,0);
@@ -68,18 +65,18 @@ public final class AbilityTrialGameTests {
         h.assertTrue(EntityBlockNode.resolve(cow,Mode.RIGHT).equals(base.west()),"right_follows_yaw");
         cow.setYRot(90);h.assertTrue(EntityBlockNode.resolve(cow,Mode.FRONT).equals(base.west()),"turning_rotates_directions");cow.setYRot(0);
         cow.setYHeadRot(0);
-        for(int distance=0;distance<=6;distance++)h.getLevel().setBlockAndUpdate(BlockPos.containing(cow.getEyePosition()).south(distance),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        for(int distance=0;distance<=6;distance++)h.getLevel().setBlockAndUpdate(BlockPos.containing(cow.getEyePosition()).south(distance),Blocks.AIR.defaultBlockState());
         h.assertTrue(EntityBlockNode.resolve(cow,Mode.LOOK)==null,"empty_sight_skips_target");
-        var wall=BlockPos.containing(cow.getEyePosition()).south(2);h.getLevel().setBlockAndUpdate(wall,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        var wall=BlockPos.containing(cow.getEyePosition()).south(2);h.getLevel().setBlockAndUpdate(wall,Blocks.STONE.defaultBlockState());
         h.assertTrue(wall.equals(EntityBlockNode.resolve(cow,Mode.LOOK)),"sight_ray_finds_first_block");h.succeed();
     }
     @GameTest(template="empty",templateNamespace="srps_nodes") public static void entityBlocksExecuteEveryTarget(GameTestHelper h) {
         var player=player(h);var first=cow(h);var second=h.spawn(EntityType.COW,new BlockPos(4,2,3));second.setNoAi(true);
         var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.RANGE,0,0).withRange(new PathAbilityDesign.RangeSettings(8,false,true));
-        var filter=((net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode)SrpsAbilityNodes.ENTITY_TYPE_FILTER.definition()).configure(new PathAbilityDesign.Node("filter",SrpsAbilityNodes.ENTITY_TYPE_FILTER,0,0),1);
+        var filter=((EntityTypeFilterNode)SrpsAbilityNodes.ENTITY_TYPE_FILTER.definition()).configure(new PathAbilityDesign.Node("filter",SrpsAbilityNodes.ENTITY_TYPE_FILTER,0,0),1);
         var block=new PathAbilityDesign.Node("block",SrpsAbilityNodes.ENTITY_BLOCK,0,0);var harm=new PathAbilityDesign.Node("harm",SrpsAbilityNodes.HARM,0,0);
         var graph=new PathAbilityDesign.Graph(List.of(range,filter,block,harm),List.of(new PathAbilityDesign.Edge("root.0","range"),new PathAbilityDesign.Edge("range","filter"),new PathAbilityDesign.Edge("filter","block"),new PathAbilityDesign.Edge("block","harm")));
-        PathAbilityCircuits.applyPreset(player,PATH,graph,java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
+        PathAbilityCircuits.applyPreset(player,PATH,graph,Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
         float firstBefore=first.getHealth(),secondBefore=second.getHealth();PathAbilityExecution.trigger(player,SrpsTriggers.HIT,first,1);
         h.assertTrue(first.getHealth()<firstBefore && second.getHealth()<secondBefore,"every_entity_runs_the_same_downstream_result_despite_shared_node_cooldown");
         firstBefore=first.getHealth();secondBefore=second.getHealth();first.invulnerableTime=0;second.invulnerableTime=0;
@@ -92,27 +89,27 @@ public final class AbilityTrialGameTests {
         var kinds=List.of(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_BLOCK,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_BLOCK,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_BLOCK,SrpsAbilityNodes.HARM);
         var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<kinds.size();i++) {nodes.add(new PathAbilityDesign.Node("bounded."+i,kinds.get(i),0,0));edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"bounded."+(i-1),"bounded."+i));}
-        PathAbilityCircuits.applyPreset(player,PATH,new PathAbilityDesign.Graph(nodes,edges),java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
+        PathAbilityCircuits.applyPreset(player,PATH,new PathAbilityDesign.Graph(nodes,edges),Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
         PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
-        h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents status && status.getKey().equals("srps.path_ability_execution.text_4"),"Nested entity fanout stops at the execution budget: "+player.getData(SrpsPathData.CIRCUIT_STATE).status());h.succeed();
+        h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().getContents() instanceof TranslatableContents status && status.getKey().equals("srps.path_ability_execution.text_4"),"Nested entity fanout stops at the execution budget: "+player.getData(SrpsPathData.CIRCUIT_STATE).status());h.succeed();
     }
 
     @GameTest(template="empty",templateNamespace="srps_nodes") public static void positionAndEntityTypes(GameTestHelper h) {
         var player=player(h);var cow=cow(h);
-        var item=h.spawn(EntityType.ITEM,new BlockPos(3,2,3));item.setItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE));
-        h.assertTrue(net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode.matches(player,0),"player_category");
-        h.assertTrue(!net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode.matches(player,1),"mob_category_excludes_players");
-        h.assertTrue(net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode.matches(cow,1),"living_category");
-        h.assertTrue(net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode.matches(item,2),"ordinary_entity_category");
+        var item=h.spawn(EntityType.ITEM,new BlockPos(3,2,3));item.setItem(new ItemStack(Items.STONE));
+        h.assertTrue(EntityTypeFilterNode.matches(player,0),"player_category");
+        h.assertTrue(!EntityTypeFilterNode.matches(player,1),"mob_category_excludes_players");
+        h.assertTrue(EntityTypeFilterNode.matches(cow,1),"living_category");
+        h.assertTrue(EntityTypeFilterNode.matches(item,2),"ordinary_entity_category");
         player.setPos(cow.getX()+12,cow.getY(),cow.getZ());
         var kinds=List.of(SrpsAbilityNodes.OTHER,SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_TYPE_FILTER,SrpsAbilityNodes.HARM);
         var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<kinds.size();i++) {
             var node=new PathAbilityDesign.Node("position."+i,kinds.get(i),0,0);
-            if(i==3)node=((net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode)kinds.get(i).definition()).configure(node,1);
+            if(i==3)node=((EntityTypeFilterNode)kinds.get(i).definition()).configure(node,1);
             nodes.add(node);edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"position."+(i-1),node.id()));
         }
-        PathAbilityCircuits.applyPreset(player,PATH,new PathAbilityDesign.Graph(nodes,edges),java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
+        PathAbilityCircuits.applyPreset(player,PATH,new PathAbilityDesign.Graph(nodes,edges),Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
         var before=cow.getHealth();PathAbilityExecution.trigger(player,SrpsTriggers.HIT,item,1);
         h.assertTrue(cow.getHealth()<before,"range_uses_ordinary_entity_position_instead_of_distant_player_position");
         h.succeed();
@@ -124,24 +121,24 @@ public final class AbilityTrialGameTests {
         var harm=new PathAbilityDesign.Node("harm",SrpsAbilityNodes.HARM,0,0);
         var graph=new PathAbilityDesign.Graph(List.of(range,harm),List.of(new PathAbilityDesign.Edge("root.0","range"),new PathAbilityDesign.Edge("range","harm")));
         var pos=cow.blockPosition();
-        PathAbilityCircuits.applyPreset(player,PATH,graph,java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_BREAK,List.of())));
-        var event=new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(h.getLevel(),pos,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(),player);
+        PathAbilityCircuits.applyPreset(player,PATH,graph,Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_BREAK,List.of())));
+        var event=new BlockEvent.BreakEvent(h.getLevel(),pos,Blocks.STONE.defaultBlockState(),player);
         float before=cow.getHealth();event.setCanceled(true);
-        net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.breakBlock(event);
+        BuiltinAbilityEvents.breakBlock(event);
         near(h,cow.getHealth(),before,"Canceled break does not trigger");
-        event.setCanceled(false);net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.breakBlock(event);
+        event.setCanceled(false);BuiltinAbilityEvents.breakBlock(event);
         h.assertTrue(cow.getHealth()<before,"break_provides_the_block_position_to_range");
         var interacting=player(h);interacting.setPos(player.position());cow.invulnerableTime=0;
-        PathAbilityCircuits.applyPreset(interacting,PATH,graph,java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of())));
-        var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),net.minecraft.core.Direction.UP,pos,false);
-        var offhand=new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(interacting,net.minecraft.world.InteractionHand.OFF_HAND,pos,hit);
-        before=cow.getHealth();net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.interactBlock(offhand);
+        PathAbilityCircuits.applyPreset(interacting,PATH,graph,Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of())));
+        var hit=new BlockHitResult(Vec3.atCenterOf(pos),Direction.UP,pos,false);
+        var offhand=new PlayerInteractEvent.RightClickBlock(interacting,InteractionHand.OFF_HAND,pos,hit);
+        before=cow.getHealth();BuiltinAbilityEvents.interactBlock(offhand);
         near(h,cow.getHealth(),before,"Offhand does not duplicate block interaction");
-        var mainhand=new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(interacting,net.minecraft.world.InteractionHand.MAIN_HAND,pos,hit);
-        mainhand.setCanceled(true);net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.interactBlock(mainhand);
+        var mainhand=new PlayerInteractEvent.RightClickBlock(interacting,InteractionHand.MAIN_HAND,pos,hit);
+        mainhand.setCanceled(true);BuiltinAbilityEvents.interactBlock(mainhand);
         near(h,cow.getHealth(),before,"Canceled interaction does not trigger");
-        mainhand.setCanceled(false);net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.interactBlock(mainhand);
-        net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.finishBlockInteractions(null);
+        mainhand.setCanceled(false);BuiltinAbilityEvents.interactBlock(mainhand);
+        BuiltinAbilityEvents.finishBlockInteractions(null);
         h.assertTrue(cow.getHealth()<before,"main_hand_interaction_supplies_block_position");
         h.succeed();
     }
@@ -151,20 +148,20 @@ public final class AbilityTrialGameTests {
         var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.RANGE,0,0);
         var harm=new PathAbilityDesign.Node("harm",SrpsAbilityNodes.HARM,0,0);
         var graph=new PathAbilityDesign.Graph(List.of(range,harm),List.of(new PathAbilityDesign.Edge("root.0","range"),new PathAbilityDesign.Edge("range","harm")));
-        PathAbilityCircuits.applyPreset(interacting,PATH,graph,java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of())));
-        PathAbilityCircuits.applyPreset(placing,PATH,graph,java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_PLACE,List.of())));
-        var base=h.absolutePos(new BlockPos(3,1,3));h.getLevel().setBlockAndUpdate(base,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-        var stack=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE,4);
-        interacting.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,stack);
-        var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(base).add(0,.5,0),net.minecraft.core.Direction.UP,base,false);
+        PathAbilityCircuits.applyPreset(interacting,PATH,graph,Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of())));
+        PathAbilityCircuits.applyPreset(placing,PATH,graph,Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_PLACE,List.of())));
+        var base=h.absolutePos(new BlockPos(3,1,3));h.getLevel().setBlockAndUpdate(base,Blocks.STONE.defaultBlockState());
+        var stack=new ItemStack(Items.STONE,4);
+        interacting.setItemInHand(InteractionHand.MAIN_HAND,stack);
+        var hit=new BlockHitResult(Vec3.atCenterOf(base).add(0,.5,0),Direction.UP,base,false);
         float before=cow.getHealth();
-        interacting.gameMode.useItemOn(interacting,h.getLevel(),stack,net.minecraft.world.InteractionHand.MAIN_HAND,hit);
-        h.assertTrue(h.getLevel().getBlockState(base.above()).is(net.minecraft.world.level.block.Blocks.STONE),"test_actually_placed_a_block");
+        interacting.gameMode.useItemOn(interacting,h.getLevel(),stack,InteractionHand.MAIN_HAND,hit);
+        h.assertTrue(h.getLevel().getBlockState(base.above()).is(Blocks.STONE),"test_actually_placed_a_block");
         h.runAfterDelay(2,() -> {
             near(h,cow.getHealth(),before,"Actual placement must not fire interaction");
             h.getLevel().removeBlock(base.above(),false);
-            var second=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE,4);placing.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,second);
-            placing.gameMode.useItemOn(placing,h.getLevel(),second,net.minecraft.world.InteractionHand.MAIN_HAND,hit);
+            var second=new ItemStack(Items.STONE,4);placing.setItemInHand(InteractionHand.MAIN_HAND,second);
+            placing.gameMode.useItemOn(placing,h.getLevel(),second,InteractionHand.MAIN_HAND,hit);
             h.runAfterDelay(2,() -> {h.assertTrue(cow.getHealth()<before,"actual_placement_fires_the_placement_option");h.succeed();});
         });
     }
@@ -240,7 +237,7 @@ public final class AbilityTrialGameTests {
         h.assertTrue(PathAbilitySources.rule(player,PATH,0).trigger()==SrpsTriggers.HIT,"empty_affix_slot_lost_rule");
         h.assertTrue(PathAbilityCircuits.canConnect(player,PATH,"root.0",PathAbilityDesign.Node.module("count",SrpsAbilityNodes.COUNT,0,0)),"first_counting_node_cannot_be_placed");
         h.assertTrue(PathAbilityCircuits.completion(player,PATH,"root.0").orElseThrow().stream().allMatch(n -> PathAbilityDesign.Kind.availableTypes().contains(n.kind())),"completion_offers_retired_nodes");
-        var root=net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu.create(player,PATH).ui.rootElement;
+        var root=PathAbilityMenu.create(player,PATH).ui.rootElement;
         for(var kind:PathAbilityDesign.Kind.availableTypes())h.assertTrue(root.select("#graph-add-"+kind.getSerializedName()).count()==1,"Missing palette entry: "+kind);
         for(var trigger:PathAbilityRule.Trigger.availableTypes())h.assertTrue(root.select("#ability-trigger-"+trigger.getSerializedName()).count()==(trigger.available(PATH)?1:0),"Trigger catalog must follow registered ownership: "+trigger.getSerializedName());
         example(player,"srps.builtin_ability_presets.text_1");PathData.setLevel(player,PATH,20);
@@ -267,8 +264,8 @@ public final class AbilityTrialGameTests {
         var rule=new PathAbilityRule(SrpsTriggers.HIT,List.of());
         PathAbilitySources.configureRule(player,PATH,0,rule);
         var sources=player.getData(SrpsPathData.ABILITY_SOURCES);
-        var codec=net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySourceConfig.CODEC;
-        var restoredSources=codec.parse(net.minecraft.nbt.NbtOps.INSTANCE,codec.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,sources).getOrThrow()).getOrThrow();
+        var codec=PathAbilitySourceConfig.CODEC;
+        var restoredSources=codec.parse(NbtOps.INSTANCE,codec.encodeStart(NbtOps.INSTANCE,sources).getOrThrow()).getOrThrow();
         player.setData(SrpsPathData.ABILITY_SOURCES,restoredSources);
         h.assertTrue(PathAbilitySources.rule(player,PATH,0).equals(rule),"source_rule_lost_on_reload");
         h.assertTrue(PathAbilitySources.rule(player,PATH,1).equals(PathAbilityRule.DEFAULT),"source_rule_leaked_into_another_interface");
@@ -277,8 +274,8 @@ public final class AbilityTrialGameTests {
         h.assertTrue(PathAbilitySources.rule(player,PATH,0).equals(PathAbilityRule.DEFAULT) && PathAbilityCircuits.routes(player,PATH).isEmpty(),"reset_left_source_route_active");
         var state=player.getData(SrpsPathData.CIRCUIT_STATE);long now=PathRewards.time(player);
         state.cooldown("heal",now);state.accumulate("charge",1,now);
-        var tag=(net.minecraft.nbt.CompoundTag)PathAbilityCircuitState.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,state).getOrThrow();
-        var restored=PathAbilityCircuitState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,tag).getOrThrow();
+        var tag=(CompoundTag)PathAbilityCircuitState.CODEC.encodeStart(NbtOps.INSTANCE,state).getOrThrow();
+        var restored=PathAbilityCircuitState.CODEC.parse(NbtOps.INSTANCE,tag).getOrThrow();
         restored.clear();
         h.assertTrue(!restored.ready("heal",now),"reload_or_editing_reset_cooldown");
         h.assertTrue(restored.ready("heal",now+20),"cooldown_did_not_expire_after_one_second");

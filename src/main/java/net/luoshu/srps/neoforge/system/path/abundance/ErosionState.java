@@ -1,8 +1,9 @@
 package net.luoshu.srps.neoforge.system.path.abundance;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Optional;
 
 public record ErosionState(double points,long expires,boolean terminal,double workload,long updated,double multiplier,double levelBase) {
     public static final double MAX_POINTS=1000;
@@ -11,11 +12,11 @@ public record ErosionState(double points,long expires,boolean terminal,double wo
     public static final double MAX_MULTIPLIER=1e6;
     public static final ErosionState EMPTY=new ErosionState(0,0);
     private static Codec<Double> finite(double max) {
-        return Codec.doubleRange(0,max).validate(value -> Double.isFinite(value)?com.mojang.serialization.DataResult.success(value)
-            :com.mojang.serialization.DataResult.error(() -> "srps.erosion_state.text_4"));
+        return Codec.doubleRange(0,max).validate(value -> Double.isFinite(value)?DataResult.success(value)
+            :DataResult.error(() -> "srps.erosion_state.text_4"));
     }
-    private static final Codec<Long> TIME=Codec.LONG.validate(value -> value>=0?com.mojang.serialization.DataResult.success(value)
-        :com.mojang.serialization.DataResult.error(() -> "srps.erosion_state.text_3"));
+    private static final Codec<Long> TIME=Codec.LONG.validate(value -> value>=0?DataResult.success(value)
+        :DataResult.error(() -> "srps.erosion_state.text_3"));
     public static final Codec<ErosionState> CODEC=RecordCodecBuilder.create(instance -> instance.group(
         finite(MAX_POINTS).fieldOf("points").forGetter(ErosionState::points),
         TIME.fieldOf("expires").forGetter(ErosionState::expires),
@@ -23,7 +24,7 @@ public record ErosionState(double points,long expires,boolean terminal,double wo
         finite(MAX_WORKLOAD).optionalFieldOf("workload",0.0).forGetter(ErosionState::workload),
         TIME.optionalFieldOf("updated",0L).forGetter(ErosionState::updated),
         finite(MAX_MULTIPLIER).optionalFieldOf("multiplier",1.0).forGetter(ErosionState::multiplier),
-        finite(MAX_LEVEL_BASE).optionalFieldOf("level_base").forGetter(state -> java.util.Optional.of(state.levelBase()))
+        finite(MAX_LEVEL_BASE).optionalFieldOf("level_base").forGetter(state -> Optional.of(state.levelBase()))
     ).apply(instance,(points,expires,terminal,workload,updated,multiplier,base) ->
         new ErosionState(points,expires,terminal,base.isPresent()?workload:0,updated,multiplier,base.orElse(0.0))));
     public ErosionState {

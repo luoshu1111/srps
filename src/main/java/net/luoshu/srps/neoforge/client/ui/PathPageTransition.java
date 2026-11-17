@@ -14,7 +14,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.*;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.lwjgl.opengl.GL30;
@@ -139,7 +139,7 @@ public final class PathPageTransition {
         if(snapshot!=null && (event.getNewScreen()==null?started!=0:!(event.getNewScreen() instanceof ModularUIContainerScreen)))clear();
     }
     @SubscribeEvent
-    public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post event) {
         if((snapshot!=null || themeShell!=null) && System.nanoTime()-requested>2_000_000_000L)clear();
     }
     @SubscribeEvent

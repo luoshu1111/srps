@@ -1,16 +1,9 @@
 package net.luoshu.srps.neoforge;
 
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import com.mojang.authlib.GameProfile;
 import java.util.*;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
@@ -19,6 +12,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.*;
+import com.mojang.serialization.JsonOps;
 
 @GameTestHolder(SrpsNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -56,8 +50,8 @@ public final class AbilityPresetGameTests {
         var nbt=PathAbilityPresets.CODEC.encodeStart(NbtOps.INSTANCE,saved).getOrThrow();
         h.assertTrue(PathAbilityPresets.CODEC.parse(NbtOps.INSTANCE,nbt).getOrThrow().equals(saved),"preset_attachment_did_not_round_trip");
         var data=new PathAbilityPresets.ShareData(2,PATH,snapshot);
-        var json=PathAbilityPresets.ShareData.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,data).getOrThrow();
-        h.assertTrue(PathAbilityPresets.ShareData.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,json).getOrThrow().equals(data),"json_preset_did_not_round_trip");
+        var json=PathAbilityPresets.ShareData.CODEC.encodeStart(JsonOps.INSTANCE,data).getOrThrow();
+        h.assertTrue(PathAbilityPresets.ShareData.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow().equals(data),"json_preset_did_not_round_trip");
         PathAbilityCircuits.save(p,PATH,PathAbilityDesign.Graph.EMPTY);rule(p,SrpsTriggers.NONE);
         PathAbilityPresets.apply(p,PATH,"fixture_10");
         h.assertTrue(PathAbilityCircuits.graph(p,PATH).equals(graph),"preset_graph_was_not_restored");
@@ -86,9 +80,9 @@ public final class AbilityPresetGameTests {
         PathAbilityPresets.delete(p,PATH,"preset_0");PathAbilityPresets.store(p,PATH,"replacement",snapshot);
         h.assertTrue(p.getData(SrpsPathData.ABILITY_PRESETS).entries(PATH).size()==16,"deleted_preset_did_not_release_capacity");
         var data=new PathAbilityPresets.ShareData(2,PATH,snapshot);
-        var json=PathAbilityPresets.ShareData.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,data).getOrThrow().getAsJsonObject();
+        var json=PathAbilityPresets.ShareData.CODEC.encodeStart(JsonOps.INSTANCE,data).getOrThrow().getAsJsonObject();
         json.addProperty("version",3);
-        h.assertTrue(PathAbilityPresets.ShareData.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,json).error().isPresent(),"unknown_file_version_was_accepted");
+        h.assertTrue(PathAbilityPresets.ShareData.CODEC.parse(JsonOps.INSTANCE,json).error().isPresent(),"unknown_file_version_was_accepted");
         System.out.println("ability_preset_isolation_passed_player_path_isolation_capacity_and_file_version_checks");h.succeed();
     }
 }

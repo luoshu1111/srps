@@ -1,15 +1,13 @@
 package net.luoshu.srps.neoforge.system.skill;
 
-import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.*;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;

@@ -4,6 +4,9 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.Codec;
 import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class PathAbilityCircuitState {
     public record Charge(double amount,long expires) {}
@@ -15,15 +18,15 @@ public final class PathAbilityCircuitState {
     private final List<Pending> pending=new ArrayList<>();
     private final Map<String,Long> sourceCooldowns=new HashMap<>();
     private PathType path;
-    private net.minecraft.network.chat.Component status=Texts.component("srps.wait_trigger_node.text_8");
+    private Component status=Texts.component("srps.wait_trigger_node.text_8");
     private PathAbilityDesign.Graph compiledGraph;
     private int compiledSlots=-1;
     private List<PathAbilityDesign.Route> routes=List.of();
     private PathAbilityDesign.Graph validatedGraph;
     private PathAbilitySourceConfig validatedSources;
     private int validatedSlots=-1;
-    public void validate(net.minecraft.server.level.ServerPlayer player,PathType active,PathAbilityDesign.Graph graph) {
-        var sources=player.getData(net.luoshu.srps.neoforge.registry.SrpsPathData.ABILITY_SOURCES);
+    public void validate(ServerPlayer player,PathType active,PathAbilityDesign.Graph graph) {
+        var sources=player.getData(SrpsPathData.ABILITY_SOURCES);
         int slots=PathInterfaceGrowth.slotCount(player,active);
         if(!graph.equals(validatedGraph) || !sources.equals(validatedSources) || slots!=validatedSlots) {
             PathAbilityCircuits.validate(player,active,graph);
@@ -95,6 +98,6 @@ public final class PathAbilityCircuitState {
         var state=new PathAbilityCircuitState();state.cooldowns.putAll(cooldowns);return state;
     }
     public void status(String key) {status=Texts.component(key);}
-    public void status(net.minecraft.network.chat.Component message) {status=message;}
-    public net.minecraft.network.chat.Component status() {return status;}
+    public void status(Component message) {status=message;}
+    public Component status() {return status;}
 }

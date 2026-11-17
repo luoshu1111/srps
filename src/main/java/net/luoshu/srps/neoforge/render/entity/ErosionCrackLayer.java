@@ -1,34 +1,27 @@
 package net.luoshu.srps.neoforge.render.entity;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import java.util.Arrays;
-import java.util.ArrayList;
-import java.util.WeakHashMap;
+import com.mojang.blaze3d.vertex.*;
+import java.util.*;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.*;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.resources.model.*;
+import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.joml.Matrix4f;
+import java.io.IOException;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.*;
 
-@net.neoforged.fml.common.EventBusSubscriber(modid="srps",value=net.neoforged.api.distmarker.Dist.CLIENT)
+@EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class ErosionCrackLayer<T extends LivingEntity,M extends EntityModel<T>> extends RenderLayer<T,M> {
     private static final ResourceLocation TEXTURE=ResourceLocation.parse("srps:textures/entities/erosion_crack.png");
     public static final ModelResourceLocation BRANCH_MODEL=ModelResourceLocation.standalone(ResourceLocation.parse("srps:entity/erosion_branch"));
@@ -54,7 +47,7 @@ public final class ErosionCrackLayer<T extends LivingEntity,M extends EntityMode
     private static long growthNanos=1_000_000;
     private static int growthAttempts=16;
     private static boolean worldPass;
-    private static final java.util.HashSet<Integer> detailedEntities=new java.util.HashSet<>();
+    private static final HashSet<Integer> detailedEntities=new HashSet<>();
     private static final class CachedPatches {
         final Object model;
         final BakedModel branch;
@@ -67,24 +60,24 @@ public final class ErosionCrackLayer<T extends LivingEntity,M extends EntityMode
     private static RenderType batch(String name,RenderType source) {
         return new RenderType(name,source.format(),source.mode(),65536,source.affectsCrumbling(),source.sortOnUpload(),
             source::setupRenderState,source::clearRenderState) {
-            @Override public java.util.Optional<RenderType> outline() {return source.outline();}
+            @Override public Optional<RenderType> outline() {return source.outline();}
         };
     }
-    public static void registerBuffers(net.neoforged.neoforge.client.event.RegisterRenderBuffersEvent event) {
+    public static void registerBuffers(RegisterRenderBuffersEvent event) {
         event.registerRenderBuffer(BranchGlow.SOLID);
         event.registerRenderBuffer(BranchGlow.SKIN);
         event.registerRenderBuffer(BranchGlow.TYPE);
     }
-    public static void shaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) throws java.io.IOException {
+    public static void shaders(RegisterShadersEvent event) throws IOException {
         ErosionBranchGpu.shaders(event);
     }
-    @net.neoforged.bus.api.SubscribeEvent
-    public static void frame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+    @SubscribeEvent
+    public static void frame(RenderFrameEvent.Pre event) {
         growthNanos=1_000_000;growthAttempts=16;worldPass=false;ErosionBranchGpu.reset();
         detailedEntities.clear();var minecraft=Minecraft.getInstance();
         if(minecraft.level==null)return;
         var camera=minecraft.gameRenderer.getMainCamera().getPosition();
-        var nearest=new java.util.PriorityQueue<LivingEntity>(17,java.util.Comparator
+        var nearest=new PriorityQueue<LivingEntity>(17,Comparator
             .<LivingEntity>comparingDouble(entity -> entity.position().distanceToSqr(camera)).thenComparingInt(LivingEntity::getId).reversed());
         for(var entity:minecraft.level.entitiesForRendering())if(entity instanceof LivingEntity living && !living.isInvisible() && !living.isSpectator()
             && living.hasData(SrpsPathData.EROSION_STAGE) && living.getData(SrpsPathData.EROSION_STAGE)>0 && living.position().distanceToSqr(camera)<256) {
@@ -92,10 +85,10 @@ public final class ErosionCrackLayer<T extends LivingEntity,M extends EntityMode
         }
         for(var entity:nearest)detailedEntities.add(entity.getId());
     }
-    @net.neoforged.bus.api.SubscribeEvent
-    public static void renderStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
-        if(event.getStage()==net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS)worldPass=true;
-        if(event.getStage()!=net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
+    @SubscribeEvent
+    public static void renderStage(RenderLevelStageEvent event) {
+        if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS)worldPass=true;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
         worldPass=false;
         ErosionBranchGpu.render();
         Minecraft.getInstance().renderBuffers().bufferSource().endBatch(BranchGlow.SOLID);

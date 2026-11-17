@@ -1,16 +1,16 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
+import net.luoshu.srps.neoforge.i18n.Texts;
 
-public record PathBlockParameter(List<BlockPos> positions,Optional<Entity> owner,List<net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity> entities) {
+public record PathBlockParameter(List<BlockPos> positions,Optional<Entity> owner,List<TransfiguredBlockEntity> entities) {
     public PathBlockParameter {
         positions=positions.stream().map(pos -> Objects.requireNonNull(pos).immutable()).distinct().toList();
         entities=List.copyOf(entities);
-        if(positions.isEmpty() && entities.isEmpty())throw net.luoshu.srps.neoforge.i18n.Texts.error("srps.parameter.empty_blocks");
+        if(positions.isEmpty() && entities.isEmpty())throw Texts.error("srps.parameter.empty_blocks");
         Objects.requireNonNull(owner);
     }
     public PathBlockParameter(List<BlockPos> positions,Optional<Entity> owner) {this(positions,owner,List.of());}

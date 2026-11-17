@@ -4,25 +4,22 @@ import java.util.List;
 import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEffects;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.*;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.state.properties.BedPart;
-import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.server.level.*;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.common.util.*;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import com.mojang.authlib.GameProfile;
+import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
 
 public final class TransfiguredBlocks {
     private static final String DATA="srps:transfigure";
@@ -63,7 +60,7 @@ public final class TransfiguredBlocks {
         if(broken.isCanceled() || !level.getBlockState(pos).equals(state) || !accessible(player,pos))return null;
         var blockEntity=level.getBlockEntity(pos);
         if(state.hasBlockEntity() && blockEntity==null)return null;
-        var entity=new TransfiguredBlockEntity(net.luoshu.srps.neoforge.registry.SrpsEntities.TRANSFIGURED_BLOCK.get(),level);
+        var entity=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);
         var carried=state.hasProperty(BlockStateProperties.WATERLOGGED)?state.setValue(BlockStateProperties.WATERLOGGED,false):state;
         entity.initialize(carried,pos);
         if(blockEntity!=null)entity.blockData=blockEntity.saveWithoutMetadata(level.registryAccess());
@@ -71,7 +68,7 @@ public final class TransfiguredBlocks {
         if(blockEntity!=null)appearance.put("blockEntity",blockEntity.getUpdateTag(level.registryAccess()));
         entity.appearance(appearance);
         var data=new CompoundTag();data.putLong("remaining",ticks);data.putUUID("owner",player.getUUID());data.putString("ownerName",player.getGameProfile().getName());
-        if(blockEntity instanceof net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity temporary)data.putLong("expires",temporary.expires);
+        if(blockEntity instanceof AmberCrystalBlockEntity temporary)data.putLong("expires",temporary.expires);
         entity.getPersistentData().put(DATA,data);
         var replacement=state.getFluidState().createLegacyBlock();
         if(blockEntity!=null)level.removeBlockEntity(pos);
@@ -103,7 +100,7 @@ public final class TransfiguredBlocks {
             || !entity.getPersistentData().contains(DATA))return;
         entity.blocksBuilding=true;
         var data=entity.getPersistentData().getCompound(DATA);
-        boolean retained=entity.getBlockState().is(net.luoshu.srps.neoforge.registry.SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockData!=null && entity.blockData.getBoolean("retained");
+        boolean retained=entity.getBlockState().is(SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockData!=null && entity.blockData.getBoolean("retained");
         if(data.contains("expires") && level.getGameTime()>=data.getLong("expires")) {
             if(!retained) {entity.discard();return;}
             data.putLong("remaining",1);
@@ -113,7 +110,7 @@ public final class TransfiguredBlocks {
             if(retained && entity.time++%20!=0)return;
             var player=data.hasUUID("owner")?level.getServer().getPlayerList().getPlayer(data.getUUID("owner")):null;
             if(data.hasUUID("owner") && (player==null || player.level()!=level))
-                player=net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(data.getUUID("owner"),data.getString("ownerName")));
+                player=FakePlayerFactory.get(level,new GameProfile(data.getUUID("owner"),data.getString("ownerName")));
             boolean restored=player!=null && player.level()==level && restore(player,entity);
             if(retained && !restored)return;
             discardPartner(level,entity);entity.discard();return;
@@ -134,7 +131,7 @@ public final class TransfiguredBlocks {
         if(player.level()!=entity.level())return false;
         var lifetime=entity.getPersistentData().getCompound(DATA);
         if(lifetime.contains("expires") && player.level().getGameTime()>=lifetime.getLong("expires")
-            && !(entity.getBlockState().is(net.luoshu.srps.neoforge.registry.SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockData!=null && entity.blockData.getBoolean("retained")))return false;
+            && !(entity.getBlockState().is(SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockData!=null && entity.blockData.getBoolean("retained")))return false;
         if(entity.getPersistentData().getCompound(DATA).contains("pair"))return restorePair(player,entity);
         var level=player.serverLevel();var origin=entity.blockPosition();var state=entity.getBlockState();
         for(var pos:List.of(origin,origin.above(),origin.north(),origin.south(),origin.west(),origin.east(),origin.below())) {
@@ -159,13 +156,13 @@ public final class TransfiguredBlocks {
         if(blockEntity==null || entity.blockData==null)return;
         blockEntity.loadWithComponents(entity.blockData.copy(),level.registryAccess());
         blockEntity.setChanged();
-        if(blockEntity instanceof net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity crystal)
-            net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals.register(level,crystal);
+        if(blockEntity instanceof AmberCrystalBlockEntity crystal)
+            AmberCrystals.register(level,crystal);
         var state=level.getBlockState(pos);
         level.sendBlockUpdated(pos,state,state,3);
     }
     private static TransfiguredBlockEntity captured(ServerLevel level,BlockPos pos) {
-        var entity=new TransfiguredBlockEntity(net.luoshu.srps.neoforge.registry.SrpsEntities.TRANSFIGURED_BLOCK.get(),level);
+        var entity=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);
         entity.initialize(level.getBlockState(pos),pos);
         var blockEntity=level.getBlockEntity(pos);
         if(blockEntity!=null)entity.blockData=blockEntity.saveWithoutMetadata(level.registryAccess());
@@ -232,7 +229,7 @@ public final class TransfiguredBlocks {
         var pair=entity.getPersistentData().getCompound(DATA).getCompound("pair");
         var offset=BlockPos.of(pair.getLong("offset"));
         var states=List.of(entity.getBlockState(),NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK),pair.getCompound("state")));
-        var part=new TransfiguredBlockEntity(net.luoshu.srps.neoforge.registry.SrpsEntities.TRANSFIGURED_BLOCK.get(),level);
+        var part=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);
         if(pair.contains("blockData"))part.blockData=pair.getCompound("blockData");
         var entities=List.of(entity,part);
         for(var pos:List.of(origin,origin.above(),origin.north(),origin.south(),origin.west(),origin.east(),origin.below())) {

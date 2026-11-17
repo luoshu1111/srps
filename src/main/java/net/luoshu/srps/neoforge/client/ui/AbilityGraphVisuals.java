@@ -4,6 +4,7 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.*;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 
 @OnlyIn(Dist.CLIENT)
 public final class AbilityGraphVisuals {
@@ -11,7 +12,7 @@ public final class AbilityGraphVisuals {
     public static void icon(Button button,PathAbilityDesign.Kind kind) {
         PathVisuals.pixelIcon(button,kind.definition().icon(),0);
     }
-    public static void exclusive(com.lowdragmc.lowdraglib2.gui.ui.UIElement element,PathAbilityDesign.Node node) {
+    public static void exclusive(UIElement element,PathAbilityDesign.Node node) {
         var owner=node.configuration().exclusivePath();
         PathVisuals.exclusiveWatermark(element,owner);PathVisuals.exclusiveState(element,owner);
     }

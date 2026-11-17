@@ -2,13 +2,15 @@ package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.*;
 import java.util.*;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import com.mojang.serialization.JsonOps;
+import java.util.function.IntFunction;
+import java.util.stream.Collectors;
 
 public final class PathAbilityCircuits {
     private PathAbilityCircuits() {}
@@ -164,7 +166,7 @@ public final class PathAbilityCircuits {
     private static void validateRules(Player player,PathType path,PathAbilityDesign.Graph graph,int overrideRoot,PathAbilityRule overrideRule) {
         validateRules(player,path,graph,root -> root==overrideRoot?overrideRule:PathAbilitySources.rule(player,path,root));
     }
-    private static void validateRules(Player player,PathType path,PathAbilityDesign.Graph graph,java.util.function.IntFunction<PathAbilityRule> rules) {
+    private static void validateRules(Player player,PathType path,PathAbilityDesign.Graph graph,IntFunction<PathAbilityRule> rules) {
         graph.validateSize(graph(player,path),PathAbilityConfig.nodeLimit(),PathAbilityConfig.edgeLimit());
         graph.compile(PathInterfaceGrowth.slotCount(player,path));
         for(var node:graph.nodes())node.configuration().validateAvailable(path);
@@ -177,7 +179,7 @@ public final class PathAbilityCircuits {
     }
     public static void paste(ServerPlayer player,PathType path,PathAbilityDesign.Graph addition) {
         var before=graph(player,path);
-        var ids=addition.nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());
+        var ids=addition.nodes().stream().map(PathAbilityDesign.Node::id).collect(Collectors.toSet());
         if(ids.isEmpty() || before.nodes().stream().anyMatch(n -> ids.contains(n.id())))throw Texts.error("srps.path_ability_circuits.text_17");
         if(addition.edges().stream().anyMatch(e -> !ids.contains(e.from()) || !ids.contains(e.to())))throw Texts.error("srps.path_ability_circuits.text_16");
         var nodes=new ArrayList<>(before.nodes());nodes.addAll(addition.nodes());
@@ -261,7 +263,7 @@ public final class PathAbilityCircuits {
     }
     public static void editSelection(ServerPlayer player,PathType path,Set<String> ids,int dx,int dy,boolean remove) {
         var before=graph(player,path);
-        var known=before.nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());
+        var known=before.nodes().stream().map(PathAbilityDesign.Node::id).collect(Collectors.toSet());
         if(ids.isEmpty() || !known.containsAll(ids))throw Texts.error("srps.path_ability_circuits.text_12");
         var nodes=before.nodes().stream().filter(n -> !remove || !ids.contains(n.id())).map(n -> !remove && ids.contains(n.id())
             ?n.relocated(n.id(),Math.addExact(n.x(),dx),Math.addExact(n.y(),dy)):n).toList();
@@ -320,7 +322,7 @@ public final class PathAbilityCircuits {
         finish(player,path,from,expected,null);
     }
     public static String completionSignature(List<PathAbilityDesign.Node> nodes) {
-        return String.join(";",nodes.stream().map(n -> PathAbilityDesign.Node.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,n.relocated("signature",0,0)).getOrThrow().toString()).toList());
+        return String.join(";",nodes.stream().map(n -> PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,n.relocated("signature",0,0)).getOrThrow().toString()).toList());
     }
     public static void finish(ServerPlayer player,PathType path,String from,PathAbilityDesign.Graph expected,String signature) {
         var before=graph(player,path);if(!before.equals(expected))throw Texts.error("srps.path_ability_circuits.text_11");

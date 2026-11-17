@@ -1,28 +1,26 @@
 package net.luoshu.srps.neoforge;
 
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Slider;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import net.minecraft.client.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import static net.luoshu.srps.neoforge.UiTestInteractions.*;
+import com.lowdragmc.lowdraglib2.gui.texture.RectTexture;
+import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
+import java.util.List;
+import java.util.function.Consumer;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import org.joml.Vector2f;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class AbilityPresetUISmokeTest {
@@ -56,13 +54,13 @@ public final class AbilityPresetUISmokeTest {
             }
             case 902 -> {click(screen,"ability-preset-import");stage=903;ticks=0;return;}
             case 903 -> {
-                require(((Label)element(screen,"ability-preset-feedback")).getText().getString().contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.ability_preset_u_i_smoke_test.text_45")),"pasted_share_code_was_treated_as_a_preset_name");
+                require(((Label)element(screen,"ability-preset-feedback")).getText().getString().contains(Texts.resolve("srps.ability_preset_u_i_smoke_test.text_45")),"pasted_share_code_was_treated_as_a_preset_name");
                 require(((TextField)element(screen,"ability-preset-name")).getText().isEmpty(),"successful_import_did_not_clear_pasted_code");
-                server(p -> require(PathAbilityPresets.get(p,PATH,net.luoshu.srps.neoforge.i18n.Texts.format("srps.path_ability_preset_u_i.text_10",1)).graph().equals(PathAbilityDesign.Graph.EMPTY),"pasted_code_did_not_save_on_server"));
+                server(p -> require(PathAbilityPresets.get(p,PATH,Texts.format("srps.path_ability_preset_u_i.text_10",1)).graph().equals(PathAbilityDesign.Graph.EMPTY),"pasted_code_did_not_save_on_server"));
                 click(screen,"ability-preset-apply");stage=904;ticks=0;return;
             }
             case 904 -> {
-                require(((Label)element(screen,"ability-preset-feedback")).getText().getString().contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.ability_preset_u_i_smoke_test.text_40")),"imported_preset_could_not_be_applied");
+                require(((Label)element(screen,"ability-preset-feedback")).getText().getString().contains(Texts.resolve("srps.ability_preset_u_i_smoke_test.text_40")),"imported_preset_could_not_be_applied");
                 Screenshot.grab(mc.gameDirectory,"ability-presets-pasted-code.png",mc.getMainRenderTarget(),message -> {});
                 System.out.println("ability_preset_pasted_code_ui_passed_unrelated_clipboard_automatic_name_server_import_and_application");
                 finished=true;mc.stop();return;
@@ -80,19 +78,19 @@ public final class AbilityPresetUISmokeTest {
             case 11 -> {
                 require(element(screen,"ability-preset-dialog").isDisplayed(),"more_did_not_open_preset_controls");
                 var field=element(screen,"ability-preset-name");
-                var point=field.localToWorld(new org.joml.Vector2f(field.getPositionX()+field.getSizeWidth()/2,field.getPositionY()+field.getSizeHeight()/2));
+                var point=field.localToWorld(new Vector2f(field.getPositionX()+field.getSizeWidth()/2,field.getPositionY()+field.getSizeHeight()/2));
                 var hit=element(screen,"ability-shell").hitTest(point.x,point.y);
                 require(hit!=null && (hit.getA()==field || field.isAncestorOf(hit.getA())),"canvas_intercepts_the_preset_overlay");
                 Screenshot.grab(mc.gameDirectory,"ability-presets-open.png",mc.getMainRenderTarget(),message -> {});
                 @SuppressWarnings("unchecked") var selector=(Selector<String>)element(screen,"ability-preset-selector");
-                selector.setCandidates(java.util.List.of("srps.ability_preset_u_i_smoke_test.text_29","srps.ability_preset_u_i_smoke_test.text_28","srps.ability_preset_u_i_smoke_test.text_27","srps.ability_preset_u_i_smoke_test.text_26","srps.ability_preset_u_i_smoke_test.text_25","srps.ability_preset_u_i_smoke_test.text_24"));
+                selector.setCandidates(List.of("srps.ability_preset_u_i_smoke_test.text_29","srps.ability_preset_u_i_smoke_test.text_28","srps.ability_preset_u_i_smoke_test.text_27","srps.ability_preset_u_i_smoke_test.text_26","srps.ability_preset_u_i_smoke_test.text_25","srps.ability_preset_u_i_smoke_test.text_24"));
                 selector.show();stage=111;ticks=0;return;
             }
             case 111 -> {
                 var selector=(Selector<?>)element(screen,"ability-preset-selector");
                 Screenshot.grab(mc.gameDirectory,"ability-presets-dropdown.png",mc.getMainRenderTarget(),message -> {});
                 checkDropdown(selector,true);
-                selector.hide();selector.setCandidates(java.util.List.of());
+                selector.hide();selector.setCandidates(List.of());
                 ((TextField)element(screen,"ability-preset-name")).setText(NAME);
                 click(screen,"ability-preset-save");stage=2;ticks=0;return;
             }
@@ -166,25 +164,25 @@ public final class AbilityPresetUISmokeTest {
     private static void checkDropdown(Selector<?> selector,boolean scroll) {
         require(selector.isOpen(),"dropdown_did_not_open");
         require(selector.scrollerView.isDisplayed()==scroll,"wrong_dropdown_list_mode");
-        if(scroll)require(selector.scrollerView.verticalScroller.scrollBar.getButtonStyle().baseTexture().getRawTexture() instanceof com.lowdragmc.lowdraglib2.gui.texture.RectTexture,"dropdown_scrollbar_escaped_shared_theme");
+        if(scroll)require(selector.scrollerView.verticalScroller.scrollBar.getButtonStyle().baseTexture().getRawTexture() instanceof RectTexture,"dropdown_scrollbar_escaped_shared_theme");
         var preview=(Label)selector.preview.getChildren().getFirst();
         var rows=scroll?selector.scrollerView.viewContainer.getChildren():selector.listView.getChildren();
         require(!rows.isEmpty(),"dropdown_has_no_rows");
         for(var row:rows) {
             var label=(Label)row.getChildren().getFirst();
             require(label.getTextStyle().fontSize()==8 && label.getTextStyle().fontSize()==preview.getTextStyle().fontSize(),"dropdown_font_differs_from_selected_value");
-            require(label.getTextStyle().textAlignVertical()==com.lowdragmc.lowdraglib2.gui.ui.data.Vertical.CENTER,"dropdown_text_is_not_vertically_centered");
-            var start=label.localToWorld(new org.joml.Vector2f(label.getContentX(),label.getContentY()));
-            var selected=preview.localToWorld(new org.joml.Vector2f(preview.getContentX(),preview.getContentY()));
+            require(label.getTextStyle().textAlignVertical()==Vertical.CENTER,"dropdown_text_is_not_vertically_centered");
+            var start=label.localToWorld(new Vector2f(label.getContentX(),label.getContentY()));
+            var selected=preview.localToWorld(new Vector2f(preview.getContentX(),preview.getContentY()));
             require(Math.abs(start.x-selected.x)<1,"Dropdown text has a different left inset: "+start.x+" vs "+selected.x);
-            var end=label.localToWorld(new org.joml.Vector2f(label.getContentX()+8,label.getContentY()));
-            var selectedEnd=preview.localToWorld(new org.joml.Vector2f(preview.getContentX()+8,preview.getContentY()));
+            var end=label.localToWorld(new Vector2f(label.getContentX()+8,label.getContentY()));
+            var selectedEnd=preview.localToWorld(new Vector2f(preview.getContentX()+8,preview.getContentY()));
             require(Math.abs(end.distance(start)-selectedEnd.distance(selected))<.1,"canvas_zoom_changed_dropdown_font_scale");
             require(label.getSizeHeight()>=label.getTextStyle().fontSize(),"dropdown_row_clips_text");
         }
     }
     private static void require(boolean value,String message) {if(!value)throw new IllegalStateException(message);}
-    private static void server(java.util.function.Consumer<ServerPlayer> action) {
+    private static void server(Consumer<ServerPlayer> action) {
         var mc=Minecraft.getInstance();var id=mc.player.getUUID();
         mc.getSingleplayerServer().execute(() -> {try {action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id));}catch(Throwable error) {failure=error;}});
     }

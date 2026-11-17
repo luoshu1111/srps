@@ -2,17 +2,20 @@ package net.luoshu.srps.neoforge.system.path.content;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.MapCodec;
-import java.util.List;
+import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Unit;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.minecraft.world.entity.Entity;
 
 public final class TransfigureNode extends PathGraphNode<Unit> {
     private static final MapCodec<Unit> FIELDS=MapCodec.unit(Unit.INSTANCE);
     public TransfigureNode() {
         super(new PathNodeType<>(ResourceLocation.parse("srps:transfigure"),PathNodeType.Role.RESULT,FIELDS.codec(),Unit.INSTANCE,
             List.of(new PathNodeType.Port("block",PathNodeType.ValueType.BLOCK,false),new PathNodeType.Port("duration",PathNodeType.ValueType.NUMBER,true)),
-            List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,false)),net.luoshu.srps.neoforge.registry.SrpsPaths.ELATION),FIELDS,"srps.transfigure_node.text_8","srps.transfigure_node.text_7",Category.ACTION);
+            List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,false)),SrpsPaths.ELATION),FIELDS,"srps.transfigure_node.text_8","srps.transfigure_node.text_7",Category.ACTION);
     }
     private static boolean hasBlock(PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger) {
         return flow.block || trigger.outputs().stream().anyMatch(p -> p.type()==PathNodeType.ValueType.BLOCK);
@@ -23,7 +26,7 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.target=node.kind();}
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         if(input.block()==null)return null;
-        var entities=new java.util.ArrayList<net.minecraft.world.entity.Entity>();
+        var entities=new ArrayList<Entity>();
         for(var entity:input.block().entities())if(entity.isAlive() && entity.level()==context.player().level())entities.add(entity);
         for(var pos:input.block().positions()) {
             var entity=TransfiguredBlocks.create(context.player(),pos,input.value()==null?1:input.value());
@@ -44,7 +47,7 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
     @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
         return !flow.block && parameter.type()==PathNodeType.ValueType.BLOCK;
     }
-    @Override public java.util.Set<net.luoshu.srps.neoforge.system.path.general.PathType> affinityPaths(PathAbilityDesign.Node node) {return java.util.Set.of(net.luoshu.srps.neoforge.registry.SrpsPaths.ELATION);}
+    @Override public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of(SrpsPaths.ELATION);}
     @Override public boolean configurable() {return false;}
     @Override public List<String> details(PathAbilityDesign.Node node) {
         return List.of("srps.node.transfigure.usage","srps.node.transfigure.example");

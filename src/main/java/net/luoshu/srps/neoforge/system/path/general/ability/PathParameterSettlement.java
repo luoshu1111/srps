@@ -1,16 +1,16 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import java.util.List;
-import java.util.Objects;
-import java.util.function.BiConsumer;
+import java.util.*;
+import java.util.function.*;
 import net.luoshu.srps.neoforge.system.path.general.PathDefinition;
+import net.minecraft.resources.ResourceLocation;
 
 public final class PathParameterSettlement {
     private final List<PathDefinition.Parameter> parameters;
-    private final java.util.Map<PathDefinition.Parameter,Double> totals=new java.util.LinkedHashMap<>();
+    private final Map<PathDefinition.Parameter,Double> totals=new LinkedHashMap<>();
     private final BiConsumer<PathDefinition.Parameter,Double> finish;
-    private final java.util.Map<net.minecraft.resources.ResourceLocation,java.util.function.DoubleConsumer> redirects=new java.util.HashMap<>();
+    private final Map<ResourceLocation,DoubleConsumer> redirects=new HashMap<>();
     private int pending=1;
     public PathParameterSettlement(List<PathDefinition.Parameter> parameters,BiConsumer<PathDefinition.Parameter,Double> finish) {
         this(parameters,0,finish);
@@ -35,11 +35,11 @@ public final class PathParameterSettlement {
         }
     }
     public void retain() {if(pending==0)throw new IllegalStateException("srps.path_parameter_settlement.text_3");pending++;}
-    public double total(net.minecraft.resources.ResourceLocation id) {
+    public double total(ResourceLocation id) {
         for(var entry:totals.entrySet())if(entry.getKey().id().equals(id))return entry.getValue();
         return 0;
     }
-    public java.util.function.DoubleConsumer redirect(net.minecraft.resources.ResourceLocation id,java.util.function.Supplier<java.util.function.DoubleConsumer> factory) {
+    public DoubleConsumer redirect(ResourceLocation id,Supplier<DoubleConsumer> factory) {
         if(pending==0 || totals.keySet().stream().noneMatch(parameter -> parameter.id().equals(id)))throw Texts.error("srps.path_parameter_settlement.text_2");
         return redirects.computeIfAbsent(id,key -> Objects.requireNonNull(factory.get()));
     }

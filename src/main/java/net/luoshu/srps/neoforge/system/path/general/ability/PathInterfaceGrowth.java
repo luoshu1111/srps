@@ -2,12 +2,13 @@ package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
-import java.util.List;
+import java.util.*;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.chat.Component;
 
 public final class PathInterfaceGrowth {
     public static final int PRICE=10;
@@ -23,7 +24,7 @@ public final class PathInterfaceGrowth {
             throw Texts.error("srps.path_interface_growth.text_8");
         if(level<20)return new View(List.of(0,0,0,0,0),0);
         long growth=Math.min(12,limit)+plan.upgradeGrowth(level,limit)+Math.min(purchased,branchBudget(limit));
-        var capacities=new java.util.ArrayList<Integer>();int count=1;
+        var capacities=new ArrayList<Integer>();int count=1;
         for(int root=0;root<5;root++) {
             if(root>=count && root>=retained) {capacities.add(0);continue;}
             int capacity=(int)Math.min(growth,limit);growth-=capacity;
@@ -56,7 +57,7 @@ public final class PathInterfaceGrowth {
     public static int capacity(Player player,PathType path,int root) {return view(player,path).capacity(root);}
     public static void reconcile(ServerPlayer player) {
         var progress=player.getData(SrpsPathData.INTERFACE_PROGRESS);var updated=progress;
-        var refunds=new java.util.LinkedHashMap<PathType,Integer>();
+        var refunds=new LinkedHashMap<PathType,Integer>();
         for(var path:PathType.values()) {
             long level=PathData.getLevel(player,path);
             if(level<20 && !progress.paths().containsKey(path))continue;
@@ -90,7 +91,7 @@ public final class PathInterfaceGrowth {
         player.setData(SrpsPathData.INTERFACE_PROGRESS,progress.with(path,next));reconcile(player);
         PathAbilitySources.clearRuntime(player,path);PathAbilitySources.refresh(player);
     }
-    public static net.minecraft.network.chat.Component nextDescription(Player player,PathType path) {
+    public static Component nextDescription(Player player,PathType path) {
         var view=view(player,path);
         if(view.count()==0)return Texts.component("srps.path_interface_growth.text_3");
         if(view.count()>=5)return Texts.component("srps.path_interface_growth.text_2", PathAbilityConfig.interfaceCapacityLimit());

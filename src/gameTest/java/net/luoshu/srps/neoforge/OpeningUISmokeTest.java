@@ -8,17 +8,19 @@ import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import java.util.IdentityHashMap;
-import java.util.Map;
+import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import net.minecraft.client.*;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.*;
+import com.lowdragmc.lowdraglib2.gui.ui.event.*;
+import com.sun.jna.*;
+import com.sun.jna.platform.win32.WinDef;
+import java.util.stream.Stream;
+import org.lwjgl.glfw.*;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class OpeningUISmokeTest {
@@ -51,7 +53,7 @@ public final class OpeningUISmokeTest {
             }
             frames=0;paletteCycle=0;awaiting=true;
             mc.options.guiScale().set(stage<4?2:3);mc.resizeDisplay();
-            org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(),1,mc.getWindow().getScreenHeight()-1);
+            GLFW.glfwSetCursorPos(mc.getWindow().getWindow(),1,mc.getWindow().getScreenHeight()-1);
             int menu=stage%4;
             mc.getSingleplayerServer().execute(() -> {try {
                 var p=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
@@ -72,7 +74,7 @@ public final class OpeningUISmokeTest {
         if(current!=mui) {current=mui;frames=0;awaiting=false;geometry.clear();}
         ++frames;
         if(paletteCycle>0)require(mui.select("#ability-node-palette").findFirst().orElseThrow().isDisplayed(),"palette_closed_after_opening");
-        java.util.stream.Stream.of(".path-card",".dossier",".path-actions button",".tree-toolbar button",".ability-toolbar button","#ability-node-palette","#graph-palette-scroll",".graph-choice")
+        Stream.of(".path-card",".dossier",".path-actions button",".tree-toolbar button",".ability-toolbar button","#ability-node-palette","#graph-palette-scroll",".graph-choice")
             .flatMap(mui::select).filter(OpeningUISmokeTest::displayed).forEach(element -> {
                 require(element.isVisible() && element.getStyle().opacity()==1 && element.getStyle().color()>>>24==255,
                     "Opening content hidden or faded at "+stage+"/"+frames);
@@ -95,17 +97,17 @@ public final class OpeningUISmokeTest {
         return true;
     }
     private static void press(ModularUIContainerScreen screen,String id) {
-        var event=com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent.create(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.MOUSE_DOWN);
+        var event=UIEvent.create(UIEvents.MOUSE_DOWN);
         event.button=0;event.target=screen.getMenu().getModularUI().select("#"+id).findFirst().orElseThrow();
-        com.lowdragmc.lowdraglib2.gui.ui.event.UIEventDispatcher.dispatchEvent(event);
+        UIEventDispatcher.dispatchEvent(event);
     }
     private static void movePointer(ModularUIContainerScreen screen,String id) {
         var window=Minecraft.getInstance().getWindow();
         var point=UiTestInteractions.center(screen,screen.getMenu().getModularUI().select("#"+id).findFirst().orElseThrow());
-        var nativeApi=com.sun.jna.NativeLibrary.getInstance("user32");
-        var handle=new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window.getWindow()));
+        var nativeApi=NativeLibrary.getInstance("user32");
+        var handle=new Pointer(GLFWNativeWin32.glfwGetWin32Window(window.getWindow()));
         nativeApi.getFunction("SetForegroundWindow").invokeInt(new Object[]{handle});
-        var physical=new com.sun.jna.platform.win32.WinDef.POINT((int)Math.round(point.x*window.getGuiScale()),(int)Math.round(point.y*window.getGuiScale()));
+        var physical=new WinDef.POINT((int)Math.round(point.x*window.getGuiScale()),(int)Math.round(point.y*window.getGuiScale()));
         physical.write();
         require(nativeApi.getFunction("ClientToScreen").invokeInt(new Object[]{handle,physical})!=0,"cannot_locate_palette_button_on_screen");
         physical.read();

@@ -2,8 +2,7 @@ package net.luoshu.srps.neoforge.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import java.util.List;
-import net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion;
-import net.luoshu.srps.neoforge.system.path.abundance.ErosionPossession;
+import net.luoshu.srps.neoforge.system.path.abundance.*;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;

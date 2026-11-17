@@ -1,13 +1,9 @@
 package net.luoshu.srps.neoforge.system.path.elation;
 
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.registry.*;
 
-import net.luoshu.srps.neoforge.system.path.general.gameplay.IgnitionChecks;
-import net.luoshu.srps.neoforge.system.path.general.data.PathHistory;
-import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.system.path.general.data.PathState;
-import net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.*;
+import net.luoshu.srps.neoforge.system.path.general.data.*;
 import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
 
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,11 +11,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.*;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.living.*;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 

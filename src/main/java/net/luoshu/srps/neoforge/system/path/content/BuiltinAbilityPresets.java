@@ -2,9 +2,7 @@ package net.luoshu.srps.neoforge.system.path.content;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import java.util.*;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.Snapshot;
 import net.minecraft.server.level.ServerPlayer;

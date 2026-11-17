@@ -1,17 +1,22 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.*;
-import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.*;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Vector2f;
+import com.google.gson.JsonParser;
+import com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState;
+import com.mojang.serialization.JsonOps;
+import java.util.stream.Collectors;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.glfw.GLFW;
 
 public final class PathAbilitySelection {
     private final PathAbilityCanvas canvas;
@@ -50,7 +55,7 @@ public final class PathAbilitySelection {
         toolbar.addChildren(delete,cancel);toolbar.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);canvas.addChild(toolbar);
         if(player.level().isClientSide()) {
             canvas.setFocusable(true);
-            box.style(s -> s.backgroundTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(0x304DB4D9)).overlayTexture(new ColorBorderTexture(1,0xFFD8C28C)));
+            box.style(s -> s.backgroundTexture(new ColorRectTexture(0x304DB4D9)).overlayTexture(new ColorBorderTexture(1,0xFFD8C28C)));
             canvas.addEventListener(UIEvents.MOUSE_DOWN,e -> {
                 if(e.button!=0 || selected.isEmpty())return;
                 for(String node:selected) {
@@ -78,14 +83,14 @@ public final class PathAbilitySelection {
         });
         root.addEventListener(UIEvents.KEY_DOWN,e -> {
             if(typing(e))return;
-            String command=com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isSelectAll(e.keyCode)?CommandEvents.SELECT_ALL
-                :com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isCopy(e.keyCode)?CommandEvents.COPY
-                :com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isPaste(e.keyCode)?CommandEvents.PASTE
-                :com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isCommandChord() && e.keyCode==org.lwjgl.glfw.GLFW.GLFW_KEY_Z?CommandEvents.UNDO
-                :com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.isCommandChord() && e.keyCode==org.lwjgl.glfw.GLFW.GLFW_KEY_Y?CommandEvents.REDO:null;
+            String command=KeyState.isSelectAll(e.keyCode)?CommandEvents.SELECT_ALL
+                :KeyState.isCopy(e.keyCode)?CommandEvents.COPY
+                :KeyState.isPaste(e.keyCode)?CommandEvents.PASTE
+                :KeyState.isCommandChord() && e.keyCode==GLFW.GLFW_KEY_Z?CommandEvents.UNDO
+                :KeyState.isCommandChord() && e.keyCode==GLFW.GLFW_KEY_Y?CommandEvents.REDO:null;
             if(active!=null && !clipboardCommand(command))return;
             if(command!=null) {execute(command);e.stopImmediatePropagation();}
-            else if(e.keyCode==org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE && !selected.isEmpty()) {deleteSelected();e.stopImmediatePropagation();}
+            else if(e.keyCode==GLFW.GLFW_KEY_DELETE && !selected.isEmpty()) {deleteSelected();e.stopImmediatePropagation();}
         },true);
     }
     private void execute(String command) {
@@ -118,16 +123,16 @@ public final class PathAbilitySelection {
             var card=element(n.id());
             return card==null?n:n.relocated(n.id(),Math.round(card.getLayoutX()),Math.round(card.getLayoutY()));
         }).toList(),graph.edges().stream().filter(e -> ids.contains(e.from()) && ids.contains(e.to())).toList());
-        net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(CLIPBOARD_PREFIX+PathAbilityDesign.Graph.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,copied).getOrThrow());
+        Minecraft.getInstance().keyboardHandler.setClipboard(CLIPBOARD_PREFIX+PathAbilityDesign.Graph.CODEC.encodeStart(JsonOps.INSTANCE,copied).getOrThrow());
         pasteSequence=0;canvas.placementHint(Texts.format("srps.path_ability_selection.text_8", copied.nodes().size()));
     }
     private void paste() {
         try {
-            var mc=net.minecraft.client.Minecraft.getInstance();var text=mc.keyboardHandler.getClipboard();
+            var mc=Minecraft.getInstance();var text=mc.keyboardHandler.getClipboard();
             if(!text.startsWith(CLIPBOARD_PREFIX))return;
             if(active!=null || canvas.draggedNode()!=null)canvas.getModularUI().getDragHandler().stopDrag(null);
             if(text.length()>65536)throw Texts.error("srps.path_ability_selection.text_7");
-            var source=PathAbilityDesign.Graph.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,com.google.gson.JsonParser.parseString(text.substring(CLIPBOARD_PREFIX.length()))).getOrThrow(IllegalArgumentException::new);
+            var source=PathAbilityDesign.Graph.CODEC.parse(JsonOps.INSTANCE,JsonParser.parseString(text.substring(CLIPBOARD_PREFIX.length()))).getOrThrow(IllegalArgumentException::new);
             var originals=source.nodes();
             if(originals.stream().anyMatch(n -> !PathAbilityDesign.Kind.availableTypes().contains(n.kind())))throw Texts.error("srps.path_ability_selection.text_6");
             if(originals.isEmpty())throw Texts.error("srps.path_ability_selection.text_5");
@@ -145,7 +150,7 @@ public final class PathAbilitySelection {
             canvas.placementHint("srps.path_ability_selection.text_4");
         } catch(RuntimeException error) {canvas.placementHint(Texts.format("srps.path_ability_selection.text_3", Texts.message(error)));}
     }
-    void pasted(PathAbilityDesign.Graph graph) {pastedIds=graph.nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());pasteWait=100;}
+    void pasted(PathAbilityDesign.Graph graph) {pastedIds=graph.nodes().stream().map(PathAbilityDesign.Node::id).collect(Collectors.toSet());pasteWait=100;}
     static boolean isDragArea(UIElement card,UIElement target) {
         for(var current=target;current!=null;current=current.getParent()) {
             if(current instanceof Button && !current.hasClass("graph-node-icon")
@@ -198,7 +203,7 @@ public final class PathAbilitySelection {
     }
     private void update() {
         if(!pastedIds.isEmpty()) {
-            var ids=PathAbilityCircuits.graph(player,path).nodes().stream().map(PathAbilityDesign.Node::id).collect(java.util.stream.Collectors.toSet());
+            var ids=PathAbilityCircuits.graph(player,path).nodes().stream().map(PathAbilityDesign.Node::id).collect(Collectors.toSet());
             if(ids.containsAll(pastedIds)) {selected.clear();selected.addAll(pastedIds);pastedIds=Set.of();}
             else if(--pasteWait<=0)pastedIds=Set.of();
         }

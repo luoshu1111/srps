@@ -1,10 +1,8 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.IntStream;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
@@ -64,7 +62,7 @@ public final class ExplosionNode extends PathGraphNode<ExplosionNode.Settings> {
     @Override public String presetLabel(PathAbilityDesign.Node node) {return parameterText(node);}
     @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.explosion.usage","srps.node.explosion.example");}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
-        return List.of(new Choice(java.util.Arrays.stream(Mode.values()).map(mode -> new Option("explosion-"+mode.id,mode.label(),
+        return List.of(new Choice(Arrays.stream(Mode.values()).map(mode -> new Option("explosion-"+mode.id,mode.label(),
             n -> parameters(n).mode()==mode,n -> configure(n,new Settings(mode,parameters(n).tier())))).toList()),
             new NumberControl("explosion-tier",1,6,1,n -> parameters(n).tier(),(n,value) -> withActionTier(n,Math.round(value)),
                 new float[]{1,2,3,4,5,6},new String[]{"1","2","3","4","5","6"}));

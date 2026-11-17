@@ -1,31 +1,33 @@
 package net.luoshu.srps.neoforge.system.path.general;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathNodeAffinities;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import java.util.*;
-import java.util.function.Consumer;
+import java.util.function.*;
 import net.neoforged.bus.api.IEventBus;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 
-public record PathDefinition(String label,net.minecraft.resources.ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
+public record PathDefinition(String label,ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
     boolean fallbackUnlock,List<String> unlockConditions,List<String> pointSources,List<Milestone> milestones,
     Consumer<IEventBus> events,Optional<Palette> palette,PathNodeAffinities.Status defaultAffinity,List<Parameter> parameters,AbilityAccess abilityAccess) {
     public record AbilityAccess(boolean foreignExclusiveNodes,boolean allTriggers,boolean primaryOnly) {
         public static final AbilityAccess DEFAULT=new AbilityAccess(true,false,true);
     }
-    public record Parameter(net.minecraft.resources.ResourceLocation id,String label,double sourcePoints,
-        java.util.function.ToDoubleFunction<net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node> contribution,
-        java.util.function.BiConsumer<net.minecraft.server.level.ServerPlayer,Double> settle,
-        java.util.function.LongToDoubleFunction sourceGrowth,java.util.function.LongFunction<String> levelDescription) {
-        public Parameter(net.minecraft.resources.ResourceLocation id,String label) {this(id,label,0,node -> 0,(player,points) -> {});}
-        public Parameter(net.minecraft.resources.ResourceLocation id,String label,double sourcePoints,
-            java.util.function.ToDoubleFunction<net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node> contribution,
-            java.util.function.BiConsumer<net.minecraft.server.level.ServerPlayer,Double> settle) {
+    public record Parameter(ResourceLocation id,String label,double sourcePoints,
+        ToDoubleFunction<PathAbilityDesign.Node> contribution,
+        BiConsumer<ServerPlayer,Double> settle,
+        LongToDoubleFunction sourceGrowth,LongFunction<String> levelDescription) {
+        public Parameter(ResourceLocation id,String label) {this(id,label,0,node -> 0,(player,points) -> {});}
+        public Parameter(ResourceLocation id,String label,double sourcePoints,
+            ToDoubleFunction<PathAbilityDesign.Node> contribution,
+            BiConsumer<ServerPlayer,Double> settle) {
             this(id,label,sourcePoints,contribution,settle,level -> 0);
         }
-        public Parameter(net.minecraft.resources.ResourceLocation id,String label,double sourcePoints,
-            java.util.function.ToDoubleFunction<net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Node> contribution,
-            java.util.function.BiConsumer<net.minecraft.server.level.ServerPlayer,Double> settle,
-            java.util.function.LongToDoubleFunction sourceGrowth) {
+        public Parameter(ResourceLocation id,String label,double sourcePoints,
+            ToDoubleFunction<PathAbilityDesign.Node> contribution,
+            BiConsumer<ServerPlayer,Double> settle,
+            LongToDoubleFunction sourceGrowth) {
             this(id,label,sourcePoints,contribution,settle,sourceGrowth,level -> "");
         }
         public double sourcePoints(long level) {
@@ -58,12 +60,12 @@ public record PathDefinition(String label,net.minecraft.resources.ResourceLocati
         if(growthWeights.size()!=5 || growthWeights.stream().anyMatch(n -> n<0) || growthWeights.stream().mapToInt(Integer::intValue).sum()!=90)
             throw Texts.error("srps.path_definition.text_1");
     }
-    public PathDefinition(String label,net.minecraft.resources.ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
+    public PathDefinition(String label,ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
         boolean fallbackUnlock,List<String> unlockConditions,List<String> pointSources,List<Milestone> milestones,
         Consumer<IEventBus> events,Optional<Palette> palette,PathNodeAffinities.Status defaultAffinity,List<Parameter> parameters) {
         this(label,icon,enabled,abilities,growthWeights,fallbackUnlock,unlockConditions,pointSources,milestones,events,palette,defaultAffinity,parameters,AbilityAccess.DEFAULT);
     }
-    public PathDefinition(String label,net.minecraft.resources.ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
+    public PathDefinition(String label,ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
         boolean fallbackUnlock,List<String> unlockConditions,List<String> pointSources,List<Milestone> milestones,
         Consumer<IEventBus> events,Optional<Palette> palette,PathNodeAffinities.Status defaultAffinity) {
         this(label,icon,enabled,abilities,growthWeights,fallbackUnlock,unlockConditions,pointSources,milestones,events,palette,defaultAffinity,List.of());

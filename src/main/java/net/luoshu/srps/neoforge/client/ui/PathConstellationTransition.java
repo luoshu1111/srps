@@ -2,12 +2,9 @@ package net.luoshu.srps.neoforge.client.ui;
 
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
-import com.lowdragmc.lowdraglib2.gui.ui.rendering.UIVisualLayer;
-import com.lowdragmc.lowdraglib2.gui.ui.style.PropertyRegistry;
-import com.lowdragmc.lowdraglib2.gui.ui.style.StyleOrigin;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
+import com.lowdragmc.lowdraglib2.gui.ui.rendering.*;
+import com.lowdragmc.lowdraglib2.gui.ui.style.*;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.luoshu.srps.neoforge.SrpsNeoForge;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
@@ -17,12 +14,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.*;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.HashMap;
+import org.joml.Vector3f;
+import java.util.*;
+import com.lowdragmc.lowdraglib2.client.shader.LDLibShaders;
 
 @EventBusSubscriber(modid=SrpsNeoForge.MOD_ID,value=Dist.CLIENT)
 public final class PathConstellationTransition {
@@ -159,8 +156,8 @@ public final class PathConstellationTransition {
                 graphics.pose().pushPose();graphics.pose().setIdentity();
                 graphics.pose().translate(transform.x(),transform.y(),1500);graphics.pose().scale(transform.scale(),transform.scale(),1);graphics.pose().mulPose(originalPose);
                 var inverse=new Matrix4f(graphics.pose().last().pose()).invert();
-                var first=inverse.transformPosition(new org.joml.Vector3f(viewport.x(),viewport.y(),0));
-                var last=inverse.transformPosition(new org.joml.Vector3f(viewport.x()+viewport.width(),viewport.y()+viewport.height(),0));
+                var first=inverse.transformPosition(new Vector3f(viewport.x(),viewport.y(),0));
+                var last=inverse.transformPosition(new Vector3f(viewport.x()+viewport.width(),viewport.y()+viewport.height(),0));
                 try {PathGalaxy.drawSpace(graphics,first.x,first.y,last.x,last.y,1);}
                 finally {graphics.flush();graphics.pose().popPose();}
             }
@@ -177,7 +174,7 @@ public final class PathConstellationTransition {
             }
             context.callPostRendering();
         } finally {
-            com.lowdragmc.lowdraglib2.client.shader.LDLibShaders.getVisualLayerShader().setSampler("DiffuseSampler",layer.textureId());
+            LDLibShaders.getVisualLayerShader().setSampler("DiffuseSampler",layer.textureId());
             context.popVisualLayer();graphics.pose().popPose();
             root.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.OPACITY,opacity);
             root.getStyleBag().removeCandidates(PropertyRegistry.OPACITY,slot -> slot.origin()==StyleOrigin.ANIMATION);
@@ -193,7 +190,7 @@ public final class PathConstellationTransition {
             hidden.forEach(element -> element.setVisible(true));
         }
     }
-    private static void fadeControl(UIElement element,float factor,java.util.Map<UIElement,Integer> originals) {
+    private static void fadeControl(UIElement element,float factor,Map<UIElement,Integer> originals) {
         int color=element.getStyle().color();originals.put(element,color);
         int faded=(color&0xFFFFFF)|(Math.round((color>>>24)*factor)<<24);
         element.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION,PropertyRegistry.COLOR,faded);
@@ -205,7 +202,7 @@ public final class PathConstellationTransition {
     }
     private static void restore() {suppressed.forEach(element -> element.setVisible(true));suppressed.clear();}
     @SubscribeEvent
-    public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post event) {
         if(active() && (Minecraft.getInstance().screen==null || !validWindow()
             || (started==0?System.nanoTime()-requested>2_000_000_000L:System.nanoTime()-started>DURATION_NANOS+100_000_000L)))clear();
     }

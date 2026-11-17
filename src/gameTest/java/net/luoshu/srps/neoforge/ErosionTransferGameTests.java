@@ -8,15 +8,21 @@ import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.server.level.*;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.*;
+import net.minecraft.network.protocol.*;
+import net.minecraft.server.network.*;
+import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.tick.*;
 
 @GameTestHolder("srps_erosion_transfer")
 @PrefixGameTestTemplate(false)
@@ -26,14 +32,14 @@ public final class ErosionTransferGameTests {
     }
     private static ServerPlayer player(GameTestHelper helper,boolean real) {
         var profile=new GameProfile(UUID.randomUUID(),"TransferCheck");
-        var player=real?new ServerPlayer(helper.getLevel().getServer(),helper.getLevel(),profile,net.minecraft.server.level.ClientInformation.createDefault()):new FakePlayer(helper.getLevel(),profile) {
+        var player=real?new ServerPlayer(helper.getLevel().getServer(),helper.getLevel(),profile,ClientInformation.createDefault()):new FakePlayer(helper.getLevel(),profile) {
             @Override public boolean hasDisconnected() {return false;}
         };
-        if(real)player.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(helper.getLevel().getServer(),
-            new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),player,
-            net.minecraft.server.network.CommonListenerCookie.createInitial(profile,false)) {
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {}
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet,net.minecraft.network.PacketSendListener listener) {}
+        if(real)player.connection=new ServerGamePacketListenerImpl(helper.getLevel().getServer(),
+            new Connection(PacketFlow.SERVERBOUND),player,
+            CommonListenerCookie.createInitial(profile,false)) {
+            @Override public void send(Packet<?> packet) {}
+            @Override public void send(Packet<?> packet,PacketSendListener listener) {}
         };
         PathRewards.unlock(player,SrpsPaths.ABUNDANCE);PathData.setLevel(player,SrpsPaths.ABUNDANCE,100);
         AbundanceErosion.syncLevel(player);player.tickCount=1;
@@ -77,7 +83,7 @@ public final class ErosionTransferGameTests {
         PathAbilityExecution.trigger(player,SrpsTriggers.HIT,cow,1);
         near(helper,MobErosion.points(cow),.2);near(helper,AbundanceErosion.snapshot(player).points(),200);
         helper.runAfterDelay(21,() -> {
-            PathAbilitySources.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
+            PathAbilitySources.tick(new PlayerTickEvent.Post(player));
             near(helper,MobErosion.points(cow),.4);near(helper,AbundanceErosion.snapshot(player).points(),203.6);helper.succeed();
         });
     }
@@ -114,12 +120,12 @@ public final class ErosionTransferGameTests {
         first.setNoAi(true);second.setNoAi(true);MobErosion.add(first,39.99);
         first.setInLove(null);second.setInLove(null);first.spawnChildFromBreeding(helper.getLevel(),second);
         var bounds=first.getBoundingBox().inflate(4);
-        var children=helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class,bounds,net.minecraft.world.entity.animal.Cow::isBaby);
+        var children=helper.getLevel().getEntitiesOfClass(Cow.class,bounds,Cow::isBaby);
         near(helper,children.size(),1);near(helper,MobErosion.points(children.getFirst()),39.99/2);
         first.setAge(0);second.setAge(0);first.setInLove(null);MobErosion.add(first,.01);
         helper.assertTrue(first.getAge()>0 && !first.isInLove(),"crossing_40_immediately_stops_breeding");
         first.spawnChildFromBreeding(helper.getLevel(),second);second.spawnChildFromBreeding(helper.getLevel(),first);
-        near(helper,helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class,bounds,net.minecraft.world.entity.animal.Cow::isBaby).size(),1);
+        near(helper,helper.getLevel().getEntitiesOfClass(Cow.class,bounds,Cow::isBaby).size(),1);
         var villager=helper.spawn(EntityType.VILLAGER,new BlockPos(2,2,3));villager.setNoAi(true);MobErosion.add(villager,40);
         helper.assertTrue(villager.getAge()>0,"villager_breeding_is_also_blocked");
         var baby=helper.spawn(EntityType.PIG,new BlockPos(3,2,3));baby.setBaby(true);MobErosion.add(baby,40);
@@ -133,18 +139,18 @@ public final class ErosionTransferGameTests {
         var first=helper.spawn(EntityType.COW,new BlockPos(2,2,2));var second=helper.spawn(EntityType.COW,new BlockPos(3,2,2));
         first.setNoAi(true);second.setNoAi(true);MobErosion.replace(first,18.5);MobErosion.replace(second,31.25);
         first.setInLove(null);second.setInLove(null);first.spawnChildFromBreeding(helper.getLevel(),second);
-        var children=helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class,first.getBoundingBox().inflate(4),net.minecraft.world.entity.animal.Cow::isBaby);
+        var children=helper.getLevel().getEntitiesOfClass(Cow.class,first.getBoundingBox().inflate(4),Cow::isBaby);
         near(helper,children.size(),1);var child=children.getFirst();double expected=(18.5+31.25)/2;
         near(helper,MobErosion.points(child),expected);near(helper,MobErosion.points(first),18.5);near(helper,MobErosion.points(second),31.25);
         near(helper,child.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER).amount(),AbundanceErosion.curve(expected).attackBonus());
         helper.assertTrue(ErosionParticles.interval(MobErosion.stage(child))==80 && ErosionParticles.count(MobErosion.stage(child))==4,"inherited_erosion_drives_the_child_s_particle_stage");
-        var saved=new net.minecraft.nbt.CompoundTag();child.saveWithoutId(saved);var loaded=EntityType.COW.create(helper.getLevel());loaded.load(saved);MobErosion.refresh(loaded);
+        var saved=new CompoundTag();child.saveWithoutId(saved);var loaded=EntityType.COW.create(helper.getLevel());loaded.load(saved);MobErosion.refresh(loaded);
         near(helper,MobErosion.points(loaded),expected);near(helper,loaded.getMaxHealth(),child.getMaxHealth());
-        var canceled=new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first,second,loaded);canceled.setCanceled(true);
+        var canceled=new BabyEntitySpawnEvent(first,second,loaded);canceled.setCanceled(true);
         MobErosion.replace(loaded,3);MobErosion.breed(canceled);near(helper,MobErosion.points(loaded),3);
-        MobErosion.breed(new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first,second,null));
+        MobErosion.breed(new BabyEntitySpawnEvent(first,second,null));
         MobErosion.replace(first,0);MobErosion.replace(second,0);
-        MobErosion.breed(new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first,second,loaded));near(helper,MobErosion.points(loaded),0);
+        MobErosion.breed(new BabyEntitySpawnEvent(first,second,loaded));near(helper,MobErosion.points(loaded),0);
         helper.assertTrue(loaded.getAttribute(Attributes.MAX_HEALTH).getModifier(MobErosion.MODIFIER)==null,"zero_erosion_parents_produce_a_child_without_erosion_modifiers");
         helper.succeed();
     }
@@ -155,12 +161,12 @@ public final class ErosionTransferGameTests {
         MobErosion.add(cow,20);helper.assertTrue(cow.getAttributeValue(Attributes.MOVEMENT_SPEED)>speed,"80_points_boosts_speed");
         MobErosion.add(cow,500);near(helper,MobErosion.points(cow),100);
         cow.hurt(cow.damageSources().genericKill(),10000);helper.assertTrue(cow.isAlive(),"100_erosion_revives_lethal_damage");near(helper,cow.getHealth(),cow.getMaxHealth()/2);
-        var saved=new net.minecraft.nbt.CompoundTag();cow.saveWithoutId(saved);var loaded=EntityType.COW.create(helper.getLevel());loaded.load(saved);MobErosion.refresh(loaded);
+        var saved=new CompoundTag();cow.saveWithoutId(saved);var loaded=EntityType.COW.create(helper.getLevel());loaded.load(saved);MobErosion.refresh(loaded);
         near(helper,MobErosion.points(loaded),100);near(helper,loaded.getMaxHealth(),cow.getMaxHealth());
-        var death=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(loaded,loaded.damageSources().genericKill());MobErosion.death(death);
+        var death=new LivingDeathEvent(loaded,loaded.damageSources().genericKill());MobErosion.death(death);
         helper.assertTrue(!death.isCanceled(),"revive_cooldown_survives_saving");
         loaded.getPersistentData().putLong("srps:mob_erosion_revive",helper.getLevel().getServer().overworld().getGameTime());
-        var ready=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(loaded,loaded.damageSources().genericKill());MobErosion.death(ready);
+        var ready=new LivingDeathEvent(loaded,loaded.damageSources().genericKill());MobErosion.death(ready);
         helper.assertTrue(ready.isCanceled(),"revive_becomes_ready_at_the_cooldown_boundary");
         cow.invulnerableTime=0;cow.hurt(cow.damageSources().genericKill(),10000);helper.assertTrue(!cow.isAlive(),"second_lethal_hit_during_cooldown_kills");helper.succeed();
     }
@@ -195,12 +201,12 @@ public final class ErosionTransferGameTests {
         MobErosion.replace(peer,80);cow.setTarget(peer);helper.assertTrue(cow.getTarget()==null,"native_target_assignment_cannot_bypass_same_type_protection");
         cow.setTarget(pig);MobErosion.replace(pig,79);cow.setTarget(pig);
         helper.assertTrue(cow.getTarget()==pig,"native_target_assignment_still_accepts_lower_stages");
-        MobErosion.replace(pig,100);MobErosion.tick(new net.neoforged.neoforge.event.tick.EntityTickEvent.Pre(cow));
+        MobErosion.replace(pig,100);MobErosion.tick(new EntityTickEvent.Pre(cow));
         helper.assertTrue(cow.getTarget()==null,"a_target_gaining_a_higher_stage_is_released_immediately");
         helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=80) public static void erodedMobFleesHigherStage(GameTestHelper helper) {
-        for(int x=-16;x<=20;x++)for(int z=-16;z<=20;z++)helper.setBlock(new BlockPos(x,31,z),net.minecraft.world.level.block.Blocks.STONE);
+        for(int x=-16;x<=20;x++)for(int z=-16;z<=20;z++)helper.setBlock(new BlockPos(x,31,z),Blocks.STONE);
         var cow=helper.spawn(EntityType.COW,new BlockPos(3,32,3));MobErosion.replace(cow,80);
         var stronger=helper.spawn(EntityType.PIG,new BlockPos(5,32,3));stronger.setNoAi(true);MobErosion.replace(stronger,100);
         double distance=cow.distanceToSqr(stronger);float health=stronger.getHealth();
@@ -211,7 +217,7 @@ public final class ErosionTransferGameTests {
         });
     }
     @GameTest(template="empty",timeoutTicks=60) public static void neutralMobBecomesHostile(GameTestHelper helper) {
-        for(int x=0;x<5;x++)for(int z=0;z<5;z++)helper.setBlock(new BlockPos(x,1,z),net.minecraft.world.level.block.Blocks.STONE);
+        for(int x=0;x<5;x++)for(int z=0;z<5;z++)helper.setBlock(new BlockPos(x,1,z),Blocks.STONE);
         var player=player(helper,true);player.setPos(player.getX()+.5,player.getY(),player.getZ()+.5);
         for(int tick=0;tick<65;tick++)player.tick();helper.getLevel().addNewPlayer(player);
         var wolf=helper.spawn(EntityType.WOLF,new BlockPos(3,2,2));double attack=wolf.getAttributeValue(Attributes.ATTACK_DAMAGE);
@@ -222,7 +228,7 @@ public final class ErosionTransferGameTests {
         });
     }
     @GameTest(template="empty",timeoutTicks=80) public static void passiveBecomesNeutralThenIndiscriminate(GameTestHelper helper) {
-        for(int x=0;x<5;x++)for(int z=0;z<5;z++)helper.setBlock(new BlockPos(x,1,z),net.minecraft.world.level.block.Blocks.STONE);
+        for(int x=0;x<5;x++)for(int z=0;z<5;z++)helper.setBlock(new BlockPos(x,1,z),Blocks.STONE);
         var cow=helper.spawn(EntityType.COW,new BlockPos(2,2,2));var pig=helper.spawn(EntityType.PIG,new BlockPos(3,2,2));pig.setNoAi(true);
         MobErosion.add(cow,20);float before=pig.getHealth();
         helper.runAfterDelay(10,() -> {

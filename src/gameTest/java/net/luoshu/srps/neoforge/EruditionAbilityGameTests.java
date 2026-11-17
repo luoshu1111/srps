@@ -3,23 +3,28 @@ package net.luoshu.srps.neoforge;
 import com.mojang.authlib.GameProfile;
 import java.util.*;
 import net.luoshu.srps.neoforge.registry.*;
-import net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion;
+import net.luoshu.srps.neoforge.system.path.abundance.*;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
+import net.luoshu.srps.neoforge.entity.monster.CondensedZombie;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.*;
+import net.minecraft.server.network.*;
+import net.minecraft.world.level.block.Blocks;
 
 @GameTestHolder("srps_erudition")
 @PrefixGameTestTemplate(false)
@@ -27,10 +32,10 @@ public final class EruditionAbilityGameTests {
     private static ServerPlayer player(GameTestHelper h) {
         var player=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"EruditionCheck"));
         player.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2,4,2))));
-        player.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(h.getLevel().getServer(),
-            new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),player,
-            net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(),false)) {
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {}
+        player.connection=new ServerGamePacketListenerImpl(h.getLevel().getServer(),
+            new Connection(PacketFlow.SERVERBOUND),player,
+            CommonListenerCookie.createInitial(player.getGameProfile(),false)) {
+            @Override public void send(Packet<?> packet) {}
         };
         PathRewards.unlock(player,SrpsPaths.ERUDITION);PathData.setLevel(player,SrpsPaths.ERUDITION,100);
         MainPathManager.select(player,SrpsPaths.ERUDITION);player.setHealth(10);
@@ -87,17 +92,17 @@ public final class EruditionAbilityGameTests {
         graph(player,SrpsTriggers.HIT,OTHER,EX_NIHILO,EROSION_TRANSFER,CONSTANT,IGNORE_COLLISION);
         PathAbilityExecution.trigger(player,SrpsTriggers.HIT,target,1);
         h.assertTrue(PhasingEntities.active(target),"transfer_preserves_targets_and_continues_downstream");
-        h.assertTrue(Math.abs(AbundanceErosion.snapshot(player).points()-2.7)<.001 && Math.abs(net.luoshu.srps.neoforge.system.path.abundance.MobErosion.points(target)-.3)<.001,"transfer_settles_generated_erosion_including_later_nodes");
+        h.assertTrue(Math.abs(AbundanceErosion.snapshot(player).points()-2.7)<.001 && Math.abs(MobErosion.points(target)-.3)<.001,"transfer_settles_generated_erosion_including_later_nodes");
         PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void summonsReturnGeneratedErosion(GameTestHelper h) {
         var player=player(h);
-        for(int x=0;x<5;x++)for(int z=0;z<5;z++)h.setBlock(new BlockPos(x,3,z),net.minecraft.world.level.block.Blocks.STONE);
+        for(int x=0;x<5;x++)for(int z=0;z<5;z++)h.setBlock(new BlockPos(x,3,z),Blocks.STONE);
         graph(player,SrpsTriggers.HIT,EX_NIHILO,CONDENSATION);PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
-        var summons=h.getLevel().getEntitiesOfClass(net.luoshu.srps.neoforge.entity.monster.CondensedZombie.class,player.getBoundingBox().inflate(8),mob -> player.getUUID().equals(mob.ownerId()));
+        var summons=h.getLevel().getEntitiesOfClass(CondensedZombie.class,player.getBoundingBox().inflate(8),mob -> player.getUUID().equals(mob.ownerId()));
         h.assertTrue(summons.size()==1,"borrowed_condensation_summons_a_zombie");
-        var zombie=summons.getFirst();net.luoshu.srps.neoforge.system.path.abundance.MobErosion.replace(zombie,75);
-        var saved=new net.minecraft.nbt.CompoundTag();zombie.saveWithoutId(saved);
+        var zombie=summons.getFirst();MobErosion.replace(zombie,75);
+        var saved=new CompoundTag();zombie.saveWithoutId(saved);
         h.assertTrue(saved.getBoolean("ReturnsErosion"),"generated_erosion_restores_ordinary_summon_return");
         saved.putLong("ExpiresAt",PathRewards.time(player));zombie.load(saved);zombie.tick();AbundanceErosion.collectSummonReturns(player);
         h.assertTrue(zombie.isRemoved() && AbundanceErosion.snapshot(player).points()==26,"condensation_cost_and_returned_excess_settle_after_reload");
@@ -107,7 +112,7 @@ public final class EruditionAbilityGameTests {
         var player=player(h);
         for(var kind:PathAbilityDesign.Kind.availableTypes())if(kind.definition().type().exclusivePath()==SrpsPaths.ABUNDANCE) {
             boolean rejected=false;
-            try {graph(player,SrpsTriggers.HIT,SELF,kind);}catch(IllegalArgumentException error) {rejected=net.luoshu.srps.neoforge.i18n.Texts.message(error).getString().contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.parameter.erosion"));}
+            try {graph(player,SrpsTriggers.HIT,SELF,kind);}catch(IllegalArgumentException error) {rejected=Texts.message(error).getString().contains(Texts.resolve("srps.parameter.erosion"));}
             h.assertTrue(rejected,"Abundance node requires erosion: "+kind);
         }
         h.succeed();

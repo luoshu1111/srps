@@ -6,16 +6,16 @@ import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.ui.overview.PathMenu;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.client.*;
+import net.minecraft.world.item.*;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.*;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import java.util.List;
+import net.luoshu.srps.neoforge.config.PathUiConfig;
+import org.joml.Vector2f;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class TransitionUISmokeTest {
@@ -35,12 +35,12 @@ public final class TransitionUISmokeTest {
         if(++ticks>1800)throw new IllegalStateException("Transition check timed out at "+stage);
         if(mc.player==null || mc.getSingleplayerServer()==null || ticks<100)return;
         if(stage<0) {
-            originalTheme=net.luoshu.srps.neoforge.config.PathUiConfig.THEME.get();
-            net.luoshu.srps.neoforge.config.PathUiConfig.THEME.set(System.getProperty("srps.transitionTheme","srps:astral"));
+            originalTheme=PathUiConfig.THEME.get();
+            PathUiConfig.THEME.set(System.getProperty("srps.transitionTheme","srps:astral"));
             stage=0;mc.options.pauseOnLostFocus=false;mc.options.guiScale().set(2);mc.resizeDisplay();
             mc.getSingleplayerServer().execute(() -> {try {
                 var player=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
-                for(var path:java.util.List.of(SrpsPaths.TRAILBLAZE,SrpsPaths.ABUNDANCE)) {
+                for(var path:List.of(SrpsPaths.TRAILBLAZE,SrpsPaths.ABUNDANCE)) {
                     PathRewards.unlock(player,path);PathData.setLevel(player,path,40);PathData.setPathExp(player,path,2000);
                 }
                 player.getInventory().setItem(player.getInventory().selected,new ItemStack(Items.DIAMOND_SWORD));PathMenu.open(player);
@@ -61,18 +61,18 @@ public final class TransitionUISmokeTest {
         capture("transition-stable-"+stage);
         if(stage==4) {
             if(!fadedControl)throw new IllegalStateException("galaxy_control_never_faded_during_the_text_transition");
-            net.luoshu.srps.neoforge.config.PathUiConfig.THEME.set(originalTheme);
+            PathUiConfig.THEME.set(originalTheme);
             stage=5;System.out.println("transition_check_both_paths_entered_and_returned_square_control_toggled_and_faded_screenshots_saved");mc.stop();return;
         }
         if(stage==0) {
             var control=UiTestInteractions.element(screen,"galaxy-rotation");
-            if(control.getSizeWidth()!=control.getSizeHeight() || control.getChildren().stream().anyMatch(child -> child instanceof com.lowdragmc.lowdraglib2.gui.ui.elements.Label))
+            if(control.getSizeWidth()!=control.getSizeHeight() || control.getChildren().stream().anyMatch(child -> child instanceof Label))
                 throw new IllegalStateException("galaxy_control_must_be_a_square_icon_without_text");
-            boolean previousRotation=net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get();
+            boolean previousRotation=PathUiConfig.GALAXY_ROTATION.get();
             UiTestInteractions.click(screen,"galaxy-rotation");
-            if(net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get()==previousRotation)throw new IllegalStateException("square_control_did_not_toggle");
+            if(PathUiConfig.GALAXY_ROTATION.get()==previousRotation)throw new IllegalStateException("square_control_did_not_toggle");
             UiTestInteractions.click(screen,"galaxy-rotation");
-            if(net.luoshu.srps.neoforge.config.PathUiConfig.GALAXY_ROTATION.get()!=previousRotation)throw new IllegalStateException("square_control_did_not_restore_rotation");
+            if(PathUiConfig.GALAXY_ROTATION.get()!=previousRotation)throw new IllegalStateException("square_control_did_not_restore_rotation");
             var overlay=control.getStyle().overlayTexture();
             control.getStyle().overlayTexture((graphics,mx,my,x,y,w,h,pt) -> {
                 int opacity=control.getStyle().color()>>>24;
@@ -105,7 +105,7 @@ public final class TransitionUISmokeTest {
         if(System.getProperty("srps.transitionTheme","").equals("srps:vanilla") && mc.screen instanceof ModularUIContainerScreen screen
             && (name.equals("transition-stable-0") || (stage==1 || stage==3) && shot==3 && System.nanoTime()-since<200_000_000L)) {
             var header=screen.getMenu().getModularUI().select(".page-heading-row").findFirst().orElseThrow();
-            var point=header.localToWorld(new org.joml.Vector2f(header.getPositionX()+header.getSizeWidth()*.8f,header.getPositionY()+header.getSizeHeight()*.5f));
+            var point=header.localToWorld(new Vector2f(header.getPositionX()+header.getSizeWidth()*.8f,header.getPositionY()+header.getSizeHeight()*.5f));
             try(var pixels=Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
                 int color=pixels.getPixelRGBA((int)(point.x*mc.getWindow().getGuiScale()),(int)(point.y*mc.getWindow().getGuiScale()));
                 if(name.equals("transition-stable-0"))headerPixel=color;
@@ -115,8 +115,8 @@ public final class TransitionUISmokeTest {
         }
         if(PathConstellationTransition.active() && mc.screen instanceof ModularUIContainerScreen screen) {
             var root=screen.getMenu().getModularUI().select("#paths-shell").findFirst().orElseThrow();
-            var first=root.localToWorld(new org.joml.Vector2f(root.getContentX(),root.getContentY()));
-            var last=root.localToWorld(new org.joml.Vector2f(root.getContentX()+root.getContentWidth(),root.getContentY()+root.getContentHeight()));
+            var first=root.localToWorld(new Vector2f(root.getContentX(),root.getContentY()));
+            var last=root.localToWorld(new Vector2f(root.getContentX()+root.getContentWidth(),root.getContentY()+root.getContentHeight()));
             double scale=mc.getWindow().getGuiScale();int black=0,total=0;
             try(var pixels=Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
                 for(int y=(int)(first.y*scale);y<Math.min(pixels.getHeight(),last.y*scale);y+=4)

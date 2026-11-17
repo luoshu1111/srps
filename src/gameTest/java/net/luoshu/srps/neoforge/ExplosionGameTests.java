@@ -1,14 +1,11 @@
 package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
-import java.util.Optional;
-import java.util.UUID;
-import net.luoshu.srps.neoforge.system.path.content.ExplosionNode;
-import net.luoshu.srps.neoforge.system.path.content.NodeExplosions;
+import java.util.*;
+import net.luoshu.srps.neoforge.system.path.content.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.*;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -17,8 +14,9 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
+import java.util.function.Consumer;
+import net.minecraft.world.level.*;
 
 @GameTestHolder("srps_explosion")
 @PrefixGameTestTemplate(false)
@@ -35,8 +33,8 @@ public final class ExplosionGameTests {
             target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);target.setHealth(200);
             level.addFreshEntity(target);
             level.setBlockAndUpdate(block.below(),Blocks.WHITE_WOOL.defaultBlockState());
-            var captured=new java.util.ArrayList<net.minecraft.world.level.Explosion>();
-            java.util.function.Consumer<ExplosionEvent.Start> listener=event -> {
+            var captured=new ArrayList<Explosion>();
+            Consumer<ExplosionEvent.Start> listener=event -> {
                 if(event.getLevel()==level) {
                     captured.add(event.getExplosion());
                     h.assertTrue(PathAbilityEffects.isSecondary(),"explosion_secondary_during_execution");
@@ -62,7 +60,7 @@ public final class ExplosionGameTests {
         var before=player.getHealth();
         h.assertTrue(NodeExplosions.apply(player,new ExplosionNode.Settings(ExplosionNode.Mode.DAMAGE_ONLY,1),PathAbilityExecution.Frame.empty()),"explosion_all_inputs_optional");
         h.assertTrue(player.getHealth()==before,"explosion_preserves_caster");
-        var foreign=PathAbilityExecution.Frame.empty().withPosition(new PathPositionParameter(player.position(),Optional.empty(),Optional.of(net.minecraft.world.level.Level.NETHER)));
+        var foreign=PathAbilityExecution.Frame.empty().withPosition(new PathPositionParameter(player.position(),Optional.empty(),Optional.of(Level.NETHER)));
         h.assertTrue(!NodeExplosions.apply(player,new ExplosionNode.Settings(ExplosionNode.Mode.TNT,1),foreign),"explosion_rejects_foreign_dimension");
         h.succeed();
     }

@@ -1,7 +1,6 @@
 package net.luoshu.srps.neoforge.registry;
 
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.neoforged.bus.api.IEventBus;
 

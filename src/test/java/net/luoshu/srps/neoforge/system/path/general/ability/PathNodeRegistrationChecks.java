@@ -1,33 +1,40 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import com.google.gson.JsonParser;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.JsonOps;
+import net.luoshu.srps.neoforge.registry.*;
+import com.google.gson.*;
+import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.Unpooled;
-import java.util.ArrayList;
-import java.util.List;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.system.path.general.PathType;
+import java.util.*;
+import net.luoshu.srps.neoforge.system.path.general.*;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.stream.Collectors;
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
+import net.luoshu.srps.neoforge.system.path.content.*;
+import net.luoshu.srps.neoforge.system.path.preservation.*;
+import net.luoshu.srps.neoforge.ui.ability.AbilityGraphBudget;
+import net.minecraft.core.*;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 public final class PathNodeRegistrationChecks {
     private record Allocation(double first,double second) {
         private static final Codec<Double> FRACTION=Codec.doubleRange(0,1).validate(value -> Double.isFinite(value)
-            ?com.mojang.serialization.DataResult.success(value):com.mojang.serialization.DataResult.error(() -> "Non-finite fraction"));
+            ?DataResult.success(value):DataResult.error(() -> "Non-finite fraction"));
         private static final Codec<Allocation> CODEC=RecordCodecBuilder.create(i -> i.group(
             FRACTION.fieldOf("first").forGetter(Allocation::first),FRACTION.fieldOf("second").forGetter(Allocation::second)
         ).apply(i,Allocation::new));
     }
 
     private static void randomChecks() {
-        var random=net.minecraft.util.RandomSource.create(741);
+        var random=RandomSource.create(741);
         for(var kind:List.of(SrpsAbilityNodes.RANDOM_INTEGER,SrpsAbilityNodes.RANDOM_DECIMAL)) {
-            var definition=(net.luoshu.srps.neoforge.system.path.content.RandomNode)kind.definition();
+            var definition=(RandomNode)kind.definition();
             var number=new PathAbilityDesign.Node("random",kind,0,0);
             var direction=definition.configure(number,true);
             check(number.configuration().exclusivePath()==(kind==SrpsAbilityNodes.RANDOM_INTEGER?SrpsPaths.ELATION:null),"random_owner");
@@ -39,7 +46,7 @@ public final class PathNodeRegistrationChecks {
             definition.advance(number,flow);
             check(flow.value && flow.direction,"random_number_preserves_direction_flow");
             var input=PathAbilityExecution.Frame.empty().withValue(7.0).withCharge("stored")
-                .withMotionDirection(PathDirectionParameter.toward(new net.minecraft.world.phys.Vec3(1,2,3)));
+                .withMotionDirection(PathDirectionParameter.toward(new Vec3(1,2,3)));
             boolean minimum=false,maximum=false,up=false,down=false;
             for(int i=0;i<4096;i++) {
                 var sampled=definition.sample(random,number,input);
@@ -60,28 +67,28 @@ public final class PathNodeRegistrationChecks {
         check(SrpsPaths.PRESERVATION.definition().enabled() && SrpsPaths.PRESERVATION.definition().abilities(),"preservation_open");
         int previous=0;
         for(int level=0;level<=100;level++) {
-            int capacity=net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals.capacity(level);
+            int capacity=AmberCrystals.capacity(level);
             check(capacity>=previous && capacity>=1 && capacity<=98,"amber_growth_monotonic_bounded");previous=capacity;
         }
-        var shape=new PathShapeParameter(PathShapeParameter.Form.SHELL,net.minecraft.core.Direction.NORTH);
+        var shape=new PathShapeParameter(PathShapeParameter.Form.SHELL,Direction.NORTH);
         var shell=shape.offsets(98);
-        var positions=java.util.List.of(net.minecraft.core.BlockPos.ZERO,new net.minecraft.core.BlockPos(1,0,0));
-        var blocks=new PathBlockParameter(positions,java.util.Optional.empty());
+        var positions=List.of(BlockPos.ZERO,new BlockPos(1,0,0));
+        var blocks=new PathBlockParameter(positions,Optional.empty());
         var frame=PathAbilityExecution.Frame.empty().withBlock(blocks).withValue(2.0).withCharge("batch").withFilters(3);
         check(frame.block().positions().equals(positions),"block_batch_survives_parameter_updates");
-        check(frame.withBlock(new PathBlockParameter(net.minecraft.core.BlockPos.ZERO)).block().positions().size()==1 && frame.block().positions().size()==2,"single_block_assignment_replaces_batch_without_mutating_siblings");
+        check(frame.withBlock(new PathBlockParameter(BlockPos.ZERO)).block().positions().size()==1 && frame.block().positions().size()==2,"single_block_assignment_replaces_batch_without_mutating_siblings");
         var create=new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0);
         var flow=new PathNodeFlow();create.kind().definition().advance(create,flow);
         check(flow.block && flow.position,"crystallize_outputs_blocks_and_position");
-        for(int tier=1;tier<=10;tier++)check(net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode.count(98,tier)==(98*tier+9)/10,"crystallize_tier_quantity");
+        for(int tier=1;tier<=10;tier++)check(AmberCrystalNode.count(98,tier)==(98*tier+9)/10,"crystallize_tier_quantity");
         check(shell.size()==98 && shell.stream().distinct().count()==98,"amber_shell_unique_full_capacity");
-        check(shell.stream().allMatch(p -> p.distSqr(net.minecraft.core.BlockPos.ZERO)>=6.25 && p.distSqr(net.minecraft.core.BlockPos.ZERO)<12.25),"sphere_surface_uses_euclidean_radius");
-        var sphereSet=new java.util.HashSet<>(shell);
-        check(!sphereSet.contains(new net.minecraft.core.BlockPos(3,3,3)) && !sphereSet.contains(net.minecraft.core.BlockPos.ZERO),"sphere_excludes_cube_corners_and_center");
-        for(var p:shell)check(sphereSet.contains(new net.minecraft.core.BlockPos(-p.getX(),p.getY(),p.getZ()))
-            && sphereSet.contains(new net.minecraft.core.BlockPos(p.getY(),p.getZ(),p.getX())),"sphere_reflection_and_axis_symmetry");
-        for(int layer=1;layer<=10;layer++)check(java.util.Collections.disjoint(shape.offsets(98,layer-1),shape.offsets(98,layer)),"sphere_waves_do_not_leave_old_surface_cells");
-        var definition=(net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode)create.kind().definition();
+        check(shell.stream().allMatch(p -> p.distSqr(BlockPos.ZERO)>=6.25 && p.distSqr(BlockPos.ZERO)<12.25),"sphere_surface_uses_euclidean_radius");
+        var sphereSet=new HashSet<>(shell);
+        check(!sphereSet.contains(new BlockPos(3,3,3)) && !sphereSet.contains(BlockPos.ZERO),"sphere_excludes_cube_corners_and_center");
+        for(var p:shell)check(sphereSet.contains(new BlockPos(-p.getX(),p.getY(),p.getZ()))
+            && sphereSet.contains(new BlockPos(p.getY(),p.getZ(),p.getX())),"sphere_reflection_and_axis_symmetry");
+        for(int layer=1;layer<=10;layer++)check(Collections.disjoint(shape.offsets(98,layer-1),shape.offsets(98,layer)),"sphere_waves_do_not_leave_old_surface_cells");
+        var definition=(AmberCrystalNode)create.kind().definition();
         check(definition.cooldownTicks(Long.MIN_VALUE)==1200 && definition.cooldownTicks(20)==1200
             && definition.cooldownTicks(80)==20 && definition.cooldownTicks(Long.MAX_VALUE)==20,"crystal_cooldown_endpoints_clamped");
         var state=new PathAbilityDesign.Node("state",SrpsAbilityNodes.AMBER_STATE,0,0);
@@ -108,7 +115,7 @@ public final class PathNodeRegistrationChecks {
             check(duplicateCost==Math.round((state.cost(SrpsPaths.PRESERVATION)+extra)*1.5*100)/100.0,"state_duplicate_includes_cooldown_surcharge");
             double total=PathAbilityCircuits.descendantsCost(graph,SrpsPaths.PRESERVATION,"root.0",level);
             check(Math.abs(total-create.cost(SrpsPaths.PRESERVATION)-costGrowth.cost(SrpsPaths.PRESERVATION)-cost-duplicateCost)<1e-9,"state_interface_sums_dynamic_costs");
-            var budget=new net.luoshu.srps.neoforge.ui.ability.AbilityGraphBudget(graph,SrpsPaths.PRESERVATION,root -> 30,level);
+            var budget=new AbilityGraphBudget(graph,SrpsPaths.PRESERVATION,root -> 30,level);
             check(Math.abs(budget.remaining("root.0")-(30-total))<1e-9,"state_ui_budget_matches_execution_cost");
             previousCooldown=cooldown;previousCost=cost;
         }
@@ -123,8 +130,8 @@ public final class PathNodeRegistrationChecks {
         check(PathAbilityCircuits.nodeCost(nearestGraph,SrpsPaths.PRESERVATION,state,80)==7.8,"state_uses_nearest_upstream_crystal");
         var detached=new PathAbilityDesign.Graph(fullGraph.nodes(),List.of(new PathAbilityDesign.Edge("root.0",state.id())));
         check(PathAbilityCircuits.nodeCost(detached,SrpsPaths.PRESERVATION,state,80)==3,"unrelated_crystal_does_not_raise_state_cost");
-        var stateDefinition=(net.luoshu.srps.neoforge.system.path.content.AmberStateNode)state.kind().definition();
-        var dissolve=stateDefinition.configure(state,net.luoshu.srps.neoforge.system.path.content.AmberStateNode.Mode.DISSOLVE);
+        var stateDefinition=(AmberStateNode)state.kind().definition();
+        var dissolve=stateDefinition.configure(state,AmberStateNode.Mode.DISSOLVE);
         check(PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,dissolve,80)==7.8,"state_modes_share_dynamic_cost");
         var cooldownState=new PathAbilityCircuitState();cooldownState.activate(SrpsPaths.PRESERVATION);
         for(int level:new int[]{20,50,80,100}) {
@@ -137,26 +144,26 @@ public final class PathNodeRegistrationChecks {
         check(definition.type().inputs().stream().anyMatch(port -> port.type()==PathNodeType.ValueType.ENTITIES && port.optional())
             && definition.consumes(create,"srps.parameter.entities"),"crystallize_accepts_optional_entity_input");
         check(definition.requirements(create,new PathNodeFlow(),SrpsTriggers.HIT,true,false).stream().anyMatch(requirement -> requirement.label().equals("srps.parameter.entities") && requirement.optional() && !requirement.available()),"crystallize_entity_input_defaults_when_missing");
-        for(var vector:List.of(new net.minecraft.world.phys.Vec3(0,1,0),new net.minecraft.world.phys.Vec3(0,-1,0),
-            new net.minecraft.world.phys.Vec3(1,0,0),new net.minecraft.world.phys.Vec3(-1,0,0),
-            new net.minecraft.world.phys.Vec3(0,0,1),new net.minecraft.world.phys.Vec3(0,0,-1),
-            new net.minecraft.world.phys.Vec3(.3,.8,-.5),new net.minecraft.world.phys.Vec3(-.9,.2,.7))) {
+        for(var vector:List.of(new Vec3(0,1,0),new Vec3(0,-1,0),
+            new Vec3(1,0,0),new Vec3(-1,0,0),
+            new Vec3(0,0,1),new Vec3(0,0,-1),
+            new Vec3(.3,.8,-.5),new Vec3(-.9,.2,.7))) {
             for(var form:PathShapeParameter.Form.values()) {
                 var oriented=new PathShapeParameter(form,vector);
-                var saved=net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth.algorithm(java.util.UUID.randomUUID(),oriented,98,2,net.minecraft.core.BlockPos.ZERO);
-                var restored=net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth.shape(saved);
+                var saved=AmberCrystalGrowth.algorithm(UUID.randomUUID(),oriented,98,2,BlockPos.ZERO);
+                var restored=AmberCrystalGrowth.shape(saved);
                 for(int layer:new int[]{0,2,10}) {
                     var offsets=oriented.offsets(98,layer);
-                    check(offsets.size()==new PathShapeParameter(form,net.minecraft.core.Direction.NORTH).offsets(98,layer).size()
+                    check(offsets.size()==new PathShapeParameter(form,Direction.NORTH).offsets(98,layer).size()
                         && offsets.stream().distinct().count()==offsets.size(),"direction_preserves_quantity_without_overlapping_cells");
                     check(offsets.equals(restored.offsets(98,layer)),"growth_reload_preserves_arbitrary_direction");
                     check(offsets.equals(new PathShapeParameter(form,vector.scale(8)).offsets(98,layer)),"direction_magnitude_does_not_change_shape");
                     if(form==PathShapeParameter.Form.WALL)for(var offset:offsets)
-                        check(Math.abs(net.minecraft.world.phys.Vec3.atLowerCornerOf(offset).dot(oriented.direction()))<=.500001,"wall_raster_stays_within_half_cell_of_plane");
+                        check(Math.abs(Vec3.atLowerCornerOf(offset).dot(oriented.direction()))<=.500001,"wall_raster_stays_within_half_cell_of_plane");
                 }
             }
         }
-        check(new PathShapeParameter(PathShapeParameter.Form.WALL,new net.minecraft.world.phys.Vec3(0,1,0)).offsets(98,2).stream().allMatch(p -> p.getY()==0),"up_direction_creates_horizontal_platform");
+        check(new PathShapeParameter(PathShapeParameter.Form.WALL,new Vec3(0,1,0)).offsets(98,2).stream().allMatch(p -> p.getY()==0),"up_direction_creates_horizontal_platform");
         for(var form:PathShapeParameter.Form.values()) {
             var configured=definition.withShape(create,form);
             check(definition.consumes(configured,"srps.parameter.direction")== (form!=PathShapeParameter.Form.SHELL),"only_directional_shapes_consume_direction");
@@ -177,19 +184,19 @@ public final class PathNodeRegistrationChecks {
                 PathAbilityDesign.STREAM_CODEC.encode(buffer,design);
                 check(PathAbilityDesign.STREAM_CODEC.decode(buffer).equals(design),"all_shapes_network_roundtrip");
             } finally {buffer.release();}
-            var algorithm=net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth.algorithm(java.util.UUID.randomUUID(),new PathShapeParameter(form,net.minecraft.core.Direction.EAST),98,2,net.minecraft.core.BlockPos.ZERO);
-            check(net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth.shape(algorithm).equals(new PathShapeParameter(form,net.minecraft.core.Direction.EAST)),"growth_preserves_shape_and_facing");
+            var algorithm=AmberCrystalGrowth.algorithm(UUID.randomUUID(),new PathShapeParameter(form,Direction.EAST),98,2,BlockPos.ZERO);
+            check(AmberCrystalGrowth.shape(algorithm).equals(new PathShapeParameter(form,Direction.EAST)),"growth_preserves_shape_and_facing");
             if(form==PathShapeParameter.Form.WALL || form==PathShapeParameter.Form.SHELL) {
                 algorithm.remove("shape");
-                check(net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth.shape(algorithm).form()==form,"legacy_growth_shape_is_preserved");
+                check(AmberCrystalGrowth.shape(algorithm).form()==form,"legacy_growth_shape_is_preserved");
                 continue;
             }
-            var solid=new PathShapeParameter(form,net.minecraft.core.Direction.NORTH);
+            var solid=new PathShapeParameter(form,Direction.NORTH);
             for(int count=1;count<=99;count++) {
                 int amount=count==99?4096:count;var offsets=solid.offsets(amount);
-                var connected=new java.util.HashSet<net.minecraft.core.BlockPos>();
+                var connected=new HashSet<BlockPos>();
                 for(var pos:offsets) {
-                    check(connected.isEmpty()?pos.equals(net.minecraft.core.BlockPos.ZERO):java.util.Arrays.stream(net.minecraft.core.Direction.values()).anyMatch(direction -> connected.contains(pos.relative(direction))),"solid_prefix_is_face_connected");
+                    check(connected.isEmpty()?pos.equals(BlockPos.ZERO):Arrays.stream(Direction.values()).anyMatch(direction -> connected.contains(pos.relative(direction))),"solid_prefix_is_face_connected");
                     check(connected.add(pos),"solid_offsets_unique");
                 }
                 check(offsets.size()==amount && offsets.equals(solid.offsets(amount)),"solid_exact_quantity_and_determinism");
@@ -198,7 +205,7 @@ public final class PathNodeRegistrationChecks {
             for(int layer=1;layer<=10;layer++) {
                 var offsets=solid.offsets(98,layer);
                 check(offsets.size()>size && offsets.stream().distinct().count()==offsets.size(),"solid_growth_expands_without_duplicates");size=offsets.size();
-                int top=offsets.stream().mapToInt(net.minecraft.core.BlockPos::getY).max().orElseThrow();
+                int top=offsets.stream().mapToInt(BlockPos::getY).max().orElseThrow();
                 long base=offsets.stream().filter(p -> p.getY()==0).count();
                 long tip=offsets.stream().filter(p -> p.getY()==top).count();
                 check(form==PathShapeParameter.Form.COLUMN?base==tip && base>1:base==1 && tip==1,"column_flat_ends_crystal_tips_tree_trunk");
@@ -226,11 +233,11 @@ public final class PathNodeRegistrationChecks {
         check(PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,JsonOps.INSTANCE.convertTo(NbtOps.INSTANCE,oldGraph)).getOrThrow().equals(migrated),"legacy_shape_migrates_from_saved_nbt");
         check(migrated.nodes().size()==1 && definition.parameters(migrated.nodes().getFirst()).shell()
             && definition.parameters(migrated.nodes().getFirst()).tier()==7 && migrated.edges().equals(List.of(new PathAbilityDesign.Edge("root.0","create"))),"legacy_shape_graph_migrates_into_crystallize");
-        var malformedLegacy=oldGraph.deepCopy().getAsJsonObject();malformedLegacy.getAsJsonArray("nodes").get(0).getAsJsonObject().add("id",new com.google.gson.JsonObject());
+        var malformedLegacy=oldGraph.deepCopy().getAsJsonObject();malformedLegacy.getAsJsonArray("nodes").get(0).getAsJsonObject().add("id",new JsonObject());
         check(PathAbilityDesign.Graph.CODEC.parse(JsonOps.INSTANCE,malformedLegacy).error().isPresent(),"malformed_legacy_graph_is_rejected_without_coercion");
-        check(new PathShapeParameter(PathShapeParameter.Form.WALL,net.minecraft.core.Direction.NORTH).offsets(1,2).size()==25,"wall_algorithm_expands_in_plane");
+        check(new PathShapeParameter(PathShapeParameter.Form.WALL,Direction.NORTH).offsets(1,2).size()==25,"wall_algorithm_expands_in_plane");
         var expandedShell=shape.offsets(1,2);
-        check(expandedShell.size()==62 && expandedShell.stream().noneMatch(p -> p.equals(net.minecraft.core.BlockPos.ZERO)),"shell_algorithm_preserves_empty_interior");
+        check(expandedShell.size()==62 && expandedShell.stream().noneMatch(p -> p.equals(BlockPos.ZERO)),"shell_algorithm_preserves_empty_interior");
         var amberState=new PathAbilityDesign.Node("state",SrpsAbilityNodes.AMBER_STATE,0,0);
         check(amberState.configuration().exclusivePath()==SrpsPaths.PRESERVATION,"amber_state_is_preservation_exclusive");
         var stateRequirements=amberState.kind().definition().requirements(amberState,new PathNodeFlow(),SrpsTriggers.HIT,true,false);
@@ -250,15 +257,15 @@ public final class PathNodeRegistrationChecks {
         rejects(() -> growth.kind().definition().advance(growth,new PathNodeFlow()));
         growth.kind().definition().advance(growth,flow);
         check(flow.crystals && flow.growth && flow.copy().crystals && flow.copy().growth,"growth_flow_preserves_crystals");
-        var ids=List.of(java.util.UUID.randomUUID());
-        var growingFrame=frame.withDeadline(100).withCrystals(ids).withGrowth(ids).withTargets(List.of()).withDirection(net.minecraft.world.phys.Vec3.ZERO)
+        var ids=List.of(UUID.randomUUID());
+        var growingFrame=frame.withDeadline(100).withCrystals(ids).withGrowth(ids).withTargets(List.of()).withDirection(Vec3.ZERO)
             .withValue(4.0).withCharge("growth").withFilters(1).withBlock(blocks).withPosition(null)
             .provideParameters(SrpsPaths.PRESERVATION.definition().parameters());
         check(growingFrame.crystals().equals(ids) && growingFrame.growth().equals(ids) && frame.crystals().isEmpty(),"crystal_references_survive_frame_updates_without_mutating_input");
         check(growingFrame.deadline()==100 && growingFrame.withDeadline(200).deadline()==100 && frame.deadline()==Long.MAX_VALUE,"growth_deadline_survives_parameters_without_extending_or_mutating_siblings");
         for(int waves=1;waves<=5;waves++) {
             var configured=growth.withActionTier(waves);
-            check(((net.luoshu.srps.neoforge.system.path.content.AmberGrowthNode)configured.kind().definition()).parameters(configured)==waves,"tier_preserves_growth_wave_count");
+            check(((AmberGrowthNode)configured.kind().definition()).parameters(configured)==waves,"tier_preserves_growth_wave_count");
         }
         rejects(() -> growth.withActionTier(6));
         check(growth.kind().definition().type().inputs().stream().noneMatch(port -> port.type()==PathNodeType.ValueType.NUMBER)
@@ -282,13 +289,13 @@ public final class PathNodeRegistrationChecks {
 
     private static void explosionChecks() {
         var node=new PathAbilityDesign.Node("explosion",SrpsAbilityNodes.EXPLOSION,0,0);
-        var definition=(net.luoshu.srps.neoforge.system.path.content.ExplosionNode)node.kind().definition();
+        var definition=(ExplosionNode)node.kind().definition();
         check(definition.type().inputs().size()==2 && definition.type().inputs().stream().allMatch(PathNodeType.Port::optional),"explosion_optional_inputs");
         check(definition.paletteVariants(node).size()==6,"explosion_six_tiers");
         check(definition.requirements(node,new PathNodeFlow(),SrpsTriggers.HIT,true,false).stream()
             .filter(r -> !r.label().equals("srps.parameter.flow")).allMatch(r -> r.optional() && !r.available()),"explosion_defaults_without_inputs");
-        for(var mode:net.luoshu.srps.neoforge.system.path.content.ExplosionNode.Mode.values())for(int tier=1;tier<=6;tier++) {
-            var configured=definition.configure(node,new net.luoshu.srps.neoforge.system.path.content.ExplosionNode.Settings(mode,tier));
+        for(var mode:ExplosionNode.Mode.values())for(int tier=1;tier<=6;tier++) {
+            var configured=definition.configure(node,new ExplosionNode.Settings(mode,tier));
             check(configured.configuration().exclusivePath()==SrpsPaths.ELATION && configured.affinity(SrpsPaths.ELATION)==PathNodeAffinities.Status.GOOD
                 && configured.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.CONFLICT,"explosion_exclusive_all_modes_and_tiers");
             var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,configured).getOrThrow();
@@ -322,7 +329,7 @@ public final class PathNodeRegistrationChecks {
         var illusion=new PathAbilityDesign.Node("elation_transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0);
         check(illusion.configuration().exclusivePath()==elation && illusion.affinity(elation)==PathNodeAffinities.Status.GOOD,"transfigure_elation_exclusive");
         check(illusion.affinity(SrpsPaths.TRAILBLAZE)==PathNodeAffinities.Status.CONFLICT,"foreign_transfigure_conflicts");
-        check(elation.definition().palette().orElseThrow().equals(new net.luoshu.srps.neoforge.system.path.general.PathDefinition.Palette(0x54232C,0xC4392D,0xFFB27B)),"elation_palette");
+        check(elation.definition().palette().orElseThrow().equals(new PathDefinition.Palette(0x54232C,0xC4392D,0xFFB27B)),"elation_palette");
         var death=SrpsTriggers.ENTITY_DEATH;
         check(death.exclusivePath()==elation && death.available(elation) && !death.available(SrpsPaths.TRAILBLAZE),"death_trigger_ownership");
         check(death.hasEventEntity() && death.hasEventValue() && death.instantiate().accepts(1)
@@ -410,7 +417,7 @@ public final class PathNodeRegistrationChecks {
 
     private static void waitChecks() {
         var kind=SrpsAbilityNodes.WAIT_TRIGGER;
-        var definition=(net.luoshu.srps.neoforge.system.path.content.WaitTriggerNode)kind.definition();
+        var definition=(WaitTriggerNode)kind.definition();
         var node=new PathAbilityDesign.Node("wait",kind,0,0);
         check(node.setting()==1,"wait_defaults_to_one_second");
         for(int seconds=1;seconds<=5;seconds++) {
@@ -453,55 +460,55 @@ public final class PathNodeRegistrationChecks {
         check(transfigureDefinition.requirements(transfigure,new PathNodeFlow(),SrpsTriggers.BLOCK_INTERACT,true,true).stream()
             .anyMatch(p -> p.label().equals("srps.parameter.number") && p.optional()),"duration_is_optional");
         check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,transfigure).getOrThrow()).getOrThrow().equals(transfigure),"transfigure_nbt_roundtrip");
-        check(net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks.durationTicks(1)==20
-            && net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks.durationTicks(.01)==1,"seconds_convert_to_ticks_without_truncating_positive_durations");
+        check(TransfiguredBlocks.durationTicks(1)==20
+            && TransfiguredBlocks.durationTicks(.01)==1,"seconds_convert_to_ticks_without_truncating_positive_durations");
         for(double invalid:new double[]{0,-1,Double.NaN,Double.POSITIVE_INFINITY,Double.MAX_VALUE})
-            check(net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks.durationTicks(invalid)==0,"invalid_durations_cannot_mutate_blocks");
-        var blockDefinition=(net.luoshu.srps.neoforge.system.path.content.EntityBlockNode)SrpsAbilityNodes.ENTITY_BLOCK.definition();
+            check(TransfiguredBlocks.durationTicks(invalid)==0,"invalid_durations_cannot_mutate_blocks");
+        var blockDefinition=(EntityBlockNode)SrpsAbilityNodes.ENTITY_BLOCK.definition();
         var blockNode=new PathAbilityDesign.Node("entity_block",SrpsAbilityNodes.ENTITY_BLOCK,0,0);
         var defaultBlockFlow=new PathNodeFlow();blockDefinition.advance(blockNode,defaultBlockFlow);
         check(defaultBlockFlow.target==SrpsAbilityNodes.SELF && defaultBlockFlow.position && defaultBlockFlow.block,"entity_block_defaults_to_self_and_provides_both_values");
         check(blockDefinition.type().inputs().getFirst().optional() && blockDefinition.requirements(blockNode,new PathNodeFlow(),SrpsTriggers.HIT,true,true).get(1).optional(),"entity_block_input_and_feedback_are_optional");
         var blockFlow=new PathNodeFlow();blockFlow.target=SrpsAbilityNodes.SELF;blockDefinition.advance(blockNode,blockFlow);
         check(blockFlow.position && blockFlow.block,"entity_block_provides_both_values");
-        for(var mode:net.luoshu.srps.neoforge.system.path.content.EntityBlockNode.Mode.values()) {
+        for(var mode:EntityBlockNode.Mode.values()) {
             var configured=blockDefinition.configure(blockNode,mode);
             var json=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,configured).getOrThrow();
             check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow().equals(configured),"entity_block_side_roundtrip");
-            var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(configured),List.of()),java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+            var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(configured),List.of()),Collections.nCopies(5,PathAbilityRule.DEFAULT));
             check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,snapshot)).equals(snapshot),"entity_block_side_share_roundtrip");
         }
-        var exact=new PathPositionParameter(new net.minecraft.world.phys.Vec3(-1.25,64.75,3.5),java.util.Optional.empty());
-        rejects(() -> new PathPositionParameter(new net.minecraft.world.phys.Vec3(Double.NaN,0,0),java.util.Optional.empty()));
+        var exact=new PathPositionParameter(new Vec3(-1.25,64.75,3.5),Optional.empty());
+        rejects(() -> new PathPositionParameter(new Vec3(Double.NaN,0,0),Optional.empty()));
         var exactFrame=PathAbilityExecution.Frame.empty().withPosition(exact).withValue(2.0).withFilters(1);
         check(exactFrame.position()==exact,"precise_position_survives_other_field_updates");
-        var positionDefinition=(net.luoshu.srps.neoforge.system.path.content.EntityPositionNode)SrpsAbilityNodes.ENTITY_POSITION.definition();
-        var filterDefinition=(net.luoshu.srps.neoforge.system.path.content.EntityTypeFilterNode)SrpsAbilityNodes.ENTITY_TYPE_FILTER.definition();
+        var positionDefinition=(EntityPositionNode)SrpsAbilityNodes.ENTITY_POSITION.definition();
+        var filterDefinition=(EntityTypeFilterNode)SrpsAbilityNodes.ENTITY_TYPE_FILTER.definition();
         for(var configured:List.of(positionDefinition.configure(new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0),true),
             filterDefinition.configure(new PathAbilityDesign.Node("filter",SrpsAbilityNodes.ENTITY_TYPE_FILTER,0,0),2))) {
             check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,configured).getOrThrow()).getOrThrow().equals(configured),"new_node_options_survive_nbt");
-            var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(configured),List.of()),java.util.Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_BREAK,List.of())));
+            var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(configured),List.of()),Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_BREAK,List.of())));
             check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,snapshot)).equals(snapshot),"new_nodes_and_block_triggers_survive_sharing");
         }
         rejects(() -> filterDefinition.configure(new PathAbilityDesign.Node("filter",SrpsAbilityNodes.ENTITY_TYPE_FILTER,0,0),3));
-        var pos=new net.minecraft.core.BlockPos.MutableBlockPos(-3,64,9);
+        var pos=new BlockPos.MutableBlockPos(-3,64,9);
         var block=new PathBlockParameter(pos);
         pos.set(1,2,3);
-        check(block.pos().equals(new net.minecraft.core.BlockPos(-3,64,9)) && block.owner().isEmpty(),"block_position_is_a_snapshot_with_optional_ownership");
+        check(block.pos().equals(new BlockPos(-3,64,9)) && block.owner().isEmpty(),"block_position_is_a_snapshot_with_optional_ownership");
         var frame=PathAbilityExecution.Frame.empty().withValue(2.0);
         var branch=frame.withBlock(block);
-        check(branch.position().pos().equals(net.minecraft.world.phys.Vec3.atCenterOf(block.pos())),"block_provides_center_position");
+        check(branch.position().pos().equals(Vec3.atCenterOf(block.pos())),"block_provides_center_position");
         check(frame.block()==null && branch.block()==block && branch.value().equals(frame.value()),"assigning_a_block_isolates_branches_and_preserves_other_parameters");
         var constant=new PathAbilityDesign.Node("block_constant",SrpsAbilityNodes.CONSTANT,0,0);
         var ratio=new PathAbilityDesign.Node("block_ratio",SrpsAbilityNodes.RATIO,0,0);
         var output=ratio.execute(null,constant.execute(null,branch));
         check(output.block()==block && output.value()!=null,"block_survives_multiple_existing_nodes");
         check(branch.withBlock(null).block()==null && branch.block()==block,"clearing_a_block_does_not_change_sibling_frames");
-        var targets=new ArrayList<net.minecraft.world.entity.Entity>();
-        var updated=branch.withTargets(targets).withDirection(new net.minecraft.world.phys.Vec3(0,1,0)).withCharge("stored").withFilters(7).withValue(5.0);
+        var targets=new ArrayList<Entity>();
+        var updated=branch.withTargets(targets).withDirection(new Vec3(0,1,0)).withCharge("stored").withFilters(7).withValue(5.0);
         check(updated.block()==block && updated.value()==5.0 && updated.direction().y==1 && updated.charge().equals("stored") && updated.filters()==7,
             "field_updates_preserve_block_and_previous_updates");
-        check(branch.value()==2.0 && branch.direction().equals(net.minecraft.world.phys.Vec3.ZERO) && branch.charge()==null && branch.filters()==0,
+        check(branch.value()==2.0 && branch.direction().equals(Vec3.ZERO) && branch.charge()==null && branch.filters()==0,
             "field_updates_never_mutate_the_source_branch");
         targets.add(null);
         check(updated.targets().isEmpty(),"frame_snapshots_caller_owned_target_lists");
@@ -518,14 +525,14 @@ public final class PathNodeRegistrationChecks {
     }
 
     private static void blockRangeChecks() {
-        var definition=(net.luoshu.srps.neoforge.system.path.content.BlockRangeNode)SrpsAbilityNodes.BLOCK_RANGE.definition();
+        var definition=(BlockRangeNode)SrpsAbilityNodes.BLOCK_RANGE.definition();
         var node=new PathAbilityDesign.Node("block_range",SrpsAbilityNodes.BLOCK_RANGE,0,0);
         check(node.setting()==3 && node.cost()==3,"block_range_defaults_to_three_blocks_and_three_cost");
         for(double radius:new double[]{.01,1,3,7.5,8}) {
             var configured=definition.configure(node,radius);
             var encoded=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,configured).getOrThrow();
             check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().equals(configured),"block_range_radius_survives_nbt");
-            var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(configured),List.of()),java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+            var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(configured),List.of()),Collections.nCopies(5,PathAbilityRule.DEFAULT));
             check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,snapshot)).equals(snapshot),"block_range_radius_survives_sharing");
         }
         for(double invalid:new double[]{0,-1,8.01,Double.NaN,Double.POSITIVE_INFINITY}) {
@@ -542,28 +549,28 @@ public final class PathNodeRegistrationChecks {
         flow.position=true;definition.validateSource(node,flow,SrpsTriggers.HIT);definition.advance(node,flow);
         check(flow.block && flow.position && !definition.overwrites(node,"srps.parameter.position") && definition.overwrites(node,"srps.parameter.block") && definition.consumes(node,"srps.parameter.position"),"block_range_reads_and_preserves_center_while_replacing_blocks");
         SrpsAbilityNodes.TRANSFIGURE.definition().validateSource(new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0),flow,SrpsTriggers.HIT);
-        var center=new net.minecraft.core.BlockPos(-3,64,9);
+        var center=new BlockPos(-3,64,9);
         var input=PathAbilityExecution.Frame.empty().withBlock(new PathBlockParameter(center)).withValue(2.0).withFilters(7).withCharge("stored");
         var frames=new ArrayList<PathAbilityExecution.Frame>();
-        net.luoshu.srps.neoforge.system.path.content.BlockRangeNode.select(input,8,pos -> true).forEach(frames::add);
-        var positions=frames.stream().map(frame -> frame.block().pos()).collect(java.util.stream.Collectors.toSet());
+        BlockRangeNode.select(input,8,pos -> true).forEach(frames::add);
+        var positions=frames.stream().map(frame -> frame.block().pos()).collect(Collectors.toSet());
         check(frames.size()==2109 && positions.size()==2109,"maximum_radius_outputs_the_entire_sphere_without_duplicate_mutable_positions");
         check(positions.contains(center.offset(8,0,0)) && !positions.contains(center.offset(8,1,0)),"sphere_includes_boundary_and_excludes_outside_corners");
         var direction=new PathAbilityDesign.Node("toward_center",SrpsAbilityNodes.DIRECTION,0,0).withPreset(6);
         for(var frame:frames) {
             check(frame.position()==input.position(),"every_output_retains_the_same_range_center_and_owner");
-            var origin=net.minecraft.world.phys.Vec3.atCenterOf(frame.block().pos());
+            var origin=Vec3.atCenterOf(frame.block().pos());
             check(direction.execute(null,frame).motionDirection().resolve(origin).equals(input.position().pos().subtract(origin)),"downstream_direction_points_from_each_block_toward_the_range_center");
             check(frame.value()==2 && frame.filters()==7 && frame.charge().equals("stored") && frame.block().owner().isEmpty(),"output_preserves_upstream_context");
         }
         check(input.block().pos().equals(center),"selection_does_not_mutate_the_source_frame");
         var filtered=new ArrayList<PathAbilityExecution.Frame>();
-        net.luoshu.srps.neoforge.system.path.content.BlockRangeNode.select(input,1,pos -> !pos.equals(center)).forEach(filtered::add);
+        BlockRangeNode.select(input,1,pos -> !pos.equals(center)).forEach(filtered::add);
         check(filtered.size()==6,"unavailable_blocks_are_skipped_without_dropping_neighbors");
-        check(!net.luoshu.srps.neoforge.system.path.content.BlockRangeNode.select(PathAbilityExecution.Frame.empty(),8,pos -> true).iterator().hasNext(),"missing_position_produces_no_blocks");
-        var precise=input.withPosition(new PathPositionParameter(new net.minecraft.world.phys.Vec3(-2,64.5,9.5),java.util.Optional.empty()));
+        check(!BlockRangeNode.select(PathAbilityExecution.Frame.empty(),8,pos -> true).iterator().hasNext(),"missing_position_produces_no_blocks");
+        var precise=input.withPosition(new PathPositionParameter(new Vec3(-2,64.5,9.5),Optional.empty()));
         var fractional=new ArrayList<PathAbilityExecution.Frame>();
-        net.luoshu.srps.neoforge.system.path.content.BlockRangeNode.select(precise,.5,pos -> true).forEach(fractional::add);
+        BlockRangeNode.select(precise,.5,pos -> true).forEach(fractional::add);
         check(fractional.size()==2,"selection_respects_precise_input_position_and_fractional_radius");
         check(fractional.stream().allMatch(frame -> frame.position()==precise.position()),"fractional_input_center_survives_every_iteration_without_snapping_to_blocks");
         var buffer=Unpooled.buffer();
@@ -584,7 +591,7 @@ public final class PathNodeRegistrationChecks {
                 List.of(new PathAbilityDesign.Edge("root.0",node.id()),new PathAbilityDesign.Edge(node.id(),"heal")));
             check(graph.compile(1).size()==1 && PathAbilityCircuits.descendantsCost(graph,SrpsPaths.TRAILBLAZE,"root.0")==node.cost(SrpsPaths.TRAILBLAZE)+graph.nodes().getLast().cost(SrpsPaths.TRAILBLAZE),"judgments_pass_flow_and_enter_graph_budget");
             var rule=new PathAbilityRule(SrpsTriggers.MOVE,List.of(condition));
-            var snapshot=new PathAbilityPresets.Snapshot(graph,java.util.Collections.nCopies(5,rule));
+            var snapshot=new PathAbilityPresets.Snapshot(graph,Collections.nCopies(5,rule));
             check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,snapshot)).equals(snapshot),"shared_node_and_condition_parameters_survive_sharing");
         }
         for(String json:List.of("{\"kind\":\"low_health\",\"preset\":0}","{\"kind\":\"heal\",\"preset\":0}","{\"kind\":\"sprinting\",\"preset\":2}","{\"kind\":\"jumping\",\"preset\":-1}"))
@@ -597,7 +604,7 @@ public final class PathNodeRegistrationChecks {
         var codec=SrpsAbilityNodes.REGISTRY.codec();
         check(SrpsAbilityNodes.REGISTRY.types().size()==PathAbilityDesign.Kind.availableTypes().size(),"only_enabled_kinds_registered");
         for(var kind:PathAbilityDesign.Kind.values()) {
-            if(!(kind.definition() instanceof net.luoshu.srps.neoforge.system.path.content.BuiltinGraphNode)) {
+            if(!(kind.definition() instanceof BuiltinGraphNode)) {
                 var node=new PathAbilityDesign.Node("roundtrip",kind,53,-19);
                 check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow()).getOrThrow().equals(node),"registered_node_uses_independent_parameters");
                 continue;
@@ -614,7 +621,7 @@ public final class PathNodeRegistrationChecks {
                 check(restored.kind()==node.kind() && restored.preset()==node.preset() && restored.id().equals(node.id()) && restored.x()==node.x() && restored.y()==node.y(),"active settings and placement: "+kind);
                 check(restored.setting()==node.setting() && restored.cost()==node.cost(),"settings_and_cost_preserved");
                 var json=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow().getAsJsonObject();
-                check(json.get("kind").getAsString().equals(kind.getSerializedName()) && json.keySet().equals(kind==SrpsAbilityNodes.RANGE?java.util.Set.of("id","kind","x","y","preset","range"):java.util.Set.of("id","kind","x","y","preset")),"save_retains_kind_id");
+                check(json.get("kind").getAsString().equals(kind.getSerializedName()) && json.keySet().equals(kind==SrpsAbilityNodes.RANGE?Set.of("id","kind","x","y","preset","range"):Set.of("id","kind","x","y","preset")),"save_retains_kind_id");
                 check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow().equals(node),"json_round_trip");
             }
             check(kind.terminal()==List.of(SrpsAbilityNodes.HEAL,SrpsAbilityNodes.HARM,SrpsAbilityNodes.MOTION,SrpsAbilityNodes.SUPPORT).contains(kind),"result_classification_preserves_route_emission");
@@ -632,7 +639,7 @@ public final class PathNodeRegistrationChecks {
         check(limitedRange.range().equals(new PathAbilityDesign.RangeSettings(8,true,false)),"saved_oversized_radius_is_capped_while_preserving_options");
         var customType=customRange.configuration();
         check(new PathAbilityDesign.Node("range_custom",SrpsAbilityNodes.RANGE,0,0,codec.parse(JsonOps.INSTANCE,codec.encodeStart(JsonOps.INSTANCE,customType).getOrThrow()).getOrThrow()).equals(customRange),"range_registration_roundtrip");
-        var customSnapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(customRange),List.of()),java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+        var customSnapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(customRange),List.of()),Collections.nCopies(5,PathAbilityRule.DEFAULT));
         check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,customSnapshot)).equals(customSnapshot),"range_share_roundtrip");
         var buffer=Unpooled.buffer();
         try {
@@ -647,12 +654,12 @@ public final class PathNodeRegistrationChecks {
         }
         var graph=new PathAbilityDesign.Graph(nodes,edges);
         check(graph.compile(1).size()==2,"result_can_continue_to_downstream_result");
-        var snapshot=new PathAbilityPresets.Snapshot(graph,java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+        var snapshot=new PathAbilityPresets.Snapshot(graph,Collections.nCopies(5,PathAbilityRule.DEFAULT));
         check(PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,PathAbilityPresets.share(SrpsPaths.TRAILBLAZE,snapshot)).equals(snapshot),"current_share_round_trip");
         try {
-            var example=PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,java.nio.file.Files.readString(java.nio.file.Path.of("docs/for-human/presets/trailblaze-comfort.txt")).trim());
+            var example=PathAbilityPresets.unshare(SrpsPaths.TRAILBLAZE,Files.readString(Path.of("docs/for-human/presets/trailblaze-comfort.txt")).trim());
             check(!example.graph().compile(5).isEmpty() && example.graph().nodes().stream().anyMatch(n -> n.kind()==SrpsAbilityNodes.CONSTANT),"bundled_movement_example_uses_the_standalone_constant");
-        }catch(java.io.IOException error) {throw new AssertionError(error);}
+        }catch(IOException error) {throw new AssertionError(error);}
         rejects(() -> new PathAbilityDesign.Graph(List.of(nodes.getFirst()),List.of(new PathAbilityDesign.Edge("n0","n0"))).compile(1));
     }
 
@@ -664,8 +671,8 @@ public final class PathNodeRegistrationChecks {
         }
         var empty=PathAbilityDesign.Graph.EMPTY;
         var doubled=new PathAbilityDesign.Graph(nodes.subList(0,48),edges.subList(0,48));
-        int nodeLimit=net.luoshu.srps.neoforge.config.PathAbilityConfig.nodeLimit();
-        int edgeLimit=net.luoshu.srps.neoforge.config.PathAbilityConfig.edgeLimit();
+        int nodeLimit=PathAbilityConfig.nodeLimit();
+        int edgeLimit=PathAbilityConfig.edgeLimit();
         check(nodeLimit==48 && edgeLimit==64,"default_graph_limits_double_to_48_nodes_and_64_edges");
         doubled.validateSize(empty,nodeLimit,edgeLimit);
         rejects(() -> new PathAbilityDesign.Graph(nodes.subList(0,49),List.of()).validateSize(empty,nodeLimit,edgeLimit));

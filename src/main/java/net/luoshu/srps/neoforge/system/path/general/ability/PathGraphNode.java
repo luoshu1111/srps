@@ -1,13 +1,13 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.*;
 import java.util.*;
 import java.util.function.*;
-import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.PathDefinition;
+import net.luoshu.srps.neoforge.system.path.general.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.chat.Component;
 
 public abstract class PathGraphNode<P> {
     public enum Category { NUMBER,TARGET,JUDGMENT,ACTION,OPERATOR }
@@ -16,7 +16,7 @@ public abstract class PathGraphNode<P> {
         public Tier {if(minimum<1 || baseline<minimum || current<minimum)throw Texts.error("srps.path_graph_node.text_8");}
     }
     public sealed interface Control permits Choice,NumberControl {}
-    public record Option(String id,net.minecraft.network.chat.Component label,Predicate<PathAbilityDesign.Node> selected,UnaryOperator<PathAbilityDesign.Node> update) {
+    public record Option(String id,Component label,Predicate<PathAbilityDesign.Node> selected,UnaryOperator<PathAbilityDesign.Node> update) {
         public Option(String id,String label,Predicate<PathAbilityDesign.Node> selected,UnaryOperator<PathAbilityDesign.Node> update) {this(id,Texts.component(label),selected,update);}
     }
     public record Choice(List<Option> options) implements Control {public Choice {options=List.copyOf(options);}}
@@ -42,8 +42,8 @@ public abstract class PathGraphNode<P> {
     }
     public PathNodeType<P> type() {return type;}
     public MapCodec<PathNodeType.Instance<P>> parametersCodec() {
-        return fields.flatXmap(parameters -> type.parametersCodec().encodeStart(com.mojang.serialization.JsonOps.INSTANCE,parameters).map(encoded -> type.instantiate(parameters)),
-            instance -> type.parametersCodec().encodeStart(com.mojang.serialization.JsonOps.INSTANCE,instance.parameters()).map(encoded -> instance.parameters()));
+        return fields.flatXmap(parameters -> type.parametersCodec().encodeStart(JsonOps.INSTANCE,parameters).map(encoded -> type.instantiate(parameters)),
+            instance -> type.parametersCodec().encodeStart(JsonOps.INSTANCE,instance.parameters()).map(encoded -> instance.parameters()));
     }
     public PathNodeType.Instance<P> defaults() {return type.instantiate();}
     @SuppressWarnings("unchecked")

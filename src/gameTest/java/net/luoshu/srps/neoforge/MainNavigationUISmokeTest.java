@@ -3,14 +3,11 @@ package net.luoshu.srps.neoforge;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import net.luoshu.srps.neoforge.client.ui.MainPageTransition;
 import net.luoshu.srps.neoforge.ui.overview.PathMenu;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import net.minecraft.client.*;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.*;
 
 @EventBusSubscriber(modid="srps", value=Dist.CLIENT)
 public final class MainNavigationUISmokeTest {

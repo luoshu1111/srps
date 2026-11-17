@@ -1,7 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.gameplay;
 
-import java.util.ArrayDeque;
-import java.util.Queue;
+import java.util.*;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 

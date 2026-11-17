@@ -4,14 +4,11 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.progression.PathGrowth;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
+import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
-import java.util.Collections;
-import java.util.Map;
-import java.util.Objects;
-import net.minecraft.network.codec.StreamCodec;
+import java.util.*;
+import net.minecraft.network.codec.*;
 
 public record PathState(Map<PathType, PathProgress> paths, double imaginaryEnergy,
                         double baseMaxImaginaryEnergy, PathSelection selection) {
@@ -30,14 +27,14 @@ public record PathState(Map<PathType, PathProgress> paths, double imaginaryEnerg
         PathSelection.CODEC.optionalFieldOf("selection", PathSelection.EMPTY).forGetter(PathState::selection)
     ).apply(instance, PathState::new));
 
-    public static final StreamCodec<ByteBuf, PathState> STREAM_CODEC = net.minecraft.network.codec.ByteBufCodecs.fromCodec(CODEC);
+    public static final StreamCodec<ByteBuf, PathState> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
 
     public PathState {
         Objects.requireNonNull(paths);
         Objects.requireNonNull(selection);
         validateEnergy(imaginaryEnergy);
         validateEnergy(baseMaxImaginaryEnergy);
-        var copy = new java.util.LinkedHashMap<PathType, PathProgress>();
+        var copy = new LinkedHashMap<PathType, PathProgress>();
         for (PathType path : PathType.values()) {
             copy.put(path, Objects.requireNonNull(paths.getOrDefault(path, PathProgress.EMPTY)));
         }
@@ -50,7 +47,7 @@ public record PathState(Map<PathType, PathProgress> paths, double imaginaryEnerg
     }
 
     public PathState withProgress(PathType path, PathProgress progress) {
-        var copy = new java.util.LinkedHashMap<>(paths);
+        var copy = new LinkedHashMap<>(paths);
         copy.put(Objects.requireNonNull(path), Objects.requireNonNull(progress));
         return new PathState(copy, imaginaryEnergy, baseMaxImaginaryEnergy, selection);
     }

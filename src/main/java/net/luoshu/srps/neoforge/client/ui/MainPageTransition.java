@@ -3,15 +3,12 @@ package net.luoshu.srps.neoforge.client.ui;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
-import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
-import com.lowdragmc.lowdraglib2.gui.ui.rendering.UIVisualLayer;
-import com.lowdragmc.lowdraglib2.gui.ui.style.PropertyRegistry;
-import com.lowdragmc.lowdraglib2.gui.ui.style.StyleOrigin;
+import com.lowdragmc.lowdraglib2.gui.ui.rendering.*;
+import com.lowdragmc.lowdraglib2.gui.ui.style.*;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.renderer.GameRenderer;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import net.luoshu.srps.neoforge.SrpsNeoForge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,9 +16,11 @@ import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.*;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import com.lowdragmc.lowdraglib2.client.shader.LDLibShaders;
+import org.lwjgl.opengl.GL11;
 
 @EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT)
 public final class MainPageTransition {
@@ -163,7 +162,7 @@ public final class MainPageTransition {
             root.drawInBackgroundInternal(context);
             context.callPostRendering();
         } finally {
-            com.lowdragmc.lowdraglib2.client.shader.LDLibShaders.getVisualLayerShader().setSampler("DiffuseSampler", layer.textureId());
+            LDLibShaders.getVisualLayerShader().setSampler("DiffuseSampler", layer.textureId());
             context.popVisualLayer();
             graphics.pose().popPose();
             root.getStyleBag().onAnimationUpdate(StyleOrigin.ANIMATION, PropertyRegistry.OPACITY, original);
@@ -191,8 +190,8 @@ public final class MainPageTransition {
         RenderSystem.disableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
-        RenderSystem.blendFuncSeparate(org.lwjgl.opengl.GL11.GL_ONE, org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_ALPHA,
-            org.lwjgl.opengl.GL11.GL_ONE, org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_ALPHA);
+        RenderSystem.blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA,
+            GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         try {
             var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
             var pose = graphics.pose().last().pose();
@@ -218,7 +217,7 @@ public final class MainPageTransition {
     }
 
     @SubscribeEvent
-    public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post event) {
         if (active() && (!valid(Minecraft.getInstance().screen)
             || started != 0 && System.nanoTime() - started > DURATION + 100_000_000L)) clear();
     }

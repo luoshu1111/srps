@@ -1,8 +1,7 @@
 package net.luoshu.srps.neoforge.ui.tree;
 
 import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphView;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import com.lowdragmc.lowdraglib2.gui.ui.event.*;
 
 public final class PathTreeCanvas extends GraphView {
     public static final float TREE_WIDTH=2620;

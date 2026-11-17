@@ -4,9 +4,9 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
-import java.util.Map;
+import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.codec.*;
 
 public record PathInterfaceProgress(Map<PathType,Entry> paths) {
     public record Entry(int purchased,int unlocked) {
@@ -22,10 +22,10 @@ public record PathInterfaceProgress(Map<PathType,Entry> paths) {
     public static final PathInterfaceProgress EMPTY=new PathInterfaceProgress(Map.of());
     public static final Codec<PathInterfaceProgress> CODEC=Codec.unboundedMap(PathType.CODEC,Entry.CODEC)
         .xmap(PathInterfaceProgress::new,PathInterfaceProgress::paths);
-    public static final StreamCodec<ByteBuf,PathInterfaceProgress> STREAM_CODEC=net.minecraft.network.codec.ByteBufCodecs.fromCodec(CODEC);
+    public static final StreamCodec<ByteBuf,PathInterfaceProgress> STREAM_CODEC=ByteBufCodecs.fromCodec(CODEC);
     public PathInterfaceProgress {paths=Map.copyOf(paths);}
     public Entry entry(PathType path) {return paths.getOrDefault(path,Entry.EMPTY);}
     public PathInterfaceProgress with(PathType path,Entry entry) {
-        var map=new java.util.LinkedHashMap<PathType,Entry>();map.putAll(paths);map.put(path,entry);return new PathInterfaceProgress(map);
+        var map=new LinkedHashMap<PathType,Entry>();map.putAll(paths);map.put(path,entry);return new PathInterfaceProgress(map);
     }
 }

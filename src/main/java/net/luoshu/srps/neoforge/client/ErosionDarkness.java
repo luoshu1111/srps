@@ -1,7 +1,6 @@
 package net.luoshu.srps.neoforge.client;
 
-import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.util.Mth;
@@ -12,6 +11,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class ErosionDarkness {
@@ -25,7 +25,7 @@ public final class ErosionDarkness {
     }
     public static float blend(Player player,float partialTick) {
         if(player==null || !player.isAlive())return 0;
-        if(net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion.terminal(player))return 1;
+        if(AbundanceErosion.terminal(player))return 1;
         var pulse=PULSES.get(player);if(pulse==null)return 0;
         double now=player.tickCount+partialTick;
         return (float)Math.clamp(Math.min((now-pulse.start())/10,(pulse.end()-now)/20),0,1);

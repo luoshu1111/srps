@@ -1,25 +1,28 @@
 package net.luoshu.srps.neoforge;
 
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
+import net.luoshu.srps.neoforge.system.path.general.progression.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathGrowth;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
 
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEventDispatcher;
-import net.luoshu.srps.neoforge.ui.overview.PathMenu;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
+import com.lowdragmc.lowdraglib2.gui.ui.event.*;
+import net.luoshu.srps.neoforge.ui.overview.*;
+import net.minecraft.client.*;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.*;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.luoshu.srps.neoforge.ui.tree.*;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.neoforged.neoforge.common.NeoForge;
+import org.joml.Matrix4f;
+import org.joml.Vector2f;
+import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT)
 public final class PathUISmokeTest {
@@ -62,7 +65,7 @@ public final class PathUISmokeTest {
             ticks = 0;
         } else if (stage == 1 && mc.screen instanceof ModularUIContainerScreen && ticks > 80) {
             Screenshot.grab(mc.gameDirectory, "paths-overview.png", mc.getMainRenderTarget(), message -> {});
-            org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), 173, 217);
+            GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), 173, 217);
             stage = 2;
             ticks = 0;
         } else if (stage == 2 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 20) {
@@ -91,14 +94,14 @@ public final class PathUISmokeTest {
                 || screen.getMenu().getModularUI().select("#tree-specialty-affix").count() != 1)
                 throw new IllegalStateException("skill_tree_node_structure_is_incomplete");
             Screenshot.grab(mc.gameDirectory, "paths-skill-tree.png", mc.getMainRenderTarget(), message -> {});
-            var debugCanvas=screen.getMenu().getModularUI().select("#path-tree-canvas",net.luoshu.srps.neoforge.ui.tree.PathTreeCanvas.class).findFirst().orElseThrow();
+            var debugCanvas=screen.getMenu().getModularUI().select("#path-tree-canvas",PathTreeCanvas.class).findFirst().orElseThrow();
             var currentNode=screen.getMenu().getModularUI().select("#skill-level-10").findFirst().orElseThrow();
-            var nodePosition=currentNode.localToWorld(new org.joml.Vector2f(currentNode.getPositionX()+11,currentNode.getPositionY()+11));
+            var nodePosition=currentNode.localToWorld(new Vector2f(currentNode.getPositionX()+11,currentNode.getPositionY()+11));
             if(nodePosition.x<debugCanvas.getContentX() || nodePosition.x>debugCanvas.getContentX()+debugCanvas.getContentWidth()
                 || nodePosition.y<debugCanvas.getContentY() || nodePosition.y>debugCanvas.getContentY()+debugCanvas.getContentHeight())
                 throw new IllegalStateException("Current level node is outside visible canvas: "+nodePosition);
             click(screen, "#skill-tree-upgrade");
-            org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(),
+            GLFW.glfwSetCursorPos(mc.getWindow().getWindow(),
                 (debugCanvas.getContentX()+debugCanvas.getContentWidth()/2)*mc.getWindow().getScreenWidth()/mc.getWindow().getGuiScaledWidth(),
                 (debugCanvas.getContentY()+debugCanvas.getContentHeight()/2)*mc.getWindow().getScreenHeight()/mc.getWindow().getGuiScaledHeight());
             stage = 6;
@@ -107,7 +110,7 @@ public final class PathUISmokeTest {
             if (PathData.getLevel(mc.player, SrpsPaths.DESTRUCTION) != 11 || PathData.getPathExp(mc.player, SrpsPaths.DESTRUCTION) != 479)
                 throw new IllegalStateException("menu_upgrade_rpc_or_attachment_sync_failed");
             Screenshot.grab(mc.gameDirectory, "paths-upgraded.png", mc.getMainRenderTarget(), message -> {});
-            var canvas = screen.getMenu().getModularUI().select("#path-tree-canvas", net.luoshu.srps.neoforge.ui.tree.PathTreeCanvas.class).findFirst().orElseThrow();
+            var canvas = screen.getMenu().getModularUI().select("#path-tree-canvas", PathTreeCanvas.class).findFirst().orElseThrow();
             dragOffset = canvas.getOffsetX();
             float x=canvas.getContentX()+canvas.getContentWidth()/2, y=canvas.getContentY()+canvas.getContentHeight()/2;
             screen.mouseMoved(x,y);
@@ -117,12 +120,12 @@ public final class PathUISmokeTest {
             stage = 9;
             ticks = 0;
         } else if (stage == 9 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 20) {
-            var canvas = screen.getMenu().getModularUI().select("#path-tree-canvas", net.luoshu.srps.neoforge.ui.tree.PathTreeCanvas.class).findFirst().orElseThrow();
+            var canvas = screen.getMenu().getModularUI().select("#path-tree-canvas", PathTreeCanvas.class).findFirst().orElseThrow();
             if (canvas.getOffsetX() <= dragOffset) throw new IllegalStateException("real_mouse_drag_did_not_pan_skill_tree");
             Screenshot.grab(mc.gameDirectory,"paths-dragged.png",mc.getMainRenderTarget(),message -> {});
             click(screen,"#tree-end");stage=10;ticks=0;
         } else if (stage == 10 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 20) {
-            var canvas = screen.getMenu().getModularUI().select("#path-tree-canvas", net.luoshu.srps.neoforge.ui.tree.PathTreeCanvas.class).findFirst().orElseThrow();
+            var canvas = screen.getMenu().getModularUI().select("#path-tree-canvas", PathTreeCanvas.class).findFirst().orElseThrow();
             if (canvas.getOffsetX() < 1700) throw new IllegalStateException("could_not_navigate_to_level_100");
             Screenshot.grab(mc.gameDirectory,"paths-level-100.png",mc.getMainRenderTarget(),message -> {});
             rightClickBack(screen);stage=7;ticks=0;
@@ -145,7 +148,7 @@ public final class PathUISmokeTest {
             long conditionCount=screen.getMenu().getModularUI().select(".unlock-description").count();
             if(conditionCount!=PathUnlocks.specialConditions(path).size()+(PathUnlocks.hasFallback(path)?1:0))
                 throw new IllegalStateException("Unlock condition count incorrect for "+path);
-            if(path==SrpsPaths.NIHILITY && screen.getMenu().getModularUI().select(".unlock-description",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class)
+            if(path==SrpsPaths.NIHILITY && screen.getMenu().getModularUI().select(".unlock-description",Label.class)
                 .anyMatch(label -> label.getText().getString().contains("625")))
                 throw new IllegalStateException("nihility_still_displays_point_fallback");
             var actions=screen.getMenu().getModularUI().select(".path-actions").findFirst().orElseThrow();
@@ -154,26 +157,26 @@ public final class PathUISmokeTest {
             if(left.getPositionX()+left.getSizeWidth()>right.getPositionX()+1 || Math.abs(left.getPositionY()-right.getPositionY())>1
                 || right.getPositionY()+right.getSizeHeight()>actions.getPositionY()+actions.getSizeHeight()+1)
                 throw new IllegalStateException("Information buttons overlap or exceed border for "+path);
-            if(screen.getMenu().getModularUI().select(".point-source").count()!=net.luoshu.srps.neoforge.ui.overview.PathPointSources.entries(path).size())
+            if(screen.getMenu().getModularUI().select(".point-source").count()!=PathPointSources.entries(path).size())
                 throw new IllegalStateException("Point source entries missing for "+path);
             Screenshot.grab(mc.gameDirectory,"dossier-"+path.getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
             click(screen,"#info-sources");stage=20;ticks=0;
         } else if (stage == 20 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 10) {
             var unlock=screen.getMenu().getModularUI().select("#unlock-scroll").findFirst().orElseThrow();
-            var scroll=screen.getMenu().getModularUI().select("#point-sources-scroll",com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView.class).findFirst().orElseThrow();
+            var scroll=screen.getMenu().getModularUI().select("#point-sources-scroll",ScrollerView.class).findFirst().orElseThrow();
             if(unlock.isDisplayed() || !scroll.isDisplayed() || scroll.viewPort.getContentHeight()<5)
                 throw new IllegalStateException("information_button_did_not_switch_visible_content");
             Screenshot.grab(mc.gameDirectory,"dossier-sources-"+PathType.values()[pathIndex].getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
             double mouseX=scroll.viewPort.getContentX()+scroll.viewPort.getContentWidth()/2;
             double mouseY=scroll.viewPort.getContentY()+scroll.viewPort.getContentHeight()/2;
             var modularUI=screen.getMenu().getModularUI();
-            var localMouse=new org.joml.Matrix4f(modularUI.getLastDrawPose()).invert()
-                .transformPosition(new org.joml.Vector3f((float)mouseX,(float)mouseY,0));
+            var localMouse=new Matrix4f(modularUI.getLastDrawPose()).invert()
+                .transformPosition(new Vector3f((float)mouseX,(float)mouseY,0));
             modularUI.refreshHoveredElement(localMouse.x,localMouse.y);
             screen.mouseMoved(mouseX,mouseY);screen.mouseScrolled(mouseX,mouseY,0,-4);
             stage=19;ticks=0;
         } else if (stage == 19 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 5) {
-            var scroll=screen.getMenu().getModularUI().select("#point-sources-scroll",com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView.class).findFirst().orElseThrow();
+            var scroll=screen.getMenu().getModularUI().select("#point-sources-scroll",ScrollerView.class).findFirst().orElseThrow();
             if(scroll.getContainerHeight()>scroll.viewPort.getContentHeight()+1 && scroll.verticalScroller.getValue()<=0)
                 throw new IllegalStateException("point_source_overflow_cannot_scroll");
             Screenshot.grab(mc.gameDirectory,"dossier-sources-scrolled-"+PathType.values()[pathIndex].getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
@@ -188,23 +191,23 @@ public final class PathUISmokeTest {
             if(screen.getMenu().getModularUI().select(".level-node").count()!=100) throw new IllegalStateException("missing_path_skill_nodes");
             click(screen,"#skill-level-50");stage=15;ticks=0;
         } else if (stage == 15 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 5) {
-            var inspector=screen.getMenu().getModularUI().select(".node-inspector",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class).findFirst().orElseThrow();
+            var inspector=screen.getMenu().getModularUI().select(".node-inspector",Label.class).findFirst().orElseThrow();
             String description=inspector.getText().getString();
-            if(!description.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_skill_tree_u_i.text_6")) || description.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_19")) || description.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_18")))
+            if(!description.contains(Texts.resolve("srps.path_skill_tree_u_i.text_6")) || description.contains(Texts.resolve("srps.path_u_i_smoke_test.text_19")) || description.contains(Texts.resolve("srps.path_u_i_smoke_test.text_18")))
                 throw new IllegalStateException("Retired milestone rewards remain: "+description);
             Screenshot.grab(mc.gameDirectory,"tree-"+PathType.values()[pathIndex].getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
             click(screen,"#skill-level-10");stage=26;ticks=0;
         } else if(stage==26 && mc.screen instanceof ModularUIContainerScreen screen && ticks>5) {
-            var inspector=screen.getMenu().getModularUI().select(".node-inspector",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class).findFirst().orElseThrow();
+            var inspector=screen.getMenu().getModularUI().select(".node-inspector",Label.class).findFirst().orElseThrow();
             var path=PathType.values()[pathIndex];
             String text=inspector.getText().getString();
-            if((path==SrpsPaths.TRAILBLAZE && !text.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.srps_paths.text_8"))) || (path==SrpsPaths.PRESERVATION && !text.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.srps_paths.text_54")))
-                || text.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_16")) || text.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_15")) || text.contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_14")))
+            if((path==SrpsPaths.TRAILBLAZE && !text.contains(Texts.resolve("srps.srps_paths.text_8"))) || (path==SrpsPaths.PRESERVATION && !text.contains(Texts.resolve("srps.srps_paths.text_54")))
+                || text.contains(Texts.resolve("srps.path_u_i_smoke_test.text_16")) || text.contains(Texts.resolve("srps.path_u_i_smoke_test.text_15")) || text.contains(Texts.resolve("srps.path_u_i_smoke_test.text_14")))
                 throw new IllegalStateException("Level ten talent description incorrect: "+text);
             Screenshot.grab(mc.gameDirectory,"tree-front-talent-"+path.getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
             click(screen,"#skill-level-1");stage=16;ticks=0;
         } else if (stage == 16 && mc.screen instanceof ModularUIContainerScreen screen && ticks > 5) {
-            var inspector=screen.getMenu().getModularUI().select(".node-inspector",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class).findFirst().orElseThrow();
+            var inspector=screen.getMenu().getModularUI().select(".node-inspector",Label.class).findFirst().orElseThrow();
             if(!inspector.getText().getString().contains(PathGrowth.smallNode(PathType.values()[pathIndex],1).description()))
                 throw new IllegalStateException("small_node_display_differs_from_server_reward");
             Screenshot.grab(mc.gameDirectory,"tree-small-"+PathType.values()[pathIndex].getSerializedName()+".png",mc.getMainRenderTarget(),message -> {});
@@ -224,14 +227,14 @@ public final class PathUISmokeTest {
                 var player=mc.getSingleplayerServer().getPlayerList().getPlayer(id);
                 PathData.setLevel(player,SrpsPaths.HUNT,8);
                 PathData.setPathExp(player,SrpsPaths.HUNT,5);
-                net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu.open(player,SrpsPaths.HUNT);
+                PathSkillTreeMenu.open(player,SrpsPaths.HUNT);
             });
             stage=17;ticks=0;
         } else if(stage==17 && ticks>25 && mc.screen instanceof ModularUIContainerScreen screen) {
             click(screen,"#skill-tree-upgrade");stage=18;ticks=0;
         } else if(stage==18 && ticks>25 && mc.screen instanceof ModularUIContainerScreen screen) {
-            var status=screen.getMenu().getModularUI().select(".menu-status",com.lowdragmc.lowdraglib2.gui.ui.elements.Label.class).findFirst().orElseThrow();
-            if(!status.getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.path_u_i_smoke_test.text_10"))
+            var status=screen.getMenu().getModularUI().select(".menu-status",Label.class).findFirst().orElseThrow();
+            if(!status.getText().getString().equals(Texts.resolve("srps.path_u_i_smoke_test.text_10"))
                 || PathData.getLevel(mc.player,SrpsPaths.HUNT)!=8 || PathData.getPathExp(mc.player,SrpsPaths.HUNT)!=5)
                 throw new IllegalStateException("Insufficient points error or atomic rejection incorrect: "+status.getText().getString());
             Screenshot.grab(mc.gameDirectory,"paths-upgrade-insufficient.png",mc.getMainRenderTarget(),message -> {});
@@ -247,9 +250,9 @@ public final class PathUISmokeTest {
         } else if(stage==25 && ticks>25) {
             if(mc.screen!=null || mc.player.containerMenu!=mc.player.inventoryMenu)
                 throw new IllegalStateException("right_click_on_overview_did_not_close_the_menu");
-            var vanilla=new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player);
-            var unrelated=new net.neoforged.neoforge.client.event.ScreenEvent.MouseButtonPressed.Pre(vanilla,10,10,1);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(unrelated);
+            var vanilla=new InventoryScreen(mc.player);
+            var unrelated=new ScreenEvent.MouseButtonPressed.Pre(vanilla,10,10,1);
+            NeoForge.EVENT_BUS.post(unrelated);
             if(unrelated.isCanceled()) throw new IllegalStateException("right_click_intercepted_unrelated_inventory");
             System.out.println("ui_smoke_completed_path_details_skill_trees_scrolling_and_navigation_verified");
             mc.stop();
@@ -261,7 +264,7 @@ public final class PathUISmokeTest {
             return;
         }
         double[] actualX={0},actualY={0};
-        org.lwjgl.glfw.GLFW.glfwGetCursorPos(mc.getWindow().getWindow(),actualX,actualY);
+        GLFW.glfwGetCursorPos(mc.getWindow().getWindow(),actualX,actualY);
         if(Math.abs(actualX[0]-x)>2 || Math.abs(actualY[0]-y)>2)
             throw new IllegalStateException("Navigation reset cursor: "+actualX[0]+", "+actualY[0]);
     }
@@ -278,8 +281,8 @@ public final class PathUISmokeTest {
         UIEventDispatcher.dispatchEvent(event);
     }
     private static void rightClickBack(ModularUIContainerScreen screen) {
-        var event=new net.neoforged.neoforge.client.event.ScreenEvent.MouseButtonPressed.Pre(screen,20,20,1);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+        var event=new ScreenEvent.MouseButtonPressed.Pre(screen,20,20,1);
+        NeoForge.EVENT_BUS.post(event);
         if(!event.isCanceled()) throw new IllegalStateException("path_right_click_was_not_consumed");
     }
 }

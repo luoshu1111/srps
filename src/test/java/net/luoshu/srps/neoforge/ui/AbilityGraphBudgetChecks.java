@@ -1,10 +1,8 @@
 package net.luoshu.srps.neoforge.ui;
 
-import java.util.ArrayList;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import java.util.*;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.ui.ability.AbilityGraphBudget;
 
 public final class AbilityGraphBudgetChecks {
@@ -29,7 +27,7 @@ public final class AbilityGraphBudgetChecks {
             check(calls[0]==5,"frame_reads_must_reuse_all_five_interface_budgets");
             var upgraded=new AbilityGraphBudget(graph,SrpsPaths.ABUNDANCE,root -> 40);
             check(upgraded.remaining("budget.0")==budget.remaining("budget.0")+10,"capacity_change_refreshes_budget");
-            var detached=new PathAbilityDesign.Graph(nodes,java.util.List.of());
+            var detached=new PathAbilityDesign.Graph(nodes,List.of());
             var edited=new AbilityGraphBudget(detached,SrpsPaths.ABUNDANCE,root -> 30);
             check(edited.root("budget.0")==-1 && edited.remaining("budget.0")==0,"disconnection_refreshes_root_and_remaining_budget");
         }

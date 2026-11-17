@@ -5,8 +5,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.TaffyPosition;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import java.util.function.Function;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
 import net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.Parameter;
@@ -14,13 +13,12 @@ import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathNodeAffinities;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
+import net.neoforged.api.distmarker.*;
 import org.joml.Vector2f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import java.util.stream.Stream;
 
 @OnlyIn(Dist.CLIENT)
 public final class AbilityNodeTooltip {
@@ -91,7 +89,7 @@ public final class AbilityNodeTooltip {
         if(PathConstellationTransition.active()) {display(panel,false);return;}
         var ui=root.getModularUI();if(ui==null)return;
         ui.setDrawTooltips(false);
-        var parameterPanels=java.util.stream.Stream.concat(root.select("#graph-parameter-popup"),root.select("#ability-condition-settings")).filter(UIElement::isDisplayed).toList();
+        var parameterPanels=Stream.concat(root.select("#graph-parameter-popup"),root.select("#ability-condition-settings")).filter(UIElement::isDisplayed).toList();
         boolean choosingParameter=!parameterPanels.isEmpty();
         boolean hoveringParameter=false;
         for(var element=ui.getLastHoveredElement();element!=null;element=element.getParent())

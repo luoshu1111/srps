@@ -1,36 +1,36 @@
 package net.luoshu.srps.neoforge.ui;
 
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback;
 
-import java.util.ArrayList;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import java.util.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trigger;
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
 
 public final class AbilityParameterFeedbackChecks {
     public static void run() {
         pathParameters();
-        int limit=net.luoshu.srps.neoforge.config.PathAbilityConfig.nodeLimit();
-        var longKinds=new Kind[limit];java.util.Arrays.fill(longKinds,SrpsAbilityNodes.COUNT);
+        int limit=PathAbilityConfig.nodeLimit();
+        var longKinds=new Kind[limit];Arrays.fill(longKinds,SrpsAbilityNodes.COUNT);
         longKinds[0]=SrpsAbilityNodes.CONSTANT;longKinds[limit-1]=SrpsAbilityNodes.HEAL;
         var longRoute=chain(longKinds);
         check(feedback(longRoute,0,SrpsTriggers.HIT).provided().getFirst().available(),"numeric_use_is_traced_past_eight_nodes");
         check(longRoute.compile(1).getFirst().steps().size()==limit,"a_route_can_use_the_whole_graph_capacity");
         check(feedback(longRoute,limit-1,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("srps.parameter.number") && p.available()),"long_route_keeps_its_numeric_input");
-        var snapshot=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.Snapshot(longRoute,
-            java.util.Collections.nCopies(5,new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.HIT,java.util.List.of())));
-        var sharePath=net.luoshu.srps.neoforge.registry.SrpsPaths.ABUNDANCE;
-        check(net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.unshare(sharePath,
-            net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets.share(sharePath,snapshot)).equals(snapshot),"long_routes_survive_sharing");
+        var snapshot=new PathAbilityPresets.Snapshot(longRoute,
+            Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
+        var sharePath=SrpsPaths.ABUNDANCE;
+        check(PathAbilityPresets.unshare(sharePath,
+            PathAbilityPresets.share(sharePath,snapshot)).equals(snapshot),"long_routes_survive_sharing");
         longKinds[limit-1]=SrpsAbilityNodes.COUNT;
         check(chain(longKinds).compile(1).isEmpty(),"unfinished_routes_are_valid_without_forcing_another_action");
-        var oversized=java.util.Arrays.copyOf(longKinds,limit+1);oversized[limit]=SrpsAbilityNodes.HEAL;
-        try {chain(oversized).validateSize(PathAbilityDesign.Graph.EMPTY,limit,net.luoshu.srps.neoforge.config.PathAbilityConfig.edgeLimit());throw new AssertionError("graph_capacity_must_remain_enforced");}
+        var oversized=Arrays.copyOf(longKinds,limit+1);oversized[limit]=SrpsAbilityNodes.HEAL;
+        try {chain(oversized).validateSize(PathAbilityDesign.Graph.EMPTY,limit,PathAbilityConfig.edgeLimit());throw new AssertionError("graph_capacity_must_remain_enforced");}
         catch(IllegalArgumentException expected) {}
-        for(var kinds:java.util.List.of(
+        for(var kinds:List.of(
             new Kind[]{SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL},
             new Kind[]{SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL},
             new Kind[]{SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.STORE,SrpsAbilityNodes.HEAL},
@@ -45,7 +45,7 @@ public final class AbilityParameterFeedbackChecks {
         var erosionNumber=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.CURRENT_EROSION,SrpsAbilityNodes.HEAL);
         check(!feedback(erosionNumber,0,SrpsTriggers.HIT).provided().getFirst().available()
             && feedback(erosionNumber,1,SrpsTriggers.HIT).provided().getFirst().available(),"erosion_reader_replaces_the_previous_number_and_feeds_actions");
-        for(var providerKind:java.util.List.of(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.READ,SrpsAbilityNodes.EVENT_VALUE)) {
+        for(var providerKind:List.of(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.READ,SrpsAbilityNodes.EVENT_VALUE)) {
             var trigger=providerKind==SrpsAbilityNodes.READ?SrpsTriggers.MOVE:SrpsTriggers.HIT;
             var replacement=chain(SrpsAbilityNodes.CONSTANT,providerKind,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL);
             check(!feedback(replacement,0,trigger).provided().getFirst().available(),"overwritten_number_is_not_used_downstream");
@@ -53,7 +53,7 @@ public final class AbilityParameterFeedbackChecks {
             var actual=chain(SrpsAbilityNodes.HEAL,providerKind,SrpsAbilityNodes.HEAL);
             check(!feedback(actual,0,trigger).provided().get(1).available(),"overwritten_actual_effect_number_is_not_used_downstream");
         }
-        for(var providerKind:java.util.List.of(SrpsAbilityNodes.SELF,SrpsAbilityNodes.OTHER,SrpsAbilityNodes.RANGE)) {
+        for(var providerKind:List.of(SrpsAbilityNodes.SELF,SrpsAbilityNodes.OTHER,SrpsAbilityNodes.RANGE)) {
             var replacement=chain(SrpsAbilityNodes.SELF,providerKind,SrpsAbilityNodes.HEAL);
             check(!feedback(replacement,0,SrpsTriggers.HIT).provided().getFirst().available(),"overwritten_targets_are_not_used_downstream");
             check(feedback(replacement,1,SrpsTriggers.HIT).provided().getFirst().available(),"replacement_targets_are_used_downstream");
@@ -76,9 +76,9 @@ public final class AbilityParameterFeedbackChecks {
             && feedback(timedReplacement,2,SrpsTriggers.BLOCK_PLACE).provided().getFirst().available(),"each_action_uses_the_number_available_at_its_own_step");
         var provider=linked.nodes().getFirst();
         var reversedEdges=linked.edges().reversed();
-        var disconnected=new PathAbilityDesign.Graph(linked.nodes(),java.util.List.of(reversedEdges.getFirst()));
+        var disconnected=new PathAbilityDesign.Graph(linked.nodes(),List.of(reversedEdges.getFirst()));
         check(!AbilityParameterFeedback.evaluate(disconnected,null,SrpsTriggers.MOVE,provider,true).provided().getFirst().available(),"downstream_first_connection_stays_gray_until_the_root_is_linked");
-        var moved=new PathAbilityDesign.Graph(java.util.List.of(provider.relocated(provider.id(),120,80),linked.nodes().getLast()),reversedEdges);
+        var moved=new PathAbilityDesign.Graph(List.of(provider.relocated(provider.id(),120,80),linked.nodes().getLast()),reversedEdges);
         check(AbilityParameterFeedback.evaluate(moved,"root.0",SrpsTriggers.MOVE,provider,true).provided().getFirst().available(),"moved_provider_turns_green_after_upstream_connection_regardless_of_edge_order");
         check(AbilityParameterFeedback.evaluate(linked,"root.0",SrpsTriggers.MOVE,provider,true).provided().equals(
             AbilityParameterFeedback.evaluate(moved,"root.0",SrpsTriggers.MOVE,provider,true).provided()),"position_and_connection_order_do_not_change_output_feedback");
@@ -91,10 +91,10 @@ public final class AbilityParameterFeedbackChecks {
         check(!positioned.compile(1).isEmpty(),"position_enables_selecting_a_new_range_around_an_existing_target");
         check(feedback(positioned,1,SrpsTriggers.HIT).provided().getFirst().available(),"position_is_used_by_downstream_range");
         check(feedback(positioned,2,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("srps.parameter.position") && p.available() && p.optional()),"range_accepts_optional_upstream_position");
-        for(var blockTrigger:java.util.List.of(SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE)) {
+        for(var blockTrigger:List.of(SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE)) {
             var range=feedback(chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL),0,blockTrigger);
             check(range.required().stream().anyMatch(p -> p.label().equals("srps.parameter.position") && p.available()),"block_triggers_provide_range_position");
-            for(var path:net.luoshu.srps.neoforge.system.path.general.PathType.values())check(blockTrigger.available(path),"block_triggers_are_common");
+            for(var path:PathType.values())check(blockTrigger.available(path),"block_triggers_are_common");
             check(blockTrigger.groupChoices().size()==3 && blockTrigger.icon().equals(SrpsTriggers.BLOCK_INTERACT.icon()),"block_triggers_share_one_icon_and_three_options");
         }
         check(!feedback(chain(SrpsAbilityNodes.ENTITY_TYPE_FILTER,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HIT).required().get(1).available(),"type_filter_requires_targets");
@@ -103,13 +103,13 @@ public final class AbilityParameterFeedbackChecks {
         check(new AbilityParameterFeedback.Parameter("srps.parameter.number",false,false).status().equals("missing"),"missing_required_input_is_red");
         check(new AbilityParameterFeedback.Parameter("srps.parameter.number",false,true).status().equals("optional"),"missing_optional_input_is_gray");
         var empty=PathAbilityDesign.Graph.EMPTY;
-        for(var kind:java.util.List.of(SrpsAbilityNodes.SNEAKING,SrpsAbilityNodes.SPRINTING,SrpsAbilityNodes.JUMPING)) {
+        for(var kind:List.of(SrpsAbilityNodes.SNEAKING,SrpsAbilityNodes.SPRINTING,SrpsAbilityNodes.JUMPING)) {
             var judgment=feedback(chain(kind,SrpsAbilityNodes.HEAL),0,SrpsTriggers.MOVE);
             check(judgment.required().getFirst().available() && judgment.provided().getFirst().available(),"judgments_consume_and_provide_flow");
             check(judgment.provided().getFirst().label().equals("srps.parameter.flow"),"judgments_do_not_invent_numeric_output");
             check(feedback(chain(SrpsAbilityNodes.CONSTANT,kind,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HIT).provided().getFirst().available(),"judgments_preserve_upstream_numbers");
         }
-        for(var trigger:java.util.List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE)) {
+        for(var trigger:List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE)) {
             var constant=feedback(chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.HEAL),0,trigger);
             check(constant.required().getFirst().label().equals("srps.parameter.flow") && constant.required().getFirst().available(),"constant_only_requires_a_trigger");
             check(constant.provided().getFirst().available(),"constant_provides_a_number_for_every_trigger");
@@ -137,15 +137,15 @@ public final class AbilityParameterFeedbackChecks {
         var transferChain=chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.EROSION_TRANSFER);
         check(transferChain.compile(1).size()==2,"range_heal_and_erosion_transfer_compile_as_connected_actions");
         check(feedback(transferChain,2,SrpsTriggers.HIT).required().stream().allMatch(p -> p.available() || p.optional()),"transfer_sees_range_targets_through_healing");
-        for(var kind:java.util.List.of(SrpsAbilityNodes.HEAL,SrpsAbilityNodes.HARM,SrpsAbilityNodes.MOTION,SrpsAbilityNodes.SUPPORT)) {
+        for(var kind:List.of(SrpsAbilityNodes.HEAL,SrpsAbilityNodes.HARM,SrpsAbilityNodes.MOTION,SrpsAbilityNodes.SUPPORT)) {
             var action=new PathAbilityDesign.Node("action",kind,0,0);
-            var flow=new net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow();
+            var flow=new PathNodeFlow();
             flow.target=SrpsAbilityNodes.RANGE;flow.direction=true;flow.position=true;flow.block=true;flow.positionalDirection=true;flow.stores=1;
             kind.definition().advance(action,flow);
             check(flow.target==SrpsAbilityNodes.RANGE && flow.direction && flow.position && flow.block && flow.positionalDirection,"every_built_in_action_preserves_unrelated_upstream_parameters");
             check(flow.value && flow.stores==0 && kind.definition().overwrites(action,"srps.parameter.number") && kind.definition().overwrites(action,"srps.parameter.result_number")
                 && !kind.definition().overwrites(action,"srps.parameter.entities"),"only_actual_output_replaces_the_numeric_slot_and_consumed_charge");
-            var implicit=new net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow();implicit.direction=true;
+            var implicit=new PathNodeFlow();implicit.direction=true;
             kind.definition().advance(action,implicit);check(implicit.target==null,"local_action_fallback_does_not_invent_an_upstream_target");
         }
         var inheritedSelf=chain(SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.HARM);
@@ -158,26 +158,26 @@ public final class AbilityParameterFeedbackChecks {
         check(missingPosition.required().stream().anyMatch(p -> p.label().equals("srps.parameter.position") && !p.available() && !p.optional()),"position_direction_has_a_mandatory_position_input");
         var blockPosition=AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.BLOCK_INTERACT,positionDirection,true);
         check(blockPosition.required().stream().allMatch(AbilityParameterFeedback.Parameter::available),"position_direction_accepts_trigger_position");
-        var radialNodes=java.util.List.of(new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0),positionDirection,
+        var radialNodes=List.of(new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0),positionDirection,
             direction.withPreset(2).relocated("horizontal",0,0),direction.withPreset(5).relocated("reverse",0,0),motion);
         var radialEdges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<radialNodes.size();i++)radialEdges.add(new PathAbilityDesign.Edge(i==0?"root.0":radialNodes.get(i-1).id(),radialNodes.get(i).id()));
         var radial=new PathAbilityDesign.Graph(radialNodes,radialEdges);
         for(int i=0;i<4;i++)check(feedback(radial,i,SrpsTriggers.HIT).provided().getFirst().available(),"position_and_direction_transforms_show_actual_downstream_consumption");
         for(int i=0;i<4;i++)check(feedback(radial,i,SrpsTriggers.HIT).provided().getFirst().stacked()==(i==3),"only_reverse_shows_the_stacking_arrow");
-        var directPosition=new PathAbilityDesign.Graph(java.util.List.of(positionDirection,motion),java.util.List.of(
+        var directPosition=new PathAbilityDesign.Graph(List.of(positionDirection,motion),List.of(
             new PathAbilityDesign.Edge("root.0",positionDirection.id()),new PathAbilityDesign.Edge(positionDirection.id(),motion.id())));
-        var positionRule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,java.util.List.of());
+        var positionRule=new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of());
         check(AbilityParameterFeedback.triggerParameters(directPosition,"root.0",positionRule,true).stream().anyMatch(p -> p.label().equals("srps.parameter.position") && p.available()),"trigger_position_is_consumed_by_target_direction");
-        var oldReverseNodes=java.util.List.of(direction.withPreset(1),direction.withPreset(5).relocated("reverse",0,0),motion);
-        var oldReverse=new PathAbilityDesign.Graph(oldReverseNodes,java.util.List.of(new PathAbilityDesign.Edge("root.0","direction"),
+        var oldReverseNodes=List.of(direction.withPreset(1),direction.withPreset(5).relocated("reverse",0,0),motion);
+        var oldReverse=new PathAbilityDesign.Graph(oldReverseNodes,List.of(new PathAbilityDesign.Edge("root.0","direction"),
             new PathAbilityDesign.Edge("direction","reverse"),new PathAbilityDesign.Edge("reverse","result")));
         check(feedback(oldReverse,0,SrpsTriggers.HIT).provided().getFirst().available(),"reverse_consumes_upstream_fixed_direction_without_a_movement_trigger");
         check(feedback(oldReverse,1,SrpsTriggers.HIT).required().stream().allMatch(AbilityParameterFeedback.Parameter::available),"reverse_requires_the_available_upstream_direction");
         var reversePreview=AbilityParameterFeedback.evaluate(empty,null,SrpsTriggers.MOVE,direction.withPreset(5),true);
         check(reversePreview.provided().getFirst().stacked() && !reversePreview.provided().getFirst().available(),"stacking_marker_describes_registration_even_for_an_unused_palette_preview");
         check(!AbilityParameterFeedback.evaluate(empty,null,SrpsTriggers.MOVE,direction,true).provided().getFirst().stacked(),"changing_back_to_replacement_removes_stacking_marker");
-        var moveRule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.MOVE,java.util.List.of());
+        var moveRule=new PathAbilityRule(SrpsTriggers.MOVE,List.of());
         check(AbilityParameterFeedback.triggerParameters(oldReverse,"root.0",moveRule,true).stream().noneMatch(p -> p.label().equals("srps.srps_triggers.text_9") && p.available()),"stacked_reverse_no_longer_reads_trigger_motion");
         check(!AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,direction,true).required().getFirst().available(),"movement_direction_needs_movement_trigger");
         check(AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,direction.withPreset(1),true).required().getFirst().available(),"look_direction_accepts_damage_trigger");
@@ -195,13 +195,13 @@ public final class AbilityParameterFeedbackChecks {
         check(feedback(overwritten,1,SrpsTriggers.MOVE).provided().getFirst().available(),"replacement_direction_is_used_by_motion");
         check(!feedback(chain(SrpsAbilityNodes.READ),0,SrpsTriggers.MOVE).provided().getFirst().available(),"installed_output_without_downstream_use_is_gray");
         var branching=chain(SrpsAbilityNodes.READ,SrpsAbilityNodes.COUNT,SrpsAbilityNodes.HEAL);
-        branching=new PathAbilityDesign.Graph(branching.nodes(),java.util.List.of(new PathAbilityDesign.Edge("root.0","n0"),new PathAbilityDesign.Edge("n0","n1"),new PathAbilityDesign.Edge("n0","n2")));
+        branching=new PathAbilityDesign.Graph(branching.nodes(),List.of(new PathAbilityDesign.Edge("root.0","n0"),new PathAbilityDesign.Edge("n0","n1"),new PathAbilityDesign.Edge("n0","n2")));
         check(feedback(branching,0,SrpsTriggers.MOVE).provided().getFirst().available(),"any_consuming_branch_makes_the_provided_number_green");
         check(!feedback(chain(SrpsAbilityNodes.READ,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HIT).provided().getFirst().available(),"invalid_provider_cannot_show_used_output");
         check(!AbilityParameterFeedback.providedParameters(false,"srps.parameter.flow").getFirst().optional(),"unused_condition_output_is_not_labeled_optional");
         check(!AbilityParameterFeedback.usesTrigger(empty,"root.0",SrpsTriggers.MOVE),"condition_with_no_downstream_use_is_gray");
         check(AbilityParameterFeedback.usesTrigger(chain(SrpsAbilityNodes.HEAL),"root.0",SrpsTriggers.MOVE),"condition_supplies_trigger_to_a_connected_action");
-        var blockRule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,java.util.List.of());
+        var blockRule=new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of());
         var unused=AbilityParameterFeedback.triggerParameters(empty,"root.0",blockRule,true);
         check(unused.stream().allMatch(p -> p.status().equals("optional") && p.provided() && !p.optional()),"unused_trigger_outputs_are_gray_without_optional_suffix");
         var usedPosition=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL),"root.0",blockRule,true);
@@ -209,7 +209,7 @@ public final class AbilityParameterFeedbackChecks {
         var overwrittenPosition=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL),"root.0",blockRule,true);
         check(!overwrittenPosition.get(1).available(),"replaced_trigger_position_remains_gray");
         check(AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL),"root.0",blockRule,false).stream().noneMatch(AbilityParameterFeedback.Parameter::available),"unapplied_source_preview_stays_gray");
-        var hitRule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(SrpsTriggers.HIT,java.util.List.of());
+        var hitRule=new PathAbilityRule(SrpsTriggers.HIT,List.of());
         var damageRead=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.HEAL),"root.0",hitRule,true);
         check(damageRead.get(1).available() && !damageRead.get(2).available(),"reading_event_value_does_not_light_event_entity");
         var defaultTarget=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.HARM),"root.0",hitRule,true);
@@ -225,9 +225,9 @@ public final class AbilityParameterFeedbackChecks {
                 check(trigger.pathParameters(SrpsPaths.ABUNDANCE).isEmpty(),"foreign_exclusive_triggers_cannot_provide_erosion");
                 continue;
             }
-            check(trigger.pathParameters(SrpsPaths.ABUNDANCE).equals(java.util.List.of(SrpsPaths.EROSION)),"every_abundance_trigger_provides_erosion");
+            check(trigger.pathParameters(SrpsPaths.ABUNDANCE).equals(List.of(SrpsPaths.EROSION)),"every_abundance_trigger_provides_erosion");
             check(trigger.pathParameters(SrpsPaths.TRAILBLAZE).isEmpty(),"path_parameters_do_not_leak_to_trailblaze");
-            var rule=new net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule(trigger,java.util.List.of());
+            var rule=new PathAbilityRule(trigger,List.of());
             var output=AbilityParameterFeedback.triggerParameters(graph,"root.0",rule,true,SrpsPaths.ABUNDANCE);
             check(output.getLast().label().equals("srps.parameter.erosion") && output.getLast().provided() && !output.getLast().optional() && output.getLast().available(),"connected_nodes_always_require_the_provided_erosion_parameter");
             var unused=AbilityParameterFeedback.triggerParameters(PathAbilityDesign.Graph.EMPTY,"root.0",rule,true,SrpsPaths.ABUNDANCE).getLast();
@@ -249,7 +249,7 @@ public final class AbilityParameterFeedbackChecks {
         var commonGraph=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.RATIO);var constant=commonGraph.nodes().getFirst();
         check(AbilityParameterFeedback.evaluate(commonGraph,"root.0",SrpsTriggers.MOVE,constant,true,SrpsPaths.TRAILBLAZE)
             .equals(AbilityParameterFeedback.evaluate(commonGraph,"root.0",SrpsTriggers.MOVE,constant,true)),"legal_common_nodes_without_parameters_preserve_feedback_exactly");
-        var disconnected=new PathAbilityDesign.Graph(graph.nodes(),java.util.List.of(new PathAbilityDesign.Edge("n0",node.id())));
+        var disconnected=new PathAbilityDesign.Graph(graph.nodes(),List.of(new PathAbilityDesign.Edge("n0",node.id())));
         check(!AbilityParameterFeedback.evaluate(disconnected,"n0",SrpsTriggers.HIT,node,true,SrpsPaths.ABUNDANCE).required().getLast().available(),"disconnected_chains_cannot_supply_path_parameters");
         check(AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.MOVE,node,true,SrpsPaths.ABUNDANCE).required().getLast().status().equals("missing"),"incompatible_source_cannot_supply_a_required_path_input");
         var foreignRequirements=AbilityParameterFeedback.pathRequirements(SrpsPaths.ABUNDANCE,new PathAbilityDesign.Node("foreign",SrpsAbilityNodes.MOTION,0,0),true);

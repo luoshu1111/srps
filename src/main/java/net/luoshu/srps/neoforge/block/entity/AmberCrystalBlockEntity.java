@@ -1,13 +1,13 @@
 package net.luoshu.srps.neoforge.block.entity;
 
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
+import net.minecraft.server.level.ServerLevel;
 
 public final class AmberCrystalBlockEntity extends BlockEntity {
     public UUID id=UUID.randomUUID(),owner;
@@ -15,7 +15,7 @@ public final class AmberCrystalBlockEntity extends BlockEntity {
     public boolean grown,retained;
     public CompoundTag growth=new CompoundTag(),algorithm=new CompoundTag();
     public AmberCrystalBlockEntity(BlockPos pos,BlockState state) {super(SrpsBlocks.AMBER_CRYSTAL_ENTITY.get(),pos,state);}
-    @Override public void onLoad() {super.onLoad();if(level instanceof net.minecraft.server.level.ServerLevel server)AmberCrystals.register(server,this);}
+    @Override public void onLoad() {super.onLoad();if(level instanceof ServerLevel server)AmberCrystals.register(server,this);}
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider provider) {
         super.saveAdditional(tag,provider);tag.putUUID("crystal_id",id);if(owner!=null)tag.putUUID("owner",owner);
         tag.putLong("expires",expires);

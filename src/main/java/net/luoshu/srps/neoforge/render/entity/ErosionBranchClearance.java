@@ -1,11 +1,8 @@
 package net.luoshu.srps.neoforge.render.entity;
 
 import com.google.gson.JsonParser;
-import java.io.Reader;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.io.*;
+import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.resources.ResourceLocation;
@@ -84,7 +81,7 @@ final class ErosionBranchClearance {
             ResourceLocation.parse("srps:models/entity/erosion_branch.json")).openAsReader()) {
             var bounds=branchBounds(reader);result.addAll(bounds.values());
             outlines=bounds.entrySet().stream().filter(entry -> entry.getKey().startsWith("negative_outline_")).map(Map.Entry::getValue).toList();
-        }catch(java.io.IOException exception) {throw new IllegalStateException("srps.erosion_branch_clearance.text_1",exception);}
+        }catch(IOException exception) {throw new IllegalStateException("srps.erosion_branch_clearance.text_1",exception);}
         branches=List.copyOf(result);
     }
     static Map<String,Box> branchBounds(Reader reader) {

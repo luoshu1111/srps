@@ -1,9 +1,7 @@
 package net.luoshu.srps.neoforge.tools;
 
 import com.lowdragmc.photon.client.fx.EntityEffectExecutor;
-import com.lowdragmc.photon.command.BlockEffectCommand;
-import com.lowdragmc.photon.command.EffectCommand;
-import com.lowdragmc.photon.command.EntityEffectCommand;
+import com.lowdragmc.photon.command.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;

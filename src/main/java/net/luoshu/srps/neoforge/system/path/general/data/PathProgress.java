@@ -1,8 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.general.data;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
+import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.codec.StreamCodec;
 import io.netty.buffer.ByteBuf;

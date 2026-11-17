@@ -1,17 +1,18 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.registry.*;
 
 import java.util.*;
-import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.data.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 @EventBusSubscriber(modid="srps")
 public final class PathAbilitySources {
@@ -23,7 +24,7 @@ public final class PathAbilitySources {
     public static boolean eligible(ServerPlayer player,PathType path) {
         return player.isAlive() && !player.isSpectator() && eligible(PathData.get(player),path);
     }
-    public static boolean eligible(net.luoshu.srps.neoforge.system.path.general.data.PathState state,PathType path) {
+    public static boolean eligible(PathState state,PathType path) {
         return supported(path) && state.progress(path).level()>=20 && state.selection().unlocked().contains(path)
             && state.selection().primary().orElse(null)==path;
     }
@@ -60,13 +61,13 @@ public final class PathAbilitySources {
         if(event.getEntity() instanceof ServerPlayer player) {
             PathInterfaceGrowth.reconcile(player);
             for(var path:PathType.values())if(!eligible(player,path))clearRuntime(player,path);
-            player.getData(SrpsPathData.CIRCUIT_STATE).resume(net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards.time(player));
+            player.getData(SrpsPathData.CIRCUIT_STATE).resume(PathRewards.time(player));
         }
     }
-    @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player)player.getData(SrpsPathData.CIRCUIT_STATE).clear();
     }
-    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGHEST) public static void clonePlayer(net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone event) {
+    @SubscribeEvent(priority=EventPriority.HIGHEST) public static void clonePlayer(PlayerEvent.Clone event) {
         if(event.getOriginal() instanceof ServerPlayer player)player.getData(SrpsPathData.CIRCUIT_STATE).clear();
     }
 }

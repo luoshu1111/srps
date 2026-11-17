@@ -11,16 +11,25 @@ import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
 import net.luoshu.srps.neoforge.ui.overview.PathMenu;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
-import net.minecraft.core.BlockPos;
+import net.minecraft.client.*;
+import net.minecraft.core.*;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.*;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import java.nio.file.Files;
+import java.util.function.Consumer;
+import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
+import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.*;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class AmberSyncClientCheck {
@@ -33,11 +42,11 @@ public final class AmberSyncClientCheck {
     private static long triggered=-1;
     private static long deadlineStart=-1;
     private static volatile boolean deadlineFinished;
-    private static net.minecraft.world.entity.decoration.ArmorStand living;
+    private static ArmorStand living;
     private static BlockPos center;
     private static List<AmberCrystalBlockEntity> originals=List.of();
     private static void require(boolean value,String message) {if(!value)throw new IllegalStateException(message);}
-    private static void server(java.util.function.Consumer<ServerPlayer> action) {
+    private static void server(Consumer<ServerPlayer> action) {
         var mc=Minecraft.getInstance();var id=mc.player.getUUID();
         mc.getSingleplayerServer().execute(() -> {try {action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id));}catch(Throwable error){failure=error;}});
     }
@@ -46,22 +55,22 @@ public final class AmberSyncClientCheck {
         var mc=Minecraft.getInstance();
         if(failure!=null)throw new IllegalStateException("amber_sync_client_failed",failure);
         if(++ticks>2400)throw new IllegalStateException("amber_sync_client_timeout:"+stage);
-        if(stage==-2 && mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
+        if(stage==-2 && mc.screen instanceof TitleScreen) {
             mc.options.pauseOnLostFocus=false;mc.options.guiScale().set(2);mc.options.renderDistance().set(8);
             stage=-1;ticks=0;
-            if(java.nio.file.Files.exists(mc.gameDirectory.toPath().resolve("saves/"+WORLD+"/level.dat")))
+            if(Files.exists(mc.gameDirectory.toPath().resolve("saves/"+WORLD+"/level.dat")))
                 mc.createWorldOpenFlows().openWorld(WORLD,() -> {throw new IllegalStateException("amber_normal_world_open_failed");});
-            else mc.createWorldOpenFlows().createFreshLevel(WORLD,new net.minecraft.world.level.LevelSettings(WORLD,GameType.CREATIVE,false,
-                net.minecraft.world.Difficulty.NORMAL,true,new net.minecraft.world.level.GameRules(),net.minecraft.world.level.WorldDataConfiguration.DEFAULT),
-                new net.minecraft.world.level.levelgen.WorldOptions(123456789L,true,false),net.minecraft.world.level.levelgen.presets.WorldPresets::createNormalWorldDimensions,mc.screen);
+            else mc.createWorldOpenFlows().createFreshLevel(WORLD,new LevelSettings(WORLD,GameType.CREATIVE,false,
+                Difficulty.NORMAL,true,new GameRules(),WorldDataConfiguration.DEFAULT),
+                new WorldOptions(123456789L,true,false),WorldPresets::createNormalWorldDimensions,mc.screen);
             return;
         }
         if(mc.player==null || mc.getSingleplayerServer()==null)return;
         if(stage==-1 && ticks>100) {
             stage=0;ticks=0;
             server(player -> {
-                var level=player.serverLevel();require(level.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator,"requires_normal_world");
-                var spawn=level.getSharedSpawnPos();int y=level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,spawn.getX(),spawn.getZ())+12;
+                var level=player.serverLevel();require(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator,"requires_normal_world");
+                var spawn=level.getSharedSpawnPos();int y=level.getHeight(Heightmap.Types.MOTION_BLOCKING,spawn.getX(),spawn.getZ())+12;
                 player.teleportTo(spawn.getX()+.5,y,spawn.getZ()+.5);player.setYRot(0);player.setXRot(0);
                 player.setGameMode(GameType.CREATIVE);player.getAbilities().flying=true;player.onUpdateAbilities();
                 PathRewards.unlock(player,SrpsPaths.PRESERVATION);PathData.setLevel(player,SrpsPaths.PRESERVATION,20);MainPathManager.select(player,SrpsPaths.PRESERVATION);
@@ -114,10 +123,10 @@ public final class AmberSyncClientCheck {
             server(player -> {
                 triggered=-1;center=new BlockPos(player.blockPosition().getX(),150,player.blockPosition().getZ()+13);
                 player.teleportTo(center.getX()+.5,center.getY(),center.getZ()-13+.5);
-                var seed=net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals.create(player,center.getCenter(),new PathShapeParameter(PathShapeParameter.Form.SHELL,net.minecraft.core.Direction.NORTH),1,1).getFirst();
-                living=new net.minecraft.world.entity.decoration.ArmorStand(player.level(),center.getX()+1.5,center.getY(),center.getZ()+.5);living.setNoGravity(true);living.setInvulnerable(true);player.serverLevel().addFreshEntity(living);
+                var seed=AmberCrystals.create(player,center.getCenter(),new PathShapeParameter(PathShapeParameter.Form.SHELL,Direction.NORTH),1,1).getFirst();
+                living=new ArmorStand(player.level(),center.getX()+1.5,center.getY(),center.getZ()+.5);living.setNoGravity(true);living.setInvulnerable(true);player.serverLevel().addFreshEntity(living);
                 deadlineStart=player.level().getGameTime();
-                require(net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals.startGrowth(player,List.of(seed.id),10).size()==1,"normal_world_five_waves_scheduled");
+                require(AmberCrystals.startGrowth(player,List.of(seed.id),10).size()==1,"normal_world_five_waves_scheduled");
             });
         }
         if(stage==6 && deadlineFinished) {
@@ -130,11 +139,11 @@ public final class AmberSyncClientCheck {
             if(caster.level().getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal && caster.getUUID().equals(crystal.owner))result.add(crystal);
         return result;
     }
-    private static List<net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity> entities() {
-        return caster.serverLevel().getEntitiesOfClass(net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity.class,new net.minecraft.world.phys.AABB(center).inflate(12),
+    private static List<TransfiguredBlockEntity> entities() {
+        return caster.serverLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,new AABB(center).inflate(12),
             e -> e.blockData!=null && e.blockData.hasUUID("owner") && e.blockData.getUUID("owner").equals(caster.getUUID()));
     }
-    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST) public static void serverTick(ServerTickEvent.Post event) {
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void serverTick(ServerTickEvent.Post event) {
         if(!Boolean.getBoolean("srps.amberSyncClientCheck") || caster==null)return;
         try {
             if(deadlineStart>=0) {
@@ -151,7 +160,7 @@ public final class AmberSyncClientCheck {
             if(elapsed==12) {
                 var all=entities();require(all.size()==62 && crystals().isEmpty(),"sphere_third_execution_transfigures_new_batch:"+all.size());
                 require(all.stream().allMatch(c -> c.blockData.getCompound("algorithm").getInt("layer")==2 && c.blockData.getCompound("growth").getInt("waves")==0),"sphere_wave_algorithm");
-                all.forEach(e -> {e.setNoGravity(true);e.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);});
+                all.forEach(e -> {e.setNoGravity(true);e.setDeltaMovement(Vec3.ZERO);});
                 require(originals.stream().allMatch(AmberCrystalBlockEntity::isRemoved),"old_shape_removed");grown=true;
             }
             if(elapsed==65) {require(crystals().isEmpty() && entities().isEmpty(),"sphere_expiry");expired=true;}

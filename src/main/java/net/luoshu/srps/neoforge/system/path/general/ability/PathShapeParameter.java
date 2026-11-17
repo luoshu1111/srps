@@ -1,25 +1,26 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import java.util.*;
+import net.minecraft.core.*;
 import net.minecraft.world.phys.Vec3;
+import com.mojang.serialization.Codec;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.minecraft.util.StringRepresentable;
 
 public record PathShapeParameter(Form form,Direction facing,Vec3 direction) {
-    public enum Form implements net.minecraft.util.StringRepresentable {
+    public enum Form implements StringRepresentable {
         WALL("wall","srps.shape.wall"),SHELL("shell","srps.shape.shell"),
         COLUMN("column","srps.shape.column"),CRYSTAL("crystal","srps.shape.crystal"),TREE("tree","srps.shape.tree");
-        public static final com.mojang.serialization.Codec<Form> CODEC=net.minecraft.util.StringRepresentable.fromEnum(Form::values);
+        public static final Codec<Form> CODEC=StringRepresentable.fromEnum(Form::values);
         private final String id,label;
         Form(String id,String label) {this.id=id;this.label=label;}
         @Override public String getSerializedName() {return id;}
         public String label() {return label;}
     }
-    public PathShapeParameter {java.util.Objects.requireNonNull(form);java.util.Objects.requireNonNull(facing);if(direction!=null)direction=unit(direction);}
+    public PathShapeParameter {Objects.requireNonNull(form);Objects.requireNonNull(facing);if(direction!=null)direction=unit(direction);}
     public PathShapeParameter(Form form,Direction facing) {this(form,facing,null);}
     public PathShapeParameter(Form form,Vec3 direction) {
-        this(form,Direction.NORTH,java.util.Objects.requireNonNull(direction));
+        this(form,Direction.NORTH,Objects.requireNonNull(direction));
     }
     private static Vec3 unit(Vec3 vector) {
         double scale=Math.max(Math.abs(vector.x),Math.max(Math.abs(vector.y),Math.abs(vector.z)));
@@ -27,9 +28,9 @@ public record PathShapeParameter(Form form,Direction facing,Vec3 direction) {
     }
     public List<BlockPos> offsets(int count,int layer) {
         if(direction!=null && form!=Form.SHELL)return orient(new PathShapeParameter(form,Direction.NORTH).offsets(count,layer));
-        if(layer<0 || layer>10)throw net.luoshu.srps.neoforge.i18n.Texts.error("srps.amber.invalid_layer");
+        if(layer<0 || layer>10)throw Texts.error("srps.amber.invalid_layer");
         if(layer==0)return offsets(count);
-        if(count<1 || count>4096)throw net.luoshu.srps.neoforge.i18n.Texts.error("srps.parameter.invalid_shape_count");
+        if(count<1 || count>4096)throw Texts.error("srps.parameter.invalid_shape_count");
         var result=new ArrayList<BlockPos>();
         if(form==Form.WALL) {
             int width=(int)Math.ceil(Math.sqrt(count)),height=(count+width-1)/width;
@@ -43,7 +44,7 @@ public record PathShapeParameter(Form form,Direction facing,Vec3 direction) {
     }
     public List<BlockPos> offsets(int count) {
         if(direction!=null && form!=Form.SHELL)return orient(new PathShapeParameter(form,Direction.NORTH).offsets(count));
-        if(count<1 || count>4096)throw net.luoshu.srps.neoforge.i18n.Texts.error("srps.parameter.invalid_shape_count");
+        if(count<1 || count>4096)throw Texts.error("srps.parameter.invalid_shape_count");
         var result=new ArrayList<BlockPos>();
         if(form==Form.WALL) {
             int width=(int)Math.ceil(Math.sqrt(count));
@@ -79,7 +80,7 @@ public record PathShapeParameter(Form form,Direction facing,Vec3 direction) {
         return layer==0?List.copyOf(positions.subList(0,count)):solid(radius+layer);
     }
     private List<BlockPos> solid(int radius) {
-        var result=new java.util.LinkedHashSet<BlockPos>();
+        var result=new LinkedHashSet<BlockPos>();
         int height=4*radius;
         for(int y=0;y<=height;y++)result.add(new BlockPos(0,y,0));
         if(form==Form.TREE) {

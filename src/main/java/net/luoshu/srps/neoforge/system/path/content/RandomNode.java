@@ -1,7 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.*;
 import java.util.List;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;

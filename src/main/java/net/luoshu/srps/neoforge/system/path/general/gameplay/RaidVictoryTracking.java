@@ -1,16 +1,12 @@
 package net.luoshu.srps.neoforge.system.path.general.gameplay;
 
-import java.util.IdentityHashMap;
-import java.util.Map;
+import java.util.*;
 import net.luoshu.srps.neoforge.system.path.hunt.HuntRewards;
 import net.luoshu.srps.neoforge.system.path.preservation.PreservationRewards;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.raid.Raid;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.*;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 public final class RaidVictoryTracking {

@@ -2,14 +2,12 @@ package net.luoshu.srps.neoforge.client.ui;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
-import net.luoshu.srps.neoforge.ui.common.PathSelector;
-import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
-import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
+import net.luoshu.srps.neoforge.ui.common.*;
 import net.minecraft.resources.ResourceLocation;
+import java.util.Map;
+import net.luoshu.srps.neoforge.registry.SrpsUiThemes;
 
 public final class PathThemeSettings {
     private PathThemeSettings() {}
@@ -35,7 +33,7 @@ public final class PathThemeSettings {
         selector.setCandidates(choices.keySet().stream().filter(id -> PathUiSkin.available(choices.get(id))).toList());
         selector.setCandidateUIProvider(id -> new Label().setText(id==null?"srps.path_theme_settings.text_3":choices.get(id).name()).addClass("path-selector-option"));
         selector.setSelected(choices.entrySet().stream().filter(entry -> entry.getValue().equals(PathUiSkin.current()))
-            .map(java.util.Map.Entry::getKey).findFirst().orElse(net.luoshu.srps.neoforge.registry.SrpsUiThemes.DEFAULT),false);
+            .map(Map.Entry::getKey).findFirst().orElse(SrpsUiThemes.DEFAULT),false);
         selector.setOnValueChanged(id -> {
             if(id!=null && !id.toString().equals(PathUiConfig.THEME.get()))PathPageTransition.theme(shell,() -> {
                 PathUiConfig.THEME.set(id.toString());PathUiConfig.SPEC.save();

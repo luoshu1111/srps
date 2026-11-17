@@ -1,18 +1,18 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.*;
 import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import java.util.stream.IntStream;
 
 public record PathAbilityPresets(Map<PathType,Map<String,Snapshot>> paths) {
     public record Snapshot(PathAbilityDesign.Graph graph,List<PathAbilityRule> rules) {
@@ -54,7 +54,7 @@ public record PathAbilityPresets(Map<PathType,Map<String,Snapshot>> paths) {
     public static final Codec<PathAbilityPresets> CODEC=Codec.unboundedMap(PathType.CODEC,Codec.unboundedMap(Codec.STRING,Snapshot.CODEC))
         .xmap(PathAbilityPresets::new,PathAbilityPresets::paths);
     public PathAbilityPresets {
-        var copy=new java.util.LinkedHashMap<PathType,Map<String,Snapshot>>();
+        var copy=new LinkedHashMap<PathType,Map<String,Snapshot>>();
         paths.forEach((path,entries) -> {if(entries.size()>16)throw Texts.error("srps.path_ability_presets.text_4");entries.keySet().forEach(PathAbilityPresets::name);copy.put(path,Map.copyOf(entries));});
         paths=Map.copyOf(copy);
     }
@@ -64,7 +64,7 @@ public record PathAbilityPresets(Map<PathType,Map<String,Snapshot>> paths) {
     }
     public Map<String,Snapshot> entries(PathType path) {return paths.getOrDefault(path,Map.of());}
     public static Snapshot capture(Player player,PathType path) {
-        return new Snapshot(PathAbilityCircuits.graph(player,path),java.util.stream.IntStream.range(0,5).mapToObj(i -> PathAbilitySources.rule(player,path,i)).toList());
+        return new Snapshot(PathAbilityCircuits.graph(player,path),IntStream.range(0,5).mapToObj(i -> PathAbilitySources.rule(player,path,i)).toList());
     }
     public static void storeMissing(ServerPlayer player,PathType path,Map<String,Snapshot> additions) {
         PathAbilityCircuits.validate(player,path,PathAbilityCircuits.graph(player,path));

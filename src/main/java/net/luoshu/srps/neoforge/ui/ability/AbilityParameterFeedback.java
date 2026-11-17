@@ -1,13 +1,12 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import java.util.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trigger;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow;
+import java.util.function.BiPredicate;
+import java.util.stream.Stream;
 
 public final class AbilityParameterFeedback {
     public record Parameter(String label,boolean available,boolean optional,boolean provided,boolean stacked) {
@@ -19,10 +18,10 @@ public final class AbilityParameterFeedback {
     private AbilityParameterFeedback() {}
 
     public static List<Parameter> parameters(boolean available,String... labels) {
-        return java.util.Arrays.stream(labels).map(label -> new Parameter(label,available,false)).toList();
+        return Arrays.stream(labels).map(label -> new Parameter(label,available,false)).toList();
     }
     public static List<Parameter> providedParameters(boolean used,String... labels) {
-        return java.util.Arrays.stream(labels).map(label -> new Parameter(label,used,false,true)).toList();
+        return Arrays.stream(labels).map(label -> new Parameter(label,used,false,true)).toList();
     }
     public static Parameters evaluate(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger,PathAbilityDesign.Node node,boolean energy) {
         return evaluate(graph,source,trigger,node,energy,null);
@@ -48,7 +47,7 @@ public final class AbilityParameterFeedback {
                 if(path!=null) {step.configuration().validateAvailable(path);step.kind().definition().validateParameters(step,state.parameters);}
                 step.kind().definition().validateSource(step,state,trigger);
                 state.advance(step);
-            } catch(IllegalArgumentException invalid) {connected=false;state=new net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow();break;}
+            } catch(IllegalArgumentException invalid) {connected=false;state=new PathNodeFlow();break;}
         }
         var required=new ArrayList<>(node.kind().definition().requirements(node,state,trigger,connected,energy).stream()
             .map(p -> new Parameter(p.label(),p.available(),p.optional())).toList());
@@ -65,7 +64,7 @@ public final class AbilityParameterFeedback {
     public static boolean usesTrigger(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger) {
         return trigger!=SrpsTriggers.NONE && usedDownstream(graph,source,"srps.parameter.flow",List.of(),trigger,null);
     }
-    public static List<Parameter> triggerParameters(PathAbilityDesign.Graph graph,String source,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule rule,boolean installed) {
+    public static List<Parameter> triggerParameters(PathAbilityDesign.Graph graph,String source,PathAbilityRule rule,boolean installed) {
         return triggerParameters(graph,source,rule,installed,null);
     }
     public static List<Parameter> pathRequirements(PathType path,PathAbilityDesign.Node node,boolean available) {
@@ -73,11 +72,11 @@ public final class AbilityParameterFeedback {
     }
     private static List<Parameter> pathRequirements(PathType path,PathAbilityDesign.Node node,boolean available,PathNodeFlow flow) {
         if(path==null || !node.configuration().available(path))return List.of();
-        return java.util.stream.Stream.concat(java.util.stream.Stream.concat(path.definition().parameters().stream(),flow.parameters.stream()),
+        return Stream.concat(Stream.concat(path.definition().parameters().stream(),flow.parameters.stream()),
             node.kind().definition().requiredPathParameters(node).stream()).distinct()
             .map(parameter -> new Parameter(parameter.label(),available && flow.parameters.stream().anyMatch(p -> p.id().equals(parameter.id())),false)).toList();
     }
-    public static List<Parameter> triggerParameters(PathAbilityDesign.Graph graph,String source,net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule rule,boolean installed,PathType path) {
+    public static List<Parameter> triggerParameters(PathAbilityDesign.Graph graph,String source,PathAbilityRule rule,boolean installed,PathType path) {
         var trigger=rule.trigger();var provided=new ArrayList<Parameter>();
         provided.addAll(providedParameters(installed && trigger!=SrpsTriggers.NONE && (!rule.modifiers().isEmpty() || usedDownstream(graph,source,"srps.parameter.flow",List.of(),trigger,path)),"srps.parameter.flow"));
         for(var parameter:trigger.outputs())provided.addAll(providedParameters(installed && usesSourceParameter(graph,source,trigger,path,
@@ -92,8 +91,8 @@ public final class AbilityParameterFeedback {
         return List.copyOf(provided);
     }
     private static boolean usesSourceParameter(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger,PathType path,
-        java.util.function.BiPredicate<PathAbilityDesign.Node,net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow> consumes,
-        List<PathAbilityDesign.Node> prefix,net.luoshu.srps.neoforge.system.path.general.ability.PathNodeFlow flow) {
+        BiPredicate<PathAbilityDesign.Node,PathNodeFlow> consumes,
+        List<PathAbilityDesign.Node> prefix,PathNodeFlow flow) {
         for(var edge:graph.edges())if(edge.from().equals(source)) {
             var child=graph.nodes().stream().filter(node -> node.id().equals(edge.to())).findFirst().orElse(null);
             if(child==null || prefix.stream().anyMatch(node -> node.id().equals(child.id())))continue;

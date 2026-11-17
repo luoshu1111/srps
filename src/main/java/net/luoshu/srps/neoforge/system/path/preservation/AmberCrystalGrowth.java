@@ -6,14 +6,17 @@ import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.*;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.*;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 public final class AmberCrystalGrowth {
     private static final int COMPLETION_TICKS=32;
@@ -26,7 +29,7 @@ public final class AmberCrystalGrowth {
         WORK.remove(level);var entries=FOLLOW.remove(level);
         if(entries!=null)entries.values().forEach(follow -> follow.continuation().close());
     }
-    static void follow(ServerPlayer player,List<Member> members,List<UUID> ids,PathAbilityExecution.Frame input,java.util.function.Supplier<PathAbilityExecution.Continuation> continuation) {
+    static void follow(ServerPlayer player,List<Member> members,List<UUID> ids,PathAbilityExecution.Frame input,Supplier<PathAbilityExecution.Continuation> continuation) {
         var requested=new HashSet<>(ids);var batches=new HashSet<UUID>();
         for(var member:members)if(requested.contains(member.id()) && player.getUUID().equals(member.owner()) && member.algorithm().hasUUID("batch"))batches.add(member.algorithm().getUUID("batch"));
         var entries=FOLLOW.computeIfAbsent(player.serverLevel(),key -> new HashMap<>());
@@ -61,7 +64,7 @@ public final class AmberCrystalGrowth {
     }
     public static PathShapeParameter shape(CompoundTag algorithm) {
         var facing=Direction.byName(algorithm.getString("facing"));
-        var form=algorithm.contains("shape")?PathShapeParameter.Form.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,algorithm.get("shape")).getOrThrow()
+        var form=algorithm.contains("shape")?PathShapeParameter.Form.CODEC.parse(NbtOps.INSTANCE,algorithm.get("shape")).getOrThrow()
             :algorithm.getBoolean("shell")?PathShapeParameter.Form.SHELL:PathShapeParameter.Form.WALL;
         if(algorithm.contains("direction",10)) {
             var vector=algorithm.getCompound("direction");
@@ -223,7 +226,7 @@ public final class AmberCrystalGrowth {
                 try {if(produced && followers.containsKey(batch))resume(followers.get(batch),player,current);}
                 finally {if(!produced || wave.remaining==0)finishFollow(followers,batch);}
                 if(!produced || wave.remaining==0 || deadline-now-2>wave.remaining)break;
-                group=AmberCrystals.members(level).stream().filter(m -> m.algorithm().hasUUID("batch") && m.algorithm().getUUID("batch").equals(batch)).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+                group=AmberCrystals.members(level).stream().filter(m -> m.algorithm().hasUUID("batch") && m.algorithm().getUUID("batch").equals(batch)).collect(Collectors.toCollection(ArrayList::new));
             }
         }
     }
@@ -253,12 +256,12 @@ public final class AmberCrystalGrowth {
         Member created;
         if(source.entity()==null) {
             var state=source.state();
-            var event=new net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent(
-                net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(),level,pos),level.getBlockState(pos.below()),player) {
+            var event=new BlockEvent.EntityPlaceEvent(
+                BlockSnapshot.create(level.dimension(),level,pos),level.getBlockState(pos.below()),player) {
                 @Override public BlockState getPlacedBlock() {return state;}
                 @Override public BlockState getState() {return state;}
             };
-            PathAbilityEffects.secondary(() -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event));
+            PathAbilityEffects.secondary(() -> NeoForge.EVENT_BUS.post(event));
             if(event.isCanceled() || level.getBlockEntity(pos)!=previous || !level.getBlockState(pos).equals(previousState))return null;
             if(replacing)level.removeBlock(pos,false);
             if(!level.setBlock(pos,state,3) || !(level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity child))return null;

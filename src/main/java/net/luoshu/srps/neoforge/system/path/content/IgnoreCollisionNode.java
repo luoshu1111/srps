@@ -1,9 +1,8 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import com.mojang.serialization.MapCodec;
-import java.util.List;
-import java.util.Set;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import java.util.*;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.resources.ResourceLocation;
@@ -34,7 +33,7 @@ public final class IgnoreCollisionNode extends PathGraphNode<Unit> {
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.entities");}
     @Override public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of(SrpsPaths.TRAILBLAZE);}
     @Override public boolean configurable() {return false;}
-    @Override public PathAbilityDesign.Kind initialTarget() {return net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.SELF;}
+    @Override public PathAbilityDesign.Kind initialTarget() {return SrpsAbilityNodes.SELF;}
     @Override public int defaultCost() {return 4;}
     @Override public List<String> details(PathAbilityDesign.Node node) {
         return List.of("srps.node.ignore_collision.usage","srps.node.ignore_collision.example");

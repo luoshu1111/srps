@@ -1,6 +1,9 @@
 package net.luoshu.srps.neoforge.ui.common;
 
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
+import java.util.Objects;
+import org.joml.Vector2f;
 
 public final class PathSelector<T> extends Selector<T> {
     public PathSelector() {
@@ -13,7 +16,7 @@ public final class PathSelector<T> extends Selector<T> {
         dialog.getStyle().backgroundTexture(null);
         listView.layout(l -> l.paddingAll(0));
         scrollerView.viewPort.layout(l -> l.paddingAll(0));
-        selectorStyle(s -> s.focusOverlay(com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture.EMPTY)
+        selectorStyle(s -> s.focusOverlay(IGuiTexture.EMPTY)
             .maxItemCount(4).scrollerViewHeight(64).closeAfterSelect(true).showOverlay(true));
         scrollerView.scrollerStyle(s -> s.scrollerViewStyle(3));
         dialog.style(s -> s.zIndex(PathUiLayers.DROPDOWN));
@@ -23,8 +26,8 @@ public final class PathSelector<T> extends Selector<T> {
         super.updateDialogPosition();
         if(getModularUI()==null || getSizeWidth()<=0)return;
         var root=getModularUI().ui.rootElement;
-        var left=root.worldToLocal(localToWorld(new org.joml.Vector2f(getPositionX(),getPositionY())));
-        var right=root.worldToLocal(localToWorld(new org.joml.Vector2f(getPositionX()+getSizeWidth(),getPositionY())));
+        var left=root.worldToLocal(localToWorld(new Vector2f(getPositionX(),getPositionY())));
+        var right=root.worldToLocal(localToWorld(new Vector2f(getPositionX()+getSizeWidth(),getPositionY())));
         float scale=left.distance(right)/getSizeWidth();
         dialog.transform(t -> t.pivot(0,0).scale(scale));
     }
@@ -34,7 +37,7 @@ public final class PathSelector<T> extends Selector<T> {
         candidateButtons.forEach((candidate,button) -> {
             button.addClass("path-selector-option-overlay");
             button.buttonStyle(s -> s.baseTexture(null).hoverTexture(null).pressedTexture(null));
-            if(java.util.Objects.equals(candidate,value))button.addClass("selected-option");
+            if(Objects.equals(candidate,value))button.addClass("selected-option");
             else button.removeClass("selected-option");
         });
         return this;

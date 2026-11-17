@@ -3,25 +3,27 @@ package net.luoshu.srps.neoforge.ui.ability;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
-import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
-import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import com.lowdragmc.lowdraglib2.gui.ui.data.*;
+import com.lowdragmc.lowdraglib2.gui.ui.event.*;
 import dev.vfyjxf.taffy.style.TaffyPosition;
-import java.util.ArrayList;
-import java.util.function.Consumer;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
-import java.util.function.ToDoubleFunction;
+import java.util.*;
+import java.util.function.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
+import it.unimi.dsi.fastutil.floats.FloatConsumer;
+import net.luoshu.srps.neoforge.client.ui.PathVisuals;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.fml.loading.FMLEnvironment;
 
 public final class PathAbilityNodeSettings {
     private PathAbilityNodeSettings() {}
-    record Choice(String id,net.minecraft.network.chat.Component label,java.util.function.BooleanSupplier selected,Runnable change,Consumer<Button> decorate) {
-        Choice(String id,String label,java.util.function.BooleanSupplier selected,Runnable change) {this(id,Texts.component(label),selected,change,button -> {});}
+    record Choice(String id,Component label,BooleanSupplier selected,Runnable change,Consumer<Button> decorate) {
+        Choice(String id,String label,BooleanSupplier selected,Runnable change) {this(id,Texts.component(label),selected,change,button -> {});}
     }
-    public static UIElement create(PathAbilityDesign.Node node,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,java.util.function.BiConsumer<UIElement,java.util.function.Supplier<PathAbilityDesign.Node>> tooltip) {
+    public static UIElement create(PathAbilityDesign.Node node,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,BiConsumer<UIElement,Supplier<PathAbilityDesign.Node>> tooltip) {
         return create(node,null,nodeCost,save,tooltip);
     }
-    public static UIElement create(PathAbilityDesign.Node node,net.minecraft.world.entity.player.Player player,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,java.util.function.BiConsumer<UIElement,java.util.function.Supplier<PathAbilityDesign.Node>> tooltip) {
+    public static UIElement create(PathAbilityDesign.Node node,Player player,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,BiConsumer<UIElement,Supplier<PathAbilityDesign.Node>> tooltip) {
         var panel=new UIElement().addClass("graph-node-setting");panel.setId("graph-setting-"+node.id());
         var value=new Label();value.addClass("ability-node-note");
         var cost=new Label();cost.addClass("ability-node-note");
@@ -38,24 +40,24 @@ public final class PathAbilityNodeSettings {
         panel.addEventListener(UIEvents.TICK,e -> {if(displayedCost[0]!=nodeCost.applyAsDouble(draft[0]))update.run();});
         panel.addChild(value);
         for(var control:definition.controls(node,player)) {
-            if(control instanceof net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.Choice choice) {
+            if(control instanceof PathGraphNode.Choice choice) {
                 var choices=choice.options().stream().map(option -> new Choice(option.id(),option.label(),
                     () -> option.selected().test(draft[0]),() -> draft[0]=option.update().apply(draft[0]),button -> {
                         button.addClass("graph-setting-state");tooltip.accept(button,() -> option.update().apply(draft[0]));
                     })).toList();
                 if(!choices.isEmpty())panel.addChild(optionList(choices,update));
-            } else if(control instanceof net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.NumberControl number) {
+            } else if(control instanceof PathGraphNode.NumberControl number) {
                 panel.addChild(slider(number.id(),number.min(),number.max(),number.step(),(float)number.value().applyAsDouble(node),v -> {
                     draft[0]=number.update().apply(draft[0],v);update.run();
                 },number.marks(),number.labels()));
             }
         }
         var apply=new Button().setText(Texts.component("srps.path_ability_node_settings.text_1"));apply.setId("graph-setting-confirm-"+node.id());apply.addClass("ability-editor-choice");
-        if(net.neoforged.fml.loading.FMLEnvironment.dist.isClient())net.luoshu.srps.neoforge.client.ui.PathVisuals.button(apply);
+        if(FMLEnvironment.dist.isClient())PathVisuals.button(apply);
         apply.setOnClick(e -> {if(e.button==0)save.accept(draft[0]);});
         panel.addChildren(cost,apply);panel.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);update.run();return panel;
     }
-    static UIElement optionList(java.util.List<Choice> choices,Runnable update) {
+    static UIElement optionList(List<Choice> choices,Runnable update) {
         var buttons=new ArrayList<Button>();
         Runnable refresh=() -> {
             for(int i=0;i<buttons.size();i++) {
@@ -65,7 +67,7 @@ public final class PathAbilityNodeSettings {
         };
         for(var choice:choices) {
             var button=new Button().setText(choice.label());button.setId(choice.id());button.addClass("graph-setting-choice");
-            if(net.neoforged.fml.loading.FMLEnvironment.dist.isClient())net.luoshu.srps.neoforge.client.ui.PathVisuals.button(button);
+            if(FMLEnvironment.dist.isClient())PathVisuals.button(button);
             button.setOnClick(e -> {if(e.button==0) {choice.change().run();refresh.run();update.run();}});
             choice.decorate().accept(button);buttons.add(button);
         }
@@ -76,7 +78,7 @@ public final class PathAbilityNodeSettings {
         scroll.viewPort.layout(l -> l.paddingAll(3));scroll.viewContainer.addChildren(buttons.toArray(UIElement[]::new));
         scroll.addEventListener(UIEvents.MOUSE_WHEEL,UIEvent::stopPropagation);return scroll;
     }
-    private static UIElement slider(String id,float min,float max,float step,float initial,it.unimi.dsi.fastutil.floats.FloatConsumer changed,float[] marks,String[] labels) {
+    private static UIElement slider(String id,float min,float max,float step,float initial,FloatConsumer changed,float[] marks,String[] labels) {
         var slider=new Slider.Horizontal();slider.setId(id);slider.addClass("ability-slider");
         if(id.startsWith("graph-tier-slider-"))slider.addClass("motion-tier-slider");
         slider.setRange(min,max);slider.sliderStyle(st -> st.sliderStep(step/(max-min)));

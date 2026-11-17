@@ -1,14 +1,11 @@
 package net.luoshu.srps.neoforge.system.path.general.progression;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.system.path.general.data.PathProgress;
-import net.luoshu.srps.neoforge.system.path.general.data.PathSelection;
-import net.luoshu.srps.neoforge.system.path.general.data.PathState;
+import net.luoshu.srps.neoforge.system.path.general.data.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class PathGrowth {
     public enum Stat {
@@ -34,15 +31,15 @@ public final class PathGrowth {
     }
 
     public static final Bonus NONE = new Bonus(0, 0, 0, 0, 0);
-    private static final Map<PathType, List<Stat>> NODES = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final Map<PathType, List<Bonus>> TOTALS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<PathType, List<Stat>> NODES = new ConcurrentHashMap<>();
+    private static final Map<PathType, List<Bonus>> TOTALS = new ConcurrentHashMap<>();
 
     private PathGrowth() {}
 
     private static List<Stat> createNodes(PathType path) {
             int[] weights = path.definition().growthWeights().stream().mapToInt(Integer::intValue).toArray();
             int[] scores = new int[weights.length];
-            var sequence = new java.util.ArrayList<Stat>(90);
+            var sequence = new ArrayList<Stat>(90);
             for (int index = 0; index < 90; index++) {
                 int selected = -1;
                 for (int stat = 0; stat < weights.length; stat++) {
@@ -72,7 +69,7 @@ public final class PathGrowth {
     }
 
     private static List<Bonus> createTotals(PathType path) {
-            var levels = new java.util.ArrayList<Bonus>();
+            var levels = new ArrayList<Bonus>();
             levels.add(NONE);
             for (int level = 1; level <= PathProgress.MAX_LEVEL; level++)
                 levels.add(levels.getLast().add(node(path, level)));

@@ -3,17 +3,19 @@ package net.luoshu.srps.neoforge.mixin;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.phys.Vec3;
 
 @Mixin(LocalPlayer.class)
 public abstract class LocalPlayerCollisionMixin {
     @Inject(method="move",at=@At("HEAD"),cancellable=true)
-    private void srps$possessionMove(net.minecraft.world.entity.MoverType type,net.minecraft.world.phys.Vec3 movement,CallbackInfo ci) {
+    private void srps$possessionMove(MoverType type,Vec3 movement,CallbackInfo ci) {
         var player=(LocalPlayer)(Object)this;
-        if(net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion.terminal(player)) {
-            player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);ci.cancel();
+        if(AbundanceErosion.terminal(player)) {
+            player.setDeltaMovement(Vec3.ZERO);ci.cancel();
         }
     }
     @Inject(method="moveTowardsClosestSpace",at=@At("HEAD"),cancellable=true)

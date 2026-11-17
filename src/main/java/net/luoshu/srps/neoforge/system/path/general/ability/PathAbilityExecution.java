@@ -4,30 +4,24 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 
 import net.luoshu.srps.neoforge.network.PathMovementSync;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
-import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.PathDefinition;
+import net.luoshu.srps.neoforge.system.path.general.*;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.*;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageType;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.damagesource.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.phys.*;
+import java.util.stream.Stream;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 
 public final class PathAbilityExecution {
     private static final ResourceKey<DamageType> DAMAGE=ResourceKey.create(Registries.DAMAGE_TYPE,ResourceLocation.parse("srps:ability_result"));
     public static final class Frame {
-        private final List<java.util.UUID> crystals,growth;
+        private final List<UUID> crystals,growth;
         private final Double value;
         private final long deadline;
         private final List<Entity> targets;
@@ -38,7 +32,7 @@ public final class PathAbilityExecution {
         private final PathPositionParameter position;
         private final List<PathDefinition.Parameter> pathParameters;
 
-        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters,List<java.util.UUID> crystals,List<java.util.UUID> growth,long deadline) {
+        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters,List<UUID> crystals,List<UUID> growth,long deadline) {
             this.deadline=deadline;
             this.crystals=List.copyOf(crystals);this.growth=List.copyOf(growth);
             this.value=value;this.targets=List.copyOf(targets);this.direction=direction;
@@ -50,12 +44,12 @@ public final class PathAbilityExecution {
         public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
         public Frame provideParameters(List<PathDefinition.Parameter> parameters) {
             if(parameters.isEmpty())return this;
-            return new Frame(value,targets,direction,charge,filters,block,position,java.util.stream.Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList(),crystals,growth,deadline);
+            return new Frame(value,targets,direction,charge,filters,block,position,Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList(),crystals,growth,deadline);
         }
-        public List<java.util.UUID> crystals() {return crystals;}
-        public List<java.util.UUID> growth() {return growth;}
-        public Frame withCrystals(List<java.util.UUID> crystals) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
-        public Frame withGrowth(List<java.util.UUID> growth) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public List<UUID> crystals() {return crystals;}
+        public List<UUID> growth() {return growth;}
+        public Frame withCrystals(List<UUID> crystals) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withGrowth(List<UUID> growth) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public long deadline() {return deadline;}
         public Frame withDeadline(long deadline) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,Math.min(this.deadline,deadline));}
         public Double value() {return value;}
@@ -69,7 +63,7 @@ public final class PathAbilityExecution {
         public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public Frame withDirection(Vec3 direction) {return withMotionDirection(PathDirectionParameter.fixed(direction));}
-        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,java.util.Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()),pathParameters,crystals,growth,deadline);}
@@ -108,7 +102,7 @@ public final class PathAbilityExecution {
     public static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement) {
         trigger(player,trigger,other,value,movement,Frame.empty());
     }
-    public static void triggerBlock(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,net.minecraft.core.BlockPos pos) {
+    public static void triggerBlock(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,BlockPos pos) {
         if(!trigger.hasPosition())throw Texts.error("srps.path_ability_execution.text_6");
         trigger(player,trigger,null,1,PathAbilityMovement.Sample.EMPTY,Frame.empty().withBlock(new PathBlockParameter(pos)));
     }
@@ -195,7 +189,7 @@ public final class PathAbilityExecution {
     public final class Continuation implements AutoCloseable {
         private final String from;
         private final int source=root;
-        private final net.minecraft.world.level.Level level=player.level();
+        private final Level level=player.level();
         private final PathAbilityDesign.Graph graph=PathAbilityCircuits.graph(player,path);
         private final PathAbilitySourceConfig sources=player.getData(SrpsPathData.ABILITY_SOURCES);
         private final PathParameterSettlement retained=settlement;
@@ -292,7 +286,7 @@ public final class PathAbilityExecution {
             target -> (!excludeSelf || target!=player) && target.distanceToSqr(center)<=radius*radius);
     }
     public static List<Entity> rangeTargets(ServerPlayer player,Vec3 center,double radius,boolean excludeSelf) {
-        return player.level().getEntities((Entity)null,new net.minecraft.world.phys.AABB(center,center).inflate(radius),
+        return player.level().getEntities((Entity)null,new AABB(center,center).inflate(radius),
             target -> (!excludeSelf || target!=player) && target.position().distanceToSqr(center)<=radius*radius);
     }
     private static boolean canHarmEntity(ServerPlayer player,Entity target) {

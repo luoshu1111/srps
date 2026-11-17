@@ -1,20 +1,22 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.network.PathMovementSync;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.phys.*;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import java.util.stream.IntStream;
+import net.luoshu.srps.neoforge.system.path.content.*;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 @EventBusSubscriber(modid="srps")
 public final class PathAbilityMovement {
@@ -34,10 +36,10 @@ public final class PathAbilityMovement {
     private static final Map<UUID,Set<Entity>> OWNED_SUPPORTS=new HashMap<>();
     private PathAbilityMovement() {}
 
-    @SubscribeEvent public static void jump(net.neoforged.neoforge.event.entity.living.LivingEvent.LivingJumpEvent event) {
+    @SubscribeEvent public static void jump(LivingEvent.LivingJumpEvent event) {
         if(event.getEntity() instanceof ServerPlayer player)JUMPS.put(player,player.level().getGameTime());
     }
-    public static boolean jumping(net.minecraft.world.entity.player.Player player) {
+    public static boolean jumping(Player player) {
         if(!(player instanceof ServerPlayer server))return false;
         var started=JUMPS.get(server);
         if(started==null)return false;
@@ -61,7 +63,7 @@ public final class PathAbilityMovement {
     public static void record(ServerPlayer player,AABB origin,Vec3 movement) {
         if(!finite(movement) || movement.lengthSqr()<1e-10)return;
         if(PathType.enabledValues().stream().noneMatch(path -> SrpsTriggers.MOVE.available(path) && PathAbilitySources.eligible(player,path)
-            && java.util.stream.IntStream.range(0,PathInterfaceGrowth.slotCount(player,path)).anyMatch(i -> PathAbilitySources.rule(player,path,i).trigger()==SrpsTriggers.MOVE)))return;
+            && IntStream.range(0,PathInterfaceGrowth.slotCount(player,path)).anyMatch(i -> PathAbilitySources.rule(player,path,i).trigger()==SrpsTriggers.MOVE)))return;
         var before=PENDING.getOrDefault(player,Sample.EMPTY);
         var segments=new ArrayList<>(before.segments());
         segments.add(new Segment(origin,movement));
@@ -71,7 +73,7 @@ public final class PathAbilityMovement {
         if(!(event.getEntity() instanceof ServerPlayer player))return;
         jumping(player);
         var sample=PENDING.remove(player);
-        if(sample!=null && sample.distance()>1e-5)net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents.move(player,sample);
+        if(sample!=null && sample.distance()>1e-5)BuiltinAbilityEvents.move(player,sample);
     }
     public static boolean intersects(Segment segment,AABB target) {
         var box=segment.box();
@@ -195,7 +197,7 @@ public final class PathAbilityMovement {
         clearOwned(player,null);
     }
     public static void clearOwned(ServerPlayer player,PathType path) {
-        net.luoshu.srps.neoforge.system.path.content.PhasingEntities.clear(player,false,path);
+        PhasingEntities.clear(player,false,path);
         if(!OWNERS.contains(player.getUUID()))return;
         FLIGHT.values().removeIf(flight -> flight.owner().equals(player.getUUID()) && (path==null || flight.path()==path));
         var owned=OWNED_SUPPORTS.get(player.getUUID());
@@ -212,17 +214,17 @@ public final class PathAbilityMovement {
         if(!OWNED_SUPPORTS.containsKey(player.getUUID()) && FLIGHT.values().stream().noneMatch(flight -> flight.owner().equals(player.getUUID())))OWNERS.remove(player.getUUID());
     }
     public static void clear(ServerPlayer player) {
-        net.luoshu.srps.neoforge.system.path.content.PhasingEntities.clear(player,true);
+        PhasingEntities.clear(player,true);
         clearOwned(player);FLIGHT.remove(player);JUMPS.remove(player);
         if(SUPPORTS.remove(player)!=null)PathMovementSync.send(player,0,0,0);
     }
-    @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player)clear(player);
     }
-    @SubscribeEvent public static void dimension(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if(event.getEntity() instanceof ServerPlayer player)clear(player);
     }
-    @SubscribeEvent public static void death(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+    @SubscribeEvent public static void death(LivingDeathEvent event) {
         if(event.getEntity() instanceof ServerPlayer player)clear(player);
     }
     public static void clientSupport(Entity player,double height,int ticks,int filters) {

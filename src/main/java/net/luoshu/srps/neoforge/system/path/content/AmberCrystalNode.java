@@ -1,16 +1,17 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.minecraft.resources.ResourceLocation;
+import java.util.stream.IntStream;
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
+import net.minecraft.world.phys.Vec3;
 
 public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Settings> {
     public record Settings(int tier,PathShapeParameter.Form shape) {
@@ -45,7 +46,7 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         var origin=input.position()==null?target.position().add(target.getLookAngle().multiply(1,0,1).normalize().scale(3)):input.position().pos();
         int amount=count(AmberCrystals.capacity(PathData.getLevel(player,SrpsPaths.PRESERVATION)),parameters(node).tier());
         var form=parameters(node).shape();
-        var fallback=form==PathShapeParameter.Form.WALL?target.getLookAngle().multiply(1,0,1):new net.minecraft.world.phys.Vec3(0,1,0);
+        var fallback=form==PathShapeParameter.Form.WALL?target.getLookAngle().multiply(1,0,1):new Vec3(0,1,0);
         var vector=input.hasDirection() && !parameters(node).shell()?input.motionDirection().resolve(origin):fallback;
         if(vector.lengthSqr()<1.0E-12)vector=fallback;
         var shape=new PathShapeParameter(form,vector);
@@ -57,10 +58,10 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
     }
     @Override public Iterable<PathAbilityExecution.Frame> executeFrames(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         if(input.targets().size()<=1 || input.position()!=null)return super.executeFrames(context,node,input);
-        return () -> input.targets().stream().map(target -> execute(context,node,input.withTargets(List.of(target)))).filter(java.util.Objects::nonNull).iterator();
+        return () -> input.targets().stream().map(target -> execute(context,node,input.withTargets(List.of(target)))).filter(Objects::nonNull).iterator();
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
-        var requirements=new java.util.ArrayList<Requirement>();
+        var requirements=new ArrayList<Requirement>();
         requirements.add(new Requirement("srps.parameter.flow",connected,false));
         requirements.add(new Requirement("srps.parameter.entities",flow.target!=null,true));
         if(!parameters(node).shell())requirements.add(new Requirement("srps.parameter.direction",flow.direction,true));
@@ -75,18 +76,18 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
     @Override public PathAbilityDesign.Node withActionTier(PathAbilityDesign.Node node,int tier) {return configure(node,new Settings(tier,parameters(node).shape()));}
     @Override public double setting(PathAbilityDesign.Node node) {return parameters(node).tier()/5.0;}
     @Override public int defaultCost() {return 3;}
-    @Override public double parameterExtraCost(PathAbilityDesign.Node node) {return parameters(node).tier()<=5?0:Math.round(net.luoshu.srps.neoforge.config.PathAbilityConfig.skillTierExtraCost()*(Math.pow(1.6,parameters(node).tier()-5)-1)/.6*100)/100.0;}
+    @Override public double parameterExtraCost(PathAbilityDesign.Node node) {return parameters(node).tier()<=5?0:Math.round(PathAbilityConfig.skillTierExtraCost()*(Math.pow(1.6,parameters(node).tier()-5)-1)/.6*100)/100.0;}
     @Override public double cost(PathAbilityDesign.Node node) {return parameters(node).tier()<=5?Math.round(3*Math.max(.5,setting(node))*100)/100.0:3+parameterExtraCost(node);}
     @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.format("srps.amber.shape_quantity",parameters(node).shape().label(),parameters(node).tier()*10);}
     @Override public String presetLabel(PathAbilityDesign.Node node) {return parameterText(node);}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
-        return List.of(new Choice(java.util.Arrays.stream(PathShapeParameter.Form.values()).map(shape ->
+        return List.of(new Choice(Arrays.stream(PathShapeParameter.Form.values()).map(shape ->
             new Option(shape.getSerializedName(),shape.label(),n -> parameters(n).shape()==shape,n -> withShape(n,shape))).toList()),new NumberControl("amber-tier",1,10,1,n -> parameters(n).tier(),(n,value) -> withActionTier(n,Math.round(value)),
             new float[]{1,2,3,4,5,6,7,8,9,10},new String[]{"1","2","3","4","5","6","7","8","9","10"}));
     }
     public PathAbilityDesign.Node withShape(PathAbilityDesign.Node node,boolean shell) {return withShape(node,shell?PathShapeParameter.Form.SHELL:PathShapeParameter.Form.WALL);}
     public PathAbilityDesign.Node withShape(PathAbilityDesign.Node node,PathShapeParameter.Form shape) {return configure(node,new Settings(parameters(node).tier(),shape));}
-    @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return java.util.stream.IntStream.rangeClosed(1,10).mapToObj(node::withActionTier).toList();}
+    @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return IntStream.rangeClosed(1,10).mapToObj(node::withActionTier).toList();}
     @Override public ResourceLocation icon() {return ResourceLocation.parse("srps:textures/ui/ability_nodes/transfigure.png");}
     @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.amber_create.usage","srps.node.amber_create.example");}
 }

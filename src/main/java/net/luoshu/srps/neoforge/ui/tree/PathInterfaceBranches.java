@@ -4,29 +4,26 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowth;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathInterfaceGrowthPlan;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.*;
-import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
-import net.luoshu.srps.neoforge.client.ui.PathVisuals;
-import net.luoshu.srps.neoforge.client.ui.PathUiSkin;
+import java.util.function.*;
+import net.luoshu.srps.neoforge.client.ui.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 
 public final class PathInterfaceBranches extends UIElement {
     private final Player player;
     private final PathTreeCanvas canvas;
     private final CompoundTag snapshot;
-    private final net.minecraft.network.chat.Component[] message={Texts.component("srps.path_interface_branches.text_6")};
+    private final Component[] message={Texts.component("srps.path_interface_branches.text_6")};
     private final List<Link> links=new ArrayList<>();
     private record Link(float x1,float y1,float x2,float y2) {}
     private PathInterfaceBranches(UIElement root,PathTreeCanvas canvas,Player player,PathType path,CompoundTag snapshot) {
@@ -70,7 +67,7 @@ public final class PathInterfaceBranches extends UIElement {
         button.removeChild(button.text);button.addClass("branch-node");button.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(18).height(18));
         var label=new Label();label.setText(text.get());label.addClass("inline-branch-label");label.setAllowHitTest(false);
         label.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(22).top(14).width(width).height(22));
-        if(snapshot==null && player.level().isClientSide())label.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.TICK,e -> label.setText(text.get()));
+        if(snapshot==null && player.level().isClientSide())label.addEventListener(UIEvents.TICK,e -> label.setText(text.get()));
         box.addChildren(button,label);canvas.addContentChild(box);
         if(player.level().isClientSide())PathVisuals.branch(button,available,owned,selected);
         return box;

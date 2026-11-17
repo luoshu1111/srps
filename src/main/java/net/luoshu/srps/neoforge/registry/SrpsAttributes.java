@@ -2,11 +2,10 @@ package net.luoshu.srps.neoforge.registry;
 
 import net.luoshu.srps.neoforge.SrpsNeoForge;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import net.minecraft.world.entity.ai.attributes.*;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.*;
+import net.minecraft.world.entity.EntityType;
 
 public final class SrpsAttributes {
     public static final DeferredRegister<Attribute> ATTRIBUTES = DeferredRegister.create(Registries.ATTRIBUTE, SrpsNeoForge.MOD_ID);
@@ -22,7 +21,7 @@ public final class SrpsAttributes {
             event.add(type, ATTACK);
             event.add(type, DEFENSE);
         }
-        event.add(net.minecraft.world.entity.EntityType.PLAYER, ENERGY_RECOVERY);
-        event.add(net.minecraft.world.entity.EntityType.ZOMBIE,net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
+        event.add(EntityType.PLAYER, ENERGY_RECOVERY);
+        event.add(EntityType.ZOMBIE,Attributes.ENTITY_INTERACTION_RANGE);
     }
 }

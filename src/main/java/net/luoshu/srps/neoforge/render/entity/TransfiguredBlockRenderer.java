@@ -1,30 +1,32 @@
 package net.luoshu.srps.neoforge.render.entity;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.WeakHashMap;
+import com.mojang.blaze3d.vertex.*;
+import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.entity.*;
+import net.minecraft.client.renderer.texture.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
+import net.minecraft.client.*;
+import net.minecraft.client.resources.model.*;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.RenderTypeHelper;
+import net.neoforged.neoforge.client.event.*;
+import org.joml.Vector3f;
 
-@net.neoforged.fml.common.EventBusSubscriber(modid="srps",value=net.neoforged.api.distmarker.Dist.CLIENT)
+@EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class TransfiguredBlockRenderer extends EntityRenderer<TransfiguredBlockEntity> {
-    private static final java.util.Map<RenderType,RenderType> BATCHES=batches();
+    private static final Map<RenderType,RenderType> BATCHES=batches();
     private final EntityRendererProvider.Context context;
     private final WeakHashMap<TransfiguredBlockEntity,CachedParts> cache=new WeakHashMap<>();
     private record CachedParts(CompoundTag appearance,BlockState state,CachedPart root,CachedPart partner) {}
@@ -38,7 +40,7 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
         final BlockPos.MutableBlockPos sample=new BlockPos.MutableBlockPos();
         int tint;
         boolean ao;
-        net.minecraft.client.GraphicsStatus graphics;
+        GraphicsStatus graphics;
         CachedPart(BlockEntity blockEntity) {this.blockEntity=blockEntity;}
     }
     private static final class Mesh implements VertexConsumer {
@@ -46,7 +48,7 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
         float[] vertices=new float[32*8];
         int[] attributes=new int[32*3];
         int size;
-        final org.joml.Vector3f transformed=new org.joml.Vector3f();
+        final Vector3f transformed=new Vector3f();
         Mesh(RenderType type) {this.type=type;}
         @Override public VertexConsumer addVertex(float x,float y,float z) {
             if((size+1)*8>vertices.length) {
@@ -73,22 +75,22 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
         }
     }
     public TransfiguredBlockRenderer(EntityRendererProvider.Context context) {super(context);this.context=context;shadowRadius=.5F;}
-    private static java.util.Map<RenderType,RenderType> batches() {
-        var result=new java.util.LinkedHashMap<RenderType,RenderType>();
-        for(var source:java.util.List.of(RenderType.solid(),RenderType.cutoutMipped(),RenderType.cutout(),RenderType.translucentMovingBlock()))
+    private static Map<RenderType,RenderType> batches() {
+        var result=new LinkedHashMap<RenderType,RenderType>();
+        for(var source:List.of(RenderType.solid(),RenderType.cutoutMipped(),RenderType.cutout(),RenderType.translucentMovingBlock()))
             result.put(source,new RenderType("srps_transfigured_"+result.size(),source.format(),source.mode(),65536,
                 source.affectsCrumbling(),source.sortOnUpload(),source::setupRenderState,source::clearRenderState) {
-                @Override public java.util.Optional<RenderType> outline() {return source.outline();}
+                @Override public Optional<RenderType> outline() {return source.outline();}
             });
-        return java.util.Collections.unmodifiableMap(result);
+        return Collections.unmodifiableMap(result);
     }
-    public static void registerBuffers(net.neoforged.neoforge.client.event.RegisterRenderBuffersEvent event) {
+    public static void registerBuffers(RegisterRenderBuffersEvent event) {
         BATCHES.values().forEach(event::registerRenderBuffer);
     }
-    @net.neoforged.bus.api.SubscribeEvent
-    public static void renderStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
-        if(event.getStage()!=net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
-        var buffers=net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource();
+    @SubscribeEvent
+    public static void renderStage(RenderLevelStageEvent event) {
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
+        var buffers=Minecraft.getInstance().renderBuffers().bufferSource();
         for(var type:BATCHES.values())if(!type.sortOnUpload())buffers.endBatch(type);
     }
     private BlockEntity blockEntity(TransfiguredBlockEntity entity,BlockState state,BlockPos offset,CompoundTag tag) {
@@ -98,14 +100,14 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
         return result;
     }
     private boolean environmentChanged(TransfiguredBlockEntity entity,BlockState state,BlockPos pos,CachedPart part) {
-        var mc=net.minecraft.client.Minecraft.getInstance();
+        var mc=Minecraft.getInstance();
         int tint=mc.getBlockColors().getColor(state,entity.level(),pos,0);
-        boolean ao=net.minecraft.client.Minecraft.useAmbientOcclusion();var graphics=mc.options.graphicsMode().get();
+        boolean ao=Minecraft.useAmbientOcclusion();var graphics=mc.options.graphicsMode().get();
         boolean changed=tint!=part.tint || ao!=part.ao || graphics!=part.graphics;
         part.tint=tint;part.ao=ao;part.graphics=graphics;int index=0;
         for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++) {
             var at=part.sample.setWithOffset(pos,x,y,z);var neighbour=entity.level().getBlockState(at);
-            int light=net.minecraft.client.renderer.LevelRenderer.getLightColor(entity.level(),neighbour,at);
+            int light=LevelRenderer.getLightColor(entity.level(),neighbour,at);
             changed|=part.neighbours[index]!=neighbour || part.lights[index]!=light || neighbour.getBlock().hasDynamicShape();
             part.neighbours[index]=neighbour;part.lights[index++]=light;
         }
@@ -131,15 +133,15 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
             if(part.tick!=entity.level().getGameTime() || !pos.equals(part.pos)) {
                 var dispatcher=context.getBlockRenderDispatcher();var model=dispatcher.getBlockModel(state);
                 var modelClass=model.getClass();
-                boolean staticModel=(part.blockEntity==null || part.blockEntity instanceof net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity) && (modelClass==net.minecraft.client.resources.model.SimpleBakedModel.class
-                    || modelClass==net.minecraft.client.resources.model.WeightedBakedModel.class || modelClass==net.minecraft.client.resources.model.MultiPartBakedModel.class);
+                boolean staticModel=(part.blockEntity==null || part.blockEntity instanceof AmberCrystalBlockEntity) && (modelClass==SimpleBakedModel.class
+                    || modelClass==WeightedBakedModel.class || modelClass==MultiPartBakedModel.class);
                 boolean changed=!staticModel || environmentChanged(entity,state,pos,part);
                 if(changed || !pos.equals(part.pos)) {
                     long seed=state.getSeed(pos);var random=RandomSource.create(seed);
                     var modelData=blockEntity==null?ModelData.EMPTY:blockEntity.getModelData();
                     var localPose=new PoseStack();int index=0;
                     for(var type:model.getRenderTypes(state,random,modelData)) {
-                        var movingType=net.neoforged.neoforge.client.RenderTypeHelper.getMovingBlockRenderType(type);
+                        var movingType=RenderTypeHelper.getMovingBlockRenderType(type);
                         movingType=BATCHES.getOrDefault(movingType,movingType);
                         if(index>=part.meshes.size())part.meshes.add(new Mesh(movingType));
                         if(part.meshes.get(index).type!=movingType)part.meshes.set(index,new Mesh(movingType));
@@ -156,7 +158,7 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
             pose.translate(modelOffset.x*part.meshes.size(),modelOffset.y*part.meshes.size(),modelOffset.z*part.meshes.size());
         }
         if(blockEntity!=null) {
-            var renderer=net.minecraft.client.Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(blockEntity);
+            var renderer=Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(blockEntity);
             if(renderer!=null)renderer.render(blockEntity,partialTick,pose,buffers,light,OverlayTexture.NO_OVERLAY);
         }
         pose.popPose();

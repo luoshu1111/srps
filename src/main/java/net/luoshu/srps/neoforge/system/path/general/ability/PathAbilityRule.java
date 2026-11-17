@@ -1,22 +1,21 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.system.path.general.ContentRegistry;
+import net.luoshu.srps.neoforge.system.path.general.*;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import net.minecraft.util.StringRepresentable;
-import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.PathDefinition;
 import net.minecraft.world.entity.player.Player;
+import java.util.function.*;
+import net.minecraft.resources.ResourceLocation;
 
 public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifiers) {
     public static final class Trigger<P> implements StringRepresentable {
         public record Group(String id,String label) {}
         public record Instance<P>(Trigger<P> type,P parameters) {
-            public Instance {type.parametersCodec.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,parameters).getOrThrow(IllegalArgumentException::new);}
+            public Instance {type.parametersCodec.encodeStart(JsonOps.INSTANCE,parameters).getOrThrow(IllegalArgumentException::new);}
             public void validateAvailable(PathType path) {
                 if(!type.available(path) || !type.allowed.test(parameters))throw Texts.error("srps.path_ability_rule.text_6");
             }
@@ -25,7 +24,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         }
         public static final ContentRegistry<Trigger<?>> REGISTRY=new ContentRegistry<>(Trigger::getSerializedName);
         public static final Codec<Trigger<?>> CODEC=REGISTRY.codec();
-        public static final com.mojang.serialization.MapCodec<Instance<?>> INSTANCE_CODEC=CODEC.dispatchMap("trigger",Instance::type,Trigger::instanceCodec);
+        public static final MapCodec<Instance<?>> INSTANCE_CODEC=CODEC.dispatchMap("trigger",Instance::type,Trigger::instanceCodec);
         public record Parameter(String id,String label,PathNodeType.ValueType type) {
             public Parameter {new PathNodeType.Port(id,type,false);Objects.requireNonNull(label);}
         }
@@ -35,20 +34,20 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         private final List<String> details;
         private final PathType owner;
         private final Codec<P> parametersCodec;
-        private final com.mojang.serialization.MapCodec<P> fields;
+        private final MapCodec<P> fields;
         private final P defaults;
-        private final java.util.function.Predicate<P> allowed;
-        private final java.util.function.BiPredicate<P,Double> accepts;
+        private final Predicate<P> allowed;
+        private final BiPredicate<P,Double> accepts;
         public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
-            Codec<P> codec,P defaults,java.util.function.Predicate<P> allowed,java.util.function.BiPredicate<P,Double> accepts) {
+            Codec<P> codec,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts) {
             this(id,name,owner,outputs,summary,details,codec.optionalFieldOf("parameters",defaults),defaults,allowed,accepts);
         }
         public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
-            com.mojang.serialization.MapCodec<P> fields,P defaults,java.util.function.Predicate<P> allowed,java.util.function.BiPredicate<P,Double> accepts) {
+            MapCodec<P> fields,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts) {
             this(id,name,owner,outputs,summary,details,fields,defaults,allowed,accepts,new Group(id,name));
         }
         public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
-            com.mojang.serialization.MapCodec<P> fields,P defaults,java.util.function.Predicate<P> allowed,java.util.function.BiPredicate<P,Double> accepts,Group group) {
+            MapCodec<P> fields,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts,Group group) {
             this.group=Objects.requireNonNull(group);
             this.id=Objects.requireNonNull(id);this.name=Objects.requireNonNull(name);this.owner=owner;this.outputs=List.copyOf(outputs);this.summary=Objects.requireNonNull(summary);this.details=List.copyOf(details);
             if(outputs.stream().map(Parameter::id).distinct().count()!=outputs.size())throw Texts.error("srps.path_ability_rule.text_5");
@@ -60,7 +59,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         public static List<Trigger<?>> availableTypes() {return REGISTRY.values().stream().filter(t -> !t.id.equals("none")).toList();}
         public Instance<P> instantiate() {return new Instance<>(this,defaults);}
         public Instance<P> instantiate(P parameters) {return new Instance<>(this,parameters);}
-        private com.mojang.serialization.MapCodec<Instance<P>> instanceCodec() {
+        private MapCodec<Instance<P>> instanceCodec() {
             return fields.xmap(this::instantiate,Instance::parameters);
         }
         @Override public String getSerializedName() {return id;}
@@ -69,8 +68,8 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         public Group group() {return group;}
         public List<Trigger<?>> groupChoices() {return availableTypes().stream().filter(t -> t.group.equals(group)).toList();}
         public PathType exclusivePath() {return owner;}
-        public net.minecraft.resources.ResourceLocation icon() {
-            var location=net.minecraft.resources.ResourceLocation.parse(group.id().contains(":")?group.id():"srps:"+group.id());
+        public ResourceLocation icon() {
+            var location=ResourceLocation.parse(group.id().contains(":")?group.id():"srps:"+group.id());
             return location.withPath("textures/ui/ability_rules/"+location.getPath()+".png");
         }
         public String summary() {return summary;}
@@ -102,9 +101,9 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
     public Trigger<?> trigger() {return source.type();}
     public record Condition(PathAbilityDesign.Kind kind,PathNodeType.Instance<?> configuration) {
         public static List<PathAbilityDesign.Kind> availableTypes() {return PathAbilityDesign.Kind.availableTypes().stream().filter(PathAbilityDesign.Kind::judgment).toList();}
-        public static final Codec<Condition> CODEC=PathAbilityDesign.Kind.CODEC.validate(kind -> kind.judgment()?com.mojang.serialization.DataResult.success(kind)
-            :com.mojang.serialization.DataResult.error(() -> "srps.path_ability_rule.text_4")).dispatch("kind",Condition::kind,kind -> codec(kind,kind.definition()));
-        private static <P> com.mojang.serialization.MapCodec<Condition> codec(PathAbilityDesign.Kind kind,PathGraphNode<P> definition) {
+        public static final Codec<Condition> CODEC=PathAbilityDesign.Kind.CODEC.validate(kind -> kind.judgment()?DataResult.success(kind)
+            :DataResult.error(() -> "srps.path_ability_rule.text_4")).dispatch("kind",Condition::kind,kind -> codec(kind,kind.definition()));
+        private static <P> MapCodec<Condition> codec(PathAbilityDesign.Kind kind,PathGraphNode<P> definition) {
             return definition.parametersCodec().xmap(parameters -> new Condition(kind,parameters),condition -> definition.type().instantiate(definition.parameters(condition.node())));
         }
         public Condition {
@@ -139,7 +138,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         return modifiers.stream().allMatch(m -> m.matches(player,parameters));
     }
     public PathAbilityRule withCondition(Condition condition) {
-        var next=new java.util.ArrayList<>(modifiers);
+        var next=new ArrayList<>(modifiers);
         for(int i=0;i<next.size();i++)if(next.get(i).kind()==condition.kind()) {
             next.set(i,condition);return new PathAbilityRule(source,next);
         }

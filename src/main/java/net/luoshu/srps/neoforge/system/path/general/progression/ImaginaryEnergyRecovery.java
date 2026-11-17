@@ -1,12 +1,11 @@
 package net.luoshu.srps.neoforge.system.path.general.progression;
 
-import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.system.path.general.data.PathState;
+import net.luoshu.srps.neoforge.system.path.general.data.*;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.*;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.luoshu.srps.neoforge.registry.SrpsAttributes;
 
 public final class ImaginaryEnergyRecovery {
     public static final int RECOVERY_INTERVAL_TICKS = 20;
@@ -29,7 +28,7 @@ public final class ImaginaryEnergyRecovery {
             || player.tickCount % RECOVERY_INTERVAL_TICKS != 0) return;
         PathState state = PathData.get(player);
         PathState recovered = state.withImaginaryEnergy(Math.min(state.maxImaginaryEnergy(), state.imaginaryEnergy()
-            + player.getAttributeValue(net.luoshu.srps.neoforge.registry.SrpsAttributes.ENERGY_RECOVERY)));
+            + player.getAttributeValue(SrpsAttributes.ENERGY_RECOVERY)));
         if (!recovered.equals(state)) PathData.set(player, recovered);
     }
 

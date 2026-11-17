@@ -7,6 +7,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphView;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
+import java.util.Arrays;
 
 public final class UiTestInteractions {
     private static int panAttempts;
@@ -28,7 +29,7 @@ public final class UiTestInteractions {
             var point=center(screen,element(screen,id));minX=Math.min(minX,point.x);maxX=Math.max(maxX,point.x);minY=Math.min(minY,point.y);maxY=Math.max(maxY,point.y);
         }
         if(minX>=left && maxX<=right && minY>=top && maxY<=bottom)return true;
-        require(++panAttempts<=60,"Cannot bring "+java.util.Arrays.toString(ids)+" into canvas");
+        require(++panAttempts<=60,"Cannot bring "+Arrays.toString(ids)+" into canvas");
         var canvas=canvas(screen);float minimum=canvas instanceof PathTreeCanvas?.4f:.35f;
         if((maxX-minX>right-left || maxY-minY>bottom-top) && canvas.getScale()>minimum+.001f) {
             var point=canvasPoint(screen,.9f,.85f);hover(screen,point);screen.mouseScrolled(point.x,point.y,0,-1);return false;

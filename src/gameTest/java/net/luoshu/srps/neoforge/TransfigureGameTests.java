@@ -1,37 +1,34 @@
 package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
-import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
+import net.luoshu.srps.neoforge.entity.misc.*;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
-import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.*;
+import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.entity.item.*;
+import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.world.level.block.state.properties.BedPart;
-import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.properties.*;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 @GameTestHolder("srps_transfigure")
 @PrefixGameTestTemplate(false)
@@ -43,23 +40,23 @@ public final class TransfigureGameTests {
     @GameTest(template="empty")
     public static void spatialCollisionsMatchVanillaDuringMovementAndSpawns(GameTestHelper h) {
         var level=h.getLevel();var origin=h.absolutePos(new BlockPos(1,1,1));
-        var entities=new java.util.ArrayList<TransfiguredBlockEntity>();
+        var entities=new ArrayList<TransfiguredBlockEntity>();
         for(int i=0;i<64;i++) {
             var entity=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);
             entity.initialize(Blocks.STONE.defaultBlockState(),origin.offset(i%4,i/16,i/4%4));level.addFreshEntity(entity);entities.add(entity);
         }
-        var source=entities.getFirst();var random=new java.util.Random(42);
+        var source=entities.getFirst();var random=new Random(42);
         Runnable compare=() -> {
             for(int i=0;i<80;i++) {
                 var box=source.getBoundingBox().move(random.nextDouble()*6-2,random.nextDouble()*6-2,random.nextDouble()*6-2).inflate(random.nextDouble()*2);
-                var expected=level.getEntityCollisions(source,box).stream().map(net.minecraft.world.phys.shapes.VoxelShape::bounds).toList();
-                var actual=net.luoshu.srps.neoforge.entity.misc.TransfiguredCollisionIndex.collisions(level,source,box).stream().map(net.minecraft.world.phys.shapes.VoxelShape::bounds).toList();
-                h.assertTrue(expected.size()==actual.size() && new java.util.HashSet<>(expected).equals(new java.util.HashSet<>(actual)),"spatial_candidates_must_match_vanilla_exactly");
+                var expected=level.getEntityCollisions(source,box).stream().map(VoxelShape::bounds).toList();
+                var actual=TransfiguredCollisionIndex.collisions(level,source,box).stream().map(VoxelShape::bounds).toList();
+                h.assertTrue(expected.size()==actual.size() && new HashSet<>(expected).equals(new HashSet<>(actual)),"spatial_candidates_must_match_vanilla_exactly");
             }
         };
         compare.run();
         for(int i=1;i<entities.size();i+=2)entities.get(i).setPos(entities.get(i).position().add(2.2,.3,-1.1));
-        var boat=net.minecraft.world.entity.EntityType.BOAT.create(level);boat.setPos(source.position().add(1,0,1));level.addFreshEntity(boat);
+        var boat=EntityType.BOAT.create(level);boat.setPos(source.position().add(1,0,1));level.addFreshEntity(boat);
         compare.run();
         boat.setPos(source.position().add(-1,0,0));entities.getLast().discard();compare.run();
         h.runAfterDelay(1,() -> {
@@ -73,23 +70,23 @@ public final class TransfigureGameTests {
     @GameTest(template="empty",timeoutTicks=80)
     public static void sixtyFourIndependentBlocksMoveAndExpire(GameTestHelper h) {
         var level=h.getLevel();var player=player(h);
-        var entities=new java.util.ArrayList<TransfiguredBlockEntity>();
+        var entities=new ArrayList<TransfiguredBlockEntity>();
         for(int i=0;i<64;i++) {
             var pos=h.absolutePos(new BlockPos(1+i%4,1+i/16,1+i/4%4));
             level.setBlock(pos,Blocks.GOLD_BLOCK.defaultBlockState(),18);
             var entity=TransfiguredBlocks.create(player,pos,2);
-            h.assertTrue(entity!=null && !net.minecraft.world.entity.item.FallingBlockEntity.class.isInstance(entity),"custom_entity_replaces_vanilla_falling_blocks");
+            h.assertTrue(entity!=null && !FallingBlockEntity.class.isInstance(entity),"custom_entity_replaces_vanilla_falling_blocks");
             entity.setNoGravity(true);entity.setDeltaMovement(0,.01,0);entities.add(entity);
         }
         double before=entities.getLast().getY();
         h.runAtTickTime(10,() -> {
-            h.assertTrue(entities.stream().allMatch(net.minecraft.world.entity.Entity::isAlive),"all_64_remain_active");
+            h.assertTrue(entities.stream().allMatch(Entity::isAlive),"all_64_remain_active");
             h.assertTrue(entities.getLast().getY()>before,"Custom entities retain movement: "+before+" -> "+entities.getLast().getY()+", velocity="+entities.getLast().getDeltaMovement()+", above="+level.getBlockState(entities.getLast().blockPosition().above()));
         });
         h.runAtTickTime(45,() -> {
-            h.assertTrue(entities.stream().allMatch(net.minecraft.world.entity.Entity::isRemoved),"All 64 expire");
+            h.assertTrue(entities.stream().allMatch(Entity::isRemoved),"All 64 expire");
             for(var entity:entities)h.assertTrue(level.getBlockState(entity.blockPosition()).is(Blocks.GOLD_BLOCK),"each_entity_restores_its_block");
-            h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(8)).isEmpty(),"mass_expiry_has_no_item_drops");
+            h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new AABB(h.absolutePos(BlockPos.ZERO)).inflate(8)).isEmpty(),"mass_expiry_has_no_item_drops");
             h.succeed();
         });
     }
@@ -98,19 +95,19 @@ public final class TransfigureGameTests {
         for(boolean explicit:List.of(false,true)) {
             var player=player(h);var path=SrpsPaths.TRAILBLAZE;
             PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
-            var nodes=new java.util.ArrayList<PathAbilityDesign.Node>();
+            var nodes=new ArrayList<PathAbilityDesign.Node>();
             if(explicit)nodes.add(new PathAbilityDesign.Node("seconds",SrpsAbilityNodes.CONSTANT,0,0,2));
             nodes.add(new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0));
             nodes.add(new PathAbilityDesign.Node("direction",SrpsAbilityNodes.DIRECTION,0,0,3));
             nodes.add(new PathAbilityDesign.Node("motion",SrpsAbilityNodes.MOTION,0,0));
-            var edges=new java.util.ArrayList<PathAbilityDesign.Edge>();
+            var edges=new ArrayList<PathAbilityDesign.Edge>();
             for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
-            var rules=new java.util.ArrayList<>(java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));
+            var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
             rules.set(0,new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of()));
             PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,edges),rules);
             var pos=h.absolutePos(new BlockPos(explicit?4:2,3,2));h.getLevel().setBlock(pos,Blocks.STONE.defaultBlockState(),3);
             PathAbilityExecution.triggerBlock(player,SrpsTriggers.BLOCK_INTERACT,pos);
-            var entities=h.getLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,new net.minecraft.world.phys.AABB(pos));
+            var entities=h.getLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,new AABB(pos));
             h.assertTrue(entities.size()==1,"graph_creates_one_entity");
             var entity=entities.getFirst();
             h.assertTrue(entity.getPersistentData().getCompound("srps:transfigure").getLong("remaining")== (explicit?60:20),"optional_seconds_default_to_one_or_use_the_supplied_number");
@@ -153,8 +150,8 @@ public final class TransfigureGameTests {
         for(var block:List.of(Blocks.CHEST,Blocks.FURNACE,Blocks.SHULKER_BOX)) {
             var pos=h.absolutePos(new BlockPos(2,3,2));
             level.setBlock(pos,block.defaultBlockState(),3);
-            var original=(net.minecraft.world.level.block.entity.BaseContainerBlockEntity)level.getBlockEntity(pos);
-            original.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND,7));
+            var original=(BaseContainerBlockEntity)level.getBlockEntity(pos);
+            original.setItem(0,new ItemStack(Items.DIAMOND,7));
             var named=original.saveWithoutMetadata(level.registryAccess());
             named.putString("CustomName","\"Saved container\"");
             original.loadWithComponents(named,level.registryAccess());
@@ -162,7 +159,7 @@ public final class TransfigureGameTests {
             var expected=original.saveWithoutMetadata(level.registryAccess());
             var entity=TransfiguredBlocks.create(player,pos,.05);
             h.assertTrue(entity!=null && level.getBlockState(pos).isAir(),"container_transforms");
-            h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(pos).inflate(2)).isEmpty(),"removing_container_does_not_spill_inventory");
+            h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new AABB(pos).inflate(2)).isEmpty(),"removing_container_does_not_spill_inventory");
             var saved=new CompoundTag();entity.save(saved);entity.discard();
             var loaded=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);loaded.load(saved);
             level.setBlock(pos,Blocks.STONE.defaultBlockState(),3);
@@ -184,12 +181,12 @@ public final class TransfigureGameTests {
                 var positions=List.of(base,base.offset(offset));
                 for(var at:positions)level.setBlock(at.below(),Blocks.GRASS_BLOCK.defaultBlockState(),18);
                 for(int i=0;i<2;i++)level.setBlock(positions.get(i),states.get(i),18);
-                var expected=new java.util.ArrayList<CompoundTag>();
+                var expected=new ArrayList<CompoundTag>();
                 for(int i=0;i<2;i++) {
                     var be=level.getBlockEntity(positions.get(i));
                     if(be!=null) {
                         be.getPersistentData().putInt("half",i);
-                        if(be instanceof net.minecraft.world.Container container)container.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND,i+2));
+                        if(be instanceof Container container)container.setItem(0,new ItemStack(Items.DIAMOND,i+2));
                     }
                     expected.add(be==null?null:be.saveWithoutMetadata(level.registryAccess()));
                 }
@@ -206,7 +203,7 @@ public final class TransfigureGameTests {
                 root.tick();
                 follower.tick();
                 var relative=BlockPos.of(root.getPersistentData().getCompound("srps:transfigure").getCompound("pair").getLong("offset"));
-                h.assertTrue(follower.position().subtract(root.position()).distanceTo(net.minecraft.world.phys.Vec3.atLowerCornerOf(relative))<.001,"pair_keeps_relative_position");
+                h.assertTrue(follower.position().subtract(root.position()).distanceTo(Vec3.atLowerCornerOf(relative))<.001,"pair_keeps_relative_position");
                 root.tick();
                 h.assertTrue(root.isRemoved() && follower.isRemoved(),"expiry_removes_both_entities");
                 for(int i=0;i<2;i++) {
@@ -214,7 +211,7 @@ public final class TransfigureGameTests {
                     if(expected.get(i)!=null)h.assertTrue(expected.get(i).equals(level.getBlockEntity(positions.get(i)).saveWithoutMetadata(level.registryAccess())),"each_half_preserves_its_own_data");
                     level.removeBlockEntity(positions.get(i));level.setBlock(positions.get(i),Blocks.AIR.defaultBlockState(),18);
                 }
-                h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(base).inflate(4)).isEmpty(),"pair_never_drops_items");
+                h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new AABB(base).inflate(4)).isEmpty(),"pair_never_drops_items");
             }
         }
         h.succeed();
@@ -242,7 +239,7 @@ public final class TransfigureGameTests {
         NeoForge.EVENT_BUS.addListener(denyBreak);
         try {h.assertTrue(TransfiguredBlocks.create(player,pos,1)==null,"protecting_second_half_rejects_whole_pair");}
         finally {NeoForge.EVENT_BUS.unregister(denyBreak);}
-        Consumer<net.neoforged.neoforge.event.entity.EntityJoinLevelEvent> denySpawn=e -> {if(e.getEntity().getPersistentData().contains("srps:transfigure_part"))e.setCanceled(true);};
+        Consumer<EntityJoinLevelEvent> denySpawn=e -> {if(e.getEntity().getPersistentData().contains("srps:transfigure_part"))e.setCanceled(true);};
         NeoForge.EVENT_BUS.addListener(denySpawn);
         try {h.assertTrue(TransfiguredBlocks.create(player,pos,1)==null,"rejected_follower_rolls_back_whole_operation");}
         finally {NeoForge.EVENT_BUS.unregister(denySpawn);}
@@ -266,7 +263,7 @@ public final class TransfigureGameTests {
         h.assertTrue(root!=null && root.blockPosition().equals(pos),"upper_half_trigger_anchors_physics_at_lower_half");
         h.runAtTickTime(22,() -> {
             h.assertTrue(root.isRemoved() && level.getBlockState(pos).equals(states.get(0)) && level.getBlockState(pos.above()).equals(states.get(1)),"gravity_and_expiry_preserve_the_whole_door");
-            h.assertTrue(level.getEntitiesOfClass(TransfiguredBlockEntity.class,new net.minecraft.world.phys.AABB(pos).inflate(2)).isEmpty(),"no_follower_remains_after_expiry");
+            h.assertTrue(level.getEntitiesOfClass(TransfiguredBlockEntity.class,new AABB(pos).inflate(2)).isEmpty(),"no_follower_remains_after_expiry");
             h.succeed();
         });
     }
@@ -303,7 +300,7 @@ public final class TransfigureGameTests {
     @GameTest(template="empty")
     public static void nonSolidBlocksRestoreWithSupportAndFacing(GameTestHelper h) {
         var level=h.getLevel();var player=player(h);var pos=h.absolutePos(new BlockPos(2,3,2));
-        var states=new java.util.ArrayList<BlockState>();
+        var states=new ArrayList<BlockState>();
         for(var block:List.of(Blocks.TORCH,Blocks.SHORT_GRASS,Blocks.FERN,Blocks.DANDELION,Blocks.RAIL,Blocks.GLASS))states.add(block.defaultBlockState());
         for(var direction:Direction.Plane.HORIZONTAL)states.add(Blocks.WALL_TORCH.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,direction));
         for(var state:states) {
@@ -329,7 +326,7 @@ public final class TransfigureGameTests {
             h.assertTrue(!TransfiguredBlocks.restore(player,entity),"restoration_still_requires_ground_or_wall_support");
             entity.discard();level.setBlock(pos.south(),Blocks.AIR.defaultBlockState(),3);
         }
-        h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(pos).inflate(3)).isEmpty(),"transform_and_restore_never_drop_items");
+        h.assertTrue(level.getEntitiesOfClass(ItemEntity.class,new AABB(pos).inflate(3)).isEmpty(),"transform_and_restore_never_drop_items");
         h.succeed();
     }
     @GameTest(template="empty")

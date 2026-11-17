@@ -1,13 +1,14 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.*;
 import java.util.List;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
 import net.minecraft.resources.ResourceLocation;
+import java.util.stream.IntStream;
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 
 public final class AmberGrowthNode extends PathGraphNode<Integer> {
     private static final MapCodec<Integer> FIELDS=Codec.withAlternative(Codec.intRange(1,5),Codec.intRange(6,10).xmap(value -> 5,value -> value)).optionalFieldOf("tier",3);
@@ -40,7 +41,7 @@ public final class AmberGrowthNode extends PathGraphNode<Integer> {
     @Override public PathAbilityDesign.Node withActionTier(PathAbilityDesign.Node node,int tier) {return configure(node,tier);}
     @Override public double setting(PathAbilityDesign.Node node) {return parameters(node)/5.0;}
     @Override public int defaultCost() {return 3;}
-    @Override public double parameterExtraCost(PathAbilityDesign.Node node) {return parameters(node)<=5?0:Math.round(net.luoshu.srps.neoforge.config.PathAbilityConfig.skillTierExtraCost()*(Math.pow(1.6,parameters(node)-5)-1)/.6*100)/100.0;}
+    @Override public double parameterExtraCost(PathAbilityDesign.Node node) {return parameters(node)<=5?0:Math.round(PathAbilityConfig.skillTierExtraCost()*(Math.pow(1.6,parameters(node)-5)-1)/.6*100)/100.0;}
     @Override public double cost(PathAbilityDesign.Node node) {return parameters(node)<=5?Math.round(3*Math.max(.5,setting(node))*100)/100.0:3+parameterExtraCost(node);}
     @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.format("srps.amber.growth_waves",parameters(node));}
     @Override public String presetLabel(PathAbilityDesign.Node node) {return parameterText(node);}
@@ -48,7 +49,7 @@ public final class AmberGrowthNode extends PathGraphNode<Integer> {
         return List.of(new NumberControl("amber-growth-tier",1,5,1,this::parameters,(n,value) -> configure(n,Math.round(value)),
             new float[]{1,2,3,4,5},new String[]{"1","2","3","4","5"}));
     }
-    @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return java.util.stream.IntStream.rangeClosed(1,5).mapToObj(node::withActionTier).toList();}
+    @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return IntStream.rangeClosed(1,5).mapToObj(node::withActionTier).toList();}
     @Override public ResourceLocation icon() {return ResourceLocation.parse("srps:textures/ui/ability_nodes/amber_growth.png");}
     @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.amber_growth.usage","srps.node.amber_growth.example");}
 }

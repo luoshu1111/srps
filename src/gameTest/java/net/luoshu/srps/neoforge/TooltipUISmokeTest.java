@@ -1,11 +1,8 @@
 package net.luoshu.srps.neoforge;
 
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen;
-import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
-import com.lowdragmc.lowdraglib2.gui.ui.UI;
-import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.*;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.List;
@@ -20,16 +17,24 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import com.sun.jna.*;
+import com.sun.jna.platform.win32.WinDef;
+import com.sun.jna.win32.StdCallLibrary;
+import java.util.stream.IntStream;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback;
+import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFWNativeWin32;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class TooltipUISmokeTest {
-    private interface Keyboard extends com.sun.jna.win32.StdCallLibrary {
-        boolean SetForegroundWindow(com.sun.jna.Pointer window);
-        boolean PostMessageW(com.sun.jna.Pointer window,int message,com.sun.jna.platform.win32.WinDef.WPARAM keys,com.sun.jna.platform.win32.WinDef.LPARAM position);
-        void keybd_event(byte key,byte scan,int flags,com.sun.jna.Pointer extra);
+    private interface Keyboard extends StdCallLibrary {
+        boolean SetForegroundWindow(Pointer window);
+        boolean PostMessageW(Pointer window,int message,WinDef.WPARAM keys,WinDef.LPARAM position);
+        void keybd_event(byte key,byte scan,int flags,Pointer extra);
     }
     private static final AbilityNodeTooltip.Content CONTENT=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_57","srps.tooltip_u_i_smoke_test.text_56",
-        net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"srps.parameter.flow","srps.parameter.number"),net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"srps.parameter.flow"),List.of("srps.tooltip_u_i_smoke_test.text_55","srps.tooltip_u_i_smoke_test.text_54"));
+        AbilityParameterFeedback.parameters(true,"srps.parameter.flow","srps.parameter.number"),AbilityParameterFeedback.parameters(true,"srps.parameter.flow"),List.of("srps.tooltip_u_i_smoke_test.text_55","srps.tooltip_u_i_smoke_test.text_54"));
     private static AbilityNodeTooltip.Content content=CONTENT;
     private static UIElement root,node;
     private static ModularUI ui;
@@ -51,23 +56,23 @@ public final class TooltipUISmokeTest {
             root.addChild(node);
             var fallback=new Button().setText("srps.tooltip_u_i_smoke_test.text_30");fallback.setId("tooltip-fallback");
             fallback.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(20).top(80).width(100).height(30));
-            fallback.style(s -> s.tooltips(net.luoshu.srps.neoforge.i18n.Texts.component("srps.tooltip_u_i_smoke_test.text_30"),net.luoshu.srps.neoforge.i18n.Texts.component("srps.tooltip_u_i_smoke_test.text_51")));root.addChild(fallback);
+            fallback.style(s -> s.tooltips(Texts.component("srps.tooltip_u_i_smoke_test.text_30"),Texts.component("srps.tooltip_u_i_smoke_test.text_51")));root.addChild(fallback);
             var neighbor=new Button().setText("srps.tooltip_u_i_smoke_test.text_16");neighbor.setId("tooltip-neighbor");
             neighbor.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(124).top(20).width(24).height(30));
-            neighbor.style(s -> s.tooltips(net.luoshu.srps.neoforge.i18n.Texts.component("srps.tooltip_u_i_smoke_test.text_16")));root.addChild(neighbor);
+            neighbor.style(s -> s.tooltips(Texts.component("srps.tooltip_u_i_smoke_test.text_16")));root.addChild(neighbor);
             var below=new Button().setText("srps.tooltip_u_i_smoke_test.text_15");below.setId("tooltip-below");
             below.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(20).top(56).width(100).height(18));
-            below.style(s -> s.tooltips(net.luoshu.srps.neoforge.i18n.Texts.component("srps.tooltip_u_i_smoke_test.text_15")));root.addChild(below);
+            below.style(s -> s.tooltips(Texts.component("srps.tooltip_u_i_smoke_test.text_15")));root.addChild(below);
             var card=new UIElement();card.setId("tooltip-skill-card");
             card.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(170).top(20).width(160).height(100));
-            card.style(s -> s.tooltips(net.luoshu.srps.neoforge.i18n.Texts.component("srps.tooltip_u_i_smoke_test.text_50")));
+            card.style(s -> s.tooltips(Texts.component("srps.tooltip_u_i_smoke_test.text_50")));
             var list=new UIElement().addClass("tooltip-icon-list");list.setId("tooltip-tier-list");
             list.layout(l -> l.width(150).height(90));card.addChild(list);root.addChild(card);
             for(int i=0;i<3;i++) {
                 int tier=i;
                 var icon=new Button().setText("");icon.setId("tooltip-tier-"+tier);
                 icon.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(tier==1?42:0).top(tier==2?42:0).width(22).height(22));
-                icon.style(s -> s.tooltips(net.luoshu.srps.neoforge.i18n.Texts.component("srps.test.tier",tier)));list.addChild(icon);
+                icon.style(s -> s.tooltips(Texts.component("srps.test.tier",tier)));list.addChild(icon);
             }
             AbilityNodeTooltip.install(root,e -> e==node?content:null);
             ui=ModularUI.of(UI.of(root,StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
@@ -101,7 +106,7 @@ public final class TooltipUISmokeTest {
                     for(int i=0;i<300;i++) {
                         float x=node.getPositionX()+10+i%60*.1f,y=node.getPositionY()+10;
                         ui.refreshHoveredElement(x,y);
-                        var screen=ui.getLastDrawPose().transformPosition(new org.joml.Vector3f(x+.25f,y+.25f,0));
+                        var screen=ui.getLastDrawPose().transformPosition(new Vector3f(x+.25f,y+.25f,0));
                         ui.getWidget().mouseMoved(screen.x,screen.y);
                         styles();
                         var before=panel().getStyle().transform2D().translate();
@@ -126,14 +131,14 @@ public final class TooltipUISmokeTest {
                 case 3 -> {
                     require(!Screen.hasShiftDown(),"shift_release_missing");hover(node);root.screenTick();render();
                     require(!element("ability-tooltip-details").isDisplayed(),"details_did_not_collapse");reused();
-                    content=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_38","srps.tooltip_u_i_smoke_test.text_37",net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"srps.entity_type_filter_node.text_8"),List.of(),List.of("srps.tooltip_u_i_smoke_test.text_36"));
+                    content=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_38","srps.tooltip_u_i_smoke_test.text_37",AbilityParameterFeedback.parameters(true,"srps.entity_type_filter_node.text_8"),List.of(),List.of("srps.tooltip_u_i_smoke_test.text_36"));
                     root.screenTick();render();
                     require(element("ability-tooltip-provided").getChildren().getFirst()==parameterRows.getFirst(),"content_update_replaced_labels");
-                    require(((Label)parameterRows.get(1).getChildren().get(1)).getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.tooltip_u_i_smoke_test.text_34")),"parameters_did_not_update");
+                    require(((Label)parameterRows.get(1).getChildren().get(1)).getText().getString().equals(Texts.resolve("srps.tooltip_u_i_smoke_test.text_34")),"parameters_did_not_update");
                     require(!parameterRows.get(2).isDisplayed() && !element("ability-tooltip-required").isDisplayed(),"obsolete_parameters_remain_visible");
                     require(element("ability-tooltip-details").getChildren().getFirst()==detailRows.getFirst(),"content_update_replaced_detail_label");
                     hover(element("tooltip-fallback"));root.screenTick();render();
-                    require(((Label)element("ability-tooltip-title")).getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.tooltip_u_i_smoke_test.text_30")),"fallback_tooltip_missing");
+                    require(((Label)element("ability-tooltip-title")).getText().getString().equals(Texts.resolve("srps.tooltip_u_i_smoke_test.text_30")),"fallback_tooltip_missing");
                     ui.refreshHoveredElement(root.getPositionX()+350,root.getPositionY()+250);root.screenTick();render();
                     require(!panel().isDisplayed(),"tooltip_did_not_hide");
                     mc.options.guiScale().set(3);mc.resizeDisplay();
@@ -142,8 +147,8 @@ public final class TooltipUISmokeTest {
                     listMovement();
                     content=CONTENT;hover(node);root.screenTick();render();root.screenTick();render();bounds();
                     root.layout(l -> l.height(232));
-                    content=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_27","srps.tooltip_u_i_smoke_test.text_26",net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"srps.path_menu.text_23"),net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.parameters(true,"srps.parameter.flow","srps.parameter.number","srps.entity_type_filter_node.text_8"),
-                        java.util.stream.IntStream.range(0,12).mapToObj(i -> net.luoshu.srps.neoforge.i18n.Texts.format("srps.test.long_description",i+1)).toList());
+                    content=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_27","srps.tooltip_u_i_smoke_test.text_26",AbilityParameterFeedback.parameters(true,"srps.path_menu.text_23"),AbilityParameterFeedback.parameters(true,"srps.parameter.flow","srps.parameter.number","srps.entity_type_filter_node.text_8"),
+                        IntStream.range(0,12).mapToObj(i -> Texts.format("srps.test.long_description",i+1)).toList());
                     shift(true);
                 }
                 case 5 -> {
@@ -179,7 +184,7 @@ public final class TooltipUISmokeTest {
                 }
                 hover(forward?target:node);root.screenTick();render();
                 String expected=forward?horizontal?"srps.tooltip_u_i_smoke_test.text_16":"srps.tooltip_u_i_smoke_test.text_15":content.title();
-                require(((Label)element("ability-tooltip-title")).getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve(expected)),"neighbor_tooltip_did_not_switch_immediately");
+                require(((Label)element("ability-tooltip-title")).getText().getString().equals(Texts.resolve(expected)),"neighbor_tooltip_did_not_switch_immediately");
             }
         }
         hover(node);root.screenTick();render();
@@ -198,14 +203,14 @@ public final class TooltipUISmokeTest {
             var second=element(vertical?"tooltip-tier-2":"tooltip-tier-1");
             for(boolean forward:List.of(true,false)) {
                 hover(forward?first:second);root.screenTick();render();
-                String expected=net.luoshu.srps.neoforge.i18n.Texts.format("srps.test.tier",(forward?0:vertical?2:1));
+                String expected=Texts.format("srps.test.tier",(forward?0:vertical?2:1));
                 for(int i=0;i<3;i++) {
                     move(first.getPositionX()+(vertical?10:32),first.getPositionY()+(vertical?32:10));root.screenTick();render();
                     require(panel().isDisplayed(),"expanded_skill_list_flickered_in_wide_gap");
-                    require(((Label)element("ability-tooltip-title")).getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.resolve(expected)),"list_gap_fell_back_to_parent_card");
+                    require(((Label)element("ability-tooltip-title")).getText().getString().equals(Texts.resolve(expected)),"list_gap_fell_back_to_parent_card");
                 }
                 hover(forward?second:first);root.screenTick();render();
-                require(((Label)element("ability-tooltip-title")).getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.format("srps.test.tier",(forward?vertical?2:1:0))),"tier_switch_was_delayed");
+                require(((Label)element("ability-tooltip-title")).getText().getString().equals(Texts.format("srps.test.tier",(forward?vertical?2:1:0))),"tier_switch_was_delayed");
             }
         }
         hover(first);root.screenTick();render();
@@ -213,7 +218,7 @@ public final class TooltipUISmokeTest {
         for(int i=0;i<4;i++) {root.screenTick();render();}
         require(!panel().isDisplayed(),"list_gap_retention_never_expired");
         hover(first);root.screenTick();render();element("tooltip-tier-list").setDisplay(false);render();root.screenTick();render();
-        require(!panel().isDisplayed() || !((Label)element("ability-tooltip-title")).getText().getString().startsWith(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.tooltip_u_i_smoke_test.text_6")),"collapsed_list_retained_tier_description");
+        require(!panel().isDisplayed() || !((Label)element("ability-tooltip-title")).getText().getString().startsWith(Texts.resolve("srps.tooltip_u_i_smoke_test.text_6")),"collapsed_list_retained_tier_description");
         element("tooltip-tier-list").setDisplay(true);render();hover(first);root.screenTick();render();
         var popup=new UIElement();popup.setId("graph-parameter-popup");root.addChild(popup);root.screenTick();render();
         require(!panel().isDisplayed(),"parameter_popup_did_not_clear_retained_tooltip");popup.setDisplay(false);
@@ -227,7 +232,7 @@ public final class TooltipUISmokeTest {
             for(int i=0;i<40;i++) {
                 float offset=i==0?1:i%2==0?.25f:-.25f;
                 float x=horizontal?edgeX+offset:30,y=horizontal?30:edgeY+offset;
-                var screen=ui.getLastDrawPose().transformPosition(new org.joml.Vector3f(x,y,0));
+                var screen=ui.getLastDrawPose().transformPosition(new Vector3f(x,y,0));
                 ui.getWidget().mouseMoved(screen.x,screen.y);styles();
                 var translation=panel().getStyle().transform2D().translate();
                 float current=horizontal?translation.resolveX(panel().getSizeWidth()):translation.resolveY(panel().getSizeHeight());
@@ -246,7 +251,7 @@ public final class TooltipUISmokeTest {
     private static void hover(UIElement target) {move(target.getPositionX()+10,target.getPositionY()+10);}
     private static void move(float x,float y) {
         ui.refreshHoveredElement(x,y);
-        var screen=ui.getLastDrawPose().transformPosition(new org.joml.Vector3f(x,y,0));
+        var screen=ui.getLastDrawPose().transformPosition(new Vector3f(x,y,0));
         ui.getWidget().mouseMoved(screen.x,screen.y);
     }
     private static void render() {
@@ -258,12 +263,12 @@ public final class TooltipUISmokeTest {
     private static UIElement element(String id) {return ui.select("#"+id).findFirst().orElseThrow();}
     private static UIElement panel() {return element("ability-node-tooltip");}
     private static void shift(boolean down) {
-        if(keyboard==null)keyboard=com.sun.jna.Native.load("user32",Keyboard.class);
+        if(keyboard==null)keyboard=Native.load("user32",Keyboard.class);
         var window=Minecraft.getInstance().getWindow();
-        keyboard.SetForegroundWindow(new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window.getWindow())));
+        keyboard.SetForegroundWindow(new Pointer(GLFWNativeWin32.glfwGetWin32Window(window.getWindow())));
         keyboard.keybd_event((byte)0xA0,(byte)0x2A,down?0:2,null);
-        keyboard.PostMessageW(new com.sun.jna.Pointer(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window.getWindow())),down?0x0100:0x0101,
-            new com.sun.jna.platform.win32.WinDef.WPARAM(0x10),new com.sun.jna.platform.win32.WinDef.LPARAM(down?0x002a0001L:0xc02a0001L));
+        keyboard.PostMessageW(new Pointer(GLFWNativeWin32.glfwGetWin32Window(window.getWindow())),down?0x0100:0x0101,
+            new WinDef.WPARAM(0x10),new WinDef.LPARAM(down?0x002a0001L:0xc02a0001L));
     }
     private static void next() {stage++;ticks=0;}
     private static void require(boolean value,String message) {if(!value)throw new IllegalStateException(message);}

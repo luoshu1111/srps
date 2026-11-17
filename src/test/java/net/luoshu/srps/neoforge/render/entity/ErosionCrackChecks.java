@@ -1,27 +1,22 @@
 package net.luoshu.srps.neoforge.render.entity;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.client.model.geom.ModelPart;
+import java.util.*;
+import net.minecraft.client.model.geom.*;
 import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import net.minecraft.client.renderer.LightTexture;
 
 public final class ErosionCrackChecks {
     private record Point(float x,float y,float z,float u,float v,float nx,float ny,float nz) {}
     private static final class Capture implements VertexConsumer {
         final List<Point> points=new ArrayList<>();
         @Override public void addVertex(float x,float y,float z,int color,float u,float v,int overlay,int light,float nx,float ny,float nz) {
-            check(light==net.minecraft.client.renderer.LightTexture.FULL_BRIGHT && color==-1,"emissive_cracks_retain_their_palette_in_darkness");
+            check(light==LightTexture.FULL_BRIGHT && color==-1,"emissive_cracks_retain_their_palette_in_darkness");
             points.add(new Point(x,y,z,u,v,nx,ny,nz));
         }
         @Override public VertexConsumer addVertex(float x,float y,float z) {throw new AssertionError("expected_complete_vertices");}
@@ -187,7 +182,7 @@ public final class ErosionCrackChecks {
             check(near(a.x,b.x) && near(b.y,(float)(a.y*Math.cos(.7)-a.z*Math.sin(.7)))
                 && near(b.z,(float)(a.y*Math.sin(.7)+a.z*Math.cos(.7))) && a.u==b.u && a.v==b.v,"the_cached_paper_follows_part_animation_without_reprojecting");
         }
-        var empty=vertices(new ModelPart(List.of(),java.util.Map.of()),pose);
+        var empty=vertices(new ModelPart(List.of(),Map.of()),pose);
         check(draw(new ErosionCrackPatch.Mesh(empty,new Matrix4f()).scatter(1),4,empty).isEmpty(),"empty_geometry_is_safe");
         var flat=vertices(box(8,8,0),pose);
         check(!draw(new ErosionCrackPatch.Mesh(flat,new Matrix4f()).scatter(1),4,flat).isEmpty(),"degenerate_side_faces_do_not_prevent_planar_patches");
@@ -223,10 +218,10 @@ public final class ErosionCrackChecks {
                 && player.leftSleeve.visible==outer && player.rightSleeve.visible==outer && player.leftPants.visible==outer && player.rightPants.visible==outer,
                 "capturing_cracks_restores_every_player_part_visibility_flag");
             for(int i=0;i<captured.count;i++)check(captured.data[i*6+1]>=-.016F,"no_captured_surface_belongs_to_the_player_head");
-            var before=java.util.Arrays.copyOf(captured.data,captured.count*6);
+            var before=Arrays.copyOf(captured.data,captured.count*6);
             player.head.yRot=1.4F;player.hat.copyFrom(player.head);
             ErosionCrackLayer.capture(player,new PoseStack(),captured,0);
-            check(java.util.Arrays.equals(before,java.util.Arrays.copyOf(captured.data,captured.count*6)),"turning_the_head_cannot_move_cracks_or_branches");
+            check(Arrays.equals(before,Arrays.copyOf(captured.data,captured.count*6)),"turning_the_head_cannot_move_cracks_or_branches");
         }
     }
     private static float paperSize(ErosionCrackPatch.Mesh mesh,ErosionCrackPatch patch) {

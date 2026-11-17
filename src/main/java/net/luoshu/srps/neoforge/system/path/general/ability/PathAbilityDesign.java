@@ -1,15 +1,17 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.system.path.general.ContentRegistry;
+import net.luoshu.srps.neoforge.system.path.general.*;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import java.util.*;
-import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.network.codec.*;
 import net.minecraft.util.StringRepresentable;
+import com.mojang.datafixers.util.Pair;
+import java.math.*;
+import net.luoshu.srps.neoforge.system.path.content.CrystalShapeMigration;
 
 public record PathAbilityDesign(Map<PathType,Graph> paths) {
     public static final class Kind implements StringRepresentable {
@@ -42,8 +44,8 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public List<String> presets() {return definition.presets();}
         public static List<Kind> availableTypes() {return REGISTRY.values();}
         public static Kind[] values() {return availableTypes().toArray(Kind[]::new);}
-        public static Kind valueOf(String name) {return REGISTRY.require(name.toLowerCase(java.util.Locale.ROOT));}
-        private com.mojang.serialization.MapCodec<Node> nodeCodec() {
+        public static Kind valueOf(String name) {return REGISTRY.require(name.toLowerCase(Locale.ROOT));}
+        private MapCodec<Node> nodeCodec() {
             return RecordCodecBuilder.mapCodec(i -> i.group(
                 Codec.STRING.fieldOf("id").forGetter(Node::id),
                 Codec.intRange(-500,1500).fieldOf("x").forGetter(Node::x),Codec.intRange(-500,1200).fieldOf("y").forGetter(Node::y),
@@ -98,7 +100,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public PathNodeAffinities.Status affinity(PathType path) {return PathNodeAffinities.status(this,path);}
         public Set<PathType> affinities() {return PathNodeAffinities.paths(this);}
         public int defaultCost() {return kind.definition().defaultCost();}
-        public static String number(double value) {return java.math.BigDecimal.valueOf(value).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();}
+        public static String number(double value) {return BigDecimal.valueOf(value).setScale(2,RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();}
         public String presetLabel() {return kind.definition().presetLabel(this);}
         public String label() {return kind.definition().label(this);}
     }
@@ -116,10 +118,10 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         private static final Codec<Graph> FIELDS=RecordCodecBuilder.create(i -> i.group(Node.CODEC.sizeLimitedListOf(PathAbilityConfig.MAX_NODE_LIMIT).fieldOf("nodes").forGetter(Graph::nodes),
             Edge.CODEC.sizeLimitedListOf(PathAbilityConfig.MAX_EDGE_LIMIT).fieldOf("edges").forGetter(Graph::edges)).apply(i,Graph::new));
         public static final Codec<Graph> CODEC=new Codec<>() {
-            @Override public <T> com.mojang.serialization.DataResult<com.mojang.datafixers.util.Pair<Graph,T>> decode(com.mojang.serialization.DynamicOps<T> ops,T input) {
-                return FIELDS.decode(ops,net.luoshu.srps.neoforge.system.path.content.CrystalShapeMigration.inline(new com.mojang.serialization.Dynamic<>(ops,input)).getValue());
+            @Override public <T> DataResult<Pair<Graph,T>> decode(DynamicOps<T> ops,T input) {
+                return FIELDS.decode(ops,CrystalShapeMigration.inline(new Dynamic<>(ops,input)).getValue());
             }
-            @Override public <T> com.mojang.serialization.DataResult<T> encode(Graph graph,com.mojang.serialization.DynamicOps<T> ops,T prefix) {
+            @Override public <T> DataResult<T> encode(Graph graph,DynamicOps<T> ops,T prefix) {
                 return FIELDS.encode(graph,ops,prefix);
             }
         };

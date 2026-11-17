@@ -1,8 +1,7 @@
 package net.luoshu.srps.neoforge;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.render.entity.TransfiguredBlockRenderer;
@@ -10,23 +9,33 @@ import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import net.minecraft.client.*;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.*;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import com.mojang.authlib.GameProfile;
+import java.io.IOException;
+import java.nio.file.*;
+import net.luoshu.srps.neoforge.config.PathAbilityConfig;
+import net.luoshu.srps.neoforge.system.path.content.BlockRangeNode;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.neoforged.neoforge.common.util.*;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class TransfigurePerformanceCheck {
@@ -53,18 +62,18 @@ public final class TransfigurePerformanceCheck {
         var mc=Minecraft.getInstance();
         if(failure!=null)throw new IllegalStateException("transfigure_benchmark_failed",failure);
         if(++ticks>3600)throw new IllegalStateException("Transfigure benchmark timeout at "+stage);
-        if(stage==-2 && mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
+        if(stage==-2 && mc.screen instanceof TitleScreen) {
             stage=-1;ticks=0;
             if(Boolean.getBoolean("srps.transfigureProfile"))try {
                 recording=new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"));recording.start();
             } catch(Exception error) {throw new IllegalStateException(error);}
             mc.options.framerateLimit().set(260);mc.options.enableVsync().set(false);mc.options.pauseOnLostFocus=false;
             mc.options.renderDistance().set(12);mc.options.simulationDistance().set(8);mc.options.entityShadows().set(true);
-            if(java.nio.file.Files.exists(mc.gameDirectory.toPath().resolve("saves/"+WORLD+"/level.dat")))
+            if(Files.exists(mc.gameDirectory.toPath().resolve("saves/"+WORLD+"/level.dat")))
                 mc.createWorldOpenFlows().openWorld(WORLD,() -> {throw new IllegalStateException("cannot_open_normal_benchmark_world");});
-            else mc.createWorldOpenFlows().createFreshLevel(WORLD,new net.minecraft.world.level.LevelSettings("Transfigure normal world",GameType.CREATIVE,false,
-                net.minecraft.world.Difficulty.NORMAL,true,new net.minecraft.world.level.GameRules(),net.minecraft.world.level.WorldDataConfiguration.DEFAULT),
-                new net.minecraft.world.level.levelgen.WorldOptions(123456789L,true,false),net.minecraft.world.level.levelgen.presets.WorldPresets::createNormalWorldDimensions,mc.screen);
+            else mc.createWorldOpenFlows().createFreshLevel(WORLD,new LevelSettings("Transfigure normal world",GameType.CREATIVE,false,
+                Difficulty.NORMAL,true,new GameRules(),WorldDataConfiguration.DEFAULT),
+                new WorldOptions(123456789L,true,false),WorldPresets::createNormalWorldDimensions,mc.screen);
             return;
         }
         if(stage==-1) {
@@ -73,27 +82,27 @@ public final class TransfigurePerformanceCheck {
             mc.getSingleplayerServer().execute(() -> {
                 try {
                     var player=mc.getSingleplayerServer().getPlayerList().getPlayer(id);var level=player.serverLevel();
-                    if(!(level.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator))throw new IllegalStateException("benchmark_requires_normal_terrain");
+                    if(!(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator))throw new IllegalStateException("benchmark_requires_normal_terrain");
                     var spawn=level.getSharedSpawnPos();
                     int x=spawn.getX(),z=spawn.getZ()-24,y=0;
                     var fixture=mc.gameDirectory.toPath().resolve(amber()?"amber-stress-origin.txt":"transfigure-normal-origin.txt");
-                    if(java.nio.file.Files.exists(fixture)) {
-                        var xyz=java.nio.file.Files.readString(fixture).trim().split(" ");
+                    if(Files.exists(fixture)) {
+                        var xyz=Files.readString(fixture).trim().split(" ");
                         origin=new BlockPos(Integer.parseInt(xyz[0]),Integer.parseInt(xyz[1]),Integer.parseInt(xyz[2]));
                     } else {
-                        for(int dx=-16;dx<=16;dx++)for(int dz=-4;dz<=12;dz++)y=Math.max(y,level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,x+dx,z+dz));
+                        for(int dx=-16;dx<=16;dx++)for(int dz=-4;dz<=12;dz++)y=Math.max(y,level.getHeight(Heightmap.Types.MOTION_BLOCKING,x+dx,z+dz));
                         origin=new BlockPos(x-12,y+4,z);
-                        java.nio.file.Files.writeString(fixture,origin.getX()+" "+origin.getY()+" "+origin.getZ());
+                        Files.writeString(fixture,origin.getX()+" "+origin.getY()+" "+origin.getZ());
                     }
                     player.setGameMode(GameType.CREATIVE);player.getAbilities().flying=true;player.onUpdateAbilities();
                     player.teleportTo(origin.getX()+12,origin.getY()+5,origin.getZ()+32);player.setYRot(180);player.setXRot(7);
                     if(amber()) {
                         for(int i=0;i<5;i++) {
-                            var caster=new net.neoforged.neoforge.common.util.FakePlayer(level,new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"AmberStress"+i));
+                            var caster=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"AmberStress"+i));
                             caster.setPos(origin.getX()+12,origin.getY()+8,origin.getZ()+i*3+20);caster.setNoGravity(true);level.addNewPlayer(caster);casters.add(caster);
                         }
                     } else casters.add(player);
-                    var other=net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(java.util.UUID.fromString("9ad61e21-4b65-4384-b11d-a621182f373f"),"TransfigureStress"));
+                    var other=FakePlayerFactory.get(level,new GameProfile(UUID.fromString("9ad61e21-4b65-4384-b11d-a621182f373f"),"TransfigureStress"));
                     other.setPos(player.position());if(!amber())casters.add(other);
                     for(var caster:casters)configure(caster);
                     prepare();ready=true;
@@ -110,7 +119,7 @@ public final class TransfigurePerformanceCheck {
                 try {
                     var level=casters.getFirst().serverLevel();long begin=System.nanoTime();triggerStartNanos=begin;startTime=level.getGameTime();
                     for(int i=0;i<casters.size();i++) {
-                        var target=new net.minecraft.world.entity.decoration.ArmorStand(level,amber()?origin.getX()+12:origin.getX()+4+i*16,origin.getY()+4,amber()?origin.getZ()+i*3:origin.getZ()+4);
+                        var target=new ArmorStand(level,amber()?origin.getX()+12:origin.getX()+4+i*16,origin.getY()+4,amber()?origin.getZ()+i*3:origin.getZ()+4);
                         PathAbilityExecution.trigger(casters.get(i),SrpsTriggers.HIT,target,1);
                     }
                     triggerMillis=(System.nanoTime()-begin)/1e6;
@@ -144,7 +153,7 @@ public final class TransfigurePerformanceCheck {
         for(int group=0;group<2;group++)for(int y=0;y<8;y++)for(int z=0;z<8;z++)for(int x=0;x<8;x++)
             {
             var state=blocks.get((x+z*3+y*5)%blocks.size()).defaultBlockState();
-            if(state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT))state=state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT,true);
+            if(state.hasProperty(BlockStateProperties.PERSISTENT))state=state.setValue(BlockStateProperties.PERSISTENT,true);
             level.setBlock(origin.offset(group*16+x,y,z),state,18);
         }
     }
@@ -152,18 +161,18 @@ public final class TransfigurePerformanceCheck {
         if(amber()) {configureAmber(player);return;}
         var path=SrpsPaths.TRAILBLAZE;PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
         var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.BLOCK_RANGE,0,0);
-        range=((net.luoshu.srps.neoforge.system.path.content.BlockRangeNode)range.kind().definition()).configure(range,7.0);
+        range=((BlockRangeNode)range.kind().definition()).configure(range,7.0);
         var nodes=List.of(new PathAbilityDesign.Node("other",SrpsAbilityNodes.OTHER,0,0),new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0),range,
             new PathAbilityDesign.Node("seconds",SrpsAbilityNodes.CONSTANT,0,0,4),new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0),
             new PathAbilityDesign.Node("direction",SrpsAbilityNodes.DIRECTION,0,0,6),new PathAbilityDesign.Node("speed",SrpsAbilityNodes.CONSTANT,0,0,0),
             new PathAbilityDesign.Node("motion",SrpsAbilityNodes.MOTION,0,0).withMotion(1,5));
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
-        var rules=new ArrayList<>(java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
+        var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
         PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,edges),rules);
     }
     private static void configureAmber(ServerPlayer player) {
-        net.luoshu.srps.neoforge.config.PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.set(1000);
+        PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.set(1000);
         PathData.setMaxImaginaryEnergy(player,100000);PathData.setImaginaryEnergy(player,100000);
         var path=SrpsPaths.PRESERVATION;PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
         var nodes=List.of(new PathAbilityDesign.Node("other",SrpsAbilityNodes.OTHER,0,0),
@@ -179,7 +188,7 @@ public final class TransfigurePerformanceCheck {
             new PathAbilityDesign.Node("motion",SrpsAbilityNodes.MOTION,0,0).withMotion(1,5));
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
-        var rules=new ArrayList<>(java.util.Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
+        var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
         PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,edges),rules);
         if(PathAbilityCircuits.activeRoutes(player,path).isEmpty())throw new IllegalStateException("amber_stress_graph_inactive");
     }
@@ -221,16 +230,16 @@ public final class TransfigurePerformanceCheck {
         var sorted=frames.stream().mapToDouble(Double::doubleValue).sorted().toArray();
         var server=serverTimes.stream().mapToDouble(Double::doubleValue).sorted().toArray();
         double mean=frames.stream().mapToDouble(Double::doubleValue).average().orElseThrow();
-        String result=String.format(java.util.Locale.ROOT,"TRANSFIGURE_STRESS wave=%d blocks=%d peakRendered=%d frames=%d fps=%.1f p95=%.3fms p99=%.3fms max=%.3fms render=%.3fms trigger=%.3fms serverP95=%.3fms serverMax=%.3fms",
+        String result=String.format(Locale.ROOT,"TRANSFIGURE_STRESS wave=%d blocks=%d peakRendered=%d frames=%d fps=%.1f p95=%.3fms p99=%.3fms max=%.3fms render=%.3fms trigger=%.3fms serverP95=%.3fms serverMax=%.3fms",
             wave,expectedCount,peakRendered,sorted.length,1000/mean,sorted[(int)((sorted.length-1)*.95)],sorted[(int)((sorted.length-1)*.99)],sorted[sorted.length-1],
             renderTimes.stream().mapToDouble(Double::doubleValue).average().orElseThrow(),triggerMillis,server[(int)((server.length-1)*.95)],server[server.length-1]);
         if(amber())result="AMBER_5x98_3x5GROWTH completed="+completedGrowth+" completeTick="+growthCompleteTick+" completeMillis="+growthCompleteMillis+" layer="+maxLayer+" peakEntities="+peakEntities+" "+result;
         System.out.println(result);
-        try {java.nio.file.Files.writeString(Minecraft.getInstance().gameDirectory.toPath().resolve("transfigure-1024-results.txt"),result+System.lineSeparator(),
-            java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND);}
-        catch(java.io.IOException error) {throw new IllegalStateException(error);}
+        try {Files.writeString(Minecraft.getInstance().gameDirectory.toPath().resolve("transfigure-1024-results.txt"),result+System.lineSeparator(),
+            StandardOpenOption.CREATE,StandardOpenOption.APPEND);}
+        catch(IOException error) {throw new IllegalStateException(error);}
         if(amber() && recording!=null)try {recording.dump(Minecraft.getInstance().gameDirectory.toPath().resolve("amber-stress.jfr"));}
-        catch(java.io.IOException error) {throw new IllegalStateException(error);}
+        catch(IOException error) {throw new IllegalStateException(error);}
         if(amber() && (!completedGrowth || growthCompleteTick>40 || growthCompleteMillis>2000))throw new IllegalStateException("amber_final_growth_not_observed:"+result);
         if(peakRendered<expectedCount)throw new IllegalStateException("Not all blocks were rendered: "+peakRendered);
         if(sorted[(int)((sorted.length-1)*.95)]>1000.0/60 || (amber()?server[server.length-1]>50 || triggerMillis>50:server[(int)((server.length-1)*.95)]>50))
@@ -239,7 +248,7 @@ public final class TransfigurePerformanceCheck {
 
     @EventBusSubscriber(modid="srps",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
     public static final class Renderers {
-        @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+        @SubscribeEvent(priority=EventPriority.LOWEST)
         public static void register(EntityRenderersEvent.RegisterRenderers event) {
             if(enabled())event.registerEntityRenderer(SrpsEntities.TRANSFIGURED_BLOCK.get(),MeasuredRenderer::new);
         }

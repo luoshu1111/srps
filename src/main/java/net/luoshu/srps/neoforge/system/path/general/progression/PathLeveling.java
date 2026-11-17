@@ -1,8 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.general.progression;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.system.path.general.data.PathProgress;
+import net.luoshu.srps.neoforge.system.path.general.data.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 
 import net.minecraft.server.level.ServerPlayer;

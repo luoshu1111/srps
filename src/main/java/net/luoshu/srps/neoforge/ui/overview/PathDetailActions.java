@@ -5,23 +5,24 @@ import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
-import net.luoshu.srps.neoforge.client.ui.PathVisuals;
+import net.luoshu.srps.neoforge.client.ui.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
-import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
-import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
+import net.luoshu.srps.neoforge.system.path.general.data.*;
+import net.luoshu.srps.neoforge.system.path.general.progression.*;
+import net.luoshu.srps.neoforge.ui.common.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.glfw.GLFW;
 
 public final class PathDetailActions {
     private PathDetailActions() {}
     static final class Confirmation {
         PathType previous;
         long holdStarted;
-        boolean confirm(net.luoshu.srps.neoforge.system.path.general.data.PathSelection selection) {
+        boolean confirm(PathSelection selection) {
             var expected=previous;previous=null;
             return expected!=null && selection.primary().filter(expected::equals).isPresent();
         }
@@ -32,19 +33,19 @@ public final class PathDetailActions {
             return started!=0 && now-started>=3_000_000_000L;
         }
     }
-    public static UIElement create(Player player,PathType path,UIElement root,net.minecraft.network.chat.Component[] message) {
+    public static UIElement create(Player player,PathType path,UIElement root,Component[] message) {
         var tools=new UIElement().addClass("path-detail-tools").addClass("tooltip-icon-list");
         var upgrade=PathUiSupport.action(player,"srps.path_detail_actions.text_14",server -> {
             if(!PathData.get(server).selection().unlocked().contains(path))throw Texts.error("srps.path_selection.text_2");
-            net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling.upgrade(server,path);
+            PathLeveling.upgrade(server,path);
         },message);
         upgrade.setId("path-upgrade");upgrade.addClass("path-icon-action").addClass("path-upgrade-action");upgrade.removeChild(upgrade.text);
         var upgradeInfo=new BindableValue<Component>(Component.empty());upgradeInfo.setDisplay(false);
         upgradeInfo.registerValueListener(value -> upgrade.style(s -> s.tooltips(Texts.component("srps.path_detail_actions.text_14"),Texts.component(value))));
         upgradeInfo.bind(DataBindingBuilder.componentS2C(() -> PathData.getLevel(player,path)>=100?Texts.component("srps.path_detail_actions.text_13"):
-            Texts.component("srps.path_detail_actions.text_12", net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling.nextCost(PathData.getLevel(player,path)))).build());
+            Texts.component("srps.path_detail_actions.text_12", PathLeveling.nextCost(PathData.getLevel(player,path)))).build());
         PathUiSupport.enabled(tools,upgrade,() -> PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player,path)<100
-            && PathData.getPathExp(player,path)>=net.luoshu.srps.neoforge.system.path.general.progression.PathLeveling.nextCost(PathData.getLevel(player,path)));
+            && PathData.getPathExp(player,path)>=PathLeveling.nextCost(PathData.getLevel(player,path)));
         var slot=new UIElement().addClass("path-primary-slot");
         var select=new Button().setText("");select.setId("path-select");select.addClass("path-icon-action");select.removeChild(select.text);
         var abandon=new Button().setText("");abandon.setId("path-abandon");abandon.addClass("path-icon-action").addClass("danger-action");abandon.removeChild(abandon.text);
@@ -128,16 +129,16 @@ public final class PathDetailActions {
             catch(IllegalArgumentException error) {message[0]=Texts.component(Texts.message(error));}
         });
         if(player.level().isClientSide()) {
-            net.luoshu.srps.neoforge.client.ui.PathConstellationTransition.bind(back,path,true);
+            PathConstellationTransition.bind(back,path,true);
             PathVisuals.frame(tools,false);PathVisuals.frame(dialog.overlay,false);
             PathVisuals.actionIcon(upgrade,"upgrade",() -> 0);
             PathVisuals.actionIcon(select,"select",() -> 0);PathVisuals.actionIcon(back,"back",() -> 0);
             PathVisuals.actionIcon(abandon,"abandon",() -> clientStart[0]==0?0:Math.min(1,(System.nanoTime()-clientStart[0])/3_000_000_000.0));
             tools.addEventListener(UIEvents.TICK,e -> {
                 if(!pressing[0])return;
-                var minecraft=net.minecraft.client.Minecraft.getInstance();
+                var minecraft=Minecraft.getInstance();
                 if(!minecraft.isWindowActive() || !abandon.isSelfOrChildHover() || !abandon.isDisplayed() || !abandon.isActive()
-                    || org.lwjgl.glfw.GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(),0)!=org.lwjgl.glfw.GLFW.GLFW_PRESS) {cancelHold.run();return;}
+                    || GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(),0)!=GLFW.GLFW_PRESS) {cancelHold.run();return;}
                 if(clientStart[0]!=0 && System.nanoTime()-clientStart[0]>=3_000_000_000L) {
                     pressing[0]=false;clientStart[0]=0;tools.sendMessage("path.hold.finish");
                 }

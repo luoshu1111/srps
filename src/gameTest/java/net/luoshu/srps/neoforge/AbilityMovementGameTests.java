@@ -1,29 +1,31 @@
 package net.luoshu.srps.neoforge;
 
 import net.luoshu.srps.neoforge.network.PathMovementSync;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.registry.*;
 import com.mojang.authlib.GameProfile;
 import java.util.*;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MoverType;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
 import static net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.*;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.*;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.*;
+import net.minecraft.server.network.*;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.*;
 
 @GameTestHolder("srps_movement")
 @PrefixGameTestTemplate(false)
@@ -50,12 +52,12 @@ public final class AbilityMovementGameTests {
         PathAbilityCircuits.applyPreset(player,SrpsPaths.TRAILBLAZE,new PathAbilityDesign.Graph(List.of(nodes),edges),rules);
     }
     private static void flush(ServerPlayer player) {PathAbilityMovement.tick(new PlayerTickEvent.Post(player));}
-    private static List<net.minecraft.network.protocol.Packet<?>> connection(GameTestHelper h,ServerPlayer player) {
-        var sent=new ArrayList<net.minecraft.network.protocol.Packet<?>>();
-        player.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(h.getLevel().getServer(),
-            new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),player,
-            net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(),false)) {
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {sent.add(packet);}
+    private static List<Packet<?>> connection(GameTestHelper h,ServerPlayer player) {
+        var sent=new ArrayList<Packet<?>>();
+        player.connection=new ServerGamePacketListenerImpl(h.getLevel().getServer(),
+            new Connection(PacketFlow.SERVERBOUND),player,
+            CommonListenerCookie.createInitial(player.getGameProfile(),false)) {
+            @Override public void send(Packet<?> packet) {sent.add(packet);}
         };
         return sent;
     }
@@ -183,15 +185,15 @@ public final class AbilityMovementGameTests {
             if(override)nodes.add(node(READ,0));
             nodes.add(node(DIRECTION,3));nodes.add(node(MOTION,0).withActionTier(10));
             graph(player,nodes.toArray(PathAbilityDesign.Node[]::new));sent.clear();player.setKnownMovement(new Vec3(.1,0,0));flush(player);
-            var impulse=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
-                && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
+            var impulse=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
+                && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
             near(h,impulse.y(),override?.2:2,"Motion uses initial one or explicit number and defaults to self");PathAbilityMovement.clear(player);
             var supported=player(h);var packets=connection(h,supported);
             if(override)graph(supported,node(CONSTANT,0),node(SUPPORT,0).withActionTier(10));
             else graph(supported,node(SUPPORT,0).withActionTier(10));
             packets.clear();supported.setKnownMovement(new Vec3(.1,0,0));flush(supported);
-            var support=packets.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
-                && custom.payload() instanceof PathMovementSync).map(packet -> (PathMovementSync)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
+            var support=packets.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
+                && custom.payload() instanceof PathMovementSync).map(packet -> (PathMovementSync)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
             near(h,support.ticks(),override?40:80,"Support scales initial duration or explicit seconds");PathAbilityMovement.clear(supported);
         }
         h.succeed();
@@ -223,30 +225,30 @@ public final class AbilityMovementGameTests {
     @GameTest(template="empty") public static void acceptedPacketsTriggerAndRejectedPacketsDoNot(GameTestHelper h) {
         var player=player(h);graph(player,node(READ,0),node(RATIO,0),node(SELF,0),node(HEAL,0));connection(h,player);h.getLevel().addNewPlayer(player);
         float before=player.getHealth();
-        player.connection.handleMovePlayer(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(player.getX()+.3,player.getY(),player.getZ(),false));
+        player.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(player.getX()+.3,player.getY(),player.getZ(),false));
         flush(player);near(h,player.getHealth(),before+.06,"Accepted network movement must trigger exactly once");
         player.getData(SrpsPathData.CIRCUIT_STATE).status("sentinel");
-        player.connection.handleMovePlayer(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(player.getX()+1000,player.getY(),player.getZ(),false));
+        player.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(player.getX()+1000,player.getY(),player.getZ(),false));
         flush(player);h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).status().equals("sentinel"),"rejected_movement_must_not_trigger");
-        PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);h.succeed();
+        PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,Entity.RemovalReason.DISCARDED);h.succeed();
     }
     @GameTest(template="empty") public static void serverVehicleMovementIncludesPassengers(GameTestHelper h) {
-        var player=new ServerPlayer(h.getLevel().getServer(),h.getLevel(),new GameProfile(UUID.randomUUID(),"MovementRider"),net.minecraft.server.level.ClientInformation.createDefault());
+        var player=new ServerPlayer(h.getLevel().getServer(),h.getLevel(),new GameProfile(UUID.randomUUID(),"MovementRider"),ClientInformation.createDefault());
         connection(h,player);prepare(h,player);h.getLevel().addNewPlayer(player);
         var boat=h.spawn(EntityType.BOAT,new BlockPos(1,3,1));
         h.assertTrue(player.startRiding(boat,true),"test_rider_must_mount");
         graph(player,node(READ,0),node(RATIO,0),node(SELF,0),node(HEAL,0));float before=player.getHealth();
         boat.move(MoverType.SELF,new Vec3(.4,0,0));flush(player);
         near(h,player.getHealth(),before+.08,"Vehicle physical movement must reach rider trigger");
-        player.stopRiding();PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);h.succeed();
+        player.stopRiding();PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,Entity.RemovalReason.DISCARDED);h.succeed();
     }
     @GameTest(template="empty") public static void movementWithoutEnergyHasNoSpeedCap(GameTestHelper h) {
         var player=player(h);graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(SELF,0),node(MOTION,0));
         var sent=connection(h,player);
         PathData.setImaginaryEnergy(player,0);player.setDeltaMovement(Vec3.ZERO);
         player.setKnownMovement(new Vec3(0,1.99,0));flush(player);
-        var impulses=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
-            && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).toList();
+        var impulses=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
+            && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).toList();
         h.assertTrue(impulses.size()==1,"motion_sends_an_impulse_with_zero_energy");
         near(h,impulses.getFirst().apply(new Vec3(0,1.99,0)).length(),2.99,"Acceleration has no custom speed limit");
         near(h,PathData.getImaginaryEnergy(player),0,"Capped motion consumes no energy");
@@ -264,10 +266,10 @@ public final class AbilityMovementGameTests {
         PathAbilityCircuits.applyPreset(player,SrpsPaths.TRAILBLAZE,new PathAbilityDesign.Graph(nodes,edges),rules);
         sent.clear();var original=new Vec3(.02,-.0784,.15);player.setDeltaMovement(original);player.hurtMarked=false;
         player.setKnownMovement(new Vec3(.4,-.3,0));flush(player);
-        var impulses=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
-            && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).toList();
+        var impulses=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
+            && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).toList();
         h.assertTrue(impulses.size()==1,"branches_send_exactly_one_movement_impulse");
-        h.assertTrue(sent.stream().noneMatch(packet -> packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket),
+        h.assertTrue(sent.stream().noneMatch(packet -> packet instanceof ClientboundSetEntityMotionPacket),
             "do_not_send_absolute_velocity_alongside_relative_movement");
         var impulse=impulses.getFirst();near(h,impulse.y(),.4,"Both branches retain full effect");
         near(h,PathData.getImaginaryEnergy(player),100,"Combined impulse consumes no energy");
@@ -295,8 +297,8 @@ public final class AbilityMovementGameTests {
             var player=player(h);var sent=connection(h,player);
             graph(player,node(CONSTANT,0),node(RATIO,2),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(mode,10));sent.clear();
             player.setKnownMovement(new Vec3(0,.03,0));flush(player);
-            var impulse=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
-                && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
+            var impulse=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
+                && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
             double expected=mode==0?.1:.07;
             near(h,impulse.y(),expected,"Tier ten doubles strength and preserves the chosen mode");
             near(h,PathData.getImaginaryEnergy(player),100,"Tier consumes no energy");
@@ -305,8 +307,8 @@ public final class AbilityMovementGameTests {
         var player=player(h);var sent=connection(h,player);
         graph(player,node(CONSTANT,0),node(RATIO,0),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(0,10));sent.clear();
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
-        var impulse=sent.stream().filter(packet -> packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
-            && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
+        var impulse=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
+            && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
         near(h,impulse.y(),.4,"Highest tier scales input to 200 percent");PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void waterSupportAndCrouchAreComposed(GameTestHelper h) {
@@ -344,9 +346,9 @@ public final class AbilityMovementGameTests {
     }
     @GameTest(template="empty") public static void rangeSelectsAllEntityTypesWithoutTruncation(GameTestHelper h) {
         var player=player(h);h.getLevel().addNewPlayer(player);
-        var items=new ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+        var items=new ArrayList<ItemEntity>();
         for(int i=0;i<80;i++) {
-            var item=new net.minecraft.world.entity.item.ItemEntity(h.getLevel(),player.getX()+1,player.getY(),player.getZ(),new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE));
+            var item=new ItemEntity(h.getLevel(),player.getX()+1,player.getY(),player.getZ(),new ItemStack(Items.STONE));
             item.setDeltaMovement(Vec3.ZERO);h.getLevel().addFreshEntity(item);items.add(item);
         }
         var selected=PathAbilityExecution.rangeTargets(player,player,12,false);
@@ -360,6 +362,6 @@ public final class AbilityMovementGameTests {
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         for(var item:items)near(h,item.getDeltaMovement().y,1,"Crowded nonliving targets must receive full motion");
         for(var item:items)item.discard();
-        PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);h.succeed();
+        PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,Entity.RemovalReason.DISCARDED);h.succeed();
     }
 }

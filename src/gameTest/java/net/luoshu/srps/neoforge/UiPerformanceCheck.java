@@ -1,24 +1,21 @@
 package net.luoshu.srps.neoforge;
 
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
-import java.util.ArrayList;
-import java.util.List;
-import net.luoshu.srps.neoforge.config.PathUiConfig;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import java.util.*;
+import net.luoshu.srps.neoforge.config.*;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.ui.ability.PathAbilityCanvas;
-import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import net.luoshu.srps.neoforge.ui.ability.*;
+import net.minecraft.client.*;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.*;
+import com.lowdragmc.lowdraglib2.gui.ui.event.*;
+import java.io.IOException;
+import java.nio.file.*;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class UiPerformanceCheck {
@@ -54,7 +51,7 @@ public final class UiPerformanceCheck {
                             -400+column*88+(column>0?142:0)+(column>6?142:0),300+i/11*76));
                         if(column!=0)edges.add(new PathAbilityDesign.Edge("perf"+(i-1),"perf"+i));
                     }
-                    var limit=net.luoshu.srps.neoforge.config.PathAbilityConfig.NODE_LIMIT;
+                    var limit=PathAbilityConfig.NODE_LIMIT;
                     int original=limit.get();
                     try {
                         limit.set(Math.max(64,original));
@@ -77,10 +74,10 @@ public final class UiPerformanceCheck {
             stage=2;ticks=0;return;
         }
         if(stage==2 && ticks==20) {
-            var command=com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent.create(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.EXECUTE_COMMAND);
-            command.target=canvas;command.command=com.lowdragmc.lowdraglib2.gui.ui.event.CommandEvents.SELECT_ALL;
+            var command=UIEvent.create(UIEvents.EXECUTE_COMMAND);
+            command.target=canvas;command.command=CommandEvents.SELECT_ALL;
             command.hasBubblePhase=true;
-            com.lowdragmc.lowdraglib2.gui.ui.event.UIEventDispatcher.dispatchEvent(command,true,true,true);
+            UIEventDispatcher.dispatchEvent(command,true,true,true);
         }
         if(stage==2 && ticks==40) {
             if(canvas.select(".graph-selected").count()!=64)throw new IllegalStateException("select_all_lost_nodes");
@@ -122,12 +119,12 @@ public final class UiPerformanceCheck {
         var sorted=frames.stream().mapToDouble(Double::doubleValue).sorted().toArray();
         double mean=frames.stream().mapToDouble(Double::doubleValue).average().orElseThrow();
         double p95=sorted[(int)((sorted.length-1)*.95)],p99=sorted[(int)((sorted.length-1)*.99)];
-        String result=String.format(java.util.Locale.ROOT,"UI_PERF %s nodes=64 frames=%d mean=%.3fms fps=%.1f p95=%.3fms p99=%.3fms max=%.3fms",
+        String result=String.format(Locale.ROOT,"UI_PERF %s nodes=64 frames=%d mean=%.3fms fps=%.1f p95=%.3fms p99=%.3fms max=%.3fms",
             mode,sorted.length,mean,1000/mean,p95,p99,sorted[sorted.length-1]);
         System.out.println(result);
-        try {java.nio.file.Files.writeString(Minecraft.getInstance().gameDirectory.toPath().resolve("ui-performance-results.txt"),result+System.lineSeparator(),
-            java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND);}
-        catch(java.io.IOException error) {throw new IllegalStateException(error);}
+        try {Files.writeString(Minecraft.getInstance().gameDirectory.toPath().resolve("ui-performance-results.txt"),result+System.lineSeparator(),
+            StandardOpenOption.CREATE,StandardOpenOption.APPEND);}
+        catch(IOException error) {throw new IllegalStateException(error);}
         if(p95>1000.0/60)throw new IllegalStateException("64-node UI misses 60 FPS p95 target: "+result);
     }
 }

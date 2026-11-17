@@ -1,9 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.*;
 import java.util.List;
 import java.util.function.Predicate;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;

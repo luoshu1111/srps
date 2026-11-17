@@ -1,13 +1,12 @@
 package net.luoshu.srps.neoforge;
 
-import java.util.List;
+import java.util.*;
 import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.*;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.*;
 import net.neoforged.neoforge.gametest.*;
 
 @GameTestHolder("srps_amber_blocks")
@@ -17,7 +16,7 @@ public final class AmberBlockGameTests {
     public static void dropsRecipesAndMining(GameTestHelper h) {
         var blocks=List.of(SrpsBlocks.AMBER_CRYSTAL_BLOCK.get(),SrpsBlocks.AMBER_CRYSTAL_FACETED.get(),SrpsBlocks.AMBER_CRYSTAL_BRICKS.get(),SrpsBlocks.AMBER_CRYSTAL_CRACKED.get());
         var pos=h.absolutePos(new BlockPos(1,2,1));
-        var all=new java.util.ArrayList<Block>(blocks);all.add(SrpsBlocks.AMBER_CRYSTAL.get());
+        var all=new ArrayList<Block>(blocks);all.add(SrpsBlocks.AMBER_CRYSTAL.get());
         for(var block:all) {
             var state=block.defaultBlockState();
             h.assertTrue(state.getDestroySpeed(h.getLevel(),pos)==Blocks.OBSIDIAN.defaultBlockState().getDestroySpeed(h.getLevel(),pos),"amber_obsidian_hardness");

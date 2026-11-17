@@ -1,32 +1,29 @@
 package net.luoshu.srps.neoforge;
 
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
-import java.util.OptionalInt;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityPresets;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.command.PathCommands;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
-import net.luoshu.srps.neoforge.ui.overview.PathMenu;
-import net.luoshu.srps.neoforge.ui.overview.PathPreviewSnapshot;
+import net.luoshu.srps.neoforge.ui.overview.*;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.chat.*;
 import net.minecraft.world.MenuProvider;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
+import com.lowdragmc.lowdraglib2.gui.sync.SyncValue;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import net.luoshu.srps.neoforge.ui.energy.ImaginaryEnergyMenu;
 
 @GameTestHolder("srps_ui")
 @PrefixGameTestTemplate(false)
@@ -46,13 +43,21 @@ public final class LocalizationMenuGameTests {
             }
         };
         var dispatcher=helper.getLevel().getServer().getCommands().getDispatcher();
-        helper.assertTrue(dispatcher.execute(PathCommands.OPEN_UI,player.createCommandSourceStack())==1,"open_command_result");
+        var messages=new ArrayList<Component>();
+        var source=player.createCommandSourceStack().withSource(new CommandSource() {
+            @Override public void sendSystemMessage(Component message) {messages.add(message);}
+            @Override public boolean acceptsSuccess() {return true;}
+            @Override public boolean acceptsFailure() {return true;}
+            @Override public boolean shouldInformAdmins() {return false;}
+        });
+        helper.assertTrue(dispatcher.execute(PathCommands.OPEN_UI,source)==1,"open_command_result");
+        helper.assertTrue(messages.isEmpty(),"open_command_no_chat_feedback");
         verifyMenu(helper,player,"paths-shell");
         var overview=((ModularUIContainerMenu)player.containerMenu).getModularUI();
         helper.assertTrue(overview.getElementById("main-navigation-energy")!=null,"overview_energy_navigation");
         helper.assertTrue(overview.getElementById("paths-shell").select("#main-navigation-toggle").findAny().isPresent(),"navigation_inside_page");
         helper.assertTrue(!overview.getElementById("main-navigation-choices").isVisible(),"navigation_starts_collapsed");
-        net.luoshu.srps.neoforge.ui.energy.ImaginaryEnergyMenu.open(player);
+        ImaginaryEnergyMenu.open(player);
         verifyMenu(helper,player,"imaginary-energy-shell");
         var energy=((ModularUIContainerMenu)player.containerMenu).getModularUI();
         helper.assertTrue(energy.getElementById("main-navigation-paths")!=null,"energy_return_navigation");
@@ -62,8 +67,11 @@ public final class LocalizationMenuGameTests {
         helper.assertTrue(energy.getElementById("main-navigation-energy").hasClass("selected-navigation-tab"),"energy_tab_selected");
         PathMenu.open(player);
         verifyMenu(helper,player,"paths-shell");
-        helper.assertTrue(dispatcher.execute(PathCommands.OPEN_UI,player.createCommandSourceStack())==1,"reopen_defaults_to_paths");
+        helper.assertTrue(dispatcher.execute(PathCommands.OPEN_UI,source)==1,"reopen_defaults_to_paths");
+        helper.assertTrue(messages.isEmpty(),"reopen_command_no_chat_feedback");
         verifyMenu(helper,player,"paths-shell");
+        helper.assertTrue(dispatcher.execute("srps get",source)==1,"get_command_result");
+        helper.assertTrue(!messages.isEmpty(),"get_command_keeps_feedback");
         for(var path:PathType.enabledValues()) {
             PathMenu.open(player,path);
             verifyMenu(helper,player,"paths-shell");
@@ -87,6 +95,10 @@ public final class LocalizationMenuGameTests {
                 }
             }
         }
+        messages.clear();
+        helper.assertTrue(dispatcher.execute("srps node_demo",source)==1,"node_demo_command_result");
+        verifyMenu(helper,player,"ability-shell");
+        helper.assertTrue(messages.isEmpty(),"node_demo_no_chat_feedback");
         player.closeContainer();
         helper.succeed();
     }
@@ -107,13 +119,13 @@ public final class LocalizationMenuGameTests {
     private static void verifyPresetName(GameTestHelper helper,FakePlayer player) throws ReflectiveOperationException {
         var ui=((ModularUIContainerMenu)player.containerMenu).getModularUI();
         var list=(Label)ui.getElementById("ability-preset-list");
-        var field=com.lowdragmc.lowdraglib2.gui.ui.UIElement.class.getDeclaredField("syncValues");
+        var field=UIElement.class.getDeclaredField("syncValues");
         field.setAccessible(true);
-        var values=(java.util.List<com.lowdragmc.lowdraglib2.gui.sync.SyncValue<?>>)field.get(list);
+        var values=(List<SyncValue<?>>)field.get(list);
         var value=values.getFirst().getValue();
         helper.assertTrue(value.equals(Component.literal("options")),"preset_name_sync_literal");
         var selector=(Selector<String>)ui.getElementById("ability-preset-selector");
-        selector.setCandidates(java.util.List.of("options"));
+        selector.setCandidates(List.of("options"));
         selector.setSelected("options",false);
         var label=(Label)selector.preview.getChildren().getFirst();
         helper.assertTrue(label.getText().equals(Component.literal("options")),"preset_name_display_literal");
@@ -121,7 +133,7 @@ public final class LocalizationMenuGameTests {
 
     @GameTest(template = "empty")
     public static void componentRoundTrip(GameTestHelper helper) {
-        for(var text:java.util.List.of(Component.empty(),Texts.component(""),
+        for(var text:List.of(Component.empty(),Texts.component(""),
             Texts.component("srps.ability_node_tooltip.text_7",25),
             Texts.message(Texts.error("srps.ability_node_tooltip.text_6","srps.parameter.number")),
             Component.literal("options"))) {

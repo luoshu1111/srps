@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.config;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraft.resources.ResourceLocation;
 
 public final class PathUiConfig {
     public static final ModConfigSpec SPEC;
@@ -13,7 +14,7 @@ public final class PathUiConfig {
         SCALE=builder.defineInRange("pathUiScale",1.0,0.5,2.0);
         SUB_UI_SCALE=builder.defineInRange("subUiScale",1.0,0.25,2.0);
         GALAXY_ROTATION=builder.define("galaxyRotation",true);
-        THEME=builder.define("theme","srps:astral",value -> value instanceof String id && net.minecraft.resources.ResourceLocation.tryParse(id)!=null);
+        THEME=builder.define("theme","srps:astral",value -> value instanceof String id && ResourceLocation.tryParse(id)!=null);
         SPEC=builder.build();
     }
     private PathUiConfig() {}

@@ -1,21 +1,15 @@
 package net.luoshu.srps.neoforge;
 
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.ui.ability.PathAbilityCanvas;
-import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.ui.ability.*;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySourceConfig;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import java.util.*;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import net.minecraft.client.*;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -23,6 +17,16 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import static net.luoshu.srps.neoforge.UiTestInteractions.*;
+import com.google.gson.JsonParser;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
+import com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState;
+import com.mojang.serialization.JsonOps;
+import java.io.IOException;
+import java.nio.file.Files;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class SelectionUISmokeTest {
@@ -62,8 +66,8 @@ public final class SelectionUISmokeTest {
             entry.setValue(200);config.saveAll(false);
             require(Math.abs(PathUiConfig.SCALE.get()-2)<.001,"cloth_config_did_not_apply_200");
             try {
-                require(java.nio.file.Files.readString(mc.gameDirectory.toPath().resolve("config/srps-client.toml")).contains("pathUiScale = 2.0"),"cloth_config_did_not_persist_200");
-            } catch(java.io.IOException error) {throw new IllegalStateException(error);}
+                require(Files.readString(mc.gameDirectory.toPath().resolve("config/srps-client.toml")).contains("pathUiScale = 2.0"),"cloth_config_did_not_persist_200");
+            } catch(IOException error) {throw new IllegalStateException(error);}
             mc.setScreen(null);mc.resizeDisplay();
             mc.getSingleplayerServer().execute(() -> PathAbilityMenu.open(mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID()),PATH));
             next();return;
@@ -142,58 +146,58 @@ public final class SelectionUISmokeTest {
             case 70 -> {previousClipboard=mc.keyboardHandler.getClipboard();beginBox(screen,canvas,280,85,false);}
             case 71 -> dragBox(screen,canvas,850,240,false,true);
             case 72 -> {
-                requireCount(screen,3);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);requireClipboard(3);
-                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);
+                requireCount(screen,3);key(screen,GLFW.GLFW_KEY_C,true);requireClipboard(3);
+                key(screen,GLFW.GLFW_KEY_V,true);
             }
-            case 73 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"marquee_copy_paste_failed_without_select_all");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);}
+            case 73 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"marquee_copy_paste_failed_without_select_all");key(screen,GLFW.GLFW_KEY_Z,true);}
             case 74 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==3,"marquee_paste_undo_failed");
                 click(screen,"graph-selection-clear");
                 start=center(screen,element(screen,"graph-node-one").select(".graph-node-icon").findFirst().orElseThrow());
                 hover(screen,start);screen.mouseClicked(start.x,start.y,0);
                 var end=new Vector2f(start).add(12,6);hover(screen,end);screen.mouseDragged(end.x,end.y,0,12,6);
-                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);requireClipboard(1);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);
+                key(screen,GLFW.GLFW_KEY_C,true);requireClipboard(1);key(screen,GLFW.GLFW_KEY_V,true);
                 screen.mouseReleased(end.x,end.y,0);
             }
-            case 75 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==4,"single_node_drag_copy_paste_failed");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);}
+            case 75 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==4,"single_node_drag_copy_paste_failed");key(screen,GLFW.GLFW_KEY_Z,true);}
             case 76 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==3,"dragging_paste_undo_failed");beginBox(screen,canvas,280,85,false);}
             case 77 -> dragBox(screen,canvas,850,240,false,false);
             case 78 -> {
-                requireCount(screen,3);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);requireClipboard(3);
-                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);screen.mouseReleased(start.x,start.y,0);
+                requireCount(screen,3);key(screen,GLFW.GLFW_KEY_C,true);requireClipboard(3);
+                key(screen,GLFW.GLFW_KEY_V,true);screen.mouseReleased(start.x,start.y,0);
             }
-            case 79 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"live_marquee_copy_paste_failed");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);}
+            case 79 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"live_marquee_copy_paste_failed");key(screen,GLFW.GLFW_KEY_Z,true);}
             case 80 -> beginBox(screen,canvas,280,85,false);
             case 81 -> dragBox(screen,canvas,850,240,false,true);
             case 82 -> {
                 requireCount(screen,3);start=center(screen,element(screen,"graph-node-one").select(".graph-node-icon").findFirst().orElseThrow());
                 hover(screen,start);screen.mouseClicked(start.x,start.y,0);var end=new Vector2f(start).add(12,6);hover(screen,end);screen.mouseDragged(end.x,end.y,0,12,6);
-                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);requireClipboard(3);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);screen.mouseReleased(end.x,end.y,0);
+                key(screen,GLFW.GLFW_KEY_C,true);requireClipboard(3);key(screen,GLFW.GLFW_KEY_V,true);screen.mouseReleased(end.x,end.y,0);
             }
-            case 83 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"group_drag_copy_paste_failed");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);}
+            case 83 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"group_drag_copy_paste_failed");key(screen,GLFW.GLFW_KEY_Z,true);}
             case 84 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==3,"group_paste_undo_failed");stage=50;ticks=0;return;}
-            case 50 -> key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_A,true);
-            case 51 -> {requireCount(screen,3);groupBefore=PathAbilityCircuits.graph(mc.player,PATH);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);require(mc.keyboardHandler.getClipboard().startsWith("srps-ability-selection:"),"copy_did_not_reach_system_clipboard");}
-            case 52 -> {hover(screen,point(screen,canvas,650,200));key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);}
+            case 50 -> key(screen,GLFW.GLFW_KEY_A,true);
+            case 51 -> {requireCount(screen,3);groupBefore=PathAbilityCircuits.graph(mc.player,PATH);key(screen,GLFW.GLFW_KEY_C,true);require(mc.keyboardHandler.getClipboard().startsWith("srps-ability-selection:"),"copy_did_not_reach_system_clipboard");}
+            case 52 -> {hover(screen,point(screen,canvas,650,200));key(screen,GLFW.GLFW_KEY_V,true);}
             case 53 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"paste_did_not_add_modules_or_duplicated_singleton_skill");requireCount(screen,2);
                 for(var copy:PathAbilityCircuits.graph(mc.player,PATH).nodes())if(copy.id().startsWith("copy-"))require(groupBefore.nodes().stream().anyMatch(n -> n.kind()==copy.kind() && n.preset()==copy.preset()),"paste_lost_parameters");
                 groupBefore=PathAbilityCircuits.graph(mc.player,PATH);click(screen,"ability-add-node");
             }
             case 54 -> {
-                var search=(com.lowdragmc.lowdraglib2.gui.ui.elements.TextField)element(screen,"graph-palette-search");search.setText("shortcut-text");search.focus();
-                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_A,true);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);
+                var search=(TextField)element(screen,"graph-palette-search");search.setText("shortcut-text");search.focus();
+                key(screen,GLFW.GLFW_KEY_A,true);key(screen,GLFW.GLFW_KEY_C,true);
                 require(mc.keyboardHandler.getClipboard().equals("shortcut-text"),"graph_copy_stole_text_field_shortcut");
-                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE,false);
+                key(screen,GLFW.GLFW_KEY_V,true);key(screen,GLFW.GLFW_KEY_DELETE,false);
             }
             case 55 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"text_input_shortcut_modified_graph");canvas.collapseAll();canvas.focus();
-                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_A,true);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_C,true);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE,false);
+                key(screen,GLFW.GLFW_KEY_A,true);key(screen,GLFW.GLFW_KEY_C,true);key(screen,GLFW.GLFW_KEY_DELETE,false);
             }
-            case 56 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"del_did_not_delete_selection");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);}
+            case 56 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"del_did_not_delete_selection");key(screen,GLFW.GLFW_KEY_V,true);}
             case 57 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).nodes().size()==5,"copy_delete_paste_did_not_restore_whole_selection");requireCount(screen,5);
-                groupBefore=PathAbilityCircuits.graph(mc.player,PATH);mc.keyboardHandler.setClipboard("ordinary text");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_V,true);
+                groupBefore=PathAbilityCircuits.graph(mc.player,PATH);mc.keyboardHandler.setClipboard("ordinary text");key(screen,GLFW.GLFW_KEY_V,true);
             }
             case 58 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"plain_text_paste_changed_graph");
@@ -201,10 +205,10 @@ public final class SelectionUISmokeTest {
                 mc.keyboardHandler.setClipboard(previousClipboard);previousClipboard=null;
                 System.out.println("selection_shortcuts_ui_passed_native_ctrl_a_c_v_system_clipboard_paste_selection_parameters_singleton_skills_del_text_input_isolation_and_invalid_clipboard");mc.stop();return;
             }
-            case 60 -> key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);
-            case 61 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"ctrl_z_did_not_undo_paste");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Y,true);}
-            case 62 -> {require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"ctrl_y_did_not_redo_exact_paste");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_A,true);key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE,false);}
-            case 63 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"history_delete_failed");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);}
+            case 60 -> key(screen,GLFW.GLFW_KEY_Z,true);
+            case 61 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"ctrl_z_did_not_undo_paste");key(screen,GLFW.GLFW_KEY_Y,true);}
+            case 62 -> {require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"ctrl_y_did_not_redo_exact_paste");key(screen,GLFW.GLFW_KEY_A,true);key(screen,GLFW.GLFW_KEY_DELETE,false);}
+            case 63 -> {require(PathAbilityCircuits.graph(mc.player,PATH).nodes().isEmpty(),"history_delete_failed");key(screen,GLFW.GLFW_KEY_Z,true);}
             case 64 -> {
                 require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"undo_deletion_lost_copied_data");requireCount(screen,5);
                 require(element(screen,"affix-card-speed").isDisplayed(),"undo_restored_skill_data_but_left_its_card_hidden");
@@ -214,17 +218,17 @@ public final class SelectionUISmokeTest {
                 var at=screen.getMenu().getModularUI().getLastDrawPose().transformPosition(new Vector3f(local.x,local.y,0));dragCard(screen,new Vector2f(at.x,at.y));
             }
             case 65 -> {
-                require(!PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"history_group_move_did_not_save");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Y,true);
+                require(!PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"history_group_move_did_not_save");key(screen,GLFW.GLFW_KEY_Y,true);
             }
             case 66 -> {
-                require(((com.lowdragmc.lowdraglib2.gui.ui.elements.Label)element(screen,"ability-status")).getText().getString().contains(net.luoshu.srps.neoforge.i18n.Texts.resolve("srps.selection_u_i_smoke_test.text_36")),"new_group_move_retained_redo_branch");
-                key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);
+                require(((Label)element(screen,"ability-status")).getText().getString().contains(Texts.resolve("srps.selection_u_i_smoke_test.text_36")),"new_group_move_retained_redo_branch");
+                key(screen,GLFW.GLFW_KEY_Z,true);
             }
             case 67 -> {require(PathAbilityCircuits.graph(mc.player,PATH).equals(groupBefore),"undo_group_move_changed_relative_positions");click(screen,"ability-add-node");}
             case 68 -> {
-                var field=(com.lowdragmc.lowdraglib2.gui.ui.elements.TextField)element(screen,"graph-palette-search");field.setText("base");field.focus();screen.charTyped('x',0);
-                require(field.getText().equals("basex"),"text_input_setup_failed");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Z,true);
-                require(field.getText().equals("base"),"ctrl_z_stole_text_undo");key(screen,org.lwjgl.glfw.GLFW.GLFW_KEY_Y,true);
+                var field=(TextField)element(screen,"graph-palette-search");field.setText("base");field.focus();screen.charTyped('x',0);
+                require(field.getText().equals("basex"),"text_input_setup_failed");key(screen,GLFW.GLFW_KEY_Z,true);
+                require(field.getText().equals("base"),"ctrl_z_stole_text_undo");key(screen,GLFW.GLFW_KEY_Y,true);
                 require(field.getText().equals("basex"),"ctrl_y_stole_text_redo");
             }
             case 69 -> {
@@ -238,7 +242,7 @@ public final class SelectionUISmokeTest {
             }
             case 4 -> {
                 require(element(screen,"graph-selection-toolbar").isDisplayed(),"hold_drag_failed_to_select");
-                require(((com.lowdragmc.lowdraglib2.gui.ui.elements.Button)element(screen,"graph-selection-delete")).text.getText().getString().contains("3"),"mixed_selection_missed_skill");shot("selected");
+                require(((Button)element(screen,"graph-selection-delete")).text.getText().getString().contains("3"),"mixed_selection_missed_skill");shot("selected");
                 start=center(screen,element(screen,"graph-title-one"));var end=new Vector2f(start).add(18,12);
                 hover(screen,start);screen.mouseClicked(start.x,start.y,0);hover(screen,end);screen.mouseDragged(end.x,end.y,0,18,12);screen.mouseReleased(end.x,end.y,0);
             }
@@ -268,7 +272,7 @@ public final class SelectionUISmokeTest {
             case 10 -> {
                 require(Math.abs(titlePixels(screen)/titlePixels-1/firstGuiScale)<.01,"native_gui_1_did_not_shrink_the_complete_interface");
                 shot("scale1");
-                if(Boolean.getBoolean("srps.scale5Smoke"))org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(),2560,1440);
+                if(Boolean.getBoolean("srps.scale5Smoke"))GLFW.glfwSetWindowSize(mc.getWindow().getWindow(),2560,1440);
                 mc.options.guiScale().set(Boolean.getBoolean("srps.scale5Smoke")?5:0);mc.resizeDisplay();
             }
             case 11 -> {
@@ -279,17 +283,17 @@ public final class SelectionUISmokeTest {
                 require(root.getSizeWidth()==baselineWidth && root.getSizeHeight()==baselineHeight,"gui_5_no_longer_uses_original_logical_layout");
                 require(Math.abs(titlePixels(screen)/titlePixels-mc.getWindow().getGuiScale()/firstGuiScale)<.01,"native_gui_5_was_cancelled_by_layout_adaptation");
                 require(Math.abs(root.localToWorld(new Vector2f(1,0)).distance(root.localToWorld(new Vector2f(0,0)))-1)<.001,"default_gui_5_changed_original_component_scale");
-                var viewport=(com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView)screen.getMenu().getModularUI().ui.rootElement;
+                var viewport=(ScrollerView)screen.getMenu().getModularUI().ui.rootElement;
                 require(!viewport.horizontalScroller.isDisplayed() && !viewport.verticalScroller.isDisplayed(),"default_layout_added_outer_scrollbars");
-                var container=net.neoforged.fml.ModList.get().getModContainerById("srps").orElseThrow();
-                var factory=container.getCustomExtension(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class).orElseThrow();
+                var container=ModList.get().getModContainerById("srps").orElseThrow();
+                var factory=container.getCustomExtension(IConfigScreenFactory.class).orElseThrow();
                 mc.setScreen(factory.createScreen(container,null));
             }
             case 13 -> {
                 var root=element(screen,"ability-shell");
                 require(root.getSizeWidth()==baselineWidth && root.getSizeHeight()==baselineHeight,"200_changed_original_arrangement");
                 require(Math.abs(root.localToWorld(new Vector2f(1,0)).distance(root.localToWorld(new Vector2f(0,0)))-2)<.001,"saved_200_was_capped_to_default_size");
-                var viewport=(com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView)screen.getMenu().getModularUI().ui.rootElement;
+                var viewport=(ScrollerView)screen.getMenu().getModularUI().ui.rootElement;
                 require(viewport.horizontalScroller.isDisplayed() && viewport.verticalScroller.isDisplayed(),"oversize_controls_cannot_be_reached");shot("config-200-scale5");
                 var at=point(screen,canvas,100,80);hover(screen,at);float zoom=canvas.getScale();
                 screen.mouseScrolled(at.x,at.y,0,1);
@@ -309,7 +313,7 @@ public final class SelectionUISmokeTest {
             }
             case 16 -> {
                 require(PathUiConfig.SCALE.get()==2 && Math.abs(titlePixels(screen)/titlePixels-6/firstGuiScale)<.01,"native_gui_3_and_200_did_not_compose");shot("config-200-scale3");
-                var viewport=(com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView)screen.getMenu().getModularUI().ui.rootElement;
+                var viewport=(ScrollerView)screen.getMenu().getModularUI().ui.rootElement;
                 var at=center(screen,viewport.viewPort);hover(screen,at);float zoom=canvas.getScale();screen.mouseScrolled(at.x,at.y,0,1);
                 require(canvas.getScale()>zoom,"scaled_interface_lost_mouse_wheel_hit_testing");
                 PathUiConfig.SCALE.set(1.0);PathUiConfig.SPEC.save();mc.options.guiScale().set(original);mc.resizeDisplay();
@@ -324,7 +328,7 @@ public final class SelectionUISmokeTest {
     }
     private static void next() {stage++;ticks=0;}
     private static void withControl(boolean down,Runnable action) {
-        try(var keys=com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState.scoped(key -> down && (key==org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL || key==org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SUPER))) {action.run();}
+        try(var keys=KeyState.scoped(key -> down && (key==GLFW.GLFW_KEY_LEFT_CONTROL || key==GLFW.GLFW_KEY_LEFT_SUPER))) {action.run();}
     }
     private static void beginBox(ModularUIContainerScreen screen,PathAbilityCanvas canvas,float x,float y,boolean ctrl) {
         start=point(screen,canvas,x,y);withControl(ctrl,() -> {hover(screen,start);screen.mouseClicked(start.x,start.y,0);});
@@ -333,13 +337,13 @@ public final class SelectionUISmokeTest {
         var end=point(screen,canvas,x,y);withControl(ctrl,() -> {hover(screen,end);screen.mouseDragged(end.x,end.y,0,end.x-start.x,end.y-start.y);if(release)screen.mouseReleased(end.x,end.y,0);});
     }
     private static void requireCount(ModularUIContainerScreen screen,int count) {
-        var button=(com.lowdragmc.lowdraglib2.gui.ui.elements.Button)element(screen,"graph-selection-delete");
-        require(button.text.getText().getString().equals(net.luoshu.srps.neoforge.i18n.Texts.format("srps.path_ability_selection.text_1",count)),"Expected "+count+" selected, got "+button.text.getText().getString());
+        var button=(Button)element(screen,"graph-selection-delete");
+        require(button.text.getText().getString().equals(Texts.format("srps.path_ability_selection.text_1",count)),"Expected "+count+" selected, got "+button.text.getText().getString());
     }
     private static void requireClipboard(int count) {
         var text=Minecraft.getInstance().keyboardHandler.getClipboard();
         require(text.startsWith("srps-ability-selection:"),"selection_copy_did_not_reach_clipboard");
-        var graph=PathAbilityDesign.Graph.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,com.google.gson.JsonParser.parseString(text.substring("srps-ability-selection:".length()))).getOrThrow();
+        var graph=PathAbilityDesign.Graph.CODEC.parse(JsonOps.INSTANCE,JsonParser.parseString(text.substring("srps-ability-selection:".length()))).getOrThrow();
         require(graph.nodes().size()==count,"Copied wrong nodes during selection/drag: "+graph.nodes().size());
     }
     private static void dragCard(ModularUIContainerScreen screen,Vector2f from) {
@@ -357,6 +361,6 @@ public final class SelectionUISmokeTest {
         return title.localToWorld(new Vector2f(0,title.getSizeHeight())).distance(title.localToWorld(new Vector2f(0,0)))*(float)Minecraft.getInstance().getWindow().getGuiScale();
     }
     private static void require(boolean ok,String message) {if(!ok) {if(previousClipboard!=null)Minecraft.getInstance().keyboardHandler.setClipboard(previousClipboard);throw new IllegalStateException(message);}}
-    private static void key(ModularUIContainerScreen screen,int key,boolean ctrl) {withControl(ctrl,() -> {screen.keyPressed(key,0,ctrl?org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL:0);screen.keyReleased(key,0,0);});}
+    private static void key(ModularUIContainerScreen screen,int key,boolean ctrl) {withControl(ctrl,() -> {screen.keyPressed(key,0,ctrl?GLFW.GLFW_MOD_CONTROL:0);screen.keyReleased(key,0,0);});}
     private static void shot(String name) {var mc=Minecraft.getInstance();Screenshot.grab(mc.gameDirectory,"selection-"+name+".png",mc.getMainRenderTarget(),m -> {});}
 }

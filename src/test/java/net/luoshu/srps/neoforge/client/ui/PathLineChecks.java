@@ -1,16 +1,14 @@
 package net.luoshu.srps.neoforge.client.ui;
 
 import com.lowdragmc.lowdraglib2.client.utils.RenderBufferUtils;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.*;
 import java.lang.reflect.Proxy;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import org.joml.Vector2f;
 
 public final class PathLineChecks {
     public static void main(String[] args) {
-        var random=new java.util.Random(64);
+        var random=new Random(64);
         for(int i=0;i<4096;i++) {
             float x=random.nextFloat()*2000-500,y=random.nextFloat()*1500-500;
             float ex=i%4==0?x:random.nextFloat()*2000-500,ey=i%4==1?y:random.nextFloat()*1500-500;

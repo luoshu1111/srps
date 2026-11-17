@@ -1,9 +1,11 @@
 package net.luoshu.srps.neoforge.render.entity;
 
+import java.util.HashSet;
+
 public final class SkinColorGradeChecks {
     public static void main(String[] args) {
         for(int target:new int[]{0x297281,0xff0000,0x00ff00,0x0000ff,0,0xffffff}) {
-            int previous=-1;var colors=new java.util.HashSet<Integer>();
+            int previous=-1;var colors=new HashSet<Integer>();
             for(int value=0;value<256;value++) {
                 int input=(value<<24)|(value<<16)|(value<<8)|value;
                 int output=SkinColorGrade.map(input,target);

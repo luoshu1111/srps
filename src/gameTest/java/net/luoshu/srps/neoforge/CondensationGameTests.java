@@ -9,21 +9,25 @@ import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.*;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.*;
+import com.mojang.authlib.properties.Property;
+import net.minecraft.network.*;
+import net.minecraft.network.protocol.*;
+import net.minecraft.server.network.*;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.neoforged.neoforge.common.util.FakePlayer;
 
 @GameTestHolder("srps_condensation")
 @PrefixGameTestTemplate(false)
 public final class CondensationGameTests {
     @GameTest(template="empty",timeoutTicks=30) public static void playerSkinSurvivesReload(GameTestHelper helper) {
         var owner=player(helper,true);
-        var texture=new com.mojang.authlib.properties.Property("textures","test-skin","test-signature");
+        var texture=new Property("textures","test-skin","test-signature");
         owner.getGameProfile().getProperties().put("textures",texture);
         var summon=(CondensedZombie)CondensedZombie.summon(owner,1).getFirst();
         helper.assertTrue(summon.skinProfile().getId().equals(owner.getUUID()),"summon_copies_player_skin_identity");
@@ -33,7 +37,7 @@ public final class CondensationGameTests {
         for(var entity:List.of(summon,remnant)) {
             entity.skinProfile(owner.getGameProfile());
             var saved=new CompoundTag();entity.save(saved);
-            var loaded=(net.luoshu.srps.neoforge.entity.monster.CondensedZombie)EntityType.loadEntityRecursive(saved,helper.getLevel(),mob -> mob);
+            var loaded=(CondensedZombie)EntityType.loadEntityRecursive(saved,helper.getLevel(),mob -> mob);
             helper.assertTrue(loaded!=null && loaded.getType()==entity.getType(),"custom_entity_type_survives_reload");
             helper.assertTrue(loaded.skinProfile().getId().equals(owner.getUUID()),"skin_identity_survives_reload");
             helper.assertTrue(loaded.skinProfile().getProperties().get("textures").contains(texture),"signed_skin_texture_survives_reload");
@@ -69,7 +73,7 @@ public final class CondensationGameTests {
         var owner=player(helper,true);PathRewards.unlock(owner,SrpsPaths.ABUNDANCE);PathData.setLevel(owner,SrpsPaths.ABUNDANCE,100);
         AbundanceErosion.replace(owner,380,0);AbundanceErosion.multiplier(owner,0);
         var target=helper.spawn(EntityType.COW,new BlockPos(3,32,2));target.setNoAi(true);
-        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200);target.setHealth(200);
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);target.setHealth(200);
         var read=new PathAbilityDesign.Node("read_erosion",SrpsAbilityNodes.CURRENT_EROSION,0,0);
         var harm=new PathAbilityDesign.Node("harm",SrpsAbilityNodes.HARM,0,0);
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
@@ -103,7 +107,7 @@ public final class CondensationGameTests {
         var saved=new CompoundTag();zombie.saveWithoutId(saved);saved.putUUID("Summoner",offlineId);saved.putLong("ExpiresAt",now);zombie.load(saved);zombie.tick();
         var world=helper.getLevel().getServer().overworld();
         helper.assertTrue(world.getData(SrpsPathData.SUMMON_EROSION_RETURNS).get(offlineId.toString())==25,"offline_owner_s_return_stays_in_world_data");
-        var returning=new net.neoforged.neoforge.common.util.FakePlayer(helper.getLevel(),new GameProfile(offlineId,"ReturnCheck"));
+        var returning=new FakePlayer(helper.getLevel(),new GameProfile(offlineId,"ReturnCheck"));
         AbundanceErosion.collectSummonReturns(returning);AbundanceErosion.collectSummonReturns(returning);
         helper.assertTrue(AbundanceErosion.snapshot(returning).points()==25 && !world.getData(SrpsPathData.SUMMON_EROSION_RETURNS).containsKey(offlineId.toString()),"return_is_collected_once_when_the_owner_is_available");
         owner.discard();helper.succeed();
@@ -111,12 +115,12 @@ public final class CondensationGameTests {
     private static ServerPlayer player(GameTestHelper helper,boolean floor) {
         if(floor)for(int x=0;x<5;x++)for(int z=0;z<5;z++)helper.setBlock(new BlockPos(x,31,z),Blocks.STONE);
         var profile=new GameProfile(UUID.randomUUID(),"CondenseCheck");
-        var player=new ServerPlayer(helper.getLevel().getServer(),helper.getLevel(),profile,net.minecraft.server.level.ClientInformation.createDefault());
-        player.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(helper.getLevel().getServer(),
-            new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),player,
-            net.minecraft.server.network.CommonListenerCookie.createInitial(profile,false)) {
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {}
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet,net.minecraft.network.PacketSendListener listener) {}
+        var player=new ServerPlayer(helper.getLevel().getServer(),helper.getLevel(),profile,ClientInformation.createDefault());
+        player.connection=new ServerGamePacketListenerImpl(helper.getLevel().getServer(),
+            new Connection(PacketFlow.SERVERBOUND),player,
+            CommonListenerCookie.createInitial(profile,false)) {
+            @Override public void send(Packet<?> packet) {}
+            @Override public void send(Packet<?> packet,PacketSendListener listener) {}
         };
         var pos=helper.absolutePos(new BlockPos(2,32,2));player.setPos(pos.getX()+.5,pos.getY(),pos.getZ()+.5);
         for(int tick=0;tick<65;tick++)player.tick();

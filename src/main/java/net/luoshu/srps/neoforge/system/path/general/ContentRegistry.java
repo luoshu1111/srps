@@ -1,10 +1,11 @@
 package net.luoshu.srps.neoforge.system.path.general;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
+import com.mojang.serialization.*;
 import java.util.*;
 import java.util.function.Function;
+import java.util.regex.Pattern;
+import net.minecraft.resources.ResourceLocation;
 
 public final class ContentRegistry<T> {
     private final Map<String,T> entries=new LinkedHashMap<>();
@@ -29,10 +30,10 @@ public final class ContentRegistry<T> {
     }
     public List<T> values() {return List.copyOf(entries.values());}
     public static String elementId(String id) {
-        return java.util.regex.Pattern.compile("[-.:/]").matcher(id).replaceAll(match -> "-"+Integer.toHexString(match.group().charAt(0))+"-");
+        return Pattern.compile("[-.:/]").matcher(id).replaceAll(match -> "-"+Integer.toHexString(match.group().charAt(0))+"-");
     }
-    public static net.minecraft.resources.ResourceLocation resourceId(String id) {
-        return net.minecraft.resources.ResourceLocation.parse(id.contains(":")?id:"srps:"+id);
+    public static ResourceLocation resourceId(String id) {
+        return ResourceLocation.parse(id.contains(":")?id:"srps:"+id);
     }
     public void freeze() {frozen=true;}
     public Codec<T> codec() {

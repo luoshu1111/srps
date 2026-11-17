@@ -4,14 +4,15 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityMovement;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.codec.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
+import net.minecraft.world.entity.Entity;
 
 public record PathMovementSync(double height,int ticks,int filters) implements CustomPacketPayload {
     public static final Type<PathMovementSync> TYPE=new Type<>(ResourceLocation.parse("srps:movement_support"));
@@ -23,7 +24,7 @@ public record PathMovementSync(double height,int ticks,int filters) implements C
         var registrar=event.registrar("2");
         registrar.playToClient(Phase.TYPE,Phase.CODEC,(payload,context) -> {
             var entity=context.player().level().getEntity(payload.entityId());
-            if(entity!=null)net.luoshu.srps.neoforge.system.path.content.PhasingEntities.client(entity,payload.ticks());
+            if(entity!=null)PhasingEntities.client(entity,payload.ticks());
         });
         registrar.playToClient(TYPE,CODEC,(payload,context) ->
             PathAbilityMovement.clientSupport(context.player(),payload.height(),payload.ticks(),payload.filters()));
@@ -42,11 +43,11 @@ public record PathMovementSync(double height,int ticks,int filters) implements C
         if(player.connection!=null && (impulse.replace() || new Vec3(impulse.x(),impulse.y(),impulse.z()).lengthSqr()>1e-16))
             PacketDistributor.sendToPlayer(player,impulse);
     }
-    public static void sendPhase(net.minecraft.world.entity.Entity target,long ticks) {
+    public static void sendPhase(Entity target,long ticks) {
         if(target instanceof ServerPlayer player && player.connection==null)return;
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,new Phase(target.getId(),ticks));
     }
-    public static void sendPhaseTo(ServerPlayer player,net.minecraft.world.entity.Entity target,long ticks) {
+    public static void sendPhaseTo(ServerPlayer player,Entity target,long ticks) {
         if(player.connection!=null)PacketDistributor.sendToPlayer(player,new Phase(target.getId(),ticks));
     }
     public record Phase(int entityId,long ticks) implements CustomPacketPayload {

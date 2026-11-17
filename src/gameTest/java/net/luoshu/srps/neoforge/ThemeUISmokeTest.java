@@ -1,29 +1,27 @@
 package net.luoshu.srps.neoforge;
 
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Slider;
-import net.luoshu.srps.neoforge.client.ui.PathUiSkin;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
+import net.luoshu.srps.neoforge.client.ui.*;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
-import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.registry.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.ui.ability.PathAbilityCanvas;
-import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
+import net.luoshu.srps.neoforge.ui.ability.*;
 import net.luoshu.srps.neoforge.ui.overview.PathMenu;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import net.minecraft.client.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.*;
 import static net.luoshu.srps.neoforge.UiTestInteractions.*;
+import java.util.HashMap;
+import java.util.function.Consumer;
+import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class ThemeUISmokeTest {
@@ -58,8 +56,8 @@ public final class ThemeUISmokeTest {
         if(stage==1) {
             var base=PathUiSkin.current();
             if(!base.name().equals("srps.theme.vanilla"))throw new IllegalStateException("Theme not loaded from synced registry: "+base);
-            var colors=new java.util.HashMap<>(base.colors());colors.put("port",0x497359);colors.put("slider_handle",0x71516F);
-            PathUiSkin.registerTheme(ResourceLocation.parse("srps:theme_check"),new net.luoshu.srps.neoforge.ui.theme.PathUiTheme("srps.theme_u_i_smoke_test.text_17",base.stylesheet(),base.renderer(),colors,base.invertedPatterns(),true,false));
+            var colors=new HashMap<>(base.colors());colors.put("port",0x497359);colors.put("slider_handle",0x71516F);
+            PathUiSkin.registerTheme(ResourceLocation.parse("srps:theme_check"),new PathUiTheme("srps.theme_u_i_smoke_test.text_17",base.stylesheet(),base.renderer(),colors,base.invertedPatterns(),true,false));
         }
         switch(stage) {
             case 1 -> {capture("galaxy");click(screen,"path-theme-settings");}
@@ -72,12 +70,12 @@ public final class ThemeUISmokeTest {
                 switchTheme(screen,"srps:astral");stage=21;ticks=0;return;
             }
             case 21 -> {
-                if(transitionShot<4 || net.luoshu.srps.neoforge.client.ui.PathPageTransition.active())throw new IllegalStateException("theme_reveal_did_not_complete");
+                if(transitionShot<4 || PathPageTransition.active())throw new IllegalStateException("theme_reveal_did_not_complete");
                 if(screen.getMenu()!=menu)throw new IllegalStateException("theme_reveal_replaced_menu");
                 capture("astral-revealed");switchTheme(screen,"srps:vanilla");stage=22;ticks=0;return;
             }
             case 22 -> {
-                if(transitionShot<4 || net.luoshu.srps.neoforge.client.ui.PathPageTransition.active())throw new IllegalStateException("reverse_theme_reveal_did_not_complete");
+                if(transitionShot<4 || PathPageTransition.active())throw new IllegalStateException("reverse_theme_reveal_did_not_complete");
                 capture("vanilla-revealed");stage=3;ticks=0;return;
             }
             case 3 -> {
@@ -89,7 +87,7 @@ public final class ThemeUISmokeTest {
             case 4 -> {capture("dossier");server(player -> PathSkillTreeMenu.open(player,SrpsPaths.TRAILBLAZE));}
             case 5 -> {capture("tree");server(player -> PathAbilityMenu.open(player,SrpsPaths.TRAILBLAZE));}
             case 6 -> {
-                var budget=(com.lowdragmc.lowdraglib2.gui.ui.elements.Label)element(screen,"ability-budget-0");
+                var budget=(Label)element(screen,"ability-budget-0");
                 if(budget.getText().getStyle().getColor()!=null || budget.getTextStyle().textColor()!=0xFFEEEEEE)
                     throw new IllegalStateException("normal_budget_number_bypasses_the_theme_text_color");
                 inside(screen,"theme_count");inside(screen,"theme_motion");capture("editor");click(screen,"graph-toggle-theme_count");}
@@ -109,7 +107,7 @@ public final class ThemeUISmokeTest {
                 if(PathUiSkin.color("port",0xFFFFFFFF)!=0xFF497359 || PathUiSkin.color("slider_handle",0xFFFFFFFF)!=0xFF71516F)
                     throw new IllegalStateException("custom_palette_not_applied");
                 if(!element(screen,"ability-shell").hasClass("path-solid") || !PathUiSkin.reducedMotion()
-                    || net.luoshu.srps.neoforge.client.ui.PathVisuals.time()!=0)throw new IllegalStateException("registered_appearance_flags_not_applied");
+                    || PathVisuals.time()!=0)throw new IllegalStateException("registered_appearance_flags_not_applied");
                 capture("live-switch");PathUiConfig.THEME.set("srps:vanilla");click(screen,"path-theme-done");
                 click(screen,"graph-setting-confirm-theme_count");
             }
@@ -145,12 +143,12 @@ public final class ThemeUISmokeTest {
     private static void switchTheme(ModularUIContainerScreen screen,String id) {
         @SuppressWarnings("unchecked") var selector=(Selector<ResourceLocation>)element(screen,"path-theme-selector");
         transitionStart=0;transitionShot=0;selector.setSelected(ResourceLocation.parse(id),true);
-        if(!net.luoshu.srps.neoforge.client.ui.PathPageTransition.active())throw new IllegalStateException("theme_reveal_did_not_start");
+        if(!PathPageTransition.active())throw new IllegalStateException("theme_reveal_did_not_start");
     }
-    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
-    public static void render(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post event) {
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void render(ScreenEvent.Render.Post event) {
         if(!Boolean.getBoolean("srps.themeSmoke") || (stage!=21 && stage!=22)
-            || !net.luoshu.srps.neoforge.client.ui.PathPageTransition.active())return;
+            || !PathPageTransition.active())return;
         if(transitionStart==0)transitionStart=System.nanoTime();
         if(transitionShot<7 && System.nanoTime()-transitionStart>=transitionShot*100_000_000L) {
             event.getGuiGraphics().flush();capture("reveal-"+stage+"-"+transitionShot++);
@@ -161,7 +159,7 @@ public final class ThemeUISmokeTest {
         Screenshot.grab(mc.gameDirectory,"theme-vanilla-"+view+".png",mc.getMainRenderTarget(),message -> {});
         System.out.println("THEME FRAME "+view);
     }
-    private static void server(java.util.function.Consumer<ServerPlayer> action) {
+    private static void server(Consumer<ServerPlayer> action) {
         var mc=Minecraft.getInstance();
         mc.getSingleplayerServer().execute(() -> {try {action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID()));}catch(Throwable error){failure=error;}});
     }

@@ -1,17 +1,14 @@
 package net.luoshu.srps.neoforge.system.path.destruction;
 
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
-import net.luoshu.srps.neoforge.system.path.general.gameplay.IgnitionChecks;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
-import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
-import net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks;
 import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.npc.Villager;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.*;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;

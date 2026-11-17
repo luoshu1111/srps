@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.fml.ModList;
+import net.blay09.mods.waystones.api.WaystonesAPI;
 
 public final class WaystoneDestinations {
     public record Destination(UUID id,Component name) {}
@@ -18,11 +19,11 @@ public final class WaystoneDestinations {
     }
     private static final class Integration {
         static List<Destination> available(Player player) {
-            return net.blay09.mods.waystones.api.WaystonesAPI.getActivatedWaystones(player).stream().filter(stone -> stone.isValid())
+            return WaystonesAPI.getActivatedWaystones(player).stream().filter(stone -> stone.isValid())
                 .map(stone -> new Destination(stone.getWaystoneUid(),stone.getName())).toList();
         }
         static PathPositionParameter resolve(ServerPlayer player,UUID id) {
-            var stone=net.blay09.mods.waystones.api.WaystonesAPI.getActivatedWaystones(player).stream()
+            var stone=WaystonesAPI.getActivatedWaystones(player).stream()
                 .filter(value -> value.getWaystoneUid().equals(id) && value.isValid()).findFirst().orElse(null);
             if(stone==null)return null;
             var level=player.getServer().getLevel(stone.getDimension());

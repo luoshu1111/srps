@@ -1,10 +1,11 @@
 package net.luoshu.srps.neoforge.i18n;
 
-import java.util.Arrays;
-import java.util.Map;
-import java.util.LinkedHashMap;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
+import java.util.*;
+import net.minecraft.network.chat.*;
+import com.google.gson.JsonParser;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 public final class Texts {
     private static final Map<String,String> FALLBACKS=loadFallbacks();
@@ -40,12 +41,12 @@ public final class Texts {
 
     private static Map<String,String> loadFallbacks() {
         var entries=new LinkedHashMap<String,String>();
-        for(var language:java.util.List.of("zh_cn","en_us")) {
+        for(var language:List.of("zh_cn","en_us")) {
             try(var stream=Texts.class.getResourceAsStream("/assets/srps/lang/"+language+".json")) {
                 if(stream==null)throw new IllegalStateException(language);
-                var json=com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(stream,java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                var json=JsonParser.parseReader(new InputStreamReader(stream,StandardCharsets.UTF_8)).getAsJsonObject();
                 json.entrySet().forEach(entry -> entries.put(entry.getKey(),entry.getValue().getAsString()));
-            } catch(java.io.IOException error) {throw new ExceptionInInitializerError(error);}
+            } catch(IOException error) {throw new ExceptionInInitializerError(error);}
         }
         return Map.copyOf(entries);
     }
@@ -53,7 +54,7 @@ public final class Texts {
     private static final class LocalizedException extends IllegalArgumentException {
         private final Component message;
         private LocalizedException(Component message) {
-            super(((net.minecraft.network.chat.contents.TranslatableContents)message.getContents()).getKey());
+            super(((TranslatableContents)message.getContents()).getKey());
             this.message=message;
         }
     }

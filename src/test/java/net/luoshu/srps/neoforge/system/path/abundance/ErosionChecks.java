@@ -1,11 +1,12 @@
 package net.luoshu.srps.neoforge.system.path.abundance;
 
-import java.util.ArrayList;
-import java.util.List;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
-import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import java.util.*;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.*;
+import net.luoshu.srps.neoforge.network.ErosionPossessionSync;
+import net.luoshu.srps.neoforge.system.path.content.CondensationNode;
+import net.minecraft.util.Mth;
 
 public final class ErosionChecks {
     public static void run() {
@@ -15,7 +16,7 @@ public final class ErosionChecks {
         check(particleBudget.take(11,3)==3 && new ErosionParticles.Budget().take(11,3)==3,
             "effect_budgets_reset_each_tick_and_remain_independent_for_different_viewers");
         var pursuit=new ErosionPossession.AttackProgress();
-        var unreachable=java.util.UUID.randomUUID();var alternative=java.util.UUID.randomUUID();
+        var unreachable=UUID.randomUUID();var alternative=UUID.randomUUID();
         pursuit.target(unreachable);
         for(int tick=1;tick<100;tick++) {
             pursuit.tick();check(pursuit.available(unreachable) && !pursuit.decay(),"keep_the_locked_target_during_its_grace_period");
@@ -37,8 +38,8 @@ public final class ErosionChecks {
         for(int tick=1;tick<200;tick++) {pursuit.tick();check(!pursuit.decay(),"successful_hits_restart_the_full_decay_grace_period");}
         pursuit.tick();check(pursuit.decay(),"decay_resumes_after_another_ten_seconds_without_a_hit");
         double[] boundaries={0,349.99,350,649.99,650,999.99,1000};int[] cooldowns={1200,1200,600,600,300,300,200};
-        for(int i=0;i<boundaries.length;i++)near(net.luoshu.srps.neoforge.system.path.content.CondensationNode.cooldownTicks(new ErosionState(boundaries[i],0)),cooldowns[i]);
-        near(net.luoshu.srps.neoforge.system.path.content.CondensationNode.cooldownTicks(new ErosionState(200,0,true)),200);
+        for(int i=0;i<boundaries.length;i++)near(CondensationNode.cooldownTicks(new ErosionState(boundaries[i],0)),cooldowns[i]);
+        near(CondensationNode.cooldownTicks(new ErosionState(200,0,true)),200);
         var cooldownState=new PathAbilityCircuitState();cooldownState.activate(SrpsPaths.ABUNDANCE);cooldownState.cooldown("summon",100,1200);
         cooldownState.clear();cooldownState.clearPath(SrpsPaths.ABUNDANCE);
         var savedCooldown=PathAbilityCircuitState.CODEC.parse(NbtOps.INSTANCE,PathAbilityCircuitState.CODEC.encodeStart(NbtOps.INSTANCE,cooldownState).getOrThrow()).getOrThrow();
@@ -101,12 +102,12 @@ public final class ErosionChecks {
         check(redirect.redirect(SrpsPaths.EROSION.id(),() -> points -> {throw new AssertionError("duplicate_redirect");})==sink,"one_handler_per_activation_parameter");
         redirect.passed(transfer);redirect.retain();redirect.release();check(redirected.isEmpty(),"redirect_waits_for_delayed_branches");
         redirect.passed(transfer);redirect.release();check(redirected.equals(List.of(2.0)) && otherSettlement.isEmpty(),"redirect_settles_once_without_also_charging_original_handler");
-        var pose=new net.luoshu.srps.neoforge.network.ErosionPossessionSync(0,0,0,179,0);
-        var target=new net.luoshu.srps.neoforge.network.ErosionPossessionSync(3,0,0,-179,0);
+        var pose=new ErosionPossessionSync(0,0,0,179,0);
+        var target=new ErosionPossessionSync(3,0,0,-179,0);
         var first=pose.interpolate(target,1.0/3);
         near(first.x(),1);check(first.yaw()>179 && first.yaw()<181,"camera_crosses_the_angle_boundary_by_the_shortest_arc");
         var second=first.interpolate(target,.5);var third=second.interpolate(target,1);
-        near(second.x(),2);near(third.x(),3);near(net.minecraft.util.Mth.wrapDegrees(third.yaw()-target.yaw()),0);
+        near(second.x(),2);near(third.x(),3);near(Mth.wrapDegrees(third.yaw()-target.yaw()),0);
         near(third.interpolate(target,1).x(),3);
         near(SrpsPaths.EROSION.sourcePoints(20),0);near(SrpsPaths.EROSION.sourcePoints(100),0);
         var fixed=ErosionState.EMPTY.withLevel(20);near(fixed.points(),6.45);near(fixed.levelBase(),6.45);
@@ -174,7 +175,7 @@ public final class ErosionChecks {
             var accumulated=ErosionState.EMPTY;int casts=0;
             while(!accumulated.terminal()) {casts++;accumulated=AbundanceErosion.accumulate(accumulated,raw,casts*200L,100);}
             check(casts==(int)Math.ceil(800/raw),"normal_use_reaches_terminal_after_its_node_count_without_a_rate_threshold");
-            System.out.printf(java.util.Locale.ROOT,"Normal use %.2f node points per cast: terminal after %d casts%n",raw,casts);
+            System.out.printf(Locale.ROOT,"Normal use %.2f node points per cast: terminal after %d casts%n",raw,casts);
         }
         for(long level:new long[]{20,50,100}) {
             var progress=ErosionState.EMPTY;int casts=0;
@@ -191,7 +192,7 @@ public final class ErosionChecks {
         var saved=new ErosionState(14.5,600);
         check(ErosionState.CODEC.parse(NbtOps.INSTANCE,ErosionState.CODEC.encodeStart(NbtOps.INSTANCE,saved).getOrThrow()).getOrThrow().equals(saved),"erosion_round_trips_through_nbt");
         check(saved.at(600)==saved && saved.activePoints(599)==14.5 && saved.activePoints(600)==0,"only_active_effects_expire_lifetime_points_remain");
-        var legacy=new net.minecraft.nbt.CompoundTag();legacy.putDouble("points",150);legacy.putLong("expires",600);legacy.putDouble("workload",36000);
+        var legacy=new CompoundTag();legacy.putDouble("points",150);legacy.putLong("expires",600);legacy.putDouble("workload",36000);
         var migrated=ErosionState.CODEC.parse(NbtOps.INSTANCE,legacy).getOrThrow().withLevel(100);
         near(migrated.points(),350);near(migrated.levelBase(),200);near(migrated.workload(),0);
         check(migrated.withLevel(100)==migrated,"legacy_points_acquire_the_fixed_base_once_without_converting_old_trigger_pressure_into_node_overload");
@@ -203,7 +204,7 @@ public final class ErosionChecks {
         near(AbundanceErosion.healthAfter(10,12,20,0),12);
         for(double points:new double[]{1,10,50,100,200,350,650,900}) {
             var curve=AbundanceErosion.curve(points);
-            System.out.printf(java.util.Locale.ROOT,"Erosion %.1f: attack +%.2f%%, speed -%.2f%%, healing -%.2f%%, %.2fs%n",
+            System.out.printf(Locale.ROOT,"Erosion %.1f: attack +%.2f%%, speed -%.2f%%, healing -%.2f%%, %.2fs%n",
                 points,curve.attackBonus()*100,curve.speedLoss()*100,curve.healingLoss()*100,curve.durationTicks()/20.0);
         }
     }

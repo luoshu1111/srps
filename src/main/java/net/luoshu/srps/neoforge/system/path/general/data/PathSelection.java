@@ -5,10 +5,7 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 public record PathSelection(Set<PathType> unlocked, Optional<PathType> primary) {
     public static final PathSelection EMPTY = new PathSelection(Set.of(), Optional.empty());

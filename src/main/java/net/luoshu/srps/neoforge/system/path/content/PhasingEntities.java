@@ -5,19 +5,18 @@ import net.luoshu.srps.neoforge.network.PathMovementSync;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.*;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockCollisions;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.shapes.*;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.minecraft.world.damagesource.DamageTypes;
 
 @EventBusSubscriber(modid="srps")
 public final class PhasingEntities {
@@ -49,7 +48,7 @@ public final class PhasingEntities {
         return new Vec3(x,y,z);
     }
     public static List<Entity> apply(ServerPlayer owner,List<Entity> targets,double seconds) {
-        return apply(owner,targets,seconds,net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE);
+        return apply(owner,targets,seconds,SrpsPaths.TRAILBLAZE);
     }
     public static List<Entity> apply(ServerPlayer owner,List<Entity> targets,double seconds,PathType path) {
         long ticks=TransfiguredBlocks.durationTicks(seconds),now=owner.level().getGameTime();
@@ -93,8 +92,8 @@ public final class PhasingEntities {
         }
     }
     @SubscribeEvent public static void damage(LivingIncomingDamageEvent event) {
-        if(active(event.getEntity()) && (event.getSource().is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)
-            || event.getSource().is(net.minecraft.world.damagesource.DamageTypes.CRAMMING)))event.setCanceled(true);
+        if(active(event.getEntity()) && (event.getSource().is(DamageTypes.IN_WALL)
+            || event.getSource().is(DamageTypes.CRAMMING)))event.setCanceled(true);
     }
     @SubscribeEvent public static void tracking(PlayerEvent.StartTracking event) {
         var target=event.getTarget();var phase=ACTIVE.get(target);

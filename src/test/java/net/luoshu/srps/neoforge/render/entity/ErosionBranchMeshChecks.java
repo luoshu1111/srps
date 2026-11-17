@@ -1,22 +1,28 @@
 package net.luoshu.srps.neoforge.render.entity;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.*;
 import net.minecraft.core.Direction;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.sun.management.ThreadMXBean;
+import java.io.*;
+import java.lang.management.ManagementFactory;
+import java.nio.charset.StandardCharsets;
+import net.luoshu.srps.neoforge.registry.SrpsRegistries;
+import net.luoshu.srps.neoforge.system.path.abundance.ErosionChecks;
+import net.minecraft.client.resources.metadata.animation.FrameSize;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceMetadata;
+import org.joml.Vector3f;
 
 public final class ErosionBranchMeshChecks {
     public static void main(String[] args) throws Exception {
-        net.luoshu.srps.neoforge.registry.SrpsRegistries.bootstrapContent();
+        SrpsRegistries.bootstrapContent();
         ErosionCrackChecks.run();
-        net.luoshu.srps.neoforge.system.path.abundance.ErosionChecks.run();
+        ErosionChecks.run();
         System.out.println("erosion_geometry_growth_and_effect_budget_checks_passed");
         if(args.length>0 && args[0].equals("benchmark"))benchmark();
     }
@@ -50,41 +56,41 @@ public final class ErosionBranchMeshChecks {
             || ErosionCrackLayer.visibleBranches(1,512)!=1)throw new AssertionError("distance_detail_never_exceeds_erosion_stage");
     }
     static ErosionBranchMesh outlineLod() {
-        try(var reader=new java.io.InputStreamReader(java.util.Objects.requireNonNull(ErosionBranchMeshChecks.class.getResourceAsStream(
-            "/assets/srps/models/entity/erosion_branch.json")),java.nio.charset.StandardCharsets.UTF_8)) {
+        try(var reader=new InputStreamReader(Objects.requireNonNull(ErosionBranchMeshChecks.class.getResourceAsStream(
+            "/assets/srps/models/entity/erosion_branch.json")),StandardCharsets.UTF_8)) {
             var boxes=ErosionBranchClearance.branchBounds(reader).entrySet().stream().filter(entry -> entry.getKey().startsWith("negative_outline_"))
-                .map(java.util.Map.Entry::getValue).toList();
-            var id=net.minecraft.resources.ResourceLocation.parse("srps:entities/erosion_branch");
-            try(var contents=new net.minecraft.client.renderer.texture.SpriteContents(id,new net.minecraft.client.resources.metadata.animation.FrameSize(32,48),
-                new com.mojang.blaze3d.platform.NativeImage(32,48,false),net.minecraft.server.packs.resources.ResourceMetadata.EMPTY);
+                .map(Map.Entry::getValue).toList();
+            var id=ResourceLocation.parse("srps:entities/erosion_branch");
+            try(var contents=new SpriteContents(id,new FrameSize(32,48),
+                new NativeImage(32,48,false),ResourceMetadata.EMPTY);
                 var memory=new ByteBufferBuilder(65536)) {
-                var sprite=new net.minecraft.client.renderer.texture.TextureAtlasSprite(id,contents,32,48,0,0) {};
+                var sprite=new TextureAtlasSprite(id,contents,32,48,0,0) {};
                 var mesh=ErosionBranchMesh.outlineLod(boxes,sprite);var out=new BufferBuilder(memory,VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
                 mesh.render(new PoseStack().last(),out,0);
                 try(var built=out.buildOrThrow()) {
                     if(boxes.size()!=14 || built.drawState().vertexCount()!=14*6*4)throw new AssertionError("lod_preserves_all_fourteen_negative_shells_using_84_faces");
                     var data=built.vertexBuffer();
                     for(int face=0;face<84;face++) {
-                        var points=new org.joml.Vector3f[4];var center=new org.joml.Vector3f();
+                        var points=new Vector3f[4];var center=new Vector3f();
                         for(int i=0;i<4;i++) {
-                            int at=(face*4+i)*36;points[i]=new org.joml.Vector3f(data.getFloat(at),data.getFloat(at+4),data.getFloat(at+8));center.add(points[i]);
+                            int at=(face*4+i)*36;points[i]=new Vector3f(data.getFloat(at),data.getFloat(at+4),data.getFloat(at+8));center.add(points[i]);
                             float u=data.getFloat(at+16),v=data.getFloat(at+20);
                             if(u<24.5F/32-1E-6F || u>31.5F/32+1E-6F || v<.5F/48-1E-6F || v>45.5F/48+1E-6F)
                                 throw new AssertionError("lod_uses_only_the_warm_white_animated_shell_strip");
                         }
-                        var normal=new org.joml.Vector3f(points[1]).sub(points[0]).cross(new org.joml.Vector3f(points[2]).sub(points[0]));
+                        var normal=new Vector3f(points[1]).sub(points[0]).cross(new Vector3f(points[2]).sub(points[0]));
                         if(normal.dot(center.mul(.25F).sub(boxes.get(face/6).center()))>=0)throw new AssertionError("lod_shells_retain_inverted_winding");
                     }
                 }
                 return mesh;
             }
-        } catch(java.io.IOException exception) {throw new AssertionError(exception);}
+        } catch(IOException exception) {throw new AssertionError(exception);}
     }
     static List<BakedQuad> asset() throws Exception {
         var positions=new ArrayList<float[]>();var uv=new ArrayList<float[]>();var normals=new ArrayList<float[]>();var result=new ArrayList<BakedQuad>();
         int tint=-1;
-        try(var reader=new java.io.BufferedReader(new java.io.InputStreamReader(java.util.Objects.requireNonNull(
-            ErosionBranchMeshChecks.class.getResourceAsStream("/assets/srps/models/entity/erosion_branch.obj")),java.nio.charset.StandardCharsets.UTF_8))) {
+        try(var reader=new BufferedReader(new InputStreamReader(Objects.requireNonNull(
+            ErosionBranchMeshChecks.class.getResourceAsStream("/assets/srps/models/entity/erosion_branch.obj")),StandardCharsets.UTF_8))) {
             for(String line;(line=reader.readLine())!=null;) {
                 var parts=line.split("\\s+");
                 if(parts[0].equals("usemtl"))tint=parts[1].equals("outline")?1:-1;
@@ -108,7 +114,7 @@ public final class ErosionBranchMeshChecks {
     }
     private static void benchmark() throws Exception {
         var quads=asset();var mesh=new ErosionBranchMesh(quads);var pose=new PoseStack();pose.translate(1,2,3);pose.mulPose(Axis.XP.rotation(.4F));
-        var bean=(com.sun.management.ThreadMXBean)java.lang.management.ManagementFactory.getThreadMXBean();long thread=Thread.currentThread().threadId();
+        var bean=(ThreadMXBean)ManagementFactory.getThreadMXBean();long thread=Thread.currentThread().threadId();
         try(var memory=new ByteBufferBuilder(quads.size()*4*36*400)) {
             for(int mode=0;mode<3;mode++) {
                 var times=new long[20];var allocations=new long[20];int branches=0;
@@ -129,8 +135,8 @@ public final class ErosionBranchMeshChecks {
                     }
                     if(frame>=10) {times[frame-10]=elapsed;allocations[frame-10]=bytes;}
                 }
-                java.util.Arrays.sort(times);java.util.Arrays.sort(allocations);
-                System.out.printf(java.util.Locale.ROOT,"%s: %d entities, %d branches, %d quads, median %.3f ms, %.3f MiB allocated/frame%n",
+                Arrays.sort(times);Arrays.sort(allocations);
+                System.out.printf(Locale.ROOT,"%s: %d entities, %d branches, %d quads, median %.3f ms, %.3f MiB allocated/frame%n",
                     new String[]{"Vanilla bulk","Cached full detail","Cached distance detail"}[mode],100,branches,branches*quads.size(),times[10]/1e6,allocations[10]/1048576.0);
             }
         }
