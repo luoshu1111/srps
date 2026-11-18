@@ -965,6 +965,7 @@
   "reference_preset.srps.return_stroke": "Return Stroke",
   "reference_preset.srps.return_stroke.description": "Deal 20%% of the damage taken back to the attacker.",
   "srps.reference.builtin": "%s · Built-in",
+  "srps.reference.invalid_text_key": "Reference page names and descriptions require valid translation keys.",
   "srps.reference.protected": "Built-in presets cannot be deleted.",
   "srps.reference.no_route": "A reference page requires a complete route with a trigger.",
   "srps.reference.learned": "Added %s to your built-in presets.",

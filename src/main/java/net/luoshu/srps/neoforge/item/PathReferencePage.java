@@ -67,7 +67,7 @@ public final class PathReferencePage extends Item {
             var inscription=stack.get(CONTENT);
             if(inscription==null)return InteractionResultHolder.fail(stack);
             boolean learned=PathAbilityPresets.learn(server,inscription.preset());
-            Component title=PathReferencePreset.title(inscription.preset().id());
+            Component title=Texts.component(inscription.preset().titleKey(server.registryAccess()));
             server.displayClientMessage(Texts.component(learned?"srps.reference.learned":"srps.reference.known",title),true);
         }
         return InteractionResultHolder.sidedSuccess(stack,level.isClientSide);

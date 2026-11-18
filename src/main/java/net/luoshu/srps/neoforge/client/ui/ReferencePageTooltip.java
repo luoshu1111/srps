@@ -78,9 +78,10 @@ public final class ReferencePageTooltip {
         root.addChild(panel);
         var content=view.content;
         if(content!=null)line(Texts.component("item.srps.path_reference_page"),"ability-tooltip-hint");
-        line(content==null?Texts.component("item.srps.path_reference_page"):PathReferencePreset.title(content.preset().id()),"ability-tooltip-title");
+        if(content==null)line(Texts.component("item.srps.path_reference_page"),"ability-tooltip-title");
+        else line(Texts.component(content.preset().titleKey(Minecraft.getInstance().player.registryAccess())),"ability-tooltip-title");
         panel.addChild(new UIElement().addClass("ability-tooltip-divider"));
-        if(content!=null)line(PathReferencePreset.description(content.preset().id()),"ability-tooltip-copy");
+        if(content!=null)line(content.preset().description(Minecraft.getInstance().player.registryAccess()),"ability-tooltip-copy");
         if(view.preset==null)line(Texts.component(content==null?"srps.reference.blank":"srps.preset.incompatible"),"ability-tooltip-hint");
         else {
             var preset=view.preset;

@@ -17,15 +17,15 @@ import net.luoshu.srps.neoforge.system.path.content.CrystalShapeMigration;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
 public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
     public record Snapshot(PathAbilityDesign.Graph graph,List<PathAbilityRule> rules) {
-        public static final Codec<Snapshot> CODEC=RecordCodecBuilder.create(i -> i.group(
+        static final MapCodec<Snapshot> FIELDS=RecordCodecBuilder.mapCodec(i -> i.group(
             PathAbilityDesign.Graph.CODEC.fieldOf("graph").forGetter(Snapshot::graph),
             PathAbilityRule.CODEC.sizeLimitedListOf(5).fieldOf("rules").forGetter(Snapshot::rules)
         ).apply(i,Snapshot::new));
+        public static final Codec<Snapshot> CODEC=FIELDS.codec();
         public Snapshot {rules=List.copyOf(rules);if(rules.size()!=5)throw Texts.error("srps.path_ability_circuits.text_18");graph.compile(5);}
     }
 
@@ -78,6 +78,12 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
     public static Snapshot unshare(PathType path,String code) {return readShare(path,code).preset().resolve();}
 
     static ShareData readShare(PathType path,String code) {
+        var data=readShare(code);
+        if(data.path()!=path)throw Texts.error("srps.path_ability_presets.text_5",data.path().displayName());
+        return data;
+    }
+
+    static ShareData readShare(String code) {
         if(code==null || code.length()>45000)throw Texts.error("srps.path_ability_presets.text_9");
         code=code.strip();
         if(!code.startsWith("SRPS2:"))throw Texts.error("srps.path_ability_presets.text_8");
@@ -116,7 +122,6 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
             }
             data=ShareData.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow();
         } catch(RuntimeException error) {throw Texts.error("srps.path_ability_presets.text_6");}
-        if(data.path()!=path)throw Texts.error("srps.path_ability_presets.text_5",data.path().displayName());
         return data;
     }
     private static void checkDepth(JsonElement value,int depth) {
@@ -181,9 +186,12 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
         return store(player,path,key.isBlank()?data.name().orElse(""):key,data.preset());
     }
     public static boolean isBuiltin(String key) {return key!=null && key.indexOf(':')>=0;}
-    public static Component displayName(String key) {
-        var id=isBuiltin(key)?ResourceLocation.tryParse(key):null;
-        return id==null?Component.literal(key):Texts.component("srps.reference.builtin",PathReferencePreset.title(id));
+    public static String titleKey(Player player,String key) {
+        var reference=player.getData(SrpsPathData.REFERENCE_LIBRARY).get(key);
+        return reference==null?"":reference.titleKey(player.registryAccess());
+    }
+    public static Component displayName(String key,String titleKey) {
+        return isBuiltin(key)?Texts.component("srps.reference.builtin",Texts.component(titleKey)):Component.literal(key);
     }
     public static List<String> names(Player player,PathType path) {
         var names=new ArrayList<>(player.getData(SrpsPathData.ABILITY_PRESETS).entries(path).keySet().stream().sorted().toList());

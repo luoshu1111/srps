@@ -6,21 +6,21 @@
 
 ## 将编辑好的预设加入箱子
 
-1. 在命途编辑器保存预设并导出分享码。
-2. 在数据包中创建 `data/<命名空间>/srps/reference_preset/<名称>.json`。例如下面的文件对应 `example:return_stroke`。把 `preset` 的值替换为导出的完整分享码。`path` 必须与分享码中的命途一致。
+在已启用的数据包中新建 `data/<命名空间>/srps/reference_preset/<预设名>.json`。例如，将下面的内容保存为 `data/example/srps/reference_preset/healing_note.json`，即可把一份使用“复苏手记”译文和效果的预设加入箱子池。其注册 ID 为 `example:healing_note`，默认权重为 1。
 
-   ```json
-   {
-     "path": "trailblaze",
-     "weight": 2,
-     "preset": "SRPS2:..."
-   }
-   ```
+```json
+{
+  "name": "reference_preset.srps.second_wind",
+  "description": "reference_preset.srps.second_wind.description",
+  "vector": "SRPS2:H4sIAAAAAAAACsWMQQrCMBBF7_LXg4SCm7mKZBHNmAbbTJmmopTcXQoVewN3__Meb8VTbM5awB1hCrUHI1yXEkO5CQiTySwVvCJZmPptFI0ygy8rcgSjlzCA8Mjl8F7g7uwIb3Dn3C_jmidITHvgbjqCYar15ECo-k003wi2DLtYLackttFcQRg15nsW26hvdBSKFvmT4Vv7AHE_ycNRAQAA"
+}
+```
 
-3. 在配套资源包的 `assets/<命名空间>/lang/zh_cn.json` 和 `en_us.json` 分别填写名称与描述。上例的键为 `reference_preset.example.return_stroke` 和 `reference_preset.example.return_stroke.description`。ID 的子目录在语言键中用点分隔。
-4. 启用数据包后重新进入世界或重启服务器。数据包注册表会在载入世界时同步给客户端。可以用 `/give @s srps:path_reference_page` 领取一张随机页验证。
+- `name` 和 `description` 分别引用名称和描述的本地化键，可复用模组或资源包已有的键。新增译文时，将键值加入配套资源包已有的 `assets/<命名空间>/lang/zh_cn.json` 和 `en_us.json`。客户端按所选语言显示。省略字段时按注册 ID 推导 `reference_preset.<命名空间>.<预设名>` 和对应的 `.description` 键，子目录用点分隔。
+- `vector` 可以直接粘贴命途编辑器导出的完整分享码，其中包含命途、触发器、条件和节点图。手工编辑时，也可写为包含 `path`、`graph` 和五个接口 `rules` 的对象。内置的[复苏手记](../src/main/resources/data/srps/srps/reference_preset/second_wind.json)使用分享码，[回锋](../src/main/resources/data/srps/srps/reference_preset/return_stroke.json)使用对象。
+- 保存后重新进入世界或重启服务器。注册表会同步给客户端，箱子自动从预设池抽取，无需为新条目编写战利品表。可用 `/give @s srps:path_reference_page` 领取随机页验证。
 
-也可直接将 `preset` 写成现有预设快照的 JSON 对象，包含 `graph` 与五个接口的 `rules`。仓库内有[复苏手记](../src/main/resources/data/srps/srps/reference_preset/second_wind.json)和[回锋](../src/main/resources/data/srps/srps/reference_preset/return_stroke.json)两个完整例子。
+原有数据包的顶层 `path` 加 `preset` 格式继续可用。
 
 ## 掉落与耐久
 

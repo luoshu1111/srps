@@ -1,45 +1,6 @@
 {
-  "path": "abundance",
+  "name": "reference_preset.srps.second_wind",
+  "description": "reference_preset.srps.second_wind.description",
   "weight": 3,
-  "preset": {
-    "graph": {
-      "nodes": [
-        {
-          "id": "heal",
-          "kind": "heal",
-          "x": 250,
-          "y": 200,
-          "preset": 0
-        }
-      ],
-      "edges": [
-        {
-          "from": "root.0",
-          "to": "heal"
-        }
-      ]
-    },
-    "rules": [
-      {
-        "trigger": "hit",
-        "modifiers": []
-      },
-      {
-        "trigger": "none",
-        "modifiers": []
-      },
-      {
-        "trigger": "none",
-        "modifiers": []
-      },
-      {
-        "trigger": "none",
-        "modifiers": []
-      },
-      {
-        "trigger": "none",
-        "modifiers": []
-      }
-    ]
-  }
+  "vector": "SRPS2:H4sIAAAAAAAACsWMQQrCMBBF7_LXg4SCm7mKZBHNmAbbTJmmopTcXQoVewN3__Meb8VTbM5awB1hCrUHI1yXEkO5CQiTySwVvCJZmPptFI0ygy8rcgSjlzCA8Mjl8F7g7uwIb3Dn3C_jmidITHvgbjqCYar15ECo-k003wi2DLtYLackttFcQRg15nsW26hvdBSKFvmT4Vv7AHE_ycNRAQAA"
 }

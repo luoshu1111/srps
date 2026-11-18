@@ -1,7 +1,9 @@
 {
-  "path": "trailblaze",
+  "name": "reference_preset.srps.return_stroke",
+  "description": "reference_preset.srps.return_stroke.description",
   "weight": 2,
-  "preset": {
+  "vector": {
+    "path": "trailblaze",
     "graph": {
       "nodes": [
         {

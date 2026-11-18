@@ -965,6 +965,7 @@
   "reference_preset.srps.return_stroke": "回锋",
   "reference_preset.srps.return_stroke.description": "以所受伤害的20%%反击攻击者。",
   "srps.reference.builtin": "%s · 内置",
+  "srps.reference.invalid_text_key": "参照页的名称和描述需要填写有效的本地化键。",
   "srps.reference.protected": "内置预设无法删除。",
   "srps.reference.no_route": "参照页需要至少一条带触发器的完整路线。",
   "srps.reference.learned": "已收藏内置预设「%s」。",

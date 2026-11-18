@@ -21,6 +21,27 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder("srps_ui")
 @PrefixGameTestTemplate(false)
 public final class ReferencePageGameTests {
+    @GameTest(template="empty") public static void referenceSingleFileRegistration(GameTestHelper h) {
+        var access=h.getLevel().registryAccess();
+        var original=access.registryOrThrow(PathReferencePreset.REGISTRY).get(ResourceLocation.parse("srps:second_wind"));
+        var file=new com.google.gson.JsonObject();
+        file.addProperty("name","example.reference.name");
+        file.addProperty("description","example.reference.description");
+        file.addProperty("vector",PathAbilityPresets.share(original.path,original.snapshot));
+        var ops=com.mojang.serialization.JsonOps.INSTANCE;
+        var preset=PathReferencePreset.CODEC.parse(ops,file).getOrThrow();
+        h.assertTrue(preset.weight==1 && preset.path==original.path && preset.snapshot.equals(original.snapshot),"share_supplies_entire_vector");
+        var synced=PathReferencePreset.CODEC.encodeStart(ops,preset).flatMap(encoded -> PathReferencePreset.CODEC.parse(ops,encoded)).getOrThrow();
+        var ref=new PathReferencePreset.Reference(ResourceLocation.parse("example:archived"),synced);
+        var restored=PathReferencePreset.Reference.CODEC.encodeStart(ops,ref).flatMap(encoded -> PathReferencePreset.Reference.CODEC.parse(ops,encoded)).getOrThrow();
+        h.assertTrue(restored.titleKey(access).equals("example.reference.name")
+            && restored.description(access).getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
+            && text.getKey().equals("example.reference.description"),"custom_translation_keys_survive_registry_and_archive");
+        file.addProperty("name","example invalid");
+        h.assertTrue(PathReferencePreset.CODEC.parse(ops,file).error().isPresent(),"invalid_translation_key_rejected");
+        h.succeed();
+    }
+
     @GameTest(template="empty") public static void referenceChestPool(GameTestHelper h) {
         var level=h.getLevel();
         var table=level.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE,ResourceLocation.parse("minecraft:chests/simple_dungeon")));

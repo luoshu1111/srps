@@ -19,6 +19,8 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.MenuProvider;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.*;
@@ -145,6 +147,9 @@ public final class LocalizationMenuGameTests {
         verifyMenu(helper,player,"paths-shell");
         helper.assertTrue(dispatcher.execute("srps get",source)==1,"get_command_result");
         helper.assertTrue(!messages.isEmpty(),"get_command_keeps_feedback");
+        var original=player.registryAccess().registryOrThrow(PathReferencePreset.REGISTRY).get(ResourceLocation.parse("srps:second_wind"));
+        var reprint=new PathReferencePreset.Reference(ResourceLocation.parse("test:healing_note"),original);
+        PathAbilityPresets.learn(player,reprint);
         for(var path:PathType.enabledValues()) {
             helper.assertTrue(dispatcher.execute(PathCommands.OPEN_UI+" "+path.getSerializedName(),source)==1,"targeted_path_command");
             verifyMenu(helper,player,"paths-shell");
@@ -162,7 +167,7 @@ public final class LocalizationMenuGameTests {
                     PathAbilityPresets.store(player,path,"options",PathAbilityPresets.capture(player,path));
                 PathAbilityMenu.open(player,path);
                 verifyMenu(helper,player,"ability-shell");
-                if(level==100 && PathAbilitySources.supported(path))verifyPresetName(helper,player);
+                if(level==100 && PathAbilitySources.supported(path))verifyPresetName(helper,player,path==reprint.path());
                 var snapshot=PathPreviewSnapshot.capture(player,path,false);
                 if(snapshot.contains("next")) {
                     var text=Component.Serializer.fromJson(snapshot.getString("next"),player.registryAccess());
@@ -191,14 +196,17 @@ public final class LocalizationMenuGameTests {
     }
 
     @SuppressWarnings("unchecked")
-    private static void verifyPresetName(GameTestHelper helper,FakePlayer player) throws ReflectiveOperationException {
+    private static void verifyPresetName(GameTestHelper helper,FakePlayer player,boolean hasReprint) throws ReflectiveOperationException {
         var ui=((ModularUIContainerMenu)player.containerMenu).getModularUI();
-        var list=(Label)ui.getElementById("ability-preset-list");
+        var list=ui.getElementById("ability-preset-list");
         var field=UIElement.class.getDeclaredField("syncValues");
         field.setAccessible(true);
         var values=(List<SyncValue<?>>)field.get(list);
-        var value=values.getFirst().getValue();
-        helper.assertTrue(value.equals(Component.literal("options")),"preset_name_sync_literal");
+        var names=(ListTag)values.getFirst().getValue();
+        helper.assertTrue(names.size()==(hasReprint?2:1)
+            && names.getCompound(0).getString("id").equals("options") && !names.getCompound(0).contains("name"),"preset_name_sync_literal");
+        if(hasReprint)helper.assertTrue(names.getCompound(1).getString("id").equals("test:healing_note")
+            && names.getCompound(1).getString("name").equals("reference_preset.srps.second_wind"),"archived_preset_translation_key_synced");
         var selector=(Selector<String>)ui.getElementById("ability-preset-selector");
         selector.setCandidates(List.of("options"));
         selector.setSelected("options",false);

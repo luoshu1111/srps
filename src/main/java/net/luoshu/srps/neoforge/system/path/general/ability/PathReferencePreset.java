@@ -1,6 +1,8 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.*;
 import com.mojang.datafixers.util.Either;
@@ -14,21 +16,55 @@ import net.minecraft.resources.*;
 
 public final class PathReferencePreset {
     public static final ResourceKey<Registry<PathReferencePreset>> REGISTRY=ResourceKey.createRegistryKey(ResourceLocation.parse("srps:reference_preset"));
+    public record Labels(String name,String description) {
+        private static final Labels DEFAULT=new Labels("","");
+        private static final Codec<String> KEY=Codec.string(1,256).validate(key -> key.matches("[a-z0-9_./:-]+")
+            ?DataResult.success(key):DataResult.error(() -> "srps.reference.invalid_text_key"));
+        private static final MapCodec<Labels> FIELDS=RecordCodecBuilder.mapCodec(i -> i.group(
+            KEY.optionalFieldOf("name","").forGetter(Labels::name),
+            KEY.optionalFieldOf("description","").forGetter(Labels::description)
+        ).apply(i,Labels::new));
+    }
+
+    private record Vector(PathType path,PathAbilityPresets.Snapshot snapshot) {
+        private static final Codec<Vector> STRUCTURED=RecordCodecBuilder.create(i -> i.group(
+            PathType.CODEC.fieldOf("path").forGetter(Vector::path),
+            PathAbilityPresets.Snapshot.FIELDS.forGetter(Vector::snapshot)
+        ).apply(i,Vector::new));
+        private static final Codec<Vector> SHARED=Codec.string(1,45000).comapFlatMap(code -> {
+            try {
+                var share=PathAbilityPresets.readShare(code);
+                return DataResult.success(new Vector(share.path(),share.preset().resolve()));
+            } catch(IllegalArgumentException invalid) {return DataResult.error(invalid::getMessage);}
+        },v -> PathAbilityPresets.share(v.path,v.snapshot));
+        private static final MapCodec<Vector> LEGACY=RecordCodecBuilder.mapCodec(i -> i.group(
+            PathType.CODEC.fieldOf("path").forGetter(Vector::path),
+            Codec.either(PathAbilityPresets.Snapshot.CODEC,Codec.string(1,45000)).fieldOf("preset")
+                .forGetter(v -> Either.left(v.snapshot))
+        ).apply(i,(path,source) -> new Vector(path,source.map(snapshot -> snapshot,code -> PathAbilityPresets.unshare(path,code)))));
+        private static final MapCodec<Vector> FIELD=Codec.mapEither(Codec.withAlternative(STRUCTURED,SHARED).fieldOf("vector"),LEGACY)
+            .xmap(e -> e.map(v -> v,v -> v),Either::left);
+    }
+
     public static final Codec<PathReferencePreset> CODEC=RecordCodecBuilder.create(i -> i.group(
-        PathType.CODEC.fieldOf("path").forGetter(p -> p.path),
-        Codec.either(PathAbilityPresets.Snapshot.CODEC,Codec.string(1,45000)).fieldOf("preset")
-            .forGetter(p -> Either.left(p.snapshot)),
+        Vector.FIELD.forGetter(p -> new Vector(p.path,p.snapshot)),
+        Labels.FIELDS.forGetter(p -> p.labels),
         Codec.intRange(0,10000).optionalFieldOf("weight",1).forGetter(p -> p.weight)
-    ).apply(i,(path,source,weight) -> new PathReferencePreset(path,
-        source.map(snapshot -> snapshot,code -> PathAbilityPresets.unshare(path,code)),weight)));
+    ).apply(i,(vector,labels,weight) -> new PathReferencePreset(vector.path,vector.snapshot,weight,labels)));
 
     public final PathType path;
     public final PathAbilityPresets.Snapshot snapshot;
     public final List<PathAbilityDesign.Route> routes;
     public final int weight,wear;
     private final PathAbilityPresets.Stored stored;
+    private final Labels labels;
 
     public PathReferencePreset(PathType path,PathAbilityPresets.Snapshot snapshot,int weight) {
+        this(path,snapshot,weight,Labels.DEFAULT);
+    }
+
+    private PathReferencePreset(PathType path,PathAbilityPresets.Snapshot snapshot,int weight,Labels labels) {
+        this.labels=labels;
         this.path=path;
         this.snapshot=snapshot;
         this.stored=PathAbilityPresets.Stored.of(snapshot);
@@ -55,15 +91,29 @@ public final class PathReferencePreset {
         return cost;
     }
 
-    public record Reference(ResourceLocation id,PathType path,PathAbilityPresets.Stored backup) {
+    public record Reference(ResourceLocation id,PathType path,PathAbilityPresets.Stored backup,Labels labels) {
         public static final Codec<Reference> CODEC=RecordCodecBuilder.create(i -> i.group(
             ResourceLocation.CODEC.fieldOf("id").forGetter(Reference::id),
             PathType.CODEC.fieldOf("path").forGetter(Reference::path),
-            PathAbilityPresets.Stored.DISK.fieldOf("snapshot").forGetter(Reference::backup)
+            PathAbilityPresets.Stored.DISK.fieldOf("snapshot").forGetter(Reference::backup),
+            Labels.FIELDS.forGetter(Reference::labels)
         ).apply(i,Reference::new));
         private static final Map<Reference,Optional<PathReferencePreset>> ARCHIVE=Collections.synchronizedMap(new WeakHashMap<>());
         public Reference(ResourceLocation id,PathReferencePreset preset) {
-            this(id,preset.path,preset.stored);
+            this(id,preset.path,preset.stored,preset.labels);
+        }
+        public Reference(ResourceLocation id,PathType path,PathAbilityPresets.Stored backup) {
+            this(id,path,backup,Labels.DEFAULT);
+        }
+        public String titleKey(RegistryAccess access) {
+            if(!labels.name.isEmpty())return labels.name;
+            var current=access.registryOrThrow(REGISTRY).get(id);
+            return current!=null && !current.labels.name.isEmpty()?current.labels.name:id.toLanguageKey("reference_preset");
+        }
+        public Component description(RegistryAccess access) {
+            if(!labels.description.isEmpty())return Texts.component(labels.description);
+            var current=access.registryOrThrow(REGISTRY).get(id);
+            return Texts.component(current!=null && !current.labels.description.isEmpty()?current.labels.description:id.toLanguageKey("reference_preset","description"));
         }
         public PathReferencePreset resolve(RegistryAccess access) {
             var current=access.registryOrThrow(REGISTRY).get(id);
@@ -75,9 +125,6 @@ public final class PathReferencePreset {
             }).orElse(current);
         }
     }
-
-    public static Component title(ResourceLocation id) {return Texts.component(id.toLanguageKey("reference_preset"));}
-    public static Component description(ResourceLocation id) {return Texts.component(id.toLanguageKey("reference_preset","description"));}
 
     public List<Component> missing(Set<String> owned) {
         var required=new LinkedHashMap<PathAbilityDesign.Kind,LinkedHashSet<PathNodeUnlocks.Branch>>();
