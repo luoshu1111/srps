@@ -81,8 +81,6 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .graph-palette-empty { font-size: 7; text-color: #d7dee6; }
 .graph-preview-title { font-size: 8; text-color: #d5b77b; }
 .ability-tooltip label { font-size: 8; text-shadow: false; text-color: #d7dee6; line-spacing: 3; }
-.reference-tooltip .reference-preview-caption { font-size: 7; text-shadow: false; }
-.reference-tooltip .reference-preview-tier { font-size: 6; text-color: #d5b77b; text-shadow: false; }
 .ability-tooltip .ability-tooltip-title { font-size: 10; text-color: #edf3f8; }
 .ability-tooltip .ability-tooltip-provided { font-size: 7; text-color: #d7dee6; }
 .ability-tooltip .ability-tooltip-required { font-size: 7; text-color: #d5b77b; }

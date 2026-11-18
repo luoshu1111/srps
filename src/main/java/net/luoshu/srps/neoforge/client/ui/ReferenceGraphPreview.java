@@ -1,161 +1,111 @@
 package net.luoshu.srps.neoforge.client.ui;
 
-import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.*;
 import dev.vfyjxf.taffy.style.TaffyPosition;
-import java.util.*;
-import net.luoshu.srps.neoforge.i18n.Texts;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
-import net.luoshu.srps.neoforge.system.path.general.ability.*;
-import net.luoshu.srps.neoforge.ui.common.PathEllipsisLabel;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.client.Minecraft;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathReferencePreset;
+import net.luoshu.srps.neoforge.ui.ability.PathAbilityCanvas;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import org.joml.Vector4f;
 
 final class ReferenceGraphPreview {
-    private static final int GAP=7,CELL_H=33,TILE_H=27;
-    private record Tile(String id,ResourceLocation icon,String label,PathAbilityDesign.Node node) {}
-    private record Cell(int column,int row) {}
-    private final Map<String,Tile> tiles=new LinkedHashMap<>();
-    private final Map<String,List<String>> children=new LinkedHashMap<>();
-    private final Map<String,Integer> tileWidths=new HashMap<>();
-    private final Map<String,Cell> positions=new LinkedHashMap<>();
-    private final List<PathAbilityDesign.Edge> edges=new ArrayList<>();
-    private int rows,columns;
+    final ItemStack stack;
+    final ClientTooltipPositioner positioner;
+    final int originX,originY,screenWidth,screenHeight;
+    private final PathAbilityCanvas canvas;
+    private final ModularUI ui;
+    private final Vector4f bounds;
+    private final float overviewScale;
+    private float anchorMouseX,anchorMouseY,anchorViewX,anchorViewY;
 
-    ReferenceGraphPreview(PathAbilityPresets.Snapshot snapshot) {
-        var graph=snapshot.graph();
-        var tails=new HashMap<String,String>();
-        for(int i=0;i<snapshot.rules().size();i++) {
-            var rule=snapshot.rules().get(i);
-            String root=PathAbilityDesign.rootId(i);
-            if(rule.trigger()==SrpsTriggers.NONE && graph.edges().stream().noneMatch(e -> e.from().equals(root)))continue;
-            tiles.put(root,new Tile(root,rule.trigger().icon(),rule.trigger().displayName(),null));
-            String tail=root;
-            for(var modifier:rule.modifiers()) {
-                String id=tail+".m";
-                addNode(id,modifier.node());
-                link(tail,id);
-                tail=id;
-            }
-            tails.put(root,tail);
+    ReferenceGraphPreview(Player player,PathReferencePreset preset,ItemStack stack,int mouseX,int mouseY,
+                          int screenWidth,int screenHeight,ClientTooltipPositioner positioner) {
+        this.stack=stack;
+        this.positioner=positioner;
+        this.originX=mouseX;this.originY=mouseY;
+        this.screenWidth=screenWidth;this.screenHeight=screenHeight;
+        int width=Math.min(184,Math.max(1,screenWidth-8)),height=Math.min(108,Math.max(1,screenHeight-8));
+        int x=Math.clamp(mouseX-width/2,2,Math.max(2,screenWidth-width-2));
+        int y=Math.clamp(mouseY-height/2,2,Math.max(2,screenHeight-height-2));
+        canvas=PathAbilityCanvas.reference(player,preset);
+        canvas.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(x).top(y).width(width).height(height).minHeight(0));
+        var root=new UIElement().addClass("path-themed").addChild(canvas);
+        root.setAllowHitTest(false);
+        ui=ModularUI.of(UI.of(root,PathUiSkin.stylesheets(),size -> size));
+        ui.setDrawTooltips(false);
+        ui.init(screenWidth,screenHeight);
+
+        var detector=ui.getElementById("detector-card");
+        bounds=new Vector4f(detector.getLayoutX(),detector.getLayoutY(),
+            detector.getLayoutX()+detector.getSizeWidth(),detector.getLayoutY()+detector.getSizeHeight());
+        for(var card:canvas.contentRoot.getChildren())if(card.hasClass("graph-node")) {
+            bounds.x=Math.min(bounds.x,card.getLayoutX());bounds.y=Math.min(bounds.y,card.getLayoutY());
+            bounds.z=Math.max(bounds.z,card.getLayoutX()+card.getSizeWidth());
+            bounds.w=Math.max(bounds.w,card.getLayoutY()+card.getSizeHeight());
         }
-        for(var node:graph.nodes())addNode(node.id(),node);
-        for(var edge:graph.edges())link(tails.getOrDefault(edge.from(),edge.from()),edge.to());
-        var font=Minecraft.getInstance().font;
-        for(var tile:tiles.values()) {
-            int labelWidth=(int)Math.ceil(font.width(Texts.component(tile.label))*7f/font.lineHeight);
-            boolean hasTier=tile.node!=null && tile.node.kind().definition().tier(tile.node)!=null;
-            tileWidths.put(tile.id,Math.clamp(labelWidth+5,hasTier?40:30,92));
+        var curve=new PathVisuals.Curve();
+        for(var edge:preset.snapshot.graph().edges()) {
+            var from=canvas.portPosition(edge.from(),true);
+            var to=canvas.portPosition(edge.to(),false);
+            if(from!=null && to!=null)curve.includeBounds(bounds,from.x,from.y,to.x,to.y);
         }
-        var attached=new HashSet<String>();
-        for(var edge:edges)attached.add(edge.to());
-        for(var id:tiles.keySet())if(!attached.contains(id))place(id,0);
-    }
-    private void addNode(String id,PathAbilityDesign.Node node) {
-        tiles.put(id,new Tile(id,node.kind().definition().icon(),node.label(),node));
-    }
-    private void link(String from,String to) {
-        children.computeIfAbsent(from,key -> new ArrayList<>()).add(to);
-        edges.add(new PathAbilityDesign.Edge(from,to));
-    }
-    private int place(String id,int depth) {
-        var next=children.getOrDefault(id,List.of());
-        int row=next.isEmpty()?rows++:place(next.getFirst(),depth+1);
-        for(int i=1;i<next.size();i++)place(next.get(i),depth+1);
-        positions.put(id,new Cell(depth,row));
-        columns=Math.max(columns,depth+1);
-        return row;
+        float innerWidth=canvas.getContentWidth(),innerHeight=canvas.getContentHeight();
+        overviewScale=Math.min(1,Math.min(Math.max(1,innerWidth-8)/(bounds.z-bounds.x),Math.max(1,innerHeight-8)/(bounds.w-bounds.y)));
+        canvas.setScale(overviewScale);
+        center();
     }
 
-    private record Layout(Map<String,Cell> cells,int[] starts,int[] widths,int width,int height,float scale) {}
-    private Layout fold(int span,boolean transpose,int maxWidth,int maxHeight) {
-        var bands=new TreeMap<Integer,SortedSet<Integer>>();
-        for(var cell:positions.values()) {
-            int x=transpose?cell.row:cell.column,y=transpose?cell.column:cell.row;
-            bands.computeIfAbsent(x/span,key -> new TreeSet<>()).add(y);
-        }
-        var offsets=new HashMap<Integer,Map<Integer,Integer>>();
-        int height=0;
-        int[] widths=new int[span],starts=new int[span];
-        for(var band:bands.entrySet()) {
-            var remap=new HashMap<Integer,Integer>();
-            for(int y:band.getValue())remap.put(y,height++);
-            offsets.put(band.getKey(),remap);
-        }
-        var result=new LinkedHashMap<String,Cell>();
-        for(var entry:positions.entrySet()) {
-            var cell=entry.getValue();
-            int x=transpose?cell.row:cell.column,y=transpose?cell.column:cell.row;
-            int band=x/span;
-            x=band%2==0?x%span:span-1-x%span;
-            result.put(entry.getKey(),new Cell(x,offsets.get(band).get(y)));
-            widths[x]=Math.max(widths[x],tileWidths.get(entry.getKey()));
-        }
-        int width=0;
-        for(int i=0;i<span;i++) {
-            starts[i]=width;
-            width+=widths[i]+GAP;
-        }
-        width-=GAP;
-        height=height*CELL_H- (CELL_H-TILE_H);
-        return new Layout(result,starts,widths,width,height,Math.min(1,Math.min((float)maxWidth/width,(float)maxHeight/height)));
+    private void center() {
+        canvas.positionReferenceView((bounds.x+bounds.z-canvas.getContentWidth()/canvas.getScale())/2,
+            (bounds.y+bounds.w-canvas.getContentHeight()/canvas.getScale())/2);
+    }
+    private static float bounded(float value,float min,float max,float span) {
+        return max-min<=span?(min+max-span)/2:Math.clamp(value,min,max-span);
+    }
+    boolean contains(double x,double y) {
+        return UIElement.isMouseOverRect(canvas.getContentX(),canvas.getContentY(),canvas.getContentWidth(),canvas.getContentHeight(),x,y);
+    }
+    void zoom(double mouseX,double mouseY,double steps) {
+        mouseX=Math.floor(mouseX);mouseY=Math.floor(mouseY);
+        pan(mouseX,mouseY);
+        float old=canvas.getScale(),next=(float)Math.clamp(old*Math.pow(1.2,steps),overviewScale,1.5);
+        if(next==old)return;
+        canvas.setScale(next);
+        if(next==overviewScale) {center();return;}
+        float x=(float)mouseX-canvas.getContentX(),y=(float)mouseY-canvas.getContentY();
+        float padding=4/next;
+        canvas.positionReferenceView(bounded(canvas.getOffsetX()+x/old-x/next,bounds.x-padding,bounds.z+padding,canvas.getContentWidth()/next),
+            bounded(canvas.getOffsetY()+y/old-y/next,bounds.y-padding,bounds.w+padding,canvas.getContentHeight()/next));
+        anchorMouseX=x;anchorMouseY=y;
+        anchorViewX=canvas.getOffsetX();anchorViewY=canvas.getOffsetY();
     }
 
-    UIElement create(int maxWidth,int maxHeight) {
-        Layout best=null;
-        for(boolean transpose:new boolean[]{false,true}) {
-            int size=transpose?rows:columns;
-            for(int span=1;span<=size;span++) {
-                var candidate=fold(span,transpose,maxWidth,maxHeight);
-                if(best==null || candidate.scale>best.scale || candidate.scale==best.scale && (candidate.height<best.height || candidate.height==best.height && candidate.width<best.width))best=candidate;
-            }
-        }
-        var layout=Objects.requireNonNull(best);
-        var viewport=new UIElement().layout(l -> l.width(layout.width*layout.scale).height(layout.height*layout.scale).flexShrink(0));
-        var canvas=new UIElement().layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(layout.width).height(layout.height));
-        canvas.transform(t -> t.pivot(0,0).scale(layout.scale));
-        canvas.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
-            int color=PathUiSkin.color("port",0xFF9DB4C5);
-            for(var edge:edges) {
-                var from=layout.cells.get(edge.from());var to=layout.cells.get(edge.to());
-                float ax=x+layout.starts[from.column]+layout.widths[from.column]/2f,ay=y+from.row*CELL_H+TILE_H/2f;
-                float bx=x+layout.starts[to.column]+layout.widths[to.column]/2f,by=y+to.row*CELL_H+TILE_H/2f;
-                float dx=Math.signum(bx-ax),dy=dx==0?Math.signum(by-ay):0;
-                if(dx==0) {
-                    by-=dy*(TILE_H/2f+1);
-                    PathVisuals.line(g,ax,ay,bx,by,1,color);
-                } else {
-                    float bend=ax+dx*(layout.widths[from.column]+GAP)/2f;
-                    bx-=dx*(layout.widths[to.column]/2f+1);
-                    PathVisuals.line(g,ax,ay,bend,ay,1,color);
-                    PathVisuals.line(g,bend,ay,bend,by,1,color);
-                    PathVisuals.line(g,bend,by,bx,by,1,color);
-                }
-                PathVisuals.line(g,bx-2*dx-dy,by-2*dy+dx,bx,by,1,color);
-                PathVisuals.line(g,bx-2*dx+dy,by-2*dy-dx,bx,by,1,color);
-            }
-        });
-        for(var tile:tiles.values()) {
-            var cell=layout.cells.get(tile.id);
-            var card=new UIElement().addClass("graph-node").addClass("reference-preview-node");
-            card.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(layout.starts[cell.column]).top(cell.row*CELL_H).width(layout.widths[cell.column]).height(TILE_H).paddingAll(0));
-            var icon=new UIElement().layout(l -> l.widthPercent(100).height(17));
-            PathVisuals.pixelIcon(icon,tile.icon,0);
-            var label=new PathEllipsisLabel().setText(Texts.component(tile.label));
-            label.addClass("reference-preview-caption");
-            card.addChildren(icon,label);
-            if(tile.node!=null) {
-                AbilityGraphVisuals.exclusive(card,tile.node);
-                var tier=tile.node.kind().definition().tier(tile.node);
-                if(tier!=null) {
-                    var badge=new Label().setText(Integer.toString(tier.current())).addClass("reference-preview-tier");
-                    badge.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).right(2).top(1).width(10));
-                    card.addChild(badge);
-                }
-            }
-            canvas.addChild(card);
-        }
-        viewport.addChild(canvas);
-        return viewport;
+    private static float panAxis(float mouse,float anchor,float offset,float viewport,float min,float max,float scale) {
+        float delta=mouse-anchor;
+        float span=viewport/scale;
+        if(delta==0 || max-min<=span)return offset;
+        float end=delta<0?min:max-span;
+        float travel=delta<0?anchor:viewport-1-anchor;
+        float fraction=Math.min(1,Math.abs(delta)/Math.max(1,travel));
+        return offset+(end-offset)*fraction;
     }
+    private void pan(double mouseX,double mouseY) {
+        float scale=canvas.getScale();
+        if(scale<=overviewScale || !contains(mouseX,mouseY))return;
+        float padding=4/scale;
+        canvas.positionReferenceView(
+            panAxis((float)mouseX-canvas.getContentX(),anchorMouseX,anchorViewX,canvas.getContentWidth(),bounds.x-padding,bounds.z+padding,scale),
+            panAxis((float)mouseY-canvas.getContentY(),anchorMouseY,anchorViewY,canvas.getContentHeight(),bounds.y-padding,bounds.w+padding,scale));
+    }
+    void render(GuiGraphics graphics,int mouseX,int mouseY,float partialTick) {
+        pan(mouseX,mouseY);
+        graphics.pose().pushPose();
+        try {
+            graphics.pose().translate(0,0,500);
+            ui.getWidget().render(graphics,-10000,-10000,partialTick);
+        } finally {graphics.pose().popPose();}
+    }
+    void close() {ui.onRemoved();}
 }

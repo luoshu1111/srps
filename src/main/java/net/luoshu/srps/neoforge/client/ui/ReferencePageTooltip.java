@@ -10,47 +10,99 @@ import net.luoshu.srps.neoforge.item.PathReferencePage;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class ReferencePageTooltip {
     private record View(PathReferencePage.Inscription content,PathReferencePreset preset,int damage,int maximum,long level,
-                        Set<String> owned,boolean shift,boolean control,int width,int height,Object theme,Object language) {}
+                        Set<String> owned,boolean control,int width,int height,Object theme,Object language) {}
+    private record Restored(ItemStack stack,int anchorX,int anchorY,int mouseX,int mouseY,ClientTooltipPositioner positioner) {}
+    private static ReferenceGraphPreview preview;
+    private static Restored restored;
     private static View shown;
     private static ModularUI ui;
     private static UIElement panel;
     private ReferencePageTooltip() {}
 
-    @SubscribeEvent public static void close(ScreenEvent.Closing event) {clear();}
+    @SubscribeEvent public static void close(ScreenEvent.Closing event) {release();clear();}
+    private static void release() {
+        if(preview!=null)preview.close();
+        preview=null;restored=null;
+    }
+    @SubscribeEvent(priority=EventPriority.HIGHEST) public static void click(ScreenEvent.MouseButtonPressed.Pre event) {
+        if(preview!=null && Screen.hasShiftDown() && preview.contains(event.getMouseX(),event.getMouseY()))event.setCanceled(true);
+        else release();
+    }
+    @SubscribeEvent(priority=EventPriority.HIGHEST) public static void scroll(ScreenEvent.MouseScrolled.Pre event) {
+        if(preview==null || !Screen.hasShiftDown() || !preview.contains(event.getMouseX(),event.getMouseY()))return;
+        preview.zoom(event.getMouseX(),event.getMouseY(),event.getScrollDeltaY());
+        event.setCanceled(true);
+    }
+    @SubscribeEvent public static void beforeScreen(ScreenEvent.Render.Pre event) {
+        var mc=Minecraft.getInstance();
+        if(event.getScreen()!=mc.screen)return;
+        if(!mc.isWindowActive() || mc.player==null || preview!=null &&
+            (event.getScreen().width!=preview.screenWidth || event.getScreen().height!=preview.screenHeight)) {
+            release();return;
+        }
+        if(preview!=null && !Screen.hasShiftDown()) {
+            restored=new Restored(preview.stack,preview.originX,preview.originY,event.getMouseX(),event.getMouseY(),preview.positioner);
+            preview.close();preview=null;
+        }
+        if(restored!=null && (restored.mouseX!=event.getMouseX() || restored.mouseY!=event.getMouseY() || Screen.hasShiftDown()))restored=null;
+    }
+    @SubscribeEvent public static void afterScreen(ScreenEvent.Render.Post event) {
+        if(event.getScreen()!=Minecraft.getInstance().screen)return;
+        if(preview!=null)preview.render(event.getGuiGraphics(),event.getMouseX(),event.getMouseY(),event.getPartialTick());
+        else if(restored!=null)description(restored.stack,event.getGuiGraphics(),restored.anchorX,restored.anchorY,restored.positioner);
+    }
     private static void clear() {
         if(ui!=null)ui.onRemoved();
         ui=null;panel=null;shown=null;
     }
     @SubscribeEvent public static void render(RenderTooltipEvent.Pre event) {
+        if(preview!=null || restored!=null) {event.setCanceled(true);return;}
         var stack=event.getItemStack();
-        var player=Minecraft.getInstance().player;
+        var mc=Minecraft.getInstance();
+        var player=mc.player;
         if(player==null || !stack.is(PathReferencePage.ITEM))return;
+        event.setCanceled(true);
+        if(Screen.hasShiftDown() && mc.screen!=null && mc.isWindowActive()) {
+            var content=stack.get(PathReferencePage.CONTENT);
+            var preset=content==null?null:content.preset().resolve(player.registryAccess());
+            if(preset!=null) {
+                preview=new ReferenceGraphPreview(player,preset,stack,event.getX(),event.getY(),event.getScreenWidth(),event.getScreenHeight(),event.getTooltipPositioner());
+                return;
+            }
+        }
+        description(stack,event.getGraphics(),event.getX(),event.getY(),event.getTooltipPositioner());
+    }
+    private static void description(ItemStack stack,GuiGraphics graphics,int x,int y,ClientTooltipPositioner positioner) {
+        var player=Minecraft.getInstance().player;
+        if(player==null)return;
         var content=stack.get(PathReferencePage.CONTENT);
         var preset=content==null?null:content.preset().resolve(player.registryAccess());
         boolean control=Screen.hasControlDown();
         var view=new View(content,preset,stack.getDamageValue(),stack.getMaxDamage(),preset==null?0:PathData.getLevel(player,preset.path),
-            control?PathNodeUnlocks.owned(player):Set.of(),Screen.hasShiftDown(),control,event.getScreenWidth(),event.getScreenHeight(),
+            control?PathNodeUnlocks.owned(player):Set.of(),control,graphics.guiWidth(),graphics.guiHeight(),
             PathUiSkin.current(),net.minecraft.locale.Language.getInstance());
         if(!view.equals(shown)) {
             clear();
             build(view);
             shown=view;
         }
-        event.setCanceled(true);
         float scale=Math.min(1,(view.height-6)/Math.max(1,panel.getSizeHeight()));
         int width=(int)Math.ceil(panel.getSizeWidth()*scale),height=(int)Math.ceil(panel.getSizeHeight()*scale);
-        var pos=event.getTooltipPositioner().positionTooltip(view.width,view.height,event.getX(),event.getY(),width,height);
-        var graphics=event.getGraphics();
+        var pos=positioner.positionTooltip(view.width,view.height,x,y,width,height);
         graphics.pose().pushPose();
         try {
             graphics.pose().translate(Math.clamp(pos.x(),2,Math.max(2,view.width-width-2)),
@@ -69,7 +121,6 @@ public final class ReferencePageTooltip {
     private static void build(View view) {
         var missing=view.control && view.preset!=null?view.preset.missing(view.owned):List.<Component>of();
         int desired=214;
-        if(view.shift && view.preset!=null)desired=Math.clamp(66+view.preset.snapshot.graph().nodes().size()*50,214,Math.max(310,view.width*3/4));
         if(view.control)desired=Math.max(desired,missing.size()>5?Math.max(280,view.width*3/4):280);
         int width=Math.min(desired,Math.max(32,view.width-8));
         var root=new UIElement().addClass("path-themed");
@@ -94,8 +145,7 @@ public final class ReferencePageTooltip {
             line(Texts.component("srps.reference.cost",PathAbilityDesign.Node.number(preset.graphCost(view.level)),content.wear()),"ability-tooltip-budget");
             line(Texts.component("srps.reference.durability",view.maximum-view.damage,view.maximum),"ability-tooltip-copy");
             line(Texts.component("srps.reference.use"),"ability-tooltip-hint");
-            if(view.shift)panel.addChild(new ReferenceGraphPreview(preset.snapshot).create(width-16,Math.max(54,view.height-110)));
-            else line(Texts.component("srps.reference.layout_hint",PathKeyHints.shift()),"ability-tooltip-hint");
+            line(Texts.component("srps.reference.layout_hint",PathKeyHints.shift()),"ability-tooltip-hint");
             if(view.control) {
                 if(missing.isEmpty())line(Texts.component("srps.reference.complete"),"ability-tooltip-provided");
                 else {

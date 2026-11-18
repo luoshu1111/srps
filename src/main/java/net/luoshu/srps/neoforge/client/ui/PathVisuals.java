@@ -411,6 +411,13 @@ public final class PathVisuals {
         private final float[] vertices=new float[28*8];
         private int size;
         private boolean initialized;
+        public void includeBounds(org.joml.Vector4f bounds,float x1,float y1,float x2,float y2) {
+            rebuild(x1,y1,x2,y2);
+            for(int i=0;i<size;i+=2) {
+                bounds.x=Math.min(bounds.x,vertices[i]);bounds.z=Math.max(bounds.z,vertices[i]);
+                bounds.y=Math.min(bounds.y,vertices[i+1]);bounds.w=Math.max(bounds.w,vertices[i+1]);
+            }
+        }
         public void draw(GuiGraphics g,float x1,float y1,float x2,float y2,int color) {
             if(!initialized || x1!=startX || y1!=startY || x2!=endX || y2!=endY)rebuild(x1,y1,x2,y2);
             var buffer=g.bufferSource().getBuffer(RenderType.gui());

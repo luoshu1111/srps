@@ -64,6 +64,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     private BuiltinNodeParameters view(PathAbilityDesign.Node node) {return new BuiltinNodeParameters(node,builtin);}
     @Override public String label(PathAbilityDesign.Node node) {return view(node).label();}
     @Override public String presetLabel(PathAbilityDesign.Node node) {return view(node).presetLabel();}
+    @Override public boolean presetShowsTier() {return terminal();}
     @Override public double setting(PathAbilityDesign.Node node) {return view(node).setting();}
     @Override public double parameterExtraCost(PathAbilityDesign.Node node) {return view(node).parameterExtraCost();}
     @Override public double cost(PathAbilityDesign.Node node) {return view(node).cost();}

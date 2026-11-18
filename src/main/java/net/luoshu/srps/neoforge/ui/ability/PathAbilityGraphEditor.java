@@ -189,7 +189,7 @@ public final class PathAbilityGraphEditor {
         return remaining<4?0xFFFFD36B:0xFFD5E7EF;
     }
     private int wireColor(String from) {
-        int color=progressColor(from);
+        int color=canvas.referencePreview?0xFFD5E7EF:progressColor(from);
         return color==0xFFD5E7EF?PathUiSkin.color("wire_normal",color):color;
     }
     public int wireColor(String from,float px,float py) {
@@ -322,8 +322,17 @@ public final class PathAbilityGraphEditor {
         card.width=nodeWidth(node.kind());
         body.setId("graph-node-"+node.id());body.addClass("graph-node");
         body.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.x()).top(node.y()).width(card.width).height(66));
-        var title=new PathEllipsisLabel().setText(node.kind().terminal()?node.kind().label():node.label());title.setId("graph-title-"+node.id());title.addClass("graph-node-title");body.addChild(title);
-        if(node.kind().terminal())addActionDetails(body,node);
+        if(canvas.referencePreview) {
+            body.addClass("reference-node");
+            body.layout(l -> l.heightAuto().minHeight(66));
+            var title=new Label().setText(Texts.component(node.kind().label()));
+            title.setId("graph-title-"+node.id());title.addClass("graph-node-title");
+            title.textStyle(style -> style.adaptiveHeight(true));
+            body.addChild(title);
+        } else {
+            var title=new PathEllipsisLabel().setText(node.kind().terminal()?node.kind().label():node.label());title.setId("graph-title-"+node.id());title.addClass("graph-node-title");body.addChild(title);
+            if(node.kind().terminal())addActionDetails(body,node);
+        }
         final float[] start=new float[2];
         body.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==0 && PathAbilitySelection.isDragArea(body,e.target)) {e.stopImmediatePropagation();start[0]=card.x;start[1]=card.y;body.startDrag(node.id(),null);}},true);
         body.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
@@ -337,13 +346,23 @@ public final class PathAbilityGraphEditor {
             var tag=new CompoundTag();tag.putString("operation","move");tag.putString("id",node.id());tag.putInt("x",(int)card.x);tag.putInt("y",(int)card.y);channel.sendMessage("ability.graph",tag);
         });
         tooltipNodes.put(body,node);
-        if(!node.kind().terminal()) {
-            body.addClass("graph-parameter-node");
+        if(!node.kind().terminal() || canvas.referencePreview) {
+            if(!node.kind().terminal())body.addClass("graph-parameter-node");
             var icon=new Button().setText("");icon.addClass("graph-node-icon");icon.addClass("ability-square");
             icon.style(st -> st.tooltips(nodeTooltips(node.kind())));
             tooltipNodes.put(icon,node);
-            icon.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(27).top(22).width(24).height(24));
+            if(canvas.referencePreview)icon.addClass("reference-node-icon");
+            else icon.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(27).top(22).width(24).height(24));
             if(player.level().isClientSide())AbilityGraphVisuals.icon(icon,node.kind());body.addChild(icon);
+        }
+        if(canvas.referencePreview) {
+            var setting=referenceSetting(node,player);
+            if(!setting.getString().isEmpty()) {
+                var caption=new Label().setText(setting);
+                caption.addClass("ability-node-note").addClass("reference-node-setting");
+                caption.textStyle(style -> style.adaptiveHeight(true));
+                body.addChild(caption);
+            }
         }
         var remove=new Button().setText("×");remove.addClass("graph-remove");remove.setId("graph-remove-"+node.id());
         if(player.level().isClientSide())PathVisuals.button(remove);
@@ -385,6 +404,20 @@ public final class PathAbilityGraphEditor {
         if(player.level().isClientSide()) {PathVisuals.frame(body,false);AbilityGraphVisuals.exclusive(body,node);}return card;
     }
     private static int nodeWidth(PathAbilityDesign.Kind kind) {return kind.terminal()?220:78;}
+    static Component referenceSetting(PathAbilityDesign.Node node,Player player) {
+        var definition=node.kind().definition();
+        var parts=new ArrayList<Component>();
+        var tier=definition.tier(node);
+        String parameter=node.presetLabel();
+        if(parameter.isEmpty() && definition.configurable())parameter=definition.parameterText(node);
+        var setting=Texts.component(parameter);
+        for(var control:definition.controls(node,player))if(control instanceof PathGraphNode.Choice choice)
+            for(var option:choice.options())if(option.selected().test(node) && !setting.getString().contains(option.label().getString()))
+                parts.add(option.label());
+        if(!parameter.isBlank())parts.add(setting);
+        if(tier!=null && !definition.presetShowsTier())parts.add(Texts.component("srps.node_unlock.tier",tier.current()));
+        return net.minecraft.network.chat.ComponentUtils.formatList(parts,Component.literal(" · "));
+    }
     private double nodeCost(PathAbilityDesign.Node node) {
         var graph=snapshot==null?PathAbilityCircuits.graph(player,path):rendered;
         String source=graph.nodes().stream().anyMatch(existing -> existing.id().equals(node.id()))?null:

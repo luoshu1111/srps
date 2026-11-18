@@ -81,6 +81,7 @@ public abstract class PathGraphNode<P> {
     public List<Control> controls(PathAbilityDesign.Node node) {return List.of();}
     public List<Control> controls(PathAbilityDesign.Node node,Player player) {return controls(node);}
     public String presetLabel(PathAbilityDesign.Node node) {return "";}
+    public boolean presetShowsTier() {return false;}
     public double setting(PathAbilityDesign.Node node) {return 1;}
     public double parameterExtraCost(PathAbilityDesign.Node node) {return 0;}
     public int defaultCost() {return 1;}

@@ -29,6 +29,7 @@ public final class PathAbilityCanvas extends GraphView {
     private final PathType path;
     private final Component[] message;
     private final CompoundTag snapshot;
+    final boolean referencePreview;
     private final Card detector=new Card();
     private final UIElement editor=new UIElement();
     private final Label editorTitle=new Label(),editorHint=new Label();
@@ -43,6 +44,7 @@ public final class PathAbilityCanvas extends GraphView {
     private UIElement editorAnchor;
     private int editorPlacementTicks;
     private final List<UIElement> socketRows=new ArrayList<>();
+    private final UIElement[] referencePorts=new UIElement[5];
     private final Map<UIElement,Supplier<AbilityNodeTooltip.Content>> ruleTooltips=new IdentityHashMap<>();
     private final Label localHint=new Label();
     private int pendingSlot=-1;
@@ -65,13 +67,31 @@ public final class PathAbilityCanvas extends GraphView {
         this(player,path,message,null);
     }
     public PathAbilityCanvas(Player player,PathType path,Component[] message,CompoundTag snapshot) {
+        this(player,path,message,snapshot,false);
+    }
+    public static PathAbilityCanvas reference(Player player,PathReferencePreset preset) {
+        var data=new CompoundTag();
+        data.putInt("level",(int)PathData.getLevel(player,preset.path));
+        var graph=preset.snapshot.graph();
+        data.put("graph",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,graph).getOrThrow());
+        var slots=new ListTag();
+        for(var rule:preset.snapshot.rules()) {
+            var slot=new CompoundTag();
+            slot.put("rule",PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,rule).getOrThrow());
+            slots.add(slot);
+        }
+        data.put("slots",slots);
+        return new PathAbilityCanvas(player,preset.path,new Component[]{Component.empty()},data,true);
+    }
+    private PathAbilityCanvas(Player player,PathType path,Component[] message,CompoundTag snapshot,boolean referencePreview) {
+        this.referencePreview=referencePreview;
         this.player=player;this.path=path;this.message=message;this.snapshot=snapshot;localHint.setText("");
         setId("ability-canvas");addClass("ability-canvas");
         graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.35f).maxScale(1.5f)
             .gridLineColor(0x162C3B47).gridAccentColor(0x24455665));
         contentRoot.setAllowHitTest(false);contentRoot.layout(l -> l.width(1800).height(1400));
         if(snapshot!=null)graphViewStyle(s -> s.allowPan(false).allowZoom(false).minScale(.01f));
-        if(!PathAbilitySources.supported(path)) {
+        if(!referencePreview && !PathAbilitySources.supported(path)) {
             message[0]=Texts.component("srps.path_ability_canvas.text_25");
             var notice=new Label().setText(Texts.component("srps.path_ability_canvas.text_24")).addClass("ability-local-hint");
             notice.setAllowHitTest(false);notice.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(12).top(12));
@@ -103,7 +123,7 @@ public final class PathAbilityCanvas extends GraphView {
                 if(from!=null)PathVisuals.curve(g,x+from.x,y+from.y,x+pointerX,y+pointerY,graphEditor.wireColor(pendingNode,pointerX,pointerY));
             }
         });
-        buildDetector();
+        if(referencePreview)buildReferenceDetector();else buildDetector();
         if(snapshot!=null) {
             graphEditor=new PathAbilityGraphEditor(this,player,path,message,snapshot);
             freeze(this);
@@ -120,8 +140,9 @@ public final class PathAbilityCanvas extends GraphView {
 
         if(player.level().isClientSide())PathVisuals.frame(this,false);
     }
-    private static void freeze(UIElement element) {
+    private void freeze(UIElement element) {
         element.setAllowHitTest(false);element.setFocusable(false);
+        if(referencePreview && (element.hasClass("graph-remove") || element.hasClass("ability-expand")))element.setVisible(false);
         for(var child:element.getChildren())freeze(child);
     }
     @Override public void screenTick() {if(snapshot==null)super.screenTick();}
@@ -328,6 +349,45 @@ public final class PathAbilityCanvas extends GraphView {
         } catch(IllegalArgumentException exception) {editorHint.setText(Texts.message(exception));editorHint.setDisplay(true);}
     }
     private void closeEditor() {editor.setDisplay(false);closeConditionSettings();editingSlot=-1;localHint.setDisplay(true);}
+    private void buildReferenceDetector() {
+        var box=detector.element;
+        box.setId("detector-card");box.addClass("ability-detector-card").addClass("reference-detector");
+        box.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(35).top(35).width(198));
+        box.addChild(new Label().setText(Texts.component("srps.path_ability_canvas.text_10",path.displayName())).addClass("ability-node-heading"));
+        for(int slot=0;slot<referencePorts.length;slot++) {
+            var rule=installedRule(slot);
+            if(rule.trigger()==SrpsTriggers.NONE)continue;
+            var row=new UIElement().addClass("reference-interface");
+            row.setId("ability-interface-row-"+slot);
+            var triggerName=Texts.component(rule.trigger().displayName());
+            if(rule.source().parameters() instanceof PathAbilityRule.ChangeDirection direction)
+                triggerName.append(" · ").append(Texts.component(direction==PathAbilityRule.ChangeDirection.POSITIVE?
+                    "srps.reference.health_increase":"srps.reference.health_decrease"));
+            row.addChild(referenceEntry(rule.trigger().icon(),triggerName));
+            for(var condition:rule.modifiers()) {
+                var node=condition.node();
+                var text=Texts.component(node.kind().label());
+                var setting=PathAbilityGraphEditor.referenceSetting(node,player);
+                if(!setting.getString().isEmpty())text.append(" · ").append(setting);
+                row.addChild(referenceEntry(node.kind().definition().icon(),text));
+            }
+            var port=new Button().setText("");port.addClass("ability-port");
+            port.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).right(1).top(4).width(10).height(10));
+            referencePorts[slot]=port;row.addChild(port);box.addChild(row);
+        }
+        addContentChild(box);PathVisuals.frame(box,false);
+    }
+    private UIElement referenceEntry(net.minecraft.resources.ResourceLocation texture,Component text) {
+        var entry=new UIElement().addClass("reference-rule");
+        var socket=new UIElement().addClass("ability-rule-socket");
+        var icon=new UIElement().layout(l -> l.width(18).height(18));
+        PathVisuals.pixelIcon(icon,texture,0);socket.addChild(icon);
+        var caption=new Label().setText(text);
+        caption.addClass("ability-node-note").addClass("reference-rule-caption");
+        caption.textStyle(style -> style.adaptiveHeight(true));
+        entry.addChildren(socket,caption);
+        return entry;
+    }
     private void buildDetector() {
         detector.x=35;detector.y=35;
         var box=detector.element;box.setId("detector-card");box.addClass("ability-detector-card");
@@ -340,9 +400,10 @@ public final class PathAbilityCanvas extends GraphView {
         var next=new Label();next.setId("ability-next-interface");next.addClass("ability-node-note");box.addChild(next);
         next.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(48).width(180).height(14));
         if(snapshot==null)next.bind(DataBindingBuilder.componentS2C(() -> Texts.component(PathInterfaceGrowth.nextDescription(player,path))).build());
-        else next.setText(Component.Serializer.fromJson(snapshot.getString("next"),player.registryAccess()));
+        else if(snapshot.contains("next"))next.setText(Component.Serializer.fromJson(snapshot.getString("next"),player.registryAccess()));
         for(int i=0;i<5;i++) {
-            final int slot=i;var row=new UIElement().addClass("tooltip-icon-list");row.setId("ability-interface-row-"+slot);row.setDisplay(false);socketRows.add(row);
+            final int slot=i;
+            var row=new UIElement().addClass("tooltip-icon-list");row.setId("ability-interface-row-"+slot);row.setDisplay(false);socketRows.add(row);
             row.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(47+slot*28).width(198).height(22));
             var button=new Button();button.setId("ability-interface-"+slot);button.addClass("ability-interface");
             button.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(0).width(18).height(18));
@@ -399,8 +460,16 @@ public final class PathAbilityCanvas extends GraphView {
         addContentChild(box);
         if(player.level().isClientSide())PathVisuals.frame(box,false);
     }
-    Vector2f portPosition(String id,boolean output) {
-        if(id.startsWith("root."))return new Vector2f(detector.x+189,detector.y+54+Integer.parseInt(id.substring(5))*28);
+    public Vector2f portPosition(String id,boolean output) {
+        if(id.startsWith("root.")) {
+            int slot=Integer.parseInt(id.substring(5));
+            if(referencePreview) {
+                var port=referencePorts[slot];
+                return port==null?null:new Vector2f(port.getPositionX()-contentRoot.getPositionX()+port.getSizeWidth()/2,
+                    port.getPositionY()-contentRoot.getPositionY()+port.getSizeHeight()/2);
+            }
+            return new Vector2f(detector.x+189,detector.y+54+slot*28);
+        }
         return graphEditor==null?null:graphEditor.position(id,output);
     }
     void rejectWire(String from,String to) {rejectedFrom=from;rejectedTo=to;rejectedUntil=System.currentTimeMillis()+800;}
@@ -477,11 +546,16 @@ public final class PathAbilityCanvas extends GraphView {
         if(!initialized && getContentWidth()>0 && getContentHeight()>0) {resetView();initialized=true;}
     }
     public void resetView() {
+        if(referencePreview)return;
         if(snapshot!=null) {
             setScale(Math.min(1,Math.min(getContentWidth()/300,getContentHeight()/(96+visibleSlots*28))));
             setOffsetX(23);setOffsetY(23);refreshContentTransform();return;
         }
         setScale(Math.clamp(getContentWidth()/870f,.35f,1f));setOffsetX(-12);setOffsetY(-8);refreshContentTransform();
+    }
+    public void positionReferenceView(float x,float y) {
+        if(!referencePreview || x==getOffsetX() && y==getOffsetY())return;
+        setOffsetX(x);setOffsetY(y);refreshContentTransform();
     }
     @Override protected void refreshContentTransform() {
         contentRoot.transform(t -> t.pivot(0,0).translate(-getOffsetX()*getScale(),-getOffsetY()*getScale()).scale(getScale()));
