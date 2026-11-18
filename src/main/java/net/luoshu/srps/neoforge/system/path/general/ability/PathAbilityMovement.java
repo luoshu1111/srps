@@ -63,7 +63,8 @@ public final class PathAbilityMovement {
     public static void record(ServerPlayer player,AABB origin,Vec3 movement) {
         if(!finite(movement) || movement.lengthSqr()<1e-10)return;
         if(PathType.enabledValues().stream().noneMatch(path -> SrpsTriggers.MOVE.available(path) && PathAbilitySources.eligible(player,path)
-            && IntStream.range(0,PathInterfaceGrowth.slotCount(player,path)).anyMatch(i -> PathAbilitySources.rule(player,path,i).trigger()==SrpsTriggers.MOVE)))return;
+            && IntStream.range(0,PathInterfaceGrowth.slotCount(player,path)).anyMatch(i -> PathAbilitySources.rule(player,path,i).trigger()==SrpsTriggers.MOVE))
+            && !net.luoshu.srps.neoforge.item.PathReferencePage.listens(player,SrpsTriggers.MOVE))return;
         var before=PENDING.getOrDefault(player,Sample.EMPTY);
         var segments=new ArrayList<>(before.segments());
         segments.add(new Segment(origin,movement));

@@ -1,0 +1,78 @@
+{
+  "path": "trailblaze",
+  "weight": 2,
+  "preset": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "event_value",
+          "kind": "event_value",
+          "x": 250,
+          "y": 200,
+          "preset": 0
+        },
+        {
+          "id": "ratio",
+          "kind": "ratio",
+          "x": 360,
+          "y": 200,
+          "preset": 0
+        },
+        {
+          "id": "other",
+          "kind": "other",
+          "x": 470,
+          "y": 200,
+          "preset": 0
+        },
+        {
+          "id": "harm",
+          "kind": "harm",
+          "x": 580,
+          "y": 200,
+          "preset": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "root.0",
+          "to": "event_value"
+        },
+        {
+          "from": "event_value",
+          "to": "ratio"
+        },
+        {
+          "from": "ratio",
+          "to": "other"
+        },
+        {
+          "from": "other",
+          "to": "harm"
+        }
+      ]
+    },
+    "rules": [
+      {
+        "trigger": "hurt",
+        "modifiers": []
+      },
+      {
+        "trigger": "none",
+        "modifiers": []
+      },
+      {
+        "trigger": "none",
+        "modifiers": []
+      },
+      {
+        "trigger": "none",
+        "modifiers": []
+      },
+      {
+        "trigger": "none",
+        "modifiers": []
+      }
+    ]
+  }
+}

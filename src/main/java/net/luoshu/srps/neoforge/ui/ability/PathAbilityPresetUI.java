@@ -10,7 +10,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.data.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import java.util.*;
 import net.luoshu.srps.neoforge.client.ui.*;
-import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.nbt.CompoundTag;
@@ -71,19 +70,27 @@ public final class PathAbilityPresetUI {
         var delete=new Button().setText(Texts.component("srps.path_ability_preset_u_i.text_1"));delete.addClass("preset-danger");
         var actions=new Button[]{apply,export,delete};
         for(var button:actions)button.setActive(false);
-        selector.setCandidateUIProvider(value -> new Label().setText(value==null?Texts.component("srps.path_ability_preset_u_i.text_18"):Component.literal(value)).addClass("path-selector-option"));
+        selector.setCandidateUIProvider(value -> new Label().setText(value==null?Texts.component("srps.path_ability_preset_u_i.text_18"):PathAbilityPresets.displayName(value)).addClass("path-selector-option"));
         selector.selectorStyle(s -> s.maxItemCount(4).closeAfterSelect(true).showOverlay(true));
         selector.dialog.addClass("preset-popup");
-        selector.setOnValueChanged(value -> {selected[0]=value;for(var button:actions)button.setActive(value!=null);delete.setText(Texts.component("srps.path_ability_preset_u_i.text_1"));});
+        selector.setOnValueChanged(value -> {
+            selected[0]=value;
+            for(var button:actions)button.setActive(value!=null);
+            delete.setActive(value!=null && !PathAbilityPresets.isBuiltin(value));
+            delete.setText(Texts.component("srps.path_ability_preset_u_i.text_1"));
+        });
         var list=new Label();list.setId("ability-preset-list");list.setDisplay(false);
-        list.bind(DataBindingBuilder.componentS2C(() -> Component.literal(String.join("\n",player.getData(SrpsPathData.ABILITY_PRESETS).entries(path).keySet().stream().sorted().toList())))
+        list.bind(DataBindingBuilder.componentS2C(() -> Component.literal(String.join("\n",PathAbilityPresets.names(player,path))))
             .onRemoteSyncReceived(value -> {
                 var names=value.getString().isEmpty()?List.<String>of():Arrays.asList(value.getString().split("\n"));
                 selector.setCandidates(names);
                 if(selected[0]==null || !names.contains(selected[0]))selected[0]=names.isEmpty()?null:names.getFirst();
                 selector.setSelected(selected[0],false);
                 for(var button:actions)button.setActive(selected[0]!=null);
-                count.setText(Texts.component("srps.path_ability_preset_u_i.text_17", names.size()));
+                delete.setActive(selected[0]!=null && !PathAbilityPresets.isBuiltin(selected[0]));
+                long builtins=names.stream().filter(PathAbilityPresets::isBuiltin).count();
+                count.setText(builtins==0?Texts.component("srps.path_ability_preset_u_i.text_17",names.size())
+                    :Texts.component("srps.reference.library_count",names.size()-builtins,builtins));
                 delete.setText(Texts.component("srps.path_ability_preset_u_i.text_1"));
             }).build());
         saved.addChildren(selector,new UIElement().addClass("preset-row").addChildren(apply,export,delete),list);
@@ -129,7 +136,7 @@ public final class PathAbilityPresetUI {
             try {
                 String key=tag.getString("name");
                 var op=tag.getString("op");
-                var literal=Component.literal(key);
+                var literal=op.equals("apply") || op.equals("backup_apply")?PathAbilityPresets.displayName(key):Component.literal(key);
                 message[0]=switch(op) {
                     case "save", "import" -> {
                         var savedName=op.equals("save")?PathAbilityPresets.store(server,path,key,PathAbilityPresets.capture(server,path))
@@ -173,7 +180,7 @@ public final class PathAbilityPresetUI {
             if(tag.contains("message"))local.setText(Component.Serializer.fromJson(tag.getString("message"),player.registryAccess()));
             if(tag.contains("confirm") && dialog.isDisplayed() && tag.getString("confirm").equals(selected[0])) {
                 pending[0]=selected[0];
-                var prompt=Texts.component("srps.preset.replace_warning",Component.literal(pending[0]));
+                var prompt=Texts.component("srps.preset.replace_warning",PathAbilityPresets.displayName(pending[0]));
                 if(tag.getInt("nodes")!=0 || tag.getInt("rules")!=0)
                     prompt.append("\n").append(Texts.component("srps.preset.partial_load",tag.getInt("nodes"),tag.getInt("edges"),tag.getInt("rules")));
                 warning.setText(prompt);

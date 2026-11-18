@@ -157,7 +157,7 @@ public final class PathAbilityCircuits {
         }
         catch(IllegalArgumentException exception) {return false;}
     }
-    private static void validateRulePrefix(PathAbilityDesign.Graph graph,String from,PathAbilityRule rule,Set<String> visited,PathNodeFlow flow) {
+    static void validateRulePrefix(PathAbilityDesign.Graph graph,String from,PathAbilityRule rule,Set<String> visited,PathNodeFlow flow) {
         if(!visited.add(from))throw Texts.error("srps.path_ability_circuits.text_3");
         for(var edge:graph.edges())if(edge.from().equals(from)) {
             var node=graph.nodes().stream().filter(n -> n.id().equals(edge.to())).findFirst().orElseThrow();

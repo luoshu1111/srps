@@ -50,6 +50,7 @@
 .ability-tooltip { padding-all: 8; gap-all: 5; flex-shrink: 0; }
 .ability-tooltip label { width: 100%; min-height: 8; flex-shrink: 0; text-wrap: wrap; }
 .ability-tooltip .ability-tooltip-title { padding-bottom: 0; vertical-align: center; }
+.reference-tooltip .reference-preview-caption { horizontal-align: center; text-wrap: none; }
 .ability-tooltip-divider { width: 100%; height: 1; flex-shrink: 0; }
 .ability-tooltip-parameters { width: 100%; gap-all: 5; flex-shrink: 0; }
 .ability-tooltip-parameter-group { width: 100%; gap-all: 2; flex-shrink: 0; }

@@ -9,6 +9,8 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.*;
 import com.mojang.serialization.*;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.UUID;
 import net.luoshu.srps.neoforge.system.path.abundance.ErosionState;
 import net.minecraft.network.codec.ByteBufCodecs;
 
@@ -62,6 +64,13 @@ public final class SrpsPathData {
     public static final Supplier<AttachmentType<PathAbilityPresets>> ABILITY_PRESETS = TYPES.register("path_ability_presets",
         () -> AttachmentType.builder(() -> PathAbilityPresets.EMPTY)
             .serialize(PathAbilityPresets.CODEC).copyOnDeath().build());
+
+    public static final Supplier<AttachmentType<Map<String,PathReferencePreset.Reference>>> REFERENCE_LIBRARY=TYPES.register("reference_library",
+        () -> AttachmentType.builder(() -> Map.<String,PathReferencePreset.Reference>of())
+            .serialize(Codec.unboundedMap(Codec.STRING,PathReferencePreset.Reference.CODEC)).copyOnDeath().build());
+
+    public static final Supplier<AttachmentType<Map<UUID,PathAbilityCircuitState>>> REFERENCE_STATES=TYPES.register("reference_states",
+        () -> AttachmentType.<Map<UUID,PathAbilityCircuitState>>builder(() -> new HashMap<>()).build());
 
     private SrpsPathData() {}
 

@@ -1,0 +1,45 @@
+{
+  "path": "abundance",
+  "weight": 3,
+  "preset": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "heal",
+          "kind": "heal",
+          "x": 250,
+          "y": 200,
+          "preset": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "root.0",
+          "to": "heal"
+        }
+      ]
+    },
+    "rules": [
+      {
+        "trigger": "hit",
+        "modifiers": []
+      },
+      {
+        "trigger": "none",
+        "modifiers": []
+      },
+      {
+        "trigger": "none",
+        "modifiers": []
+      },
+      {
+        "trigger": "none",
+        "modifiers": []
+      },
+      {
+        "trigger": "none",
+        "modifiers": []
+      }
+    ]
+  }
+}

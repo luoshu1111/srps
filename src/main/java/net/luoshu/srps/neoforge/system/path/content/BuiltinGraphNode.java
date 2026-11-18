@@ -151,7 +151,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 double actual=0;
                 if(node.kind()==SrpsAbilityNodes.MOTION)actual=context.applyMotion(amount,targets,direction,node.motionMode()==1);
                 else if(node.kind()==SrpsAbilityNodes.SUPPORT) {
-                    actual=PathAbilityMovement.support(context.player(),targets.stream().filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList(),amount,filters,context.path());context.recordMotion(actual*2);
+                    actual=PathAbilityMovement.support(context.player(),targets.stream().filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList(),amount,filters,context.editorEffectOwner());context.recordMotion(actual*2);
                 } else for(var target:targets)actual+=context.applyHealth(amount,target,builtin==BuiltinNode.HEAL);
                 if(actual>0 && node.kind()!=SrpsAbilityNodes.SUPPORT)context.state().cooldown(node.id(),context.time());
                 value=actual;

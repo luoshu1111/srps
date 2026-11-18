@@ -4,6 +4,7 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.*;
 
 import java.util.*;
+import net.luoshu.srps.neoforge.item.PathReferencePage;
 import net.luoshu.srps.neoforge.system.path.general.data.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
@@ -61,13 +62,34 @@ public final class PathAbilitySources {
         if(event.getEntity() instanceof ServerPlayer player) {
             PathInterfaceGrowth.reconcile(player);
             for(var path:PathType.values())if(!eligible(player,path))clearRuntime(player,path);
-            player.getData(SrpsPathData.CIRCUIT_STATE).resume(PathRewards.time(player));
+            long now=PathRewards.time(player);
+            player.getData(SrpsPathData.CIRCUIT_STATE).resume(now);
+            var states=player.getExistingData(SrpsPathData.REFERENCE_STATES).orElse(null);
+            if(states!=null && !states.isEmpty()) {
+                var carried=new HashSet<UUID>();
+                var inventory=player.getInventory();
+                for(int i=0;i<inventory.getContainerSize();i++) {
+                    var page=inventory.getItem(i).get(PathReferencePage.CONTENT);
+                    if(page!=null)carried.add(page.copy());
+                }
+                for(var entry:List.copyOf(states.entrySet())) {
+                    entry.getValue().resume(now);
+                    if(!carried.contains(entry.getKey()) && !entry.getValue().hasPending())states.remove(entry.getKey());
+                }
+            }
         }
     }
+    private static void clearAll(ServerPlayer player) {
+        player.getData(SrpsPathData.CIRCUIT_STATE).clear();
+        player.getExistingData(SrpsPathData.REFERENCE_STATES).ifPresent(states -> {
+            states.values().forEach(PathAbilityCircuitState::clear);
+            states.clear();
+        });
+    }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if(event.getEntity() instanceof ServerPlayer player)player.getData(SrpsPathData.CIRCUIT_STATE).clear();
+        if(event.getEntity() instanceof ServerPlayer player)clearAll(player);
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST) public static void clonePlayer(PlayerEvent.Clone event) {
-        if(event.getOriginal() instanceof ServerPlayer player)player.getData(SrpsPathData.CIRCUIT_STATE).clear();
+        if(event.getOriginal() instanceof ServerPlayer player)clearAll(player);
     }
 }

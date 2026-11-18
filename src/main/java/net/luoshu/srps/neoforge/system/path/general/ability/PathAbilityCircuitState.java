@@ -68,6 +68,10 @@ public final class PathAbilityCircuitState {
         if(pending.size()>=128) {status("srps.path_ability_circuit_state.text_1");return false;}
         pending.add(new Pending(path,root,due,resume,cancel));return true;
     }
+    private int continuations;
+    void retainContinuation() {continuations++;}
+    void releaseContinuation() {continuations--;}
+    public boolean hasPending() {return continuations>0 || !pending.isEmpty();}
     public void resume(long now) {
         var due=pending.stream().filter(task -> task.due()<=now).toList();
         for(var task:due) {

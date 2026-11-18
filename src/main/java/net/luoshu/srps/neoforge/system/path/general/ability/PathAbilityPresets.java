@@ -16,6 +16,8 @@ import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.content.CrystalShapeMigration;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
 public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
@@ -31,7 +33,7 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
         private static final Codec<Stored> CONTENT=Codec.PASSTHROUGH.xmap(
             data -> new Stored(data.convert(JsonOps.INSTANCE).getValue().toString()),
             stored -> new Dynamic<>(JsonOps.INSTANCE,JsonParser.parseString(stored.json)));
-        private static final Codec<Stored> DISK=Codec.withAlternative(
+        static final Codec<Stored> DISK=Codec.withAlternative(
             Codec.BYTE_BUFFER.xmap(bytes -> new Stored(StandardCharsets.UTF_8.decode(bytes).toString()),stored -> ByteBuffer.wrap(stored.json.getBytes(StandardCharsets.UTF_8))),CONTENT);
 
         static Stored of(Snapshot snapshot) {
@@ -71,7 +73,7 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
 
     public static String share(PathType path,Snapshot preset) {return new ShareData(2,path,preset).code();}
     public static String share(Player player,PathType path,String key) {
-        return new ShareData(2,path,Optional.of(key),stored(player,path,key)).code();
+        return new ShareData(2,path,isBuiltin(key)?Optional.empty():Optional.of(key),stored(player,path,key)).code();
     }
     public static Snapshot unshare(PathType path,String code) {return readShare(path,code).preset().resolve();}
 
@@ -178,7 +180,30 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
         var data=readShare(path,code);
         return store(player,path,key.isBlank()?data.name().orElse(""):key,data.preset());
     }
+    public static boolean isBuiltin(String key) {return key!=null && key.indexOf(':')>=0;}
+    public static Component displayName(String key) {
+        var id=isBuiltin(key)?ResourceLocation.tryParse(key):null;
+        return id==null?Component.literal(key):Texts.component("srps.reference.builtin",PathReferencePreset.title(id));
+    }
+    public static List<String> names(Player player,PathType path) {
+        var names=new ArrayList<>(player.getData(SrpsPathData.ABILITY_PRESETS).entries(path).keySet().stream().sorted().toList());
+        player.getData(SrpsPathData.REFERENCE_LIBRARY).values().stream().filter(ref -> ref.path()==path)
+            .map(ref -> ref.id().toString()).sorted().forEach(names::add);
+        return names;
+    }
+    public static boolean learn(ServerPlayer player,PathReferencePreset.Reference ref) {
+        var library=new LinkedHashMap<>(player.getData(SrpsPathData.REFERENCE_LIBRARY));
+        if(library.putIfAbsent(ref.id().toString(),ref)!=null)return false;
+        player.setData(SrpsPathData.REFERENCE_LIBRARY,Map.copyOf(library));
+        return true;
+    }
     private static Stored stored(Player player,PathType path,String key) {
+        if(isBuiltin(key)) {
+            var ref=player.getData(SrpsPathData.REFERENCE_LIBRARY).get(key);
+            if(ref==null || ref.path()!=path)throw Texts.error("srps.path_ability_presets.text_1");
+            var preset=ref.resolve(player.registryAccess());
+            return preset==null?ref.backup():Stored.of(preset.snapshot);
+        }
         var preset=player.getData(SrpsPathData.ABILITY_PRESETS).entries(path).get(name(key));
         if(preset==null)throw Texts.error("srps.path_ability_presets.text_1");
         return preset;
@@ -245,6 +270,7 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
     }
     public static void delete(ServerPlayer player,PathType path,String key) {
         PathAbilityCircuits.validateEditorAccess(player,path);
+        if(isBuiltin(key))throw Texts.error("srps.reference.protected");
         stored(player,path,key);
         var before=player.getData(SrpsPathData.ABILITY_PRESETS);
         var entries=new LinkedHashMap<>(before.entries(path));entries.remove(key);

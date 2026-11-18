@@ -1,0 +1,88 @@
+package net.luoshu.srps.neoforge.item;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.*;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.luoshu.srps.neoforge.system.path.general.ability.*;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathReferencePreset.Reference;
+import net.minecraft.core.*;
+import net.minecraft.core.component.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.registries.*;
+
+public final class PathReferencePage extends Item {
+    public record Inscription(Reference preset,UUID copy,int wear) {
+        static final Codec<Inscription> CODEC=RecordCodecBuilder.create(i -> i.group(
+            Reference.CODEC.fieldOf("preset").forGetter(Inscription::preset),
+            UUIDUtil.CODEC.fieldOf("copy").forGetter(Inscription::copy),
+            Codec.intRange(1,21).fieldOf("wear").forGetter(Inscription::wear)
+        ).apply(i,Inscription::new));
+    }
+    public static final DeferredRegister.Items ITEMS=DeferredRegister.createItems("srps");
+    public static final DeferredItem<PathReferencePage> ITEM=ITEMS.registerItem("path_reference_page",PathReferencePage::new,new Properties().durability(64));
+    public static final DeferredRegister.DataComponents COMPONENTS=DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE,"srps");
+    public static final DeferredHolder<DataComponentType<?>,DataComponentType<Inscription>> CONTENT=COMPONENTS.registerComponentType(
+        "reference_page",builder -> builder.persistent(Inscription.CODEC).cacheEncoding());
+    public PathReferencePage(Properties properties) {super(properties);}
+
+    public static ItemStack roll(RegistryAccess access,RandomSource random) {
+        var registry=access.registryOrThrow(PathReferencePreset.REGISTRY);
+        long total=0;
+        for(var entry:registry)total+=entry.weight;
+        if(total==0)return ItemStack.EMPTY;
+        double pick=random.nextDouble()*total;
+        for(var entry:registry.entrySet()) {
+            var preset=entry.getValue();
+            pick-=preset.weight;
+            if(pick>=0)continue;
+            var stack=new ItemStack(ITEM.get());
+            stack.set(CONTENT,new Inscription(new Reference(entry.getKey().location(),preset),UUID.randomUUID(),preset.wear));
+            stack.set(DataComponents.MAX_DAMAGE,random.nextIntBetweenInclusive(Math.max(5,3*preset.wear),64));
+            return stack;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static void initialize(ItemStack stack,Level level) {
+        if(level.isClientSide || stack.has(CONTENT))return;
+        var rolled=roll(level.registryAccess(),level.random);
+        if(!rolled.isEmpty())stack.applyComponents(rolled.getComponentsPatch());
+    }
+    @Override public void inventoryTick(ItemStack stack,Level level,Entity owner,int slot,boolean selected) {
+        initialize(stack,level);
+    }
+    @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
+        var stack=player.getItemInHand(hand);
+        if(player instanceof ServerPlayer server) {
+            initialize(stack,level);
+            var inscription=stack.get(CONTENT);
+            if(inscription==null)return InteractionResultHolder.fail(stack);
+            boolean learned=PathAbilityPresets.learn(server,inscription.preset());
+            Component title=PathReferencePreset.title(inscription.preset().id());
+            server.displayClientMessage(Texts.component(learned?"srps.reference.learned":"srps.reference.known",title),true);
+        }
+        return InteractionResultHolder.sidedSuccess(stack,level.isClientSide);
+    }
+
+    public static boolean listens(Player player,PathAbilityRule.Trigger<?> trigger) {
+        var inventory=player.getInventory();
+        for(int i=0;i<inventory.getContainerSize();i++) {
+            var stack=inventory.getItem(i);
+            if(!stack.is(ITEM))continue;
+            var content=stack.get(CONTENT);
+            if(content==null)continue;
+            var preset=content.preset().resolve(player.registryAccess());
+            if(preset!=null && preset.routes.stream().anyMatch(r -> preset.snapshot.rules().get(r.root()).trigger()==trigger))return true;
+        }
+        return false;
+    }
+}

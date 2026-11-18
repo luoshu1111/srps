@@ -1,6 +1,8 @@
 package net.luoshu.srps.neoforge.registry;
 
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
+import net.luoshu.srps.neoforge.item.*;
+import net.neoforged.neoforge.registries.DataPackRegistryEvent;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.neoforged.bus.api.IEventBus;
 
@@ -16,6 +18,11 @@ public final class SrpsRegistries {
         PathAbilityDesign.Kind.REGISTRY.freeze();
         SrpsAbilityNodes.REGISTRY.freeze();
         bus.addListener(SrpsUiThemes::register);
+        bus.addListener((DataPackRegistryEvent.NewRegistry event) ->
+            event.dataPackRegistry(PathReferencePreset.REGISTRY,PathReferencePreset.CODEC,PathReferencePreset.CODEC));
+        PathReferencePage.ITEMS.register(bus);
+        PathReferencePage.COMPONENTS.register(bus);
+        ReferenceChestLoot.TYPES.register(bus);
         SrpsPathData.register(bus);
         SrpsSounds.SOUNDS.register(bus);
         SrpsMobEffects.EFFECTS.register(bus);

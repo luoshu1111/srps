@@ -5,6 +5,8 @@ import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 
 import net.luoshu.srps.neoforge.network.PathMovementSync;
 import java.util.*;
+import net.luoshu.srps.neoforge.item.PathReferencePage;
+import net.minecraft.world.item.ItemStack;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.*;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
@@ -75,6 +77,8 @@ public final class PathAbilityExecution {
     private final double eventValue;
     private final PathAbilityMovement.Sample movement;
     private final PathAbilityCircuitState state;
+    private final PathAbilityDesign.Graph graph;
+    private final PathAbilitySourceConfig editorSources;
     private long now;
     private final PathType path;
     private final List<PathDefinition.Parameter> pathParameters;
@@ -90,10 +94,11 @@ public final class PathAbilityExecution {
     private final Map<ServerPlayer,PathMovementSync.Impulse> playerImpulses=new HashMap<>();
     private record MotionChange(Entity target,Vec3 after,Vec3 impulse) {}
 
-    private PathAbilityExecution(ServerPlayer player,Entity other,double eventValue,PathAbilityMovement.Sample movement,PathType path,PathAbilityRule.Trigger<?> trigger) {
+    private PathAbilityExecution(ServerPlayer player,Entity other,double eventValue,PathAbilityMovement.Sample movement,PathType path,PathAbilityRule.Trigger<?> trigger,
+                                 PathAbilityCircuitState state,PathAbilityDesign.Graph graph,PathAbilitySourceConfig editorSources) {
         this.player=player;this.other=other;this.eventValue=eventValue;this.movement=movement;
         this.path=path;this.pathParameters=trigger.pathParameters(path);
-        state=player.getData(SrpsPathData.CIRCUIT_STATE);now=PathRewards.time(player);
+        this.state=state;this.graph=graph;this.editorSources=editorSources;now=PathRewards.time(player);
     }
 
     public static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value) {
@@ -110,23 +115,48 @@ public final class PathAbilityExecution {
         if(player.getServer()==null || !player.getServer().isSameThread() || PathAbilityEffects.isSecondary()
             || !PathAbilityRule.Trigger.availableTypes().contains(trigger) || !Double.isFinite(value))return;
         for(var path:PathType.values())if(trigger.available(path) && PathAbilitySources.eligible(player,path))
-            triggerPath(player,path,trigger,other,value,movement,initial);
+            triggerPath(player,path,trigger,other,value,movement,initial,null,null);
+        if(!player.isAlive() || player.isSpectator())return;
+        var inventory=player.getInventory();
+        for(int i=0;i<inventory.getContainerSize();i++) {
+            var stack=inventory.getItem(i);
+            if(!stack.is(PathReferencePage.ITEM))continue;
+            var inscription=stack.get(PathReferencePage.CONTENT);
+            if(inscription==null)continue;
+            var preset=inscription.preset().resolve(player.registryAccess());
+            if(preset!=null && preset.snapshot.rules().stream().anyMatch(rule -> rule.trigger()==trigger))
+                triggerPath(player,preset.path,trigger,other,value,movement,initial,preset,stack);
+        }
     }
-    private static void triggerPath(ServerPlayer player,PathType path,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial) {
-        var state=player.getData(SrpsPathData.CIRCUIT_STATE);state.activate(path);
+    private static void triggerPath(ServerPlayer player,PathType path,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial,
+                                    PathReferencePreset page,ItemStack stack) {
+        var editorSources=page==null?player.getData(SrpsPathData.ABILITY_SOURCES):null;
+        var inscription=stack==null?null:stack.get(PathReferencePage.CONTENT);
+        var state=page==null?player.getData(SrpsPathData.CIRCUIT_STATE)
+            :player.getData(SrpsPathData.REFERENCE_STATES).computeIfAbsent(inscription.copy(),id -> new PathAbilityCircuitState());
+        state.activate(path);
         try {
-            var graph=PathAbilityCircuits.graph(player,path);
-            state.validate(player,path,graph);
+            var graph=page==null?PathAbilityCircuits.graph(player,path):page.snapshot.graph();
+            if(page==null)state.validate(player,path,graph);
+            var routes=page==null?PathAbilityCircuits.activeRoutes(player,path):page.routes;
+            var rules=page==null?editorSources.rules(path):page.snapshot.rules();
             var roots=new LinkedHashSet<Integer>();var used=new LinkedHashSet<String>();
-            for(var route:PathAbilityCircuits.activeRoutes(player,path)) {
-                var rule=PathAbilitySources.rule(player,path,route.root());
+            for(var route:routes) {
+                var rule=rules.get(route.root());
                 boolean matches=rule.trigger()==trigger && rule.matches(player,path);
                 if(!matches || !rule.source().accepts(value)
                     || !state.sourceReady(path,route.root(),PathRewards.time(player)))continue;
+                if(page!=null && !state.ready(route.output().id(),PathRewards.time(player)))continue;
                 roots.add(route.root());route.steps().forEach(node -> used.add(node.id()));
             }
             if(roots.isEmpty())return;
-            var execution=new PathAbilityExecution(player,other,value,movement,path,trigger);
+            if(inscription!=null) {
+                int damage=stack.getDamageValue()+inscription.wear();
+                if(damage>=stack.getMaxDamage())stack.shrink(1);
+                else stack.setDamageValue(damage);
+                player.getInventory().setChanged();
+            }
+            var execution=new PathAbilityExecution(player,other,value,movement,path,trigger,state,graph,editorSources);
             for(var node:graph.nodes())if(used.contains(node.id()))execution.nodes.put(node.id(),node);
             for(var edge:graph.edges())if(used.contains(edge.to()))execution.next.computeIfAbsent(edge.from(),key -> new ArrayList<>()).add(edge.to());
             state.status("srps.path_ability_execution.text_5");
@@ -136,7 +166,7 @@ public final class PathAbilityExecution {
                     parameter.settle().accept(player,points);
                 });
                 try {
-                    for(var condition:PathAbilitySources.rule(player,path,root).modifiers())execution.settlement.passed(condition.node());
+                    for(var condition:rules.get(root).modifiers())execution.settlement.passed(condition.node());
                     execution.walk(PathAbilityDesign.rootId(root),initial.provideParameters(execution.pathParameters));
                 } finally {execution.settlement.release();}
             }
@@ -151,6 +181,12 @@ public final class PathAbilityExecution {
     public void recordMotion(double energy) {motionEnergy+=energy;}
     public ServerPlayer player() {return player;}
     public PathType path() {return path;}
+    public PathType editorEffectOwner() {return editorSources==null?null:path;}
+    private boolean stillActive(Level level) {
+        if(player.isRemoved() || !player.isAlive() || player.isSpectator() || player.hasDisconnected() || player.level()!=level)return false;
+        return editorSources==null || PathAbilitySources.eligible(player,path) && graph.equals(PathAbilityCircuits.graph(player,path))
+            && editorSources.equals(player.getData(SrpsPathData.ABILITY_SOURCES));
+    }
     public List<PathDefinition.Parameter> pathParameters() {return pathParameters;}
     public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
     public PathParameterSettlement settlement() {return settlement;}
@@ -166,17 +202,13 @@ public final class PathAbilityExecution {
         int delay=(int)Math.min(ticks,input.deadline()-now-1);
         if(delay==0) {settlement.passed(node,input.pathParameters());walk(node.id(),input);return;}
         int source=root;var level=player.level();
-        var graph=PathAbilityCircuits.graph(player,path);
-        var sources=player.getData(SrpsPathData.ABILITY_SOURCES);
         var deferredSettlement=settlement;deferredSettlement.retain();
         boolean scheduled=state.defer(path,source,now+delay,() -> {
             try {
-                if(player.isRemoved() || !player.isAlive() || player.hasDisconnected() || player.level()!=level
-                    || !PathAbilitySources.eligible(player,path) || !graph.equals(PathAbilityCircuits.graph(player,path))
-                    || !sources.equals(player.getData(SrpsPathData.ABILITY_SOURCES)))return;
+                if(!stillActive(level))return;
                 state.activate(path);now=PathRewards.time(player);root=source;settlement=deferredSettlement;
                 readyNodes.clear();appliedMotion.clear();playerImpulses.clear();
-                state.validate(player,path,graph);
+                if(editorSources!=null)state.validate(player,path,graph);
                 if(now<input.deadline())walk(node.id(),input);
                 playerImpulses.forEach(PathMovementSync::sendImpulse);
                 if(exhausted)state.status("srps.path_ability_execution.text_1");
@@ -190,15 +222,11 @@ public final class PathAbilityExecution {
         private final String from;
         private final int source=root;
         private final Level level=player.level();
-        private final PathAbilityDesign.Graph graph=PathAbilityCircuits.graph(player,path);
-        private final PathAbilitySourceConfig sources=player.getData(SrpsPathData.ABILITY_SOURCES);
         private final PathParameterSettlement retained=settlement;
         private boolean closed;
-        private Continuation(String from) {this.from=from;retained.retain();}
+        private Continuation(String from) {this.from=from;retained.retain();state.retainContinuation();}
         public boolean active() {
-            if(!closed && (exhausted || player.isRemoved() || !player.isAlive() || player.hasDisconnected() || player.level()!=level
-                || !PathAbilitySources.eligible(player,path) || !graph.equals(PathAbilityCircuits.graph(player,path))
-                || !sources.equals(player.getData(SrpsPathData.ABILITY_SOURCES))))close();
+            if(!closed && (exhausted || !stillActive(level)))close();
             return !closed;
         }
         public void resume(Frame input) {
@@ -206,19 +234,20 @@ public final class PathAbilityExecution {
             try {
                 state.activate(path);now=PathRewards.time(player);root=source;settlement=retained;
                 readyNodes.clear();appliedMotion.clear();playerImpulses.clear();
-                state.validate(player,path,graph);walk(from,input);
+                if(editorSources!=null)state.validate(player,path,graph);
+                walk(from,input);
                 playerImpulses.forEach(PathMovementSync::sendImpulse);
                 if(exhausted) {state.status("srps.path_ability_execution.text_1");close();}
             } catch(IllegalArgumentException error) {state.status(Texts.message(error));close();}
         }
-        @Override public void close() {if(!closed) {closed=true;retained.release();}}
+        @Override public void close() {if(!closed) {closed=true;state.releaseContinuation();retained.release();}}
     }
     private void walk(String from,Frame input) {
         var children=next.getOrDefault(from,List.of());
         for(String id:children) {
             if(!allowStep())return;
             var node=nodes.get(id);
-            PathNodeUnlocks.validate(player,node);
+            if(editorSources!=null)PathNodeUnlocks.validate(player,node);
             node.kind().definition().validateParameters(node,input.pathParameters());
             settlement.ensureParameters(input.pathParameters());
             boolean passed=false;
@@ -255,7 +284,7 @@ public final class PathAbilityExecution {
             if(target instanceof ServerPlayer receiver) {
                 Vec3 value=replace?change.after():change.impulse();
                 playerImpulses.merge(receiver,new PathMovementSync.Impulse(value.x,value.y,value.z,replace),PathMovementSync.Impulse::then);
-                PathAbilityMovement.flight(player,receiver,path);
+                PathAbilityMovement.flight(player,receiver,editorEffectOwner());
             } else {target.setDeltaMovement(change.after());target.hurtMarked=true;}
         }
         motionEnergy+=total*2;return total;
