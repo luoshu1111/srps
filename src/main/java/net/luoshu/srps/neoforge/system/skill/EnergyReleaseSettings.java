@@ -1,0 +1,73 @@
+package net.luoshu.srps.neoforge.system.skill;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+
+public record EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed) {
+    public static final EnergyReleaseSettings DEFAULT = new EnergyReleaseSettings(2, 1, 1, 1, 1);
+
+    public enum Axis {
+        ENERGY("initial_energy", 1, 40),
+        STRENGTH("particle_strength", 0, 10),
+        FREQUENCY("frequency", 1, 5),
+        RADIUS("radius", 0, 5),
+        SPEED("initial_speed", 0.1, 3);
+
+        public final String id;
+        public final double min, max;
+
+        Axis(String id, double min, double max) {
+            this.id = id;
+            this.min = min;
+            this.max = max;
+        }
+
+        public String label() { return "srps.energy_config." + id; }
+
+        private Codec<Double> codec() { return Codec.doubleRange(min, max); }
+    }
+
+    public static final Codec<EnergyReleaseSettings> CODEC = codec(Axis.FREQUENCY.codec());
+    public static final Codec<EnergyReleaseSettings> STORAGE_CODEC = Codec.withAlternative(CODEC,
+        codec(Codec.doubleRange(1, 20).xmap(frequency -> (double) Math.min(Math.round(frequency), Axis.FREQUENCY.max), frequency -> frequency)));
+
+    private static Codec<EnergyReleaseSettings> codec(Codec<Double> frequencyCodec) {
+        return RecordCodecBuilder.<EnergyReleaseSettings>create(instance -> instance.group(
+            Axis.ENERGY.codec().fieldOf("initial_energy").forGetter(EnergyReleaseSettings::energy),
+            Axis.STRENGTH.codec().fieldOf("particle_strength").forGetter(EnergyReleaseSettings::strength),
+            frequencyCodec.fieldOf("frequency").forGetter(EnergyReleaseSettings::frequency),
+            Axis.RADIUS.codec().fieldOf("radius").forGetter(EnergyReleaseSettings::radius),
+            Axis.SPEED.codec().fieldOf("initial_speed").forGetter(EnergyReleaseSettings::speed)
+        ).apply(instance, EnergyReleaseSettings::new)).validate(settings -> settings.valid()
+            ? DataResult.success(settings) : DataResult.error(() -> "srps.energy_config.invalid"));
+    }
+    public boolean valid() {
+        if (energy <= strength || frequency != Math.rint(frequency)) return false;
+        for (var axis : Axis.values()) {
+            double value = value(axis);
+            if (!Double.isFinite(value) || value < axis.min || value > axis.max) return false;
+        }
+        return true;
+    }
+
+    public double value(Axis axis) {
+        return switch (axis) {
+            case ENERGY -> energy;
+            case STRENGTH -> strength;
+            case FREQUENCY -> frequency;
+            case RADIUS -> radius;
+            case SPEED -> speed;
+        };
+    }
+
+    public CompoundTag encode() {
+        return (CompoundTag) CODEC.encodeStart(NbtOps.INSTANCE, this).getOrThrow();
+    }
+
+    public static DataResult<EnergyReleaseSettings> decode(CompoundTag tag) {
+        return CODEC.parse(NbtOps.INSTANCE, tag);
+    }
+}

@@ -190,6 +190,10 @@ button { height: 20; flex-shrink: 0; }
 #main-navigation-choices { position: absolute; right: 0; bottom: 26; width: 132; padding-all: 5; gap-all: 3; }
 .main-navigation-tab { width: 100%; height: 20; }
 .main-navigation-tab .__button_text__ { width: 100%; horizontal-align: center; }
-.energy-config-content { flex-grow: 1; flex-shrink: 1; min-width: 0; min-height: 0; }
+.energy-config-content { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-width: 0; min-height: 0; gap-all: 8; }
+.energy-release-chart { flex-grow: 1; min-width: 0; min-height: 0; }
+.energy-release-controls { width: 145; gap-all: 4; padding-all: 6; }
+.energy-release-row { flex-direction: row; align-items: center; justify-content: space-between; height: 19; gap-all: 4; }
+.energy-release-value { width: 42; height: 17; }
 
 .inactive-path-filter { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }

@@ -1,16 +1,30 @@
 package net.luoshu.srps.neoforge.entity.misc;
 
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
+import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.ThrowableProjectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
 
 public final class ImaginaryEnergyProjectile extends ThrowableProjectile {
-    public static final int LIFETIME_TICKS = 40;
+    private static final double ENERGY_PER_FLIGHT_TICK = 0.1;
+    private double initialEnergy = EnergyReleaseSettings.DEFAULT.energy();
+    private double strength = EnergyReleaseSettings.DEFAULT.strength();
+    private int flightTicks;
+
+    public void setEnergy(double initialEnergy, double strength) {
+        this.initialEnergy = initialEnergy;
+        this.strength = strength;
+    }
+
+    public double remainingEnergy() {
+        return Math.max(strength, initialEnergy - flightTicks * ENERGY_PER_FLIGHT_TICK);
+    }
 
     public ImaginaryEnergyProjectile(EntityType<? extends ImaginaryEnergyProjectile> type, Level level) {
         super(type, level);
@@ -26,14 +40,22 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile {
     public boolean canUsePortal(boolean allowPassengers) { return false; }
 
     @Override
+    protected boolean canHitEntity(Entity target) {
+        return !(target instanceof ImaginaryEnergyProjectile) && super.canHitEntity(target);
+    }
+
+    @Override
     public void tick() {
-        if (tickCount >= LIFETIME_TICKS) {
-            discard();
-            return;
-        }
         Vec3 start = position();
         super.tick();
-        if (level().isClientSide() && !isRemoved()) {
+        if (isRemoved()) return;
+        if (!level().isClientSide()) {
+            flightTicks++;
+            if (remainingEnergy() <= strength) {
+                ImaginaryEnergyRelease.onEnergyThreshold(this, position(), remainingEnergy());
+                finishHit(position());
+            }
+        } else {
             Vec3 step = position().subtract(start);
             int count = Math.max(1, (int) Math.ceil(step.length() / 0.2));
             for (int i = 0; i < count; i++) {

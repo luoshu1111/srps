@@ -138,7 +138,9 @@ public final class LocalizationMenuGameTests {
         helper.assertTrue(energy.getElementById("main-navigation-paths")!=null,"energy_return_navigation");
         helper.assertTrue(energy.getElementById("imaginary-energy-shell").select("#main-navigation-toggle").findAny().isPresent(),"energy_navigation_inside_page");
         helper.assertTrue(!energy.getElementById("main-navigation-choices").isVisible(),"energy_navigation_starts_collapsed");
-        helper.assertTrue(energy.getElementById("imaginary-energy-content").getChildren().isEmpty(),"energy_configuration_starts_empty");
+        helper.assertTrue(energy.getElementById("energy-release-chart")!=null,"energy_radar_present");
+        for (var axis : net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.Axis.values())
+            helper.assertTrue(energy.getElementById("energy-release-"+axis.id)!=null,"energy_numeric_input");
         helper.assertTrue(energy.getElementById("main-navigation-energy").hasClass("selected-navigation-tab"),"energy_tab_selected");
         PathMenu.open(player);
         verifyMenu(helper,player,"paths-shell");

@@ -27,7 +27,7 @@ public final class ImaginaryEnergyMenu {
         Component[] message = {Component.empty()};
         root.addChild(new UIElement().addClass("page-heading-row").addChild(
             new Label().setText(Texts.component("srps.energy_config.title")).addClass("page-heading")));
-        root.addChild(new UIElement().setId("imaginary-energy-content").addClass("energy-config-content"));
+        root.addChild(new EnergyReleaseEditor().create(root, player, message));
         var status = new Label();
         status.addClass("menu-status");
         status.bind(DataBindingBuilder.componentS2C(() -> message[0]).build());
