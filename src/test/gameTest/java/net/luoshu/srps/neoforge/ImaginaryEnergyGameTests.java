@@ -9,11 +9,13 @@ import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathNodeUnlocks;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
@@ -221,7 +223,7 @@ public final class ImaginaryEnergyGameTests {
     }
 
     @GameTest(template="empty")
-    public static void projectileEnergyRemainsReadOnlyAndResultKeepsCooldown(GameTestHelper h) {
+    public static void projectileHealingKeepsEnergyAndBypassesResultCooldown(GameTestHelper h) {
         var player = TeleportGameTests.player(h, "EnergyTarget");
         var start = h.absolutePos(new BlockPos(1, 2, 1));
         player.setPos(Vec3.atBottomCenterOf(start));
@@ -231,9 +233,14 @@ public final class ImaginaryEnergyGameTests {
             new PathAbilityDesign.Node("value", SrpsAbilityNodes.EVENT_VALUE, 0, 0),
             new PathAbilityDesign.Node("other", SrpsAbilityNodes.OTHER, 0, 0),
             new PathAbilityDesign.Node("heal", SrpsAbilityNodes.HEAL, 0, 0));
-        configureImpact(player, path, nodes, List.of(new PathAbilityDesign.Edge("root.0", "constant"),
+        var edges = List.of(new PathAbilityDesign.Edge("root.0", "constant"),
             new PathAbilityDesign.Edge("constant", "value"), new PathAbilityDesign.Edge("value", "other"),
-            new PathAbilityDesign.Edge("other", "heal")));
+            new PathAbilityDesign.Edge("other", "heal"));
+        configureImpact(player, path, nodes, edges);
+        var state = player.getData(SrpsPathData.CIRCUIT_STATE);
+        long now = PathRewards.time(player);
+        state.activate(path);
+        state.cooldown("heal", now, 5);
         var pig = h.spawn(EntityType.PIG, new BlockPos(3, 2, 1));
         pig.setNoAi(true);
         pig.setHealth(2);
@@ -254,8 +261,65 @@ public final class ImaginaryEnergyGameTests {
         float health = pig.getHealth();
         var second = spawnEnergy(player, launch, new Vec3(3, 0, 0), 2, 1);
         second.tick();
-        h.assertTrue(second.isRemoved() && pig.getHealth() == health, "result_cooldown_still_blocks_repeat_healing");
+        h.assertTrue(second.isRemoved() && Math.abs(pig.getHealth() - (health + nodes.getLast().actionValue(2.0))) < 1e-4,
+            "same_tick_projectiles_heal_even_with_existing_cooldown");
+        h.assertTrue(!state.ready("heal", now) && state.ready("heal", now + 5), "projectile_does_not_change_existing_cooldown");
+
+        PathAbilityCircuits.applyPreset(player, path, new PathAbilityDesign.Graph(nodes, edges),
+            Collections.nCopies(5, new PathAbilityRule(SrpsTriggers.HIT, List.of())));
+        health = pig.getHealth();
+        PathAbilityExecution.trigger(player, SrpsTriggers.HIT, pig, 2);
+        h.assertTrue(pig.getHealth() == health, "ordinary_trigger_still_checks_result_cooldown");
         pig.discard();
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void projectileCooldownBypassSurvivesWait(GameTestHelper h) {
+        var player = TeleportGameTests.player(h, "EnergyWait");
+        var start = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 2, 1)));
+        player.setPos(start);
+        var path = SrpsPaths.ABUNDANCE;
+        var wait = new PathAbilityDesign.Node("wait", SrpsAbilityNodes.WAIT_TRIGGER, 0, 0);
+        var heal = new PathAbilityDesign.Node("heal", SrpsAbilityNodes.HEAL, 0, 0);
+        configureImpact(player, path, List.of(wait, heal), List.of(new PathAbilityDesign.Edge("root.0", "wait"),
+            new PathAbilityDesign.Edge("wait", "heal")));
+        player.setHealth(4);
+        var state = player.getData(SrpsPathData.CIRCUIT_STATE);
+        long now = PathRewards.time(player);
+        state.activate(path);
+        state.cooldown("heal", now, 100);
+        spawnEnergy(player, start.add(0, 2, 0), Vec3.ZERO, .1, 0).tick();
+        spawnEnergy(player, start.add(0, 2, 0), Vec3.ZERO, .1, 0).tick();
+        state.resume(now + 19);
+        h.assertTrue(player.getHealth() == 4, "waiting_still_delays_both_activations");
+        state.resume(now + 20);
+        h.assertTrue(Math.abs(player.getHealth() - (4 + 2 * heal.actionValue(null))) < 1e-4
+            && state.sourceReady(path, 0, now + 20), "both_delayed_projectile_results_bypass_cooldown");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void crystallizeCanRunTwiceWithoutCooldown(GameTestHelper h) {
+        var player = TeleportGameTests.player(h, "EnergyCrystal");
+        player.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 2, 1))));
+        var path = SrpsPaths.PRESERVATION;
+        var crystal = new PathAbilityDesign.Node("crystal", SrpsAbilityNodes.AMBER_CREATE, 0, 0);
+        var nodes = List.of(crystal);
+        var edges = List.of(new PathAbilityDesign.Edge("root.0", "crystal"));
+        configureImpact(player, path, nodes, edges);
+        PathData.setLevel(player, path, 20);
+        PathAbilityCircuits.applyPreset(player, path, new PathAbilityDesign.Graph(nodes, edges),
+            Collections.nCopies(5, new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT, List.of())));
+        var first = h.absolutePos(new BlockPos(2, 3, 1));
+        var second = first.offset(2, 0, 0);
+        PathAbilityExecution.triggerBlock(player, SrpsTriggers.BLOCK_INTERACT, first);
+        PathAbilityExecution.triggerBlock(player, SrpsTriggers.BLOCK_INTERACT, second);
+        h.assertTrue(h.getLevel().getBlockState(first).is(SrpsBlocks.AMBER_CRYSTAL.get())
+            && h.getLevel().getBlockState(second).is(SrpsBlocks.AMBER_CRYSTAL.get()),
+            "two_crystals_can_be_created_in_same_tick_by_normal_trigger");
+        h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).ready("crystal", PathRewards.time(player)),
+            "crystallize_does_not_write_cooldown");
         h.succeed();
     }
 

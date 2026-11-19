@@ -89,41 +89,40 @@ public final class PathNodeRegistrationChecks {
             && sphereSet.contains(new BlockPos(p.getY(),p.getZ(),p.getX())),"sphere_reflection_and_axis_symmetry");
         for(int layer=1;layer<=10;layer++)check(Collections.disjoint(shape.offsets(98,layer-1),shape.offsets(98,layer)),"sphere_waves_do_not_leave_old_surface_cells");
         var definition=(AmberCrystalNode)create.kind().definition();
-        check(definition.cooldownTicks(Long.MIN_VALUE)==1200 && definition.cooldownTicks(20)==1200
-            && definition.cooldownTicks(80)==20 && definition.cooldownTicks(Long.MAX_VALUE)==20,"crystal_cooldown_endpoints_clamped");
+        check(!definition.usesResultCooldown(SrpsTriggers.HIT) && !definition.usesResultCooldown(SrpsTriggers.IMAGINARY_ENERGY_HIT),
+            "crystallize_has_no_result_cooldown");
         var state=new PathAbilityDesign.Node("state",SrpsAbilityNodes.AMBER_STATE,0,0);
         var duplicate=new PathAbilityDesign.Node("duplicate",SrpsAbilityNodes.AMBER_STATE,0,0);
         var costGrowth=new PathAbilityDesign.Node("cost_growth",SrpsAbilityNodes.AMBER_GROWTH,0,0);
         var edges=List.of(new PathAbilityDesign.Edge("root.0",create.id()),new PathAbilityDesign.Edge(create.id(),costGrowth.id()),
             new PathAbilityDesign.Edge(costGrowth.id(),state.id()),new PathAbilityDesign.Edge(state.id(),duplicate.id()));
-        int previousCooldown=1200;double previousCost=0;
+        double previousCost=0;
         for(int level=20;level<=100;level++) {
-            int cooldown=definition.cooldownTicks(level);
             var graph=new PathAbilityDesign.Graph(List.of(create,costGrowth,state,duplicate),edges);
             double cost=PathAbilityCircuits.nodeCost(graph,SrpsPaths.PRESERVATION,state,level);
-            check(cooldown<=previousCooldown && cooldown>=20 && cost>=previousCost,"state_level_curve_monotonic");
+            check(cost>=previousCost,"state_level_curve_monotonic");
             double previousTierCost=0;
             for(int tier=1;tier<=10;tier++) {
                 var configured=create.withActionTier(tier);
                 var candidate=new PathAbilityDesign.Graph(List.of(configured,costGrowth,state,duplicate),edges);
                 double tierCost=PathAbilityCircuits.nodeCost(candidate,SrpsPaths.PRESERVATION,state,level);
                 check(tierCost>=previousTierCost,"state_lower_crystal_quantity_reduces_cost");previousTierCost=tierCost;
-                check(PathAbilityCircuits.nodeCost(candidate,SrpsPaths.PRESERVATION,configured,level)==configured.cost(SrpsPaths.PRESERVATION),"crystal_cost_unchanged_by_cooldown");
+                check(PathAbilityCircuits.nodeCost(candidate,SrpsPaths.PRESERVATION,configured,level)==configured.cost(SrpsPaths.PRESERVATION),"crystal_cost_independent_of_level");
             }
             double extra=state.kind().definition().graphExtraCost(graph,state,level);
             double duplicateCost=PathAbilityCircuits.nodeCost(graph,SrpsPaths.PRESERVATION,duplicate,level);
-            check(duplicateCost==Math.round((state.cost(SrpsPaths.PRESERVATION)+extra)*1.5*100)/100.0,"state_duplicate_includes_cooldown_surcharge");
+            check(duplicateCost==Math.round((state.cost(SrpsPaths.PRESERVATION)+extra)*1.5*100)/100.0,"state_duplicate_includes_level_surcharge");
             double total=PathAbilityCircuits.descendantsCost(graph,SrpsPaths.PRESERVATION,"root.0",level);
             check(Math.abs(total-create.cost(SrpsPaths.PRESERVATION)-costGrowth.cost(SrpsPaths.PRESERVATION)-cost-duplicateCost)<1e-9,"state_interface_sums_dynamic_costs");
             var budget=new AbilityGraphBudget(graph,SrpsPaths.PRESERVATION,root -> 30,level);
             check(Math.abs(budget.remaining("root.0")-(30-total))<1e-9,"state_ui_budget_matches_execution_cost");
-            previousCooldown=cooldown;previousCost=cost;
+            previousCost=cost;
         }
         var lowGraph=new PathAbilityDesign.Graph(List.of(create.withActionTier(1),costGrowth,state,duplicate),edges);
         check(PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,state,20)==3.9
             && PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,state,80)==8.7,"state_low_quantity_remains_affordable");
         var fullGraph=new PathAbilityDesign.Graph(List.of(create.withActionTier(10),costGrowth,state,duplicate),edges);
-        check(PathAbilityCircuits.nodeCost(fullGraph,SrpsPaths.PRESERVATION,state,80)==51.9,"state_full_quantity_fast_cooldown_cost");
+        check(PathAbilityCircuits.nodeCost(fullGraph,SrpsPaths.PRESERVATION,state,80)==51.9,"state_full_quantity_high_level_cost");
         check(PathAbilityCircuits.nodeCost(PathAbilityDesign.Graph.EMPTY,SrpsPaths.PRESERVATION,state,80)==3.9,"state_without_crystal_preserves_cost");
         var nearestGraph=new PathAbilityDesign.Graph(List.of(create.withActionTier(10),create.relocated("near",0,0).withActionTier(1),state),
             List.of(new PathAbilityDesign.Edge(create.id(),"near"),new PathAbilityDesign.Edge("near",state.id())));
@@ -133,14 +132,6 @@ public final class PathNodeRegistrationChecks {
         var stateDefinition=(AmberStateNode)state.kind().definition();
         var dissolve=stateDefinition.configure(state,AmberStateNode.Mode.DISSOLVE);
         check(PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,dissolve,80)==8.7,"state_modes_share_dynamic_cost");
-        var cooldownState=new PathAbilityCircuitState();cooldownState.activate(SrpsPaths.PRESERVATION);
-        for(int level:new int[]{20,50,80,100}) {
-            int ticks=definition.cooldownTicks(level);cooldownState.cooldown(create.id(),2000,ticks);
-            check(!cooldownState.ready(create.id(),2000+ticks-1) && cooldownState.ready(create.id(),2000+ticks),"crystal_cooldown_exact_tick_boundary");
-            var saved=PathAbilityCircuitState.CODEC.encodeStart(JsonOps.INSTANCE,cooldownState).getOrThrow();
-            var restored=PathAbilityCircuitState.CODEC.parse(JsonOps.INSTANCE,saved).getOrThrow();restored.activate(SrpsPaths.PRESERVATION);
-            check(!restored.ready(create.id(),2000+ticks-1),"crystal_cooldown_survives_reload");
-        }
         check(definition.type().inputs().stream().anyMatch(port -> port.type()==PathNodeType.ValueType.ENTITIES && port.optional())
             && definition.consumes(create,"srps.parameter.entities"),"crystallize_accepts_optional_entity_input");
         check(definition.requirements(create,new PathNodeFlow(),SrpsTriggers.HIT,true,false).stream().anyMatch(requirement -> requirement.label().equals("srps.parameter.entities") && requirement.optional() && !requirement.available()),"crystallize_entity_input_defaults_when_missing");

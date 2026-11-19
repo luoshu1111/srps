@@ -32,14 +32,11 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         if(capacity<1 || tier<1 || tier>10)throw Texts.error("srps.amber.invalid_tier");
         return (int)((capacity*(long)tier+9)/10);
     }
-    public static int cooldownTicks(long level) {
-        return 1200-(int)Math.round((Math.clamp(level,20,80)-20)*1180.0/60);
-    }
+    @Override public boolean usesResultCooldown(PathAbilityRule.Trigger<?> trigger) {return false;}
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
         flow.block=true;flow.position=true;flow.crystals=true;
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
-        if(!context.ready(node.id()))return null;
         var player=context.player();
         var target=input.targets().isEmpty()?player:input.targets().getFirst();
         if(!target.isAlive() || target.level()!=player.level())return null;
@@ -52,7 +49,6 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         var shape=new PathShapeParameter(form,vector);
         var created=AmberCrystals.create(player,origin,shape,amount,input.value()==null?3:input.value());
         if(created.isEmpty())return null;
-        context.state().cooldown(node.id(),context.time(),cooldownTicks(PathData.getLevel(player,SrpsPaths.PRESERVATION)));
         return input.withBlock(new PathBlockParameter(created.stream().map(crystal -> crystal.getBlockPos()).toList(),Optional.of(player)))
             .withCrystals(created.stream().map(crystal -> crystal.id).toList());
     }

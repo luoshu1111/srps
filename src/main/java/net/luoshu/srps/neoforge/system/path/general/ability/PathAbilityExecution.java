@@ -75,7 +75,7 @@ public final class PathAbilityExecution {
     private final ServerPlayer player;
     private final Entity other;
     private final double eventValue;
-    private final boolean sourceCooldown;
+    private final PathAbilityRule.Trigger<?> trigger;
     private final PathAbilityMovement.Sample movement;
     private final PathAbilityCircuitState state;
     private final PathAbilityDesign.Graph graph;
@@ -98,7 +98,7 @@ public final class PathAbilityExecution {
     private PathAbilityExecution(ServerPlayer player,Entity other,double eventValue,PathAbilityMovement.Sample movement,PathType path,PathAbilityRule.Trigger<?> trigger,
                                  PathAbilityCircuitState state,PathAbilityDesign.Graph graph,PathAbilitySourceConfig editorSources) {
         this.player=player;this.other=other;this.eventValue=eventValue;this.movement=movement;
-        this.path=path;this.pathParameters=trigger.pathParameters(path);this.sourceCooldown=trigger.sourceCooldown();
+        this.path=path;this.pathParameters=trigger.pathParameters(path);this.trigger=trigger;
         this.state=state;this.graph=graph;this.editorSources=editorSources;now=PathRewards.time(player);
     }
 
@@ -151,7 +151,8 @@ public final class PathAbilityExecution {
                 boolean matches=rule.trigger()==trigger && rule.matches(player,path);
                 if(!matches || !rule.source().accepts(value)
                     || trigger.sourceCooldown() && !state.sourceReady(path,route.root(),PathRewards.time(player)))continue;
-                if(page!=null && !state.ready(route.output().id(),PathRewards.time(player)))continue;
+                if(page!=null && route.output().kind().definition().usesResultCooldown(trigger)
+                    && !state.ready(route.output().id(),PathRewards.time(player)))continue;
                 roots.add(route.root());route.steps().forEach(node -> used.add(node.id()));
             }
             if(roots.isEmpty())return;
@@ -201,6 +202,7 @@ public final class PathAbilityExecution {
     public long time() {return now;}
     public PathAbilityMovement.Sample movement() {return movement;}
     public boolean ready(String node) {return readyNodes.computeIfAbsent(node,id -> state.ready(id,now));}
+    public boolean usesResultCooldown(PathAbilityDesign.Node node) {return node.kind().definition().usesResultCooldown(trigger);}
     public void defer(PathAbilityDesign.Node node,Frame input,int ticks) {
         if(ticks<20 || ticks>100)throw Texts.error("srps.path_ability_execution.text_2");
         if(input.deadline()<=now)return;
@@ -219,7 +221,7 @@ public final class PathAbilityExecution {
                 if(exhausted)state.status("srps.path_ability_execution.text_1");
             } catch(IllegalArgumentException error) {state.status(Texts.message(error));}
             finally {deferredSettlement.release();}
-        },deferredSettlement::release,sourceCooldown);
+        },deferredSettlement::release,trigger.sourceCooldown());
         if(scheduled)deferredSettlement.passed(node,input.pathParameters());else deferredSettlement.release();
     }
     public Continuation continueAfter(PathAbilityDesign.Node node) {return new Continuation(node.id());}

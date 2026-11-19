@@ -19,6 +19,12 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     public BuiltinGraphNode(BuiltinNode builtin,PathType owner) {
         super(type(builtin,owner),BuiltinNodeSettings.FIELDS,builtin.label(),description(builtin),category(builtin));this.builtin=builtin;
     }
+    @Override public boolean usesResultCooldown(PathAbilityRule.Trigger<?> trigger) {
+        return switch(builtin) {
+            case HEAL,HARM,MOTION -> trigger!=SrpsTriggers.IMAGINARY_ENERGY_HIT;
+            default -> true;
+        };
+    }
     private static PathNodeType<BuiltinNodeSettings> type(BuiltinNode kind,PathType owner) {
         var codec=BuiltinNodeSettings.CODEC.validate(settings -> {
             int preset=settings.preset();
@@ -141,7 +147,8 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 filters|=1<<node.preset();
             }
             case HEAL,HARM,MOTION,SUPPORT -> {
-                if(node.kind()!=SrpsAbilityNodes.SUPPORT && !context.ready(node.id()))return null;
+                boolean cooldown=builtin!=BuiltinNode.SUPPORT && context.usesResultCooldown(node);
+                if(cooldown && !context.ready(node.id()))return null;
                 if(targets.isEmpty()) {
                     Entity target=node.initialTarget()==SrpsAbilityNodes.OTHER?context.eventEntity():context.player();
                     if(target==null || !target.isAlive() || target.level()!=context.player().level())return null;
@@ -154,7 +161,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 else if(node.kind()==SrpsAbilityNodes.SUPPORT) {
                     actual=PathAbilityMovement.support(context.player(),targets.stream().filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList(),amount,filters,context.editorEffectOwner());context.recordMotion(actual*2);
                 } else for(var target:targets)actual+=context.applyHealth(amount,target,builtin==BuiltinNode.HEAL);
-                if(actual>0 && node.kind()!=SrpsAbilityNodes.SUPPORT)context.state().cooldown(node.id(),context.time());
+                if(actual>0 && cooldown)context.state().cooldown(node.id(),context.time());
                 value=actual;
                 if(value<=0)return null;
                 if(charge!=null)context.state().consume(charge,value);

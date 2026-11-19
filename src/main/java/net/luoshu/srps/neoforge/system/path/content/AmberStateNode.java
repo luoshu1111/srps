@@ -46,8 +46,8 @@ public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
             var parent=graph.nodes().stream().filter(candidate -> candidate.id().equals(parentId)).findFirst().orElse(null);
             if(parent==null)return 0;
             if(parent.kind().definition() instanceof AmberCrystalNode crystal) {
-                double seconds=AmberCrystalNode.cooldownTicks(level)/20.0;
-                return 48*(Math.pow(2,6/seconds)-Math.pow(2,.1))/(64-Math.pow(2,.1))*crystal.parameters(parent).tier()/10.0;
+                double divisor=1200-Math.round((Math.clamp(level,20,80)-20)*1180.0/60);
+                return 48*(Math.pow(2,120/divisor)-Math.pow(2,.1))/(64-Math.pow(2,.1))*crystal.parameters(parent).tier()/10.0;
             }
             current=parentId;
         }

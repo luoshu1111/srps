@@ -60,6 +60,7 @@ public abstract class PathGraphNode<P> {
     public ResourceLocation icon() {return type.id().withPath("textures/ui/ability_nodes/"+type.id().getPath()+".png");}
     public Category category() {return category;}
     public boolean terminal() {return type.role()==PathNodeType.Role.RESULT;}
+    public boolean usesResultCooldown(PathAbilityRule.Trigger<?> trigger) {return true;}
     public boolean judgment() {return false;}
     public boolean matches(Player player,PathAbilityDesign.Node node) {throw Texts.error("srps.builtin_graph_node.text_66");}
     public boolean matches(Player player,PathAbilityDesign.Node node,List<PathDefinition.Parameter> parameters) {return matches(player,node);}
