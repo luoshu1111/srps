@@ -16,6 +16,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile {
     private double initialEnergy = EnergyReleaseSettings.DEFAULT.energy();
     private double strength = EnergyReleaseSettings.DEFAULT.strength();
     private int flightTicks;
+    private boolean finished;
 
     public void setEnergy(double initialEnergy, double strength) {
         this.initialEnergy = initialEnergy;
@@ -51,10 +52,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile {
         if (isRemoved()) return;
         if (!level().isClientSide()) {
             flightTicks++;
-            if (remainingEnergy() <= strength) {
-                ImaginaryEnergyRelease.onEnergyThreshold(this, position(), remainingEnergy());
-                finishHit(position());
-            }
+            if (remainingEnergy() <= strength) finish(position(), null, strength);
         } else {
             Vec3 step = position().subtract(start);
             int count = Math.max(1, (int) Math.ceil(step.length() / 0.2));
@@ -67,21 +65,22 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile {
 
     @Override
     protected void onHitEntity(EntityHitResult hit) {
-        if (level().isClientSide()) return;
-        ImaginaryEnergyRelease.onEntityHit(this, hit);
-        finishHit(hit.getLocation());
+        finish(hit.getLocation(), hit.getEntity(), remainingEnergy());
     }
 
     @Override
     protected void onHitBlock(BlockHitResult hit) {
-        if (level().isClientSide()) return;
-        ImaginaryEnergyRelease.onBlockHit(this, hit);
-        finishHit(hit.getLocation());
+        finish(hit.getLocation(), null, remainingEnergy());
     }
 
-    private void finishHit(Vec3 position) {
-        ((ServerLevel) level()).sendParticles(ParticleTypes.END_ROD,
-            position.x, position.y, position.z, 6, 0.08, 0.08, 0.08, 0.02);
-        discard();
+    private void finish(Vec3 position, Entity target, double energy) {
+        if (!(level() instanceof ServerLevel server) || finished || isRemoved()) return;
+        finished = true;
+        try {
+            ImaginaryEnergyRelease.onProjectileFinished(this, position, target, energy);
+        } finally {
+            discard();
+            server.sendParticles(ParticleTypes.END_ROD, position.x, position.y, position.z, 6, 0.08, 0.08, 0.08, 0.02);
+        }
     }
 }

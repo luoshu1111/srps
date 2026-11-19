@@ -75,6 +75,7 @@ public final class PathAbilityExecution {
     private final ServerPlayer player;
     private final Entity other;
     private final double eventValue;
+    private final boolean sourceCooldown;
     private final PathAbilityMovement.Sample movement;
     private final PathAbilityCircuitState state;
     private final PathAbilityDesign.Graph graph;
@@ -97,7 +98,7 @@ public final class PathAbilityExecution {
     private PathAbilityExecution(ServerPlayer player,Entity other,double eventValue,PathAbilityMovement.Sample movement,PathType path,PathAbilityRule.Trigger<?> trigger,
                                  PathAbilityCircuitState state,PathAbilityDesign.Graph graph,PathAbilitySourceConfig editorSources) {
         this.player=player;this.other=other;this.eventValue=eventValue;this.movement=movement;
-        this.path=path;this.pathParameters=trigger.pathParameters(path);
+        this.path=path;this.pathParameters=trigger.pathParameters(path);this.sourceCooldown=trigger.sourceCooldown();
         this.state=state;this.graph=graph;this.editorSources=editorSources;now=PathRewards.time(player);
     }
 
@@ -110,6 +111,10 @@ public final class PathAbilityExecution {
     public static void triggerBlock(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,BlockPos pos) {
         if(!trigger.hasPosition())throw Texts.error("srps.path_ability_execution.text_6");
         trigger(player,trigger,null,1,PathAbilityMovement.Sample.EMPTY,Frame.empty().withBlock(new PathBlockParameter(pos)));
+    }
+    public static void triggerAt(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathPositionParameter position) {
+        if(!trigger.hasPosition())throw Texts.error("srps.path_ability_execution.text_6");
+        trigger(player,trigger,other,value,PathAbilityMovement.Sample.EMPTY,Frame.empty().withPosition(position));
     }
     private static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial) {
         if(player.getServer()==null || !player.getServer().isSameThread() || PathAbilityEffects.isSecondary()
@@ -145,7 +150,7 @@ public final class PathAbilityExecution {
                 var rule=rules.get(route.root());
                 boolean matches=rule.trigger()==trigger && rule.matches(player,path);
                 if(!matches || !rule.source().accepts(value)
-                    || !state.sourceReady(path,route.root(),PathRewards.time(player)))continue;
+                    || trigger.sourceCooldown() && !state.sourceReady(path,route.root(),PathRewards.time(player)))continue;
                 if(page!=null && !state.ready(route.output().id(),PathRewards.time(player)))continue;
                 roots.add(route.root());route.steps().forEach(node -> used.add(node.id()));
             }
@@ -214,7 +219,7 @@ public final class PathAbilityExecution {
                 if(exhausted)state.status("srps.path_ability_execution.text_1");
             } catch(IllegalArgumentException error) {state.status(Texts.message(error));}
             finally {deferredSettlement.release();}
-        },deferredSettlement::release);
+        },deferredSettlement::release,sourceCooldown);
         if(scheduled)deferredSettlement.passed(node,input.pathParameters());else deferredSettlement.release();
     }
     public Continuation continueAfter(PathAbilityDesign.Node node) {return new Continuation(node.id());}

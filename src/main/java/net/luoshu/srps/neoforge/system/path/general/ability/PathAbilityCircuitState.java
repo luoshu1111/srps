@@ -14,7 +14,7 @@ public final class PathAbilityCircuitState {
     private final Map<String,Long> cooldowns=new HashMap<>();
     private final Map<String,Charge> charges=new HashMap<>();
     private final Map<String,Integer> counts=new HashMap<>();
-    private record Pending(PathType path,int root,long due,Runnable resume,Runnable cancel) {}
+    private record Pending(PathType path,int root,long due,Runnable resume,Runnable cancel,boolean sourceCooldown) {}
     private final List<Pending> pending=new ArrayList<>();
     private final Map<String,Long> sourceCooldowns=new HashMap<>();
     private PathType path;
@@ -65,8 +65,11 @@ public final class PathAbilityCircuitState {
         return defer(path,root,due,resume,() -> {});
     }
     public boolean defer(PathType path,int root,long due,Runnable resume,Runnable cancel) {
+        return defer(path,root,due,resume,cancel,true);
+    }
+    boolean defer(PathType path,int root,long due,Runnable resume,Runnable cancel,boolean sourceCooldown) {
         if(pending.size()>=128) {status("srps.path_ability_circuit_state.text_1");return false;}
-        pending.add(new Pending(path,root,due,resume,cancel));return true;
+        pending.add(new Pending(path,root,due,resume,cancel,sourceCooldown));return true;
     }
     private int continuations;
     void retainContinuation() {continuations++;}
@@ -77,7 +80,7 @@ public final class PathAbilityCircuitState {
         for(var task:due) {
             if(!pending.remove(task))continue;
             activate(task.path());
-            sourceCooldowns.merge(task.path().getSerializedName()+":"+task.root(),now+20,Math::max);
+            if(task.sourceCooldown())sourceCooldowns.merge(task.path().getSerializedName()+":"+task.root(),now+20,Math::max);
             task.resume().run();
         }
         sourceCooldowns.values().removeIf(until -> until<=now);

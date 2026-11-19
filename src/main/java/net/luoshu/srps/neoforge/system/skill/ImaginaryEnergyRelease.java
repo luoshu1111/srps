@@ -4,11 +4,15 @@ import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathPositionParameter;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.*;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -118,11 +122,12 @@ public final class ImaginaryEnergyRelease {
         if (event.getEntity() instanceof ServerPlayer player) STATES.remove(player);
     }
 
-    public static void onEntityHit(ImaginaryEnergyProjectile projectile, EntityHitResult hit) {}
-
-    public static void onBlockHit(ImaginaryEnergyProjectile projectile, BlockHitResult hit) {}
-
-    public static void onEnergyThreshold(ImaginaryEnergyProjectile projectile, Vec3 position, double remainingEnergy) {}
+    public static void onProjectileFinished(ImaginaryEnergyProjectile projectile, Vec3 position, Entity target, double energy) {
+        if (!(projectile.getOwner() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
+            || player.hasDisconnected() || player.level() != projectile.level()) return;
+        var eventPosition = new PathPositionParameter(position, Optional.empty(), Optional.of(projectile.level().dimension()));
+        PathAbilityExecution.triggerAt(player, SrpsTriggers.IMAGINARY_ENERGY_HIT, target, energy, eventPosition);
+    }
 
     private static final class ReleaseState {
         private boolean held;

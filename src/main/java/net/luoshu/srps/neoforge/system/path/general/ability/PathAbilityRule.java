@@ -38,6 +38,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         private final P defaults;
         private final Predicate<P> allowed;
         private final BiPredicate<P,Double> accepts;
+        private final boolean sourceCooldown;
         public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
             Codec<P> codec,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts) {
             this(id,name,owner,outputs,summary,details,codec.optionalFieldOf("parameters",defaults),defaults,allowed,accepts);
@@ -48,7 +49,12 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         }
         public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
             MapCodec<P> fields,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts,Group group) {
+            this(id,name,owner,outputs,summary,details,fields,defaults,allowed,accepts,group,true);
+        }
+        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
+            MapCodec<P> fields,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts,Group group,boolean sourceCooldown) {
             this.group=Objects.requireNonNull(group);
+            this.sourceCooldown=sourceCooldown;
             this.id=Objects.requireNonNull(id);this.name=Objects.requireNonNull(name);this.owner=owner;this.outputs=List.copyOf(outputs);this.summary=Objects.requireNonNull(summary);this.details=List.copyOf(details);
             if(outputs.stream().map(Parameter::id).distinct().count()!=outputs.size())throw Texts.error("srps.path_ability_rule.text_5");
             this.fields=Objects.requireNonNull(fields);this.parametersCodec=fields.codec();this.defaults=Objects.requireNonNull(defaults);
@@ -75,6 +81,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         public String summary() {return summary;}
         public List<String> details() {return details;}
         public List<Parameter> outputs() {return outputs;}
+        public boolean sourceCooldown() {return sourceCooldown;}
         public List<PathDefinition.Parameter> pathParameters(PathType path) {
             return path!=null && available(path)?path.definition().parameters():List.of();
         }

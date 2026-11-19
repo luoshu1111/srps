@@ -101,7 +101,7 @@ public final class PathProgressChecks {
         check(PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,malformed).error().isPresent(),"removed_trigger_rejected");
     }
     private static void trialContentChecks() {
-        check(PathAbilityRule.Trigger.availableTypes().equals(List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE,SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE)),"combat_movement_health_and_block_triggers_are_open");
+        check(PathAbilityRule.Trigger.availableTypes().equals(List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE,SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE,SrpsTriggers.ENTITY_DEATH,SrpsTriggers.IMAGINARY_ENERGY_HIT)),"registered_builtin_triggers_are_open");
         check(PathAbilityRule.Condition.availableTypes().size()==3,"shared_crouch_sprint_and_jump_judgments");
         check(PathAbilityDesign.Kind.availableTypes().size()==31,"built_in_and_registered_extension_nodes_are_available_as_graph_nodes");
     }

@@ -25,6 +25,16 @@ public final class SrpsTriggers {
         "srps.trigger.entity_death.summary",List.of("srps.trigger.entity_death.usage","srps.trigger.entity_death.example"),
         Codec.BOOL,false,p -> !p,(p,v) -> v==1));
 
+    public static final Trigger<Boolean> IMAGINARY_ENERGY_HIT=Trigger.register(new Trigger<>("imaginary_energy_hit",
+        "srps.trigger.imaginary_energy_hit.name",null,List.of(
+            new Trigger.Parameter("position","srps.parameter.position",PathNodeType.ValueType.POSITION),
+            new Trigger.Parameter("event_entity","srps.trigger.imaginary_energy_hit.entity",PathNodeType.ValueType.ENTITY),
+            new Trigger.Parameter("event_value","srps.trigger.imaginary_energy_hit.energy",PathNodeType.ValueType.NUMBER)),
+        "srps.trigger.imaginary_energy_hit.summary",
+        List.of("srps.trigger.imaginary_energy_hit.usage","srps.trigger.imaginary_energy_hit.example"),
+        Codec.BOOL.optionalFieldOf("parameters",false),false,p -> !p,(p,value) -> Double.isFinite(value) && value>=0,
+        new Trigger.Group("imaginary_energy_hit","srps.trigger.imaginary_energy_hit.name"),false));
+
     private static Trigger<Boolean> block(String id,String label,String summary,List<String> details) {
         return Trigger.register(new Trigger<>(id,label,null,List.of(new Trigger.Parameter("position","srps.parameter.position",PathNodeType.ValueType.POSITION),
             new Trigger.Parameter("block","srps.parameter.block",PathNodeType.ValueType.BLOCK)),summary,details,Codec.BOOL.optionalFieldOf("parameters",false),false,p -> !p,(p,v) -> v==1,new Trigger.Group("block","srps.parameter.block")));

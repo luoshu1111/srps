@@ -2,13 +2,27 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.UUID;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathNodeUnlocks;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
+import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
@@ -170,5 +184,101 @@ public final class ImaginaryEnergyGameTests {
         h.assertTrue(target.getHealth() == health, "placeholder_does_not_damage_entity");
         target.discard();
         h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void projectilePositionTriggersEachImpactInTheSameTick(GameTestHelper h) {
+        var player = TeleportGameTests.player(h, "EnergyPosition");
+        var start = h.absolutePos(new BlockPos(1, 2, 1));
+        player.setPos(Vec3.atBottomCenterOf(start));
+        var teleport = new PathAbilityDesign.Node("teleport", SrpsAbilityNodes.TELEPORT, 0, 0);
+        configureImpact(player, SrpsPaths.TRAILBLAZE, List.of(teleport),
+            List.of(new PathAbilityDesign.Edge("root.0", "teleport")));
+        var state = player.getData(SrpsPathData.CIRCUIT_STATE);
+        long now = PathRewards.time(player);
+        state.defer(SrpsPaths.TRAILBLAZE, 0, now, () -> {});
+        state.resume(now);
+        h.assertTrue(!state.sourceReady(SrpsPaths.TRAILBLAZE, 0, now), "existing_source_lock_is_active");
+
+        var expiryPosition = Vec3.atBottomCenterOf(start.above(2));
+        var expired = spawnEnergy(player, expiryPosition, Vec3.ZERO, 0.1, 0);
+        expired.tick();
+        h.assertTrue(expired.isRemoved() && player.position().distanceToSqr(expiryPosition) < 1e-6,
+            "zero_energy_expiry_triggers_with_position_and_no_entity");
+
+        var stone = start.offset(2, 0, 0);
+        h.getLevel().setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
+        var impactPosition = Vec3.atBottomCenterOf(stone.above());
+        var impact = spawnEnergy(player, impactPosition.add(0, 1, 0), new Vec3(0, -2, 0), 4, 1);
+        impact.tick();
+        h.assertTrue(impact.isRemoved() && player.position().distanceToSqr(impactPosition) < 1e-6,
+            "second_projectile_triggers_same_tick_at_exact_block_contact");
+
+        player.setPos(expiryPosition);
+        impact.tick();
+        h.assertTrue(player.position().distanceToSqr(expiryPosition) < 1e-6, "projectile_cannot_dispatch_twice");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void projectileEnergyRemainsReadOnlyAndResultKeepsCooldown(GameTestHelper h) {
+        var player = TeleportGameTests.player(h, "EnergyTarget");
+        var start = h.absolutePos(new BlockPos(1, 2, 1));
+        player.setPos(Vec3.atBottomCenterOf(start));
+        var path = SrpsPaths.ABUNDANCE;
+        var nodes = List.of(
+            new PathAbilityDesign.Node("constant", SrpsAbilityNodes.CONSTANT, 0, 0),
+            new PathAbilityDesign.Node("value", SrpsAbilityNodes.EVENT_VALUE, 0, 0),
+            new PathAbilityDesign.Node("other", SrpsAbilityNodes.OTHER, 0, 0),
+            new PathAbilityDesign.Node("heal", SrpsAbilityNodes.HEAL, 0, 0));
+        configureImpact(player, path, nodes, List.of(new PathAbilityDesign.Edge("root.0", "constant"),
+            new PathAbilityDesign.Edge("constant", "value"), new PathAbilityDesign.Edge("value", "other"),
+            new PathAbilityDesign.Edge("other", "heal")));
+        var pig = h.spawn(EntityType.PIG, new BlockPos(3, 2, 1));
+        pig.setNoAi(true);
+        pig.setHealth(2);
+        player.setHealth(5);
+        var expired = spawnEnergy(player, Vec3.atBottomCenterOf(start.above(2)), Vec3.ZERO, 1.05, 1);
+        expired.tick();
+        h.assertTrue(expired.isRemoved() && player.getHealth() == 5 && pig.getHealth() == 2,
+            "entity_required_branch_skips_expiration_without_target");
+        var launch = Vec3.atBottomCenterOf(start).add(0, 0.4, 0);
+        var first = spawnEnergy(player, launch, new Vec3(0.25, 0, 0), 2, 1);
+        first.tick();
+        h.assertTrue(!first.isRemoved(), "flight_spends_energy_before_impact");
+        first.setDeltaMovement(new Vec3(3, 0, 0));
+        first.tick();
+        double amount = nodes.getLast().actionValue(1.9);
+        h.assertTrue(first.isRemoved() && Math.abs(pig.getHealth() - (2 + amount)) < 1e-4,
+            "entity_hit_uses_remaining_energy_even_after_constant_node");
+        float health = pig.getHealth();
+        var second = spawnEnergy(player, launch, new Vec3(3, 0, 0), 2, 1);
+        second.tick();
+        h.assertTrue(second.isRemoved() && pig.getHealth() == health, "result_cooldown_still_blocks_repeat_healing");
+        pig.discard();
+        h.succeed();
+    }
+
+    private static void configureImpact(ServerPlayer player, PathType path, List<PathAbilityDesign.Node> nodes,
+                                        List<PathAbilityDesign.Edge> edges) {
+        PathRewards.unlock(player, path);
+        PathData.setLevel(player, path, 100);
+        MainPathManager.select(player, path);
+        PathData.setImaginaryEnergy(player, 100);
+        player.setData(SrpsPathData.NODE_UNLOCKS, nodes.stream()
+            .flatMap(node -> PathNodeUnlocks.plan(node.kind()).branches().stream())
+            .map(PathNodeUnlocks.Branch::id).collect(Collectors.toUnmodifiableSet()));
+        PathAbilityCircuits.applyPreset(player, path, new PathAbilityDesign.Graph(nodes, edges),
+            Collections.nCopies(5, new PathAbilityRule(SrpsTriggers.IMAGINARY_ENERGY_HIT, List.of())));
+    }
+
+    private static ImaginaryEnergyProjectile spawnEnergy(ServerPlayer player, Vec3 position, Vec3 movement, double energy, double strength) {
+        var projectile = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), player.serverLevel());
+        projectile.setOwner(player);
+        projectile.setPos(position);
+        projectile.setDeltaMovement(movement);
+        projectile.setEnergy(energy, strength);
+        player.serverLevel().addFreshEntity(projectile);
+        return projectile;
     }
 }
