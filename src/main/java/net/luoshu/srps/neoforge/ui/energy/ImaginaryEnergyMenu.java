@@ -3,6 +3,7 @@ package net.luoshu.srps.neoforge.ui.energy;
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.*;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.ui.common.*;
@@ -27,11 +28,12 @@ public final class ImaginaryEnergyMenu {
         Component[] message = {Component.empty()};
         root.addChild(new UIElement().addClass("page-heading-row").addChild(
             new Label().setText(Texts.component("srps.energy_config.title")).addClass("page-heading")));
-        root.addChild(new EnergyReleaseEditor().create(root, player, message));
+        var save = new Button();
+        root.addChild(new EnergyReleaseEditor().create(root, player, message, save));
         var status = new Label();
         status.addClass("menu-status");
         status.bind(DataBindingBuilder.componentS2C(() -> message[0]).build());
-        root.addChild(status);
+        root.addChild(new UIElement().addClass("energy-config-footer").addChildren(status, save));
         return PathUiSupport.finish(root, player, MainPageNavigation.create(player, true, message));
     }
 }

@@ -190,10 +190,26 @@ button { height: 20; flex-shrink: 0; }
 #main-navigation-choices { position: absolute; right: 0; bottom: 26; width: 132; padding-all: 5; gap-all: 3; }
 .main-navigation-tab { width: 100%; height: 20; }
 .main-navigation-tab .__button_text__ { width: 100%; horizontal-align: center; }
-.energy-config-content { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-width: 0; min-height: 0; gap-all: 8; }
-.energy-release-chart { flex-grow: 1; min-width: 0; min-height: 0; }
-.energy-release-controls { width: 145; gap-all: 4; padding-all: 6; }
-.energy-release-row { flex-direction: row; align-items: center; justify-content: space-between; height: 19; gap-all: 4; }
-.energy-release-value { width: 42; height: 17; }
+.energy-config-content { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-width: 0; min-height: 0; gap-all: 6; }
+.energy-release-preview, .energy-release-sidebar { width: 50%; flex-shrink: 1; min-width: 0; min-height: 0; }
+.energy-release-sidebar { gap-all: 6; }
+.energy-flight-preview { flex-grow: 1; flex-basis: 76; gap-all: 2; }
+.energy-flight-heading, .energy-flight-metrics { flex-direction: row; flex-shrink: 0; }
+.energy-flight-heading { height: 10; align-items: center; }
+.energy-flight-heading .path-preview-heading { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.energy-flight-heading .micro { width: 68; horizontal-align: right; }
+.energy-flight-metric { flex-basis: 0; flex-grow: 1; min-width: 0; }
+.energy-flight-distance { flex-grow: 1.3; }
+.energy-flight-metric label { width: 100%; horizontal-align: center; }
+.energy-release-controls { flex-grow: 1; flex-basis: 94; }
+.energy-release-rows { width: 100%; min-height: 100%; padding-all: 2; gap-all: 2; justify-content: space-around; }
+.energy-release-row { flex-direction: row; align-items: center; height: 12; gap-all: 3; flex-shrink: 0; }
+.energy-release-row .muted { width: 62; flex-shrink: 0; }
+.energy-release-row .path-preview-heading { width: 28; flex-shrink: 0; horizontal-align: right; }
+.energy-release-row .ability-slider { flex-grow: 1; flex-basis: 0; min-width: 0; height: 9; margin-left: 2; margin-right: 2; }
+.energy-config-footer { height: 22; flex-shrink: 0; flex-direction: row; align-items: center; padding-right: 28; gap-all: 6; }
+.energy-config-footer .menu-status { flex-grow: 1; flex-basis: 0; min-width: 0; height: 100%; vertical-align: center; }
+#energy-release-save { width: 86; height: 20; }
+#imaginary-energy-shell #main-page-navigation { bottom: 8; right: 8; }
 
 .inactive-path-filter { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
