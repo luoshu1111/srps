@@ -2,6 +2,11 @@ package net.luoshu.srps.neoforge.system.path.content;
 
 import java.util.*;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.nbt.CompoundTag;
+import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth;
 import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
@@ -11,21 +16,51 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 
 public final class BoxSelection {
-    private final Map<UUID,BlockPos> generated=new LinkedHashMap<>();
+    private Map<UUID,BlockPos> generated=new LinkedHashMap<>();
     private final Map<BlockPos,Block> terrain=new LinkedHashMap<>();
-    private String producer;
+    private PathBlockParameter.Generation previous;
     private BlockPos anchor;
     private long activation;
     private boolean collecting;
 
-    public void previousCrystals(String source,long next,Set<UUID> ids) {
-        if(next>activation && source.equals(producer))ids.addAll(generated.keySet());
+    public boolean matches(String producer,long next) {
+        return previous!=null && producer.equals(previous.producer()) && (next>activation || next==activation && previous.movingGrowth);
+    }
+
+    public Set<UUID> crystalIds() {return generated.keySet();}
+
+    public PathAbilityExecution.Frame previousGrowth(ServerPlayer player,PathBlockParameter.Generation generation,PathAbilityExecution.Frame input) {
+        if(!previous.growthStarted && !previous.movingGrowth)return null;
+        var positions=new ArrayList<BlockPos>();
+        var entities=new ArrayList<TransfiguredBlockEntity>();
+        var ids=new ArrayList<UUID>();
+        for(var entry:generated.entrySet()) {
+            var id=entry.getKey();
+            var mobile=AmberCrystals.selectedEntity(player,id);
+            if(mobile!=null)entities.add(mobile);
+            else {
+                var crystal=AmberCrystals.selectedBlock(player,entry.getValue(),id);
+                if(crystal!=null)positions.add(crystal.getBlockPos());
+                else if(!player.serverLevel().hasChunkAt(entry.getValue()))positions.add(entry.getValue());
+                else continue;
+            }
+            ids.add(id);
+        }
+        if(ids.isEmpty())return null;
+        generation.movingGrowth=true;
+        var owner=Optional.<Entity>of(player);
+        return input.withBlock(new PathBlockParameter(positions,owner,entities,generation)).withCrystals(ids)
+            .withPosition(new PathPositionParameter(generation.origin.getCenter(),owner));
     }
 
     public PathAbilityExecution.Frame apply(ServerPlayer player,long next,PathAbilityExecution.Frame input) {
         if(next<activation)return null;
         var blocks=input.block();
-        if(blocks.generation()!=null)return generated(player,next,input);
+        if(blocks.generation()!=null) {
+            if(blocks.generation().movingGrowth && previous!=null && blocks.generation().producer().equals(previous.producer()))
+                return next==activation?null:moveGrowth(player,next,input);
+            return generated(player,next,input);
+        }
         var position=BlockPos.containing(input.position().pos());
         if(next!=activation) {
             activation=next;
@@ -46,6 +81,62 @@ public final class BoxSelection {
         for(var pos:blocks.positions())SelectedTerrain.capture(player,pos,terrain,captured);
         if(captured.isEmpty())return null;
         return input.withBlock(new PathBlockParameter(List.copyOf(captured),blocks.owner())).withPosition(input.position());
+    }
+
+    private PathAbilityExecution.Frame moveGrowth(ServerPlayer player,long next,PathAbilityExecution.Frame input) {
+        var level=player.serverLevel();
+        var generation=input.block().generation();
+        var destination=BlockPos.containing(input.position().pos());
+        var offset=destination.subtract(anchor);
+        var cells=new LinkedHashMap<BlockPos,Block>();
+        var entities=new ArrayList<TransfiguredBlockEntity>();
+        var moved=new LinkedHashMap<UUID,BlockPos>();
+        var batches=new HashSet<UUID>();
+        var positions=new ArrayList<BlockPos>();
+        for(var entry:generated.entrySet()) {
+            var id=entry.getKey();
+            var mobile=AmberCrystals.selectedEntity(player,id);
+            BlockPos pos;
+            CompoundTag algorithm;
+            if(mobile!=null) {
+                pos=mobile.blockPosition();
+                entities.add(mobile);
+                algorithm=mobile.blockData.getCompound("algorithm");
+            } else {
+                var crystal=AmberCrystals.selectedBlock(player,entry.getValue(),id);
+                if(crystal==null) {
+                    if(!level.hasChunkAt(entry.getValue()))return null;
+                    continue;
+                }
+                pos=crystal.getBlockPos();
+                if(!generation.relocated(id))cells.put(pos,crystal.getBlockState().getBlock());
+                algorithm=crystal.algorithm;
+            }
+            var dest=generation.relocated(id)?pos:pos.offset(offset);
+            if(mobile==null)positions.add(dest);
+            if(!TransfiguredBlocks.accessible(player,pos) || !TransfiguredBlocks.accessible(player,dest))return null;
+            if(!dest.equals(pos) && !level.getEntitiesOfClass(LivingEntity.class,new AABB(dest)).isEmpty())return null;
+            moved.put(id,dest);
+            if(algorithm.hasUUID("batch"))batches.add(algorithm.getUUID("batch"));
+        }
+        if(moved.isEmpty())return null;
+        for(var mobile:entities) {
+            if(generation.relocated(mobile.blockData.getUUID("crystal_id")))continue;
+            var dest=mobile.blockPosition().offset(offset);
+            if(!offset.equals(BlockPos.ZERO) && !cells.containsKey(dest) && !level.getBlockState(dest).getCollisionShape(level,dest).isEmpty())return null;
+        }
+        if(!SelectedTerrain.move(player,cells,offset))return null;
+        for(var mobile:entities)if(!generation.relocated(mobile.blockData.getUUID("crystal_id")))
+            mobile.setPos(mobile.position().add(Vec3.atLowerCornerOf(offset)));
+        generation.markRelocated(moved.keySet());
+        for(var batch:batches)AmberCrystalGrowth.cancel(level,batch);
+        generated=moved;
+        activation=next;
+        anchor=destination;
+        previous=generation;
+        var blocks=new PathBlockParameter(positions,input.block().owner(),entities,generation);
+        var ids=List.copyOf(generated.keySet());
+        return input.withBlock(blocks).withPosition(input.position()).withCrystals(ids).withGrowth(ids);
     }
 
     private PathAbilityExecution.Frame generated(ServerPlayer player,long next,PathAbilityExecution.Frame input) {
@@ -70,11 +161,12 @@ public final class BoxSelection {
             generated.forEach((id,pos) -> {
                 if(!selected.containsKey(id))AmberCrystals.removeSelected(player,pos,id);
             });
-            generated.clear();
+            anchor=input.block().generation().origin;
+            generated=new LinkedHashMap<>();
             activation=next;
         }
-        input.block().generation().select();
-        producer=input.block().generation().producer();
+        input.block().generation().select(generated);
+        previous=input.block().generation();
         generated.putAll(selected);
         return input;
     }

@@ -1,6 +1,8 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import java.util.*;
+import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
+import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
 import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEffects;
 import net.minecraft.core.BlockPos;
@@ -49,6 +51,7 @@ final class SelectedTerrain {
                 }
                 if(entity==null)return false;
                 entity.loadWithComponents(data,level.registryAccess());entity.setChanged();
+                if(entity instanceof AmberCrystalBlockEntity crystal)AmberCrystals.register(level,crystal);
             }
             return true;
         }

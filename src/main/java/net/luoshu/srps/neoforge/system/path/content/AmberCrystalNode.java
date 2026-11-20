@@ -9,6 +9,7 @@ import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
 import java.util.stream.IntStream;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.minecraft.world.phys.Vec3;
@@ -47,8 +48,14 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         var vector=input.hasDirection() && !parameters(node).shell()?input.motionDirection().resolve(origin):fallback;
         if(vector.lengthSqr()<1.0E-12)vector=fallback;
         var shape=new PathShapeParameter(form,vector);
-        var generation=new PathBlockParameter.Generation(node.id());
-        var created=AmberCrystals.create(player,origin,shape,amount,input.value()==null?3:input.value(),context.previousCrystals(node.id()),generation);
+        var generation=new PathBlockParameter.Generation(node.id(),BlockPos.containing(origin));
+        var previous=new HashSet<UUID>();
+        for(var selection:context.previousSelections(node.id())) {
+            var preserved=selection.previousGrowth(player,generation,input);
+            if(preserved!=null)return preserved;
+            previous.addAll(selection.crystalIds());
+        }
+        var created=AmberCrystals.create(player,origin,shape,amount,input.value()==null?3:input.value(),previous,generation);
         if(created.isEmpty())return null;
         return input.withBlock(new PathBlockParameter(created.stream().map(crystal -> crystal.getBlockPos()).toList(),Optional.of(player),List.of(),generation))
             .withCrystals(created.stream().map(crystal -> crystal.id).toList());

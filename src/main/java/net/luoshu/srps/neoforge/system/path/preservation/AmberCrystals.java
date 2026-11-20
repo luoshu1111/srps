@@ -208,18 +208,26 @@ public final class AmberCrystals {
         crystal.owner=player.getUUID();crystal.expires=expires;
         crystal.setChanged();register(level,crystal);return crystal;
     }
-    public static void removeSelected(ServerPlayer player,BlockPos pos,UUID id) {
+    public static TransfiguredBlockEntity selectedEntity(ServerPlayer player,UUID id) {
+        var mobile=ENTITIES.getOrDefault(player.serverLevel(),Map.of()).get(id);
+        return mobile!=null && mobile.isAlive() && mobile.blockData!=null && mobile.blockData.hasUUID("owner")
+            && player.getUUID().equals(mobile.blockData.getUUID("owner")) ? mobile : null;
+    }
+    public static AmberCrystalBlockEntity selectedBlock(ServerPlayer player,BlockPos pos,UUID id) {
         var level=player.serverLevel();
-        var mobile=ENTITIES.getOrDefault(level,Map.of()).get(id);
-        if(mobile!=null && mobile.isAlive() && mobile.blockData!=null && mobile.blockData.hasUUID("owner")
-            && player.getUUID().equals(mobile.blockData.getUUID("owner")) && TransfiguredBlocks.accessible(player,mobile.blockPosition())) {
+        var solid=ACTIVE.getOrDefault(level,Map.of()).get(id);
+        if(solid!=null && !solid.isRemoved() && id.equals(solid.id))pos=solid.getBlockPos();
+        return level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal
+            && id.equals(crystal.id) && player.getUUID().equals(crystal.owner) ? crystal : null;
+    }
+    public static void removeSelected(ServerPlayer player,BlockPos pos,UUID id) {
+        var mobile=selectedEntity(player,id);
+        if(mobile!=null && TransfiguredBlocks.accessible(player,mobile.blockPosition())) {
             mobile.discard();
             return;
         }
-        var solid=ACTIVE.getOrDefault(level,Map.of()).get(id);
-        if(solid!=null && !solid.isRemoved())pos=solid.getBlockPos();
-        if(TransfiguredBlocks.accessible(player,pos) && level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal
-            && id.equals(crystal.id) && player.getUUID().equals(crystal.owner))level.removeBlock(pos,false);
+        var crystal=selectedBlock(player,pos,id);
+        if(crystal!=null && TransfiguredBlocks.accessible(player,crystal.getBlockPos()))player.serverLevel().removeBlock(crystal.getBlockPos(),false);
     }
     static List<AmberCrystalGrowth.Member> members(ServerLevel level) {
         var members=new ArrayList<AmberCrystalGrowth.Member>();

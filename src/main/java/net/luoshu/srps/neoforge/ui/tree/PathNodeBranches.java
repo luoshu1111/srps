@@ -205,7 +205,6 @@ public final class PathNodeBranches extends UIElement {
     }
     private void tooltip(Button button,PathAbilityDesign.Node node,Supplier<Component> title) {
         var definition=node.kind().definition();
-        if(player.level().isClientSide() && definition.imaginaryEnergyExclusive())PathVisuals.imaginaryEnergyGlow(button);
         tooltips.put(button,() -> new AbilityNodeTooltip.Content(title.get().getString(),Texts.resolve(definition.summary(node)),List.of(),List.of(),definition.details(node)));
     }
     private void stylePoint(Point point,Supplier<Component> text,BooleanSupplier available,BooleanSupplier owned,boolean rank) {

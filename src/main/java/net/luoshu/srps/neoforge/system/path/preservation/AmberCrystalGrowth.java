@@ -62,7 +62,7 @@ public final class AmberCrystalGrowth {
             if(previous!=null)previous.continuation().close();
         }
     }
-    static void cancel(ServerLevel level,UUID batch) {
+    public static void cancel(ServerLevel level,UUID batch) {
         if(!SCHEDULED.contains(level) && WORK.getOrDefault(level,Map.of()).isEmpty() && FOLLOW.getOrDefault(level,Map.of()).isEmpty())return;
         var jobs=WORK.get(level);if(jobs!=null)jobs.remove(batch);
         var followers=FOLLOW.get(level);if(followers!=null)finishFollow(followers,batch);
@@ -264,6 +264,9 @@ public final class AmberCrystalGrowth {
                 for(var member:group)anchor=anchor.add(member.position().subtract(Vec3.atLowerCornerOf(member.offset())));
                 anchor=anchor.scale(1.0/group.size());
                 var sources=replace ? new Sources(group) : null;
+                var follow=followers.get(batch);
+                var blocks=follow==null?null:follow.input().block();
+                var generation=blocks==null?null:blocks.generation();
                 while(budget>0 && wave.cursor<wave.offsets.size()) {
                     var offset=wave.offsets.get(wave.cursor++);budget--;
                     if(existing.contains(offset))continue;
@@ -273,6 +276,8 @@ public final class AmberCrystalGrowth {
                         : source.position().add(Vec3.atLowerCornerOf(offset.subtract(source.offset())));
                     var created=place(player,batch,wave,source,offset,position);
                     if(created!=null) {
+                        if(generation!=null && generation.selected())
+                            generation.grew(source.id(),created.id(),BlockPos.containing(created.position()));
                         existing.add(offset);group.add(created);
                         if (replace) sources.add(created);
                     }

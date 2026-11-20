@@ -3,10 +3,17 @@ package net.luoshu.srps.neoforge;
 import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.nbt.CompoundTag;
 import java.util.List;
 import java.util.Optional;
 import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
 import net.luoshu.srps.neoforge.system.path.content.BlockRangeNode;
+import net.luoshu.srps.neoforge.system.path.content.AmberGrowthNode;
+import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth;
+import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathShapeParameter;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathPositionParameter;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.BarrelBlock;
@@ -503,6 +510,88 @@ public final class ImaginaryEnergyGameTests {
         h.assertTrue(((net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity)level.getBlockEntity(outside)).expires
             == level.getGameTime()+200, "connected_wall_outside_radius_receives_cumulative_extension");
         h.succeed();
+    }
+
+    @GameTest(template="empty",batch="box_before_growth",timeoutTicks=40)
+    public static void boxBeforeGrowthMovesDescendants(GameTestHelper h) {
+        moveGrowth(h,true,false);
+    }
+
+    @GameTest(template="empty",batch="box_after_growth",timeoutTicks=40)
+    public static void boxAfterGrowthMovesDescendants(GameTestHelper h) {
+        moveGrowth(h,false,false);
+    }
+
+    @GameTest(template="empty",batch="box_during_growth",timeoutTicks=40)
+    public static void boxFreezesUnfinishedGrowth(GameTestHelper h) {
+        moveGrowth(h,true,true);
+    }
+
+    private static void moveGrowth(GameTestHelper h,boolean boxFirst,boolean midGrowth) {
+        var level=h.getLevel();
+        for(var mode:midGrowth?List.of(AmberCrystalGrowth.Mode.VERTICAL):List.of(AmberCrystalGrowth.Mode.values())) {
+            var center=h.absolutePos(new BlockPos(4,24+mode.ordinal()*12,4));
+            var player=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"BoxGrowth")) {
+                @Override public boolean hasDisconnected() {return false;}
+            };
+            player.setPos(center.north(5).getCenter());player.setNoGravity(true);level.addNewPlayer(player);
+            player.setYRot(0);
+            var crystal=new PathAbilityDesign.Node("crystal",SrpsAbilityNodes.AMBER_CREATE,0,0);
+            var box=new PathAbilityDesign.Node("box",SrpsAbilityNodes.BOX_SELECT,0,0);
+            var growth=new PathAbilityDesign.Node("growth",SrpsAbilityNodes.AMBER_GROWTH,0,0);
+            growth=((AmberGrowthNode)growth.kind().definition()).configure(growth,new AmberGrowthNode.Settings(midGrowth?5:2,mode));
+            var nodes=boxFirst?List.of(crystal,box,growth):List.of(crystal,growth,box);
+            configureImpact(player,SrpsPaths.PRESERVATION,nodes,List.of(new PathAbilityDesign.Edge("root.0","crystal"),
+                new PathAbilityDesign.Edge("crystal",nodes.get(1).id()),new PathAbilityDesign.Edge(nodes.get(1).id(),nodes.get(2).id())));
+            PathData.setLevel(player,SrpsPaths.PRESERVATION,20);
+            var neighbor=center.offset(3,2,1);
+            var separate=AmberCrystals.create(player,neighbor.getCenter(),new PathShapeParameter(PathShapeParameter.Form.WALL,Direction.NORTH),1,5).getFirst();
+            hitPosition(player,center,1);
+            var overlap=mode==AmberCrystalGrowth.Mode.VERTICAL?center.above():center.east();
+            var initialId=((AmberCrystalBlockEntity)level.getBlockEntity(center)).id;
+            var snapshot=new LinkedHashMap<BlockPos,CompoundTag>();
+            var destination=center.south(9);
+            h.runAfterDelay(midGrowth?2:8,() -> {
+                h.assertTrue(level.getBlockEntity(overlap) instanceof AmberCrystalBlockEntity child && child.grown,"old_stack_grew_"+mode);
+                if(midGrowth)h.assertTrue(((AmberCrystalBlockEntity)level.getBlockEntity(overlap)).growth.getInt("waves")>0,"pending_growth_before_move");
+                snapshot.putAll(crystalSnapshot(player,center,separate.id));
+                if(mode!=AmberCrystalGrowth.Mode.ALGORITHM)
+                    h.assertTrue(snapshot.get(BlockPos.ZERO).getUUID("crystal_id").equals(initialId),"original_seed_in_selection_"+mode);
+                var blocked=center.west(8);
+                var obstacle=blocked.offset(overlap.subtract(center));
+                level.setBlockAndUpdate(obstacle,Blocks.STONE.defaultBlockState());
+                hitPosition(player,blocked,1);
+                h.assertTrue(crystalSnapshot(player,center,separate.id).equals(snapshot) && crystalSnapshot(player,blocked,separate.id).isEmpty(),"blocked_growth_stays_intact_"+mode);
+                level.removeBlock(obstacle,false);
+                hitPosition(player,overlap,1);
+                h.assertTrue(crystalSnapshot(player,overlap,separate.id).equals(snapshot),"overlap_preserves_entire_stack_"+mode);
+            });
+            h.runAfterDelay(10,() -> {
+                spawnEnergy(player,destination.getCenter(),Vec3.ZERO,.1,0).tick();
+                h.assertTrue(crystalSnapshot(player,destination,separate.id).equals(snapshot),"air_endpoint_preserves_entire_stack_"+mode);
+                h.assertTrue(crystalSnapshot(player,overlap,separate.id).isEmpty(),"old_stack_removed_immediately_"+mode);
+            });
+            h.runAfterDelay(16,() -> {
+                h.assertTrue(crystalSnapshot(player,overlap,separate.id).isEmpty(),"old_growth_stays_empty_"+mode);
+                h.assertTrue(crystalSnapshot(player,destination,separate.id).equals(snapshot),"moved_stack_does_not_regrow_"+mode);
+                h.assertTrue(level.getBlockEntity(neighbor)==separate,"same_owner_unselected_crystal_survives_"+mode);
+                player.discard();
+            });
+        }
+        h.runAfterDelay(17,h::succeed);
+    }
+
+    private static Map<BlockPos,CompoundTag> crystalSnapshot(ServerPlayer player,BlockPos center,UUID excluded) {
+        var level=player.serverLevel();
+        var snapshot=new LinkedHashMap<BlockPos,CompoundTag>();
+        for(var pos:BlockPos.betweenClosed(center.offset(-4,-4,-4),center.offset(4,4,4))) {
+            if(level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal && player.getUUID().equals(crystal.owner) && !excluded.equals(crystal.id)) {
+                var tag=crystal.saveWithoutMetadata(level.registryAccess());
+                tag.remove("growth");
+                snapshot.put(pos.subtract(center),tag);
+            }
+        }
+        return snapshot;
     }
 
     private static void configureImpact(ServerPlayer player, PathType path, List<PathAbilityDesign.Node> nodes,

@@ -23,13 +23,12 @@ public final class PathAbilityCircuitState {
     BoxSelection selection(int root,String node,ResourceKey<Level> dimension) {
         return selections.computeIfAbsent(new BoxKey(path,root,node,dimension),key -> new BoxSelection());
     }
-    Set<UUID> previousCrystals(int root,String producer,long activation,ResourceKey<Level> dimension) {
-        if(selections.isEmpty())return Set.of();
-        var ids=new HashSet<UUID>();
-        selections.forEach((key,selection) -> {
-            if(key.path==path && key.root==root && key.dimension.equals(dimension))selection.previousCrystals(producer,activation,ids);
-        });
-        return ids;
+    List<BoxSelection> previousSelections(int root,String producer,long activation,ResourceKey<Level> dimension) {
+        if(selections.isEmpty())return List.of();
+        return selections.entrySet().stream().filter(entry -> {
+            var key=entry.getKey();
+            return key.path==path && key.root==root && key.dimension.equals(dimension) && entry.getValue().matches(producer,activation);
+        }).map(Map.Entry::getValue).toList();
     }
     private final Map<String,Integer> counts=new HashMap<>();
     private record Pending(PathType path,int root,long due,Runnable resume,Runnable cancel,boolean sourceCooldown) {}

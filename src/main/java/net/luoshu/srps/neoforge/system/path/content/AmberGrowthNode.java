@@ -32,10 +32,13 @@ public final class AmberGrowthNode extends PathGraphNode<AmberGrowthNode.Setting
         if(!flow.crystals)throw Texts.error("srps.amber.requires_crystals");flow.growth=true;flow.block=true;flow.position=true;
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
-        if(input.block()!=null)input.block().confirmGeneration();
+        var generation=input.block()==null?null:input.block().generation();
+        if(generation!=null && generation.movingGrowth)return input.withGrowth(input.crystals());
+        if(generation!=null)generation.confirm();
         var settings = parameters(node);
         var growing=AmberCrystals.startGrowth(context.player(),input.crystals(),settings.waves(),settings.mode());
         if(growing.isEmpty())return null;
+        if(generation!=null)generation.growthStarted=true;
         var output=input.withGrowth(growing).withDeadline(AmberCrystals.growthDeadline(context.player(),growing));
         AmberCrystals.followGrowth(context.player(),growing,output,() -> context.continueAfter(node));
         return output;

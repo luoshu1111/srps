@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyImpact;
+import net.luoshu.srps.neoforge.system.path.content.BoxSelection;
 import net.minecraft.world.level.Level;
 
 public final class PathAbilityExecution {
@@ -223,8 +224,8 @@ public final class PathAbilityExecution {
         }
         return false;
     }
-    public Set<UUID> previousCrystals(String producer) {
-        return state.previousCrystals(root,producer,activation,player.level().dimension());
+    public List<BoxSelection> previousSelections(String producer) {
+        return state.previousSelections(root,producer,activation,player.level().dimension());
     }
     public Frame boxSelect(PathAbilityDesign.Node node,Frame input) {
         if(!trigger.imaginaryEnergy() || input.block()==null || input.position()==null

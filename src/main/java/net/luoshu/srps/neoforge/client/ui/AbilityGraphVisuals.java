@@ -13,13 +13,9 @@ public final class AbilityGraphVisuals {
         PathVisuals.pixelIcon(button,kind.definition().icon(),0);
     }
     public static void exclusive(UIElement element,PathAbilityDesign.Node node) {
-        if(node.kind().definition().imaginaryEnergyExclusive()) {
-            PathVisuals.imaginaryEnergyGlow(element);
-            return;
-        }
-        element.removeClass("imaginary-energy-exclusive");
         var owner=node.configuration().exclusivePath();
-        PathVisuals.exclusiveWatermark(element,owner);PathVisuals.exclusiveState(element,owner);
+        PathVisuals.exclusiveWatermark(element,owner);
+        PathVisuals.exclusiveState(element,owner,node.kind().definition().imaginaryEnergyExclusive());
     }
     private static void nodeIcon(Button button,String id) {
         PathVisuals.pixelIcon(button,ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_nodes/"+id+".png"),0);

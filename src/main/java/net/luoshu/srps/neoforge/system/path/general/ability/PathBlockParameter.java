@@ -9,11 +9,27 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 public record PathBlockParameter(List<BlockPos> positions,Optional<Entity> owner,List<TransfiguredBlockEntity> entities,Generation generation) {
     public static final class Generation {
         private final String producer;
-        private boolean selected;
-        public boolean selected() {return selected;}
-        public void select() {confirm();selected=true;}
+        public final BlockPos origin;
+        public boolean growthStarted;
+        public boolean movingGrowth;
+        private final Set<UUID> relocated=new HashSet<>();
+        public boolean relocated(UUID id) {return relocated.contains(id);}
+        public void markRelocated(Collection<UUID> ids) {relocated.addAll(ids);}
+        private final List<Map<UUID,BlockPos>> selections=new ArrayList<>();
+        public boolean selected() {return !selections.isEmpty();}
+        public void select(Map<UUID,BlockPos> members) {
+            confirm();
+            for(var existing:selections)if(existing==members)return;
+            selections.add(members);
+        }
+        public void grew(UUID parent,UUID child,BlockPos pos) {
+            for(var members:selections)if(members.containsKey(parent))members.put(child,pos);
+        }
         private final List<Runnable> renewals=new ArrayList<>();
-        public Generation(String producer) {this.producer=Objects.requireNonNull(producer);}
+        public Generation(String producer,BlockPos origin) {
+            this.producer=Objects.requireNonNull(producer);
+            this.origin=origin.immutable();
+        }
         public String producer() {return producer;}
         public void onUse(Runnable renewal) {renewals.add(renewal);}
         public void confirm() {renewals.forEach(Runnable::run);renewals.clear();}
