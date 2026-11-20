@@ -3,6 +3,8 @@ package net.luoshu.srps.neoforge;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
+import net.luoshu.srps.neoforge.entity.misc.AmberCrystalEntity;
+import net.luoshu.srps.neoforge.render.entity.AmberCrystalRenderer;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.render.entity.TransfiguredBlockRenderer;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
@@ -164,11 +166,14 @@ public final class TransfigurePerformanceCheck {
                         PathAbilityExecution.trigger(casters.get(i),SrpsTriggers.HIT,target,1);
                     }
                     triggerMillis=(System.nanoTime()-begin)/1e6;
-                    var entities=level.getEntitiesOfClass(TransfiguredBlockEntity.class,area());
+                    var formations=level.getEntitiesOfClass(AmberCrystalEntity.class,area());
+                    var entities=amber()?formations:level.getEntitiesOfClass(TransfiguredBlockEntity.class,area());
+                    if(amber() && formations.stream().mapToInt(e -> e.offsets().size()).sum()!=casters.size()*98)
+                        throw new IllegalStateException("incomplete_initial_formations");
                     expectedCount=entities.size();peakEntities=expectedCount;maxLayer=0;completedGrowth=false;growthCompleteTick=-1;growthCompleteMillis=-1;
                     if(!amber())for(int group=0;group<2;group++)for(var pos:BlockPos.betweenClosed(origin.offset(group*16,0,0),origin.offset(group*16+7,7,7)))
                         if(!level.getBlockState(pos).isAir())throw new IllegalStateException("Target block did not transfigure: "+pos);
-                    if(entities.size()<(amber()?490:1024) || entities.stream().anyMatch(e -> e.getDeltaMovement().lengthSqr()==0))
+                    if(entities.size()<(amber()?casters.size():1024) || entities.stream().anyMatch(e -> e.getDeltaMovement().lengthSqr()==0))
                         throw new IllegalStateException("insufficient_moving_blocks:"+entities.size()+" moving="+entities.stream().filter(e -> e.getDeltaMovement().lengthSqr()>0).count());
                 } catch(Throwable error) {failure=error;}
             });
@@ -227,6 +232,7 @@ public final class TransfigurePerformanceCheck {
         configureScale(caster);
     }
     private static void resetScale(net.minecraft.server.level.ServerLevel level) {
+        for(var entity:level.getEntitiesOfClass(AmberCrystalEntity.class,scaleArea()))entity.discard();
         for(var entity:level.getEntitiesOfClass(TransfiguredBlockEntity.class,scaleArea()))entity.discard();
         if(packedCount(level)==0)return;
         for(var pos:BlockPos.betweenClosed(origin.offset(-5,0,0),origin.offset(94,114,99)))
@@ -258,7 +264,9 @@ public final class TransfigurePerformanceCheck {
         if(casts>=checkpoint) {
             player.setPos(origin.getCenter().add(-40,0,-20));
             int packed=packedCount(level);
-            expectedCount=level.getEntitiesOfClass(TransfiguredBlockEntity.class,scaleArea()).size()+packed;
+            var formations=level.getEntitiesOfClass(AmberCrystalEntity.class,scaleArea());
+            if(formations.size()!=casts || packed!=0)throw new IllegalStateException("scale_formation_count:"+formations.size());
+            expectedCount=formations.stream().mapToInt(e -> e.offsets().size()).sum();
             System.out.println("TRANSFIGURE_CHECKPOINT casts="+casts+" packed="+packed+" total="+expectedCount);
             if(expectedCount!=casts*98)throw new IllegalStateException("scale_incomplete:"+expectedCount+"/"+(casts*98));
             castsAtLastCheckpoint=casts;ramp=false;
@@ -269,7 +277,7 @@ public final class TransfigurePerformanceCheck {
     private static void prepare() {
         var level=casters.getFirst().serverLevel();
         for(var entity:level.getEntitiesOfClass(TransfiguredBlockEntity.class,area()))entity.discard();
-        if(amber())return;
+        if(amber()) {level.getEntitiesOfClass(AmberCrystalEntity.class,area()).forEach(AmberCrystalEntity::discard);return;}
         var blocks=List.of(Blocks.STONE,Blocks.GLASS,Blocks.OAK_LEAVES,Blocks.OAK_STAIRS,Blocks.CHEST,Blocks.FURNACE,Blocks.COPPER_BLOCK,
             Blocks.GRASS_BLOCK,Blocks.DEEPSLATE,Blocks.WHITE_CONCRETE,Blocks.OAK_SLAB,Blocks.TINTED_GLASS,Blocks.REDSTONE_BLOCK,Blocks.BRICKS,Blocks.COBBLESTONE,Blocks.OAK_PLANKS);
         for(int group=0;group<2;group++)for(int y=0;y<8;y++)for(int z=0;z<8;z++)for(int x=0;x<8;x++)
@@ -331,14 +339,14 @@ public final class TransfigurePerformanceCheck {
         if(startTime<0 || finished)return;
         serverTimes.add((System.nanoTime()-tickStart)/1e6);
         if(amber()) {
-            var entities=casters.getFirst().serverLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,area());
-            peakEntities=Math.max(peakEntities,entities.size());int pending=0;
-            for(var entity:entities)if(entity.blockData!=null) {
-                maxLayer=Math.max(maxLayer,entity.blockData.getCompound("algorithm").getInt("layer"));
-                var growth=entity.blockData.getCompound("growth");
-                if(growth.getBoolean("pending") || growth.getInt("waves")>0)pending++;
+            var entities=casters.getFirst().serverLevel().getEntitiesOfClass(AmberCrystalEntity.class,area());
+            peakEntities=Math.max(peakEntities,entities.size());
+            int pending=0;
+            for(var entity:entities) {
+                maxLayer=Math.max(maxLayer,entity.layer());
+                if(entity.layer()<5)pending++;
             }
-            if(!completedGrowth && !entities.isEmpty() && pending==0 && maxLayer==5) {
+            if(!completedGrowth && entities.size()==casters.size() && pending==0 && maxLayer==5) {
                 completedGrowth=true;growthCompleteTick=casters.getFirst().serverLevel().getGameTime()-startTime;
                 growthCompleteMillis=(System.nanoTime()-triggerStartNanos)/1e6;
             }
@@ -346,7 +354,8 @@ public final class TransfigurePerformanceCheck {
                 System.out.println("AMBER_PROGRESS tick="+(casters.getFirst().serverLevel().getGameTime()-startTime)+" entities="+entities.size()+" layer="+maxLayer+" pending="+pending);
         }
         if(casters.getFirst().serverLevel().getGameTime()-startTime>=(amber()?410:110)) {
-            if(!casters.getFirst().serverLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,area()).isEmpty())failure=new IllegalStateException("blocks_did_not_expire");
+            if(!casters.getFirst().serverLevel().getEntitiesOfClass(AmberCrystalEntity.class,area()).isEmpty()
+                || !casters.getFirst().serverLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,area()).isEmpty())failure=new IllegalStateException("blocks_did_not_expire");
             finished=true;
         }
     }
@@ -396,8 +405,20 @@ public final class TransfigurePerformanceCheck {
     public static final class Renderers {
         @SubscribeEvent(priority=EventPriority.LOWEST)
         public static void register(EntityRenderersEvent.RegisterRenderers event) {
+            if(amber() || SCALE>0)event.registerEntityRenderer(SrpsEntities.AMBER_FORMATION.get(),MeasuredFormation::new);
             if(enabled())event.registerEntityRenderer(SrpsEntities.TRANSFIGURED_BLOCK.get(),MeasuredRenderer::new);
         }
+    }
+    private static final class MeasuredFormation extends EntityRenderer<AmberCrystalEntity> {
+        private final AmberCrystalRenderer renderer;
+        MeasuredFormation(EntityRendererProvider.Context context) {super(context);renderer=new AmberCrystalRenderer(context);}
+        @Override public void render(AmberCrystalEntity entity,float yaw,float partialTick,PoseStack pose,MultiBufferSource buffers,int light) {
+            long start=System.nanoTime();
+            renderer.render(entity,yaw,partialTick,pose,buffers,light);
+            renderNanos+=System.nanoTime()-start;
+            rendered+=SCALE>0?entity.offsets().size():1;
+        }
+        @Override public ResourceLocation getTextureLocation(AmberCrystalEntity entity) {return TextureAtlas.LOCATION_BLOCKS;}
     }
     private static final class MeasuredRenderer extends EntityRenderer<TransfiguredBlockEntity> {
         private final TransfiguredBlockRenderer renderer;

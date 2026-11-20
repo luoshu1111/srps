@@ -2,6 +2,9 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.UUID;
+import net.luoshu.srps.neoforge.entity.misc.AmberCrystalEntity;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathShapeParameter;
+import net.minecraft.core.Direction;
 import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
 import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
@@ -15,6 +18,21 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder("srps_amber_credit")
 @PrefixGameTestTemplate(false)
 public final class AmberKillCreditGameTests {
+    @GameTest(template="empty")
+    public static void formationSuffocationCreditsItsOwner(GameTestHelper h) {
+        var level=h.getLevel();
+        var pos=h.absolutePos(new BlockPos(2,3,2));
+        var owner=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"CrystalOwner"));
+        owner.setPos(pos.north(4).getCenter());level.addNewPlayer(owner);
+        var crystal=AmberCrystalEntity.create(owner,pos.getCenter(),new PathShapeParameter(PathShapeParameter.Form.WALL,Direction.NORTH),1,3);
+        var victim=h.spawn(EntityType.COW,new BlockPos(2,2,2));
+        victim.setPos(pos.getX()+.5,pos.getY()+.5-victim.getEyeHeight(),pos.getZ()+.5);
+        h.assertTrue(crystal!=null && victim.isInWall() && level.isEmptyBlock(pos),"occupied_cell_suffocates_without_block");
+        victim.setHealth(1);victim.hurt(victim.damageSources().inWall(),2);
+        h.assertTrue(victim.getKillCredit()==owner,"entity_suffocation_credits_owner");
+        crystal.discard();owner.discard();h.succeed();
+    }
+
     @GameTest(template="empty")
     public static void suffocationCreditsOnlyIntersectingOwnedAmber(GameTestHelper h) {
         var level=h.getLevel();

@@ -23,12 +23,18 @@ public abstract class EntityMovementMixin {
     @WrapOperation(method="collide",at=@At(value="INVOKE",target="Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"))
     private List<VoxelShape> srps$transfiguredCollisions(Level level,Entity entity,AABB bounds,
         Operation<List<VoxelShape>> original) {
-        return entity instanceof TransfiguredBlockEntity && level instanceof ServerLevel server
+        var base=entity instanceof TransfiguredBlockEntity && level instanceof ServerLevel server
             ?TransfiguredCollisionIndex.collisions(server,entity,bounds):original.call(level,entity,bounds);
+        return AmberCrystalEntity.collisions(level,entity,bounds,base);
     }
     @Inject(method="setBoundingBox",at=@At("RETURN"))
     private void srps$collisionBounds(AABB bounds,CallbackInfo ci) {
         TransfiguredCollisionIndex.boundsChanged((Entity)(Object)this);
+    }
+    @Inject(method="isInWall",at=@At("RETURN"),cancellable=true)
+    private void srps$insideCrystal(CallbackInfoReturnable<Boolean> cir) {
+        if(!cir.getReturnValue() && (Object)this instanceof LivingEntity living && AmberCrystalEntity.enclosingEyes(living)!=null)
+            cir.setReturnValue(true);
     }
     @Inject(method="turn",at=@At("HEAD"),cancellable=true)
     private void srps$possessionTurn(double x,double y,CallbackInfo ci) {

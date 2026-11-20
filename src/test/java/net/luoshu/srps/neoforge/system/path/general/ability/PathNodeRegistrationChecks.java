@@ -79,7 +79,7 @@ public final class PathNodeRegistrationChecks {
         check(frame.withBlock(new PathBlockParameter(BlockPos.ZERO)).block().positions().size()==1 && frame.block().positions().size()==2,"single_block_assignment_replaces_batch_without_mutating_siblings");
         var create=new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0);
         var flow=new PathNodeFlow();create.kind().definition().advance(create,flow);
-        check(flow.block && flow.position,"crystallize_outputs_blocks_and_position");
+        check(!flow.block && flow.position && flow.crystals && flow.target==create.kind(),"crystallize_outputs_entity_position_and_crystal");
         for(int tier=1;tier<=10;tier++)check(AmberCrystalNode.count(98,tier)==(98*tier+9)/10,"crystallize_tier_quantity");
         check(shell.size()==98 && shell.stream().distinct().count()==98,"amber_shell_unique_full_capacity");
         check(shell.stream().allMatch(p -> p.distSqr(BlockPos.ZERO)>=6.25 && p.distSqr(BlockPos.ZERO)<12.25),"sphere_surface_uses_euclidean_radius");
@@ -232,8 +232,8 @@ public final class PathNodeRegistrationChecks {
         var amberState=new PathAbilityDesign.Node("state",SrpsAbilityNodes.AMBER_STATE,0,0);
         check(amberState.configuration().exclusivePath()==SrpsPaths.PRESERVATION,"amber_state_is_preservation_exclusive");
         var stateRequirements=amberState.kind().definition().requirements(amberState,new PathNodeFlow(),SrpsTriggers.HIT,true,false);
-        check(stateRequirements.stream().filter(requirement -> requirement.label().equals("srps.parameter.block") || requirement.label().equals("srps.parameter.position")).count()==2
-            && stateRequirements.stream().filter(requirement -> !requirement.label().equals("srps.parameter.flow")).allMatch(PathGraphNode.Requirement::optional),"amber_state_reuses_two_optional_parameters");
+        check(stateRequirements.stream().filter(requirement -> List.of("srps.parameter.entities","srps.parameter.block","srps.parameter.position").contains(requirement.label())).count()==3
+            && stateRequirements.stream().filter(requirement -> !requirement.label().equals("srps.parameter.flow")).allMatch(PathGraphNode.Requirement::optional),"amber_state_accepts_entity_block_or_position");
         amberState.kind().definition().validateSource(amberState,new PathNodeFlow(),SrpsTriggers.HIT);
         check(amberState.kind().definition().paletteVariants(amberState).size()==2,"amber_state_has_two_modes");
         for(var variant:amberState.kind().definition().paletteVariants(amberState)) {

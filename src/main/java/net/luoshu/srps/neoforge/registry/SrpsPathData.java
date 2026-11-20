@@ -9,6 +9,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.*;
 import com.mojang.serialization.*;
+import net.luoshu.srps.neoforge.entity.misc.AmberFormationIndex;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
@@ -78,6 +79,9 @@ public final class SrpsPathData {
 
     public static final Supplier<AttachmentType<Map<UUID,PathAbilityCircuitState>>> REFERENCE_STATES=TYPES.register("reference_states",
         () -> AttachmentType.<Map<UUID,PathAbilityCircuitState>>builder(() -> new HashMap<>()).build());
+
+    public static final Supplier<AttachmentType<AmberFormationIndex>> AMBER_FORMATIONS=
+        TYPES.register("amber_formations",() -> AttachmentType.builder(AmberFormationIndex::new).build());
 
     private SrpsPathData() {}
 

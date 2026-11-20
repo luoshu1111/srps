@@ -2,7 +2,7 @@ package net.luoshu.srps.neoforge;
 
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import java.util.*;
-import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
+import net.luoshu.srps.neoforge.entity.misc.AmberCrystalEntity;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.content.AmberCrystalNode;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
@@ -23,7 +23,6 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import java.nio.file.Files;
 import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
-import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -44,7 +43,7 @@ public final class AmberSyncClientCheck {
     private static volatile boolean deadlineFinished;
     private static ArmorStand living;
     private static BlockPos center;
-    private static List<AmberCrystalBlockEntity> originals=List.of();
+    private static List<AmberCrystalEntity> originals=List.of();
     private static void require(boolean value,String message) {if(!value)throw new IllegalStateException(message);}
     private static void server(Consumer<ServerPlayer> action) {
         var mc=Minecraft.getInstance();var id=mc.player.getUUID();
@@ -115,7 +114,8 @@ public final class AmberSyncClientCheck {
                 player.teleportTo(player.getX(),player.getY()+1,player.getZ()-6);
             });stage=4;ticks=0;return;
         }
-        if(stage==4 && grown) {
+        if(stage==4 && grown && mc.level.getEntitiesOfClass(AmberCrystalEntity.class,new AABB(center).inflate(12)).stream()
+            .anyMatch(entity -> entity.offsets().size()==62)) {
             Screenshot.grab(mc.gameDirectory,"amber-grown.png",mc.getMainRenderTarget(),message -> {});stage=5;ticks=0;return;
         }
         if(stage==5 && expired) {
@@ -123,34 +123,27 @@ public final class AmberSyncClientCheck {
             server(player -> {
                 triggered=-1;center=new BlockPos(player.blockPosition().getX(),150,player.blockPosition().getZ()+13);
                 player.teleportTo(center.getX()+.5,center.getY(),center.getZ()-13+.5);
-                var seed=AmberCrystals.create(player,center.getCenter(),new PathShapeParameter(PathShapeParameter.Form.SHELL,Direction.NORTH),1,1).getFirst();
+                var seed=AmberCrystalEntity.create(player,center.getCenter(),new PathShapeParameter(PathShapeParameter.Form.SHELL,Direction.NORTH),1,1);
                 living=new ArmorStand(player.level(),center.getX()+1.5,center.getY(),center.getZ()+.5);living.setNoGravity(true);living.setInvulnerable(true);player.serverLevel().addFreshEntity(living);
                 deadlineStart=player.level().getGameTime();
-                require(AmberCrystals.startGrowth(player,List.of(seed.id),10).size()==1,"normal_world_five_waves_scheduled");
+                require(seed.scheduleGrowth(player,5),"normal_world_five_waves_scheduled");
             });
         }
         if(stage==6 && deadlineFinished) {
             System.out.println("amber_deadline_client_passed_normal_world_five_waves_in_one_second_ignores_living_expiry_unchanged");stage=7;mc.stop();
         }
     }
-    private static List<AmberCrystalBlockEntity> crystals() {
-        var result=new ArrayList<AmberCrystalBlockEntity>();
-        for(var pos:BlockPos.betweenClosed(center.offset(-14,-14,-14),center.offset(14,14,14)))
-            if(caster.level().getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal && caster.getUUID().equals(crystal.owner))result.add(crystal);
-        return result;
-    }
-    private static List<TransfiguredBlockEntity> entities() {
-        return caster.serverLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,new AABB(center).inflate(12),
-            e -> e.blockData!=null && e.blockData.hasUUID("owner") && e.blockData.getUUID("owner").equals(caster.getUUID()));
+    private static List<AmberCrystalEntity> crystals() {
+        return caster.serverLevel().getEntitiesOfClass(AmberCrystalEntity.class,new AABB(center).inflate(12),e -> caster.getUUID().equals(e.owner()));
     }
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void serverTick(ServerTickEvent.Post event) {
         if(!Boolean.getBoolean("srps.amberSyncClientCheck") || caster==null)return;
         try {
             if(deadlineStart>=0) {
                 long elapsed=caster.level().getGameTime()-deadlineStart;
-                if(elapsed==1)require(caster.level().getBlockState(center.east()).is(SrpsBlocks.AMBER_CRYSTAL.get()),"normal_world_growth_ignores_living_overlap");
+                if(elapsed==1)require(!AmberCrystalEntity.at(caster.level(),center.east()).isEmpty(),"normal_world_growth_ignores_living_overlap");
                 if(elapsed==19) {
-                    var all=crystals();require(all.size()>200 && all.stream().allMatch(c -> c.algorithm.getInt("layer")==5 && c.growth.getInt("waves")==0 && !c.growth.getBoolean("pending") && c.expires>caster.level().getGameTime()),"normal_world_all_five_waves_finish_before_expiry");
+                    var all=crystals();require(all.size()==1 && all.getFirst().offsets().size()>200 && all.getFirst().layer()==5 && all.getFirst().expires()>caster.level().getGameTime(),"normal_world_all_five_waves_finish_before_expiry");
                 }
                 if(elapsed==21) {require(crystals().isEmpty() && living.isAlive(),"normal_world_expiry_and_living_preserved");living.discard();deadlineFinished=true;}
                 return;
@@ -158,12 +151,11 @@ public final class AmberSyncClientCheck {
             if(triggered<0)return;
             long elapsed=caster.level().getGameTime()-triggered;
             if(elapsed==12) {
-                var all=entities();require(all.size()==62 && crystals().isEmpty(),"sphere_third_execution_transfigures_new_batch:"+all.size());
-                require(all.stream().allMatch(c -> c.blockData.getCompound("algorithm").getInt("layer")==2 && c.blockData.getCompound("growth").getInt("waves")==0),"sphere_wave_algorithm");
-                all.forEach(e -> {e.setNoGravity(true);e.setDeltaMovement(Vec3.ZERO);});
-                require(originals.stream().allMatch(AmberCrystalBlockEntity::isRemoved),"old_shape_removed");grown=true;
+                var all=crystals();
+                require(all.equals(originals) && all.getFirst().layer()==2 && all.getFirst().offsets().size()==62,"same_entity_grows_spherical_shell");
+                grown=true;
             }
-            if(elapsed==65) {require(crystals().isEmpty() && entities().isEmpty(),"sphere_expiry");expired=true;}
+            if(elapsed==65) {require(crystals().isEmpty(),"sphere_expiry");expired=true;}
         } catch(Throwable error) {failure=error;}
     }
 }
