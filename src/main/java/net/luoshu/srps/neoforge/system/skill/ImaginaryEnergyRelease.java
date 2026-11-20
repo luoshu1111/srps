@@ -8,6 +8,7 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution
 import net.luoshu.srps.neoforge.system.path.general.ability.PathPositionParameter;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ClipContext;
@@ -124,7 +125,8 @@ public final class ImaginaryEnergyRelease {
     public static void onProjectileFinished(ImaginaryEnergyProjectile projectile, Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
         if (!(projectile.getOwner() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
             || player.hasDisconnected() || player.level() != projectile.level()) return;
-        var eventPosition = new PathPositionParameter(position, Optional.empty(), Optional.of(projectile.level().dimension()));
+        var cell = blockHit == null ? BlockPos.containing(position) : blockHit.getBlockPos();
+        var eventPosition = new PathPositionParameter(position, Optional.empty(), Optional.of(projectile.level().dimension()), Optional.of(cell));
         var impact = ImaginaryEnergyImpact.capture(player, position, target, blockHit);
         PathAbilityExecution.triggerParticle(player, target, energy, eventPosition, impact);
     }

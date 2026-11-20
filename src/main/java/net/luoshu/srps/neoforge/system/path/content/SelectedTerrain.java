@@ -1,6 +1,8 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import java.util.*;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
 import net.luoshu.srps.neoforge.registry.SrpsBlocks;
@@ -57,29 +59,33 @@ final class SelectedTerrain {
         }
     }
 
-    static boolean move(ServerPlayer player,Map<BlockPos,Block> selection,BlockPos offset) {
+    record Move(int count,Component failure) {
+        static Move failed(String key,Object... args) {return new Move(0,Texts.component(key,args));}
+    }
+
+    static Move move(ServerPlayer player,Map<BlockPos,Block> selection,BlockPos offset) {
         var level=player.serverLevel();
         var sources=new LinkedHashSet<BlockPos>();
         for(var entry:selection.entrySet()) {
             var pos=entry.getKey();
-            if(!TransfiguredBlocks.accessible(player,pos))return false;
+            if(!TransfiguredBlocks.accessible(player,pos))return Move.failed("srps.node.box_select.unavailable");
             if(level.getBlockState(pos).is(entry.getValue()))sources.add(pos);
         }
         if(offset.equals(BlockPos.ZERO) || sources.isEmpty()) {
             selection.keySet().retainAll(sources);
-            return true;
+            return new Move(sources.size(),null);
         }
         var before=new LinkedHashMap<BlockPos,Cell>();
         var after=new LinkedHashMap<BlockPos,Cell>();
         for(var pos:sources) {
             var dest=pos.offset(offset);
-            if(!TransfiguredBlocks.accessible(player,dest))return false;
+            if(!TransfiguredBlocks.accessible(player,dest))return Move.failed("srps.node.box_select.unavailable");
             var cell=Cell.read(level,pos);
             var partner=TransfiguredBlocks.partner(cell.state,pos);
             if(!TransfiguredBlocks.legal(cell.state,level,pos) || cell.state.hasBlockEntity() && cell.data==null
-                || partner!=null && !sources.contains(partner))return false;
+                || partner!=null && !sources.contains(partner))return Move.failed("srps.node.box_select.incomplete",cell.state.getBlock().getName());
             var target=level.getBlockState(dest);
-            if(!sources.contains(dest) && !target.isAir() && !target.liquid())return false;
+            if(!sources.contains(dest) && !target.isAir() && !target.liquid())return Move.failed("srps.node.box_select.occupied",target.getBlock().getName());
             before.put(pos,cell);
             before.computeIfAbsent(dest,key -> Cell.read(level,key));
             after.put(pos,new Cell(cell.state.getFluidState().createLegacyBlock(),null));
@@ -87,30 +93,37 @@ final class SelectedTerrain {
         for(var pos:sources) {
             var cell=before.get(pos);
             var dest=pos.offset(offset);
-            if(!permitted(player,pos,dest,cell.state))return false;
+            if(!permitted(player,pos,dest,cell.state))return Move.failed("srps.node.box_select.denied");
             after.put(dest,cell);
         }
         for(var entry:before.entrySet()) {
-            if(!TransfiguredBlocks.accessible(player,entry.getKey()) || !entry.getValue().equals(Cell.read(level,entry.getKey())))return false;
+            if(!TransfiguredBlocks.accessible(player,entry.getKey()) || !entry.getValue().equals(Cell.read(level,entry.getKey())))return Move.failed("srps.node.box_select.changed");
         }
-        boolean success=true;
-        for(var entry:after.entrySet())if(!entry.getValue().write(level,entry.getKey())) {success=false;break;}
-        if(success)for(var pos:sources) {
-            var dest=pos.offset(offset);
-            if(!before.get(pos).state.canSurvive(level,dest)) {success=false;break;}
+        Component failure=null;
+        for(var entry:after.entrySet())if(!entry.getValue().write(level,entry.getKey())) {
+            failure=Texts.component("srps.node.box_select.changed");break;
         }
-        if(!success)before.forEach((pos,cell) -> cell.write(level,pos));
+        if(failure!=null)before.forEach((pos,cell) -> cell.write(level,pos));
+        else for(var source:sources) {
+            var dest=source.offset(offset);
+            var state=level.getBlockState(dest);
+            Block.updateOrDestroy(state,Block.updateFromNeighbourShapes(state,level,dest),level,dest,Block.UPDATE_ALL);
+        }
         for(var pos:after.keySet()) {
             var state=level.getBlockState(pos);
             level.sendBlockUpdated(pos,before.get(pos).state,state,Block.UPDATE_ALL);
             level.blockUpdated(pos,state.getBlock());
             state.updateNeighbourShapes(level,pos,Block.UPDATE_ALL);
         }
-        if(success) {
+        if(failure==null) {
             selection.clear();
-            for(var pos:sources)selection.put(pos.offset(offset),before.get(pos).state.getBlock());
+            for(var source:sources) {
+                var dest=source.offset(offset);
+                var block=before.get(source).state.getBlock();
+                if(level.getBlockState(dest).is(block))selection.put(dest,block);
+            }
         }
-        return success;
+        return new Move(failure==null?sources.size():0,failure);
     }
 
     private static boolean permitted(ServerPlayer player,BlockPos source,BlockPos dest,BlockState state) {

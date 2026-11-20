@@ -227,10 +227,13 @@ public final class PathAbilityExecution {
     public List<BoxSelection> previousSelections(String producer) {
         return state.previousSelections(root,producer,activation,player.level().dimension());
     }
+    private final Set<BoxSelection> terrainSelections=new LinkedHashSet<>();
     public Frame boxSelect(PathAbilityDesign.Node node,Frame input) {
         if(!trigger.imaginaryEnergy() || input.block()==null || input.position()==null
             || input.position().dimension().filter(key -> !player.level().dimension().equals(key)).isPresent())return null;
-        return state.selection(root,node.id(),player.level().dimension()).apply(player,activation,input);
+        var selection=state.selection(root,node.id(),player.level().dimension());
+        if(input.block().generation()==null)terrainSelections.add(selection);
+        return selection.apply(player,activation,input);
     }
     public long time() {return now;}
     public PathAbilityMovement.Sample movement() {return movement;}
@@ -283,6 +286,13 @@ public final class PathAbilityExecution {
         @Override public void close() {if(!closed) {closed=true;state.releaseContinuation();retained.release();}}
     }
     private void walk(String from,Frame input) {
+        try {walkChildren(from,input);}
+        finally {
+            for(var selection:terrainSelections)selection.showTerrainResult(player,activation);
+            terrainSelections.clear();
+        }
+    }
+    private void walkChildren(String from,Frame input) {
         var children=next.getOrDefault(from,List.of());
         for(String id:children) {
             if(!allowStep())return;
@@ -295,7 +305,7 @@ public final class PathAbilityExecution {
             for(var frame:node.kind().definition().executeFrames(this,node,input)) {
                 if(!passed) {settlement.passed(node,input.pathParameters());passed=true;}
                 if(!allowStep())return;
-                walk(id,frame.provideParameters(node.kind().definition().providedPathParameters(node)));
+                walkChildren(id,frame.provideParameters(node.kind().definition().providedPathParameters(node)));
             }
         }
     }

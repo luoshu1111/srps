@@ -1,6 +1,8 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import java.util.*;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -22,6 +24,19 @@ public final class BoxSelection {
     private BlockPos anchor;
     private long activation;
     private boolean collecting;
+    private Component terrainResult,lastNotice;
+    private long lastNoticeTime;
+
+    public void showTerrainResult(ServerPlayer player,long next) {
+        if(next!=activation)return;
+        var result=collecting?(terrain.isEmpty()?Texts.component("srps.node.box_select.empty"):
+            Texts.component("srps.node.box_select.captured",terrain.size())):terrainResult;
+        if(result==null)return;
+        long now=player.level().getGameTime();
+        if(result.equals(lastNotice) && now-lastNoticeTime<30)return;
+        player.displayClientMessage(result,true);
+        lastNotice=result;lastNoticeTime=now;
+    }
 
     public boolean matches(String producer,long next) {
         return previous!=null && producer.equals(previous.producer()) && (next>activation || next==activation && previous.movingGrowth);
@@ -61,15 +76,22 @@ public final class BoxSelection {
                 return next==activation?null:moveGrowth(player,next,input);
             return generated(player,next,input);
         }
-        var position=BlockPos.containing(input.position().pos());
+        var position=input.position().impactCell().orElseGet(() -> BlockPos.containing(input.position().pos()));
         if(next!=activation) {
             activation=next;
             collecting=terrain.isEmpty();
+            terrainResult=null;
             if(!collecting) {
-                if(!SelectedTerrain.move(player,terrain,position.subtract(anchor)))return null;
-                collecting=terrain.isEmpty();
+                var move=SelectedTerrain.move(player,terrain,position.subtract(anchor));
+                if(move.failure()!=null) {
+                    terrainResult=Texts.component("srps.node.box_select.kept",terrain.size(),move.failure());
+                    return null;
+                }
+                collecting=move.count()==0;
                 if(!collecting) {
+                    if(!anchor.equals(position))terrainResult=Texts.component("srps.node.box_select.moved",move.count());
                     anchor=position;
+                    if(terrain.isEmpty())return null;
                     var moved=new PathBlockParameter(List.copyOf(terrain.keySet()),blocks.owner());
                     return input.withBlock(moved).withPosition(input.position());
                 }
@@ -125,7 +147,7 @@ public final class BoxSelection {
             var dest=mobile.blockPosition().offset(offset);
             if(!offset.equals(BlockPos.ZERO) && !cells.containsKey(dest) && !level.getBlockState(dest).getCollisionShape(level,dest).isEmpty())return null;
         }
-        if(!SelectedTerrain.move(player,cells,offset))return null;
+        if(SelectedTerrain.move(player,cells,offset).failure()!=null)return null;
         for(var mobile:entities)if(!generation.relocated(mobile.blockData.getUUID("crystal_id")))
             mobile.setPos(mobile.position().add(Vec3.atLowerCornerOf(offset)));
         generation.markRelocated(moved.keySet());

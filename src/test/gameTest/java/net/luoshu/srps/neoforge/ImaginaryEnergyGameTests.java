@@ -2,6 +2,9 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.UUID;
+import java.util.ArrayList;
+import net.minecraft.network.chat.Component;
+import net.luoshu.srps.neoforge.i18n.Texts;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -17,6 +20,8 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathShapeParameter;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathPositionParameter;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -379,6 +384,91 @@ public final class ImaginaryEnergyGameTests {
             && level.isEmptyBlock(origin.east()) && level.isEmptyBlock(origin.east(2)) && level.getBlockState(origin.east(4)).is(Blocks.COPPER_BLOCK),
             "next_hit_moves_same_blocks_with_inventory_and_orientation");
         h.succeed();
+    }
+
+    @GameTest(template="empty",batch="terrain_projectiles")
+    public static void boxMovesDirectBlockHitsToAirEndpoints(GameTestHelper h) {
+        var level=h.getLevel();
+        var radii=List.of(3.0,.6,.01);
+        for(int i=0;i<radii.size();i++) {
+            var player=TeleportGameTests.player(h,"BoxHit"+i);
+            var origin=h.absolutePos(new BlockPos(3,14+i*9,3));
+            player.setPos(origin.west(6).getCenter());
+            var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.BLOCK_RANGE,0,0);
+            range=((BlockRangeNode)range.kind().definition()).configure(range,radii.get(i));
+            var box=new PathAbilityDesign.Node("box",SrpsAbilityNodes.BOX_SELECT,0,0);
+            configureImpact(player,SrpsPaths.TRAILBLAZE,List.of(range,box),List.of(
+                new PathAbilityDesign.Edge("root.0","range"),new PathAbilityDesign.Edge("range","box")));
+            level.setBlockAndUpdate(origin,Blocks.COPPER_BLOCK.defaultBlockState());
+            var corner=Vec3.atLowerCornerOf(origin).add(.05,2,.94);
+            spawnEnergy(player,corner,new Vec3(0,-2,0),4,1).tick();
+            var first=origin.east(4).above(2);
+            spawnEnergy(player,first.getCenter(),Vec3.ZERO,.1,0).tick();
+            h.assertTrue(level.isEmptyBlock(origin) && level.getBlockState(first).is(Blocks.COPPER_BLOCK),"surface_hit_selected_radius_"+i);
+            var second=first.above(3);
+            var endpoint=Vec3.atLowerCornerOf(second).add(.04,.07,.91);
+            spawnEnergy(player,endpoint,Vec3.ZERO,.1,0).tick();
+            h.assertTrue(level.isEmptyBlock(first) && level.getBlockState(second).is(Blocks.COPPER_BLOCK),"off_center_air_endpoint_moves_selection_"+i);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty",batch="preservation_terrain",timeoutTicks=50)
+    public static void preservationRangeReportsSelectionAndBlockedMoves(GameTestHelper h) {
+        var level=h.getLevel();
+        var messages=new ArrayList<Component>();
+        var player=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"BoxRangeEight")) {
+            @Override public boolean hasDisconnected() {return false;}
+            @Override public void displayClientMessage(Component message,boolean overlay) {if(overlay)messages.add(message);}
+        };
+        var origin=h.absolutePos(new BlockPos(4,42,4));
+        player.setNoGravity(true);player.setPos(origin.north(5).getCenter());level.addNewPlayer(player);
+        var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.BLOCK_RANGE,0,0);
+        range=((BlockRangeNode)range.kind().definition()).configure(range,8.0);
+        var box=new PathAbilityDesign.Node("box",SrpsAbilityNodes.BOX_SELECT,0,0);
+        configureImpact(player,SrpsPaths.PRESERVATION,List.of(range,box),List.of(
+            new PathAbilityDesign.Edge("root.0","range"),new PathAbilityDesign.Edge("range","box")));
+        var leaves=Blocks.BIRCH_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT,true);
+        var selected=new LinkedHashMap<BlockPos,BlockState>();
+        for(var at:BlockPos.betweenClosed(origin.offset(-3,-1,-3),origin.offset(3,0,3))) {
+            var state=at.equals(origin)?Blocks.BIRCH_LOG.defaultBlockState():leaves;
+            selected.put(at.immutable(),state);level.setBlockAndUpdate(at,state);
+        }
+        var grass=origin.below(7);
+        level.setBlockAndUpdate(grass.below(),Blocks.DIRT.defaultBlockState());
+        level.setBlockAndUpdate(grass,Blocks.SHORT_GRASS.defaultBlockState());
+        selected.put(grass,level.getBlockState(grass));
+        var start=origin.above(6).getCenter();
+        var airShot=spawnEnergy(player,start,new Vec3(0,3,0),1,0);
+        for(int i=0;i<12 && !airShot.isRemoved();i++)airShot.tick();
+        h.assertTrue(messages.contains(Texts.component("srps.node.box_select.empty")),"empty_air_reports_no_blocks");
+        var shot=spawnEnergy(player,origin.above(2).getCenter(),new Vec3(0,-3,0),1,0);
+        shot.tick();
+        h.assertTrue(Collections.frequency(messages,Texts.component("srps.node.box_select.captured",selected.size()))==1,"full_radius_reports_entire_canopy_once");
+        var blocked=origin.above(9);
+        level.setBlockAndUpdate(blocked.east(2),Blocks.STONE.defaultBlockState());
+        h.runAfterDelay(2,() -> {
+            selected.replaceAll((pos,state) -> level.getBlockState(pos));
+            spawnEnergy(player,blocked.getCenter(),Vec3.ZERO,.1,0).tick();
+            h.assertTrue(messages.contains(Texts.component("srps.node.box_select.kept",selected.size(),
+                Texts.component("srps.node.box_select.occupied",Blocks.STONE.getName()))),"blocked_air_destination_names_obstacle");
+            h.assertTrue(selected.entrySet().stream().allMatch(e -> level.getBlockState(e.getKey())==e.getValue()),"blocked_move_keeps_all_sources");
+            var suspended=origin.above(23);
+            spawnEnergy(player,suspended.getCenter(),Vec3.ZERO,.1,0).tick();
+            h.assertTrue(messages.contains(Texts.component("srps.node.box_select.moved",selected.size())),"plant_at_selection_edge_allows_whole_move");
+            h.assertTrue(level.isEmptyBlock(grass) && level.isEmptyBlock(grass.above(23)) && level.getBlockState(grass.below()).is(Blocks.DIRT),
+                "unsupported_grass_resolves_at_destination_without_taking_soil");
+            selected.remove(grass);
+            h.assertTrue(selected.entrySet().stream().allMatch(e -> level.isEmptyBlock(e.getKey())
+                && level.getBlockState(e.getKey().above(23)).is(e.getValue().getBlock())),"canopy_moves_even_when_grass_loses_support");
+            var flight=spawnEnergy(player,start.add(12,0,0),new Vec3(0,3,0),1,0);
+            for(int i=0;i<12 && !flight.isRemoved();i++)flight.tick();
+            var offset=flight.blockPosition().subtract(origin);
+            h.assertTrue(messages.contains(Texts.component("srps.node.box_select.moved",selected.size())),"retry_reports_moved_count");
+            h.assertTrue(selected.entrySet().stream().allMatch(e -> level.isEmptyBlock(e.getKey())
+                && level.isEmptyBlock(e.getKey().above(23)) && level.getBlockState(e.getKey().offset(offset)).is(e.getValue().getBlock())),"entire_canopy_reaches_actual_air_endpoint");
+            player.discard();h.succeed();
+        });
     }
 
     @GameTest(template="empty")

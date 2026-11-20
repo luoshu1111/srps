@@ -4,10 +4,10 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.*;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.Vec3;
 
 public final class BlockRangeNode extends PathGraphNode<Double> {
     private static final Codec<Double> RADIUS=Codec.doubleRange(.01,8).validate(value -> Double.isFinite(value)
@@ -37,9 +37,13 @@ public final class BlockRangeNode extends PathGraphNode<Double> {
         var position=input.position();var center=position.pos();
         var min=BlockPos.containing(center.x-radius,center.y-radius,center.z-radius);
         var max=BlockPos.containing(center.x+radius,center.y+radius,center.z+radius);
-        return () -> BlockPos.betweenClosedStream(min,max)
-            .filter(pos -> Vec3.atCenterOf(pos).distanceToSqr(center)<=radius*radius && available.test(pos))
-            .map(pos -> input.withBlock(new PathBlockParameter(pos,position.owner())).withPosition(position)).iterator();
+        double radiusSquared=radius*radius;
+        var extra=position.impactCell().filter(cell -> cell.getCenter().distanceToSqr(center)>radiusSquared);
+        return () -> {
+            var cells=BlockPos.betweenClosedStream(min,max).filter(pos -> pos.getCenter().distanceToSqr(center)<=radiusSquared);
+            if(extra.isPresent())cells=Stream.concat(extra.stream(),cells);
+            return cells.filter(available).map(pos -> input.withBlock(new PathBlockParameter(pos,position.owner())).withPosition(position)).iterator();
+        };
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
         return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.position",connected && (flow.position || trigger.hasPosition()),false));
