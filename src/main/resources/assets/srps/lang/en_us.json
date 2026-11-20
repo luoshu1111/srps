@@ -1,4 +1,11 @@
 {
+  "srps.node.imaginary_energy.source": "Imaginary Energy source",
+  "srps.node.imaginary_energy.requires_source": "This node requires an Imaginary Energy trigger.",
+  "srps.node.box_select.name": "Box Select",
+  "srps.node.box_select.summary": "On the next hit, move the previous set of target blocks to the new position.",
+  "srps.node.box_select.usage": "On an Imaginary Energy interface, connect after a node that supplies blocks. World blocks keep their state. Generated blocks use the new direction and values.",
+  "srps.node.box_select.example": "Hit two locations with Imaginary Energy. The first crystal wall disappears and the new wall follows the second hit’s direction.",
+  "srps.node.box_select.requires_blocks": "Box Select requires target blocks from an upstream node.",
   "srps.key_hint.shift": "Shift",
   "srps.key_hint.control": "Ctrl",
   "srps.key_hint.command": "Command",

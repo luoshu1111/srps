@@ -84,6 +84,7 @@ public final class PathAbilityExecution {
     private final PathType path;
     private final List<PathDefinition.Parameter> pathParameters;
     private int root;
+    private final long activation;
     private PathParameterSettlement settlement;
     private final Map<String,PathAbilityDesign.Node> nodes=new HashMap<>();
     private final Map<String,List<String>> next=new HashMap<>();
@@ -99,6 +100,7 @@ public final class PathAbilityExecution {
                                  PathAbilityCircuitState state,PathAbilityDesign.Graph graph,PathAbilitySourceConfig editorSources) {
         this.player=player;this.other=other;this.eventValue=eventValue;this.movement=movement;
         this.path=path;this.pathParameters=trigger.pathParameters(path);this.trigger=trigger;
+        this.activation=state.nextActivation();
         this.state=state;this.graph=graph;this.editorSources=editorSources;now=PathRewards.time(player);
     }
 
@@ -209,6 +211,14 @@ public final class PathAbilityExecution {
         }
         return false;
     }
+    public Set<UUID> previousCrystals(String producer) {
+        return state.previousCrystals(root,producer,activation,player.level().dimension());
+    }
+    public Frame boxSelect(PathAbilityDesign.Node node,Frame input) {
+        if(!trigger.imaginaryEnergy() || input.block()==null || input.position()==null
+            || input.position().dimension().filter(key -> !player.level().dimension().equals(key)).isPresent())return null;
+        return state.selection(root,node.id(),player.level().dimension()).apply(player,activation,input);
+    }
     public long time() {return now;}
     public PathAbilityMovement.Sample movement() {return movement;}
     public boolean ready(String node) {return readyNodes.computeIfAbsent(node,id -> state.ready(id,now));}
@@ -265,6 +275,7 @@ public final class PathAbilityExecution {
             if(!allowStep())return;
             var node=nodes.get(id);
             if(editorSources!=null)PathNodeUnlocks.validate(player,node);
+            node.kind().definition().validateOrigin(trigger);
             node.kind().definition().validateParameters(node,input.pathParameters());
             settlement.ensureParameters(input.pathParameters());
             boolean passed=false;

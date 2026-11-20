@@ -31,7 +31,7 @@ public final class TransfiguredBlocks {
         if(!Double.isFinite(seconds) || seconds<=0 || seconds>Long.MAX_VALUE/20.0)return 0;
         return Math.max(1,(long)Math.ceil(seconds*20));
     }
-    private static boolean accessible(ServerPlayer player,BlockPos pos) {
+    public static boolean accessible(ServerPlayer player,BlockPos pos) {
         var level=player.serverLevel();
         return !player.isSpectator() && player.mayBuild() && level.isInWorldBounds(pos) && level.hasChunkAt(pos)
             && level.getWorldBorder().isWithinBounds(pos) && level.mayInteract(player,pos);
@@ -40,7 +40,7 @@ public final class TransfiguredBlocks {
         return !state.isAir() && !state.liquid() && state.getDestroySpeed(level,pos)>=0
             && (state.hasBlockEntity() || state.getPistonPushReaction()!=PushReaction.BLOCK);
     }
-    private static BlockPos partner(BlockState state,BlockPos pos) {
+    static BlockPos partner(BlockState state,BlockPos pos) {
         if(state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF))
             return state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)==DoubleBlockHalf.LOWER?pos.above():pos.below();
         if(state.getBlock() instanceof BedBlock)

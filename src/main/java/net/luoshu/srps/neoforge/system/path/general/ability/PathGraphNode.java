@@ -102,6 +102,10 @@ public abstract class PathGraphNode<P> {
         for(var required:requiredPathParameters(node))if(parameters.stream().noneMatch(parameter -> parameter.id().equals(required.id())))
             throw Texts.error("srps.path_graph_node.text_1", node.label(), required.label());
     }
+    public boolean imaginaryEnergyExclusive() {return false;}
+    public final void validateOrigin(PathAbilityRule.Trigger<?> trigger) {
+        if(imaginaryEnergyExclusive() && !trigger.imaginaryEnergy())throw Texts.error("srps.node.imaginary_energy.requires_source");
+    }
     public void validateSource(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger) {}
     public abstract void advance(PathAbilityDesign.Node node,PathNodeFlow flow);
     public abstract PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input);

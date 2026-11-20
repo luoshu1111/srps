@@ -38,6 +38,9 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         private final P defaults;
         private final Predicate<P> allowed;
         private final BiPredicate<P,Double> accepts;
+        public enum Origin { EVENT, IMAGINARY_ENERGY }
+        private final Origin origin;
+        public boolean imaginaryEnergy() {return origin==Origin.IMAGINARY_ENERGY;}
         private final boolean sourceCooldown;
         public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
             Codec<P> codec,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts) {
@@ -53,6 +56,11 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         }
         public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
             MapCodec<P> fields,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts,Group group,boolean sourceCooldown) {
+            this(id,name,owner,outputs,summary,details,fields,defaults,allowed,accepts,group,sourceCooldown,Origin.EVENT);
+        }
+        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
+            MapCodec<P> fields,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts,Group group,boolean sourceCooldown,Origin origin) {
+            this.origin=Objects.requireNonNull(origin);
             this.group=Objects.requireNonNull(group);
             this.sourceCooldown=sourceCooldown;
             this.id=Objects.requireNonNull(id);this.name=Objects.requireNonNull(name);this.owner=owner;this.outputs=List.copyOf(outputs);this.summary=Objects.requireNonNull(summary);this.details=List.copyOf(details);
@@ -156,6 +164,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         if(trigger()!=SrpsTriggers.NONE)source.validateAvailable(path);
         modifiers.forEach(condition -> {
             condition.configuration().validateAvailable(path);
+            condition.kind().definition().validateOrigin(trigger());
             condition.kind().definition().validateParameters(condition.node(),trigger().pathParameters(path));
         });
     }

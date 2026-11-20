@@ -107,6 +107,9 @@ public final class AmberCrystals {
         return create(player,origin,shape,requested,3);
     }
     public static List<AmberCrystalBlockEntity> create(ServerPlayer player,Vec3 origin,PathShapeParameter shape,int requested,double seconds) {
+        return create(player,origin,shape,requested,seconds,Set.of(),null);
+    }
+    public static List<AmberCrystalBlockEntity> create(ServerPlayer player,Vec3 origin,PathShapeParameter shape,int requested,double seconds,Set<UUID> replaceable,PathBlockParameter.Generation generation) {
         long ticks=TransfiguredBlocks.durationTicks(seconds);if(ticks==0)return List.of();
         long now=player.level().getGameTime(),expires=ticks>Long.MAX_VALUE-now?Long.MAX_VALUE:now+ticks;
         if(!valid(player,BlockPos.containing(origin)))return List.of();
@@ -119,10 +122,22 @@ public final class AmberCrystals {
         for(var offset:shape.offsets(planned)) {
             if(created.size()>=count)break;
             var pos=center.offset(offset);
-            if(!placeable(player,pos))continue;
-            var crystal=place(player,pos,expires);
-            if(crystal!=null) {
-                crystal.algorithm=AmberCrystalGrowth.algorithm(batch,shape,planned,0,offset);crystal.setChanged();created.add(crystal);
+            var level=player.serverLevel();
+            if(generation!=null && !replaceable.isEmpty() && valid(player,pos) && TransfiguredBlocks.accessible(player,pos)
+                && level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity old && replaceable.contains(old.id)
+                && player.getUUID().equals(old.owner) && level.getEntitiesOfClass(LivingEntity.class,new AABB(pos)).isEmpty()) {
+                generation.onUse(() -> {
+                    if(!TransfiguredBlocks.accessible(player,pos) || level.getBlockEntity(pos)!=old)return;
+                    old.expires=expires;old.grown=false;old.retained=false;old.growth=new CompoundTag();
+                    old.algorithm=AmberCrystalGrowth.algorithm(batch,shape,planned,0,offset);
+                    old.setChanged();register(level,old);
+                });
+                created.add(old);
+            } else if(placeable(player,pos)) {
+                var crystal=place(player,pos,expires);
+                if(crystal!=null) {
+                    crystal.algorithm=AmberCrystalGrowth.algorithm(batch,shape,planned,0,offset);crystal.setChanged();created.add(crystal);
+                }
             }
         }
         return List.copyOf(created);
@@ -132,6 +147,19 @@ public final class AmberCrystals {
         if(!(level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal))return null;
         crystal.owner=player.getUUID();crystal.expires=expires;
         crystal.setChanged();register(level,crystal);return crystal;
+    }
+    public static void removeSelected(ServerPlayer player,BlockPos pos,UUID id) {
+        var level=player.serverLevel();
+        var mobile=ENTITIES.getOrDefault(level,Map.of()).get(id);
+        if(mobile!=null && mobile.isAlive() && mobile.blockData!=null && mobile.blockData.hasUUID("owner")
+            && player.getUUID().equals(mobile.blockData.getUUID("owner")) && TransfiguredBlocks.accessible(player,mobile.blockPosition())) {
+            mobile.discard();
+            return;
+        }
+        var solid=ACTIVE.getOrDefault(level,Map.of()).get(id);
+        if(solid!=null && !solid.isRemoved())pos=solid.getBlockPos();
+        if(TransfiguredBlocks.accessible(player,pos) && level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal
+            && id.equals(crystal.id) && player.getUUID().equals(crystal.owner))level.removeBlock(pos,false);
     }
     static List<AmberCrystalGrowth.Member> members(ServerLevel level) {
         var members=new ArrayList<AmberCrystalGrowth.Member>();

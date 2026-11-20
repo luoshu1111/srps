@@ -24,6 +24,7 @@ public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {}
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
+        if(input.block()!=null)input.block().confirmGeneration();
         return AmberStates.apply(context.player(),input,parameters(node)==Mode.DISSOLVE)?input:null;
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {

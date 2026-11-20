@@ -42,6 +42,7 @@ public final class SrpsAbilityNodes {
     public static final Kind ENTITY_BLOCK=register(new EntityBlockNode());
     public static final Kind BLOCK_RANGE=register(new BlockRangeNode());
 
+    public static final Kind BOX_SELECT=register(new BoxSelectNode());
     public static final Kind TRANSFIGURE=register(new TransfigureNode());
     public static final Kind EXPLOSION=register(new ExplosionNode());
     public static final Kind EX_NIHILO=register(new ExNihiloNode());
@@ -70,6 +71,7 @@ public final class SrpsAbilityNodes {
         PathNodeUnlocks.register(ENTITY_TYPE_FILTER,20);
         PathNodeUnlocks.register(ENTITY_BLOCK,20);
         PathNodeUnlocks.register(BLOCK_RANGE,20);
+        PathNodeUnlocks.register(BOX_SELECT,20);
         PathNodeUnlocks.register(RANDOM_DECIMAL,20);
         PathNodeUnlocks.register(WAIT_TRIGGER,20);
         PathNodeUnlocks.register(HARM,20,10,10,20,20,30,30,40,40,50);

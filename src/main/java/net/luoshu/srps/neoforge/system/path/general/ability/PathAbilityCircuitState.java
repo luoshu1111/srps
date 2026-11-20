@@ -3,6 +3,9 @@ package net.luoshu.srps.neoforge.system.path.general.ability;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.Codec;
 import java.util.*;
+import net.luoshu.srps.neoforge.system.path.content.BoxSelection;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.minecraft.network.chat.Component;
@@ -13,6 +16,21 @@ public final class PathAbilityCircuitState {
     public static final Codec<PathAbilityCircuitState> CODEC=Codec.unboundedMap(Codec.STRING,Codec.LONG).xmap(PathAbilityCircuitState::restore,s -> Map.copyOf(s.cooldowns));
     private final Map<String,Long> cooldowns=new HashMap<>();
     private final Map<String,Charge> charges=new HashMap<>();
+    private record BoxKey(PathType path,int root,String node,ResourceKey<Level> dimension) {}
+    private final Map<BoxKey,BoxSelection> selections=new HashMap<>();
+    private long activation;
+    long nextActivation() {return ++activation;}
+    BoxSelection selection(int root,String node,ResourceKey<Level> dimension) {
+        return selections.computeIfAbsent(new BoxKey(path,root,node,dimension),key -> new BoxSelection());
+    }
+    Set<UUID> previousCrystals(int root,String producer,long activation,ResourceKey<Level> dimension) {
+        if(selections.isEmpty())return Set.of();
+        var ids=new HashSet<UUID>();
+        selections.forEach((key,selection) -> {
+            if(key.path==path && key.root==root && key.dimension.equals(dimension))selection.previousCrystals(producer,activation,ids);
+        });
+        return ids;
+    }
     private final Map<String,Integer> counts=new HashMap<>();
     private record Pending(PathType path,int root,long due,Runnable resume,Runnable cancel,boolean sourceCooldown) {}
     private final List<Pending> pending=new ArrayList<>();
@@ -45,10 +63,11 @@ public final class PathAbilityCircuitState {
     }
     public void activate(PathType active) {if(path!=active) {path=active;validatedGraph=null;}}
     public void clear() {
-        charges.clear();counts.clear();var canceled=List.copyOf(pending);pending.clear();
+        selections.clear();charges.clear();counts.clear();var canceled=List.copyOf(pending);pending.clear();
         canceled.forEach(task -> task.cancel().run());sourceCooldowns.clear();status=Texts.component("srps.wait_trigger_node.text_8");
     }
     public void clearPath(PathType changed) {
+        selections.keySet().removeIf(key -> key.path==changed);
         String prefix=changed.getSerializedName()+":";
         charges.keySet().removeIf(id -> id.startsWith(prefix));
         counts.keySet().removeIf(id -> id.startsWith(prefix));

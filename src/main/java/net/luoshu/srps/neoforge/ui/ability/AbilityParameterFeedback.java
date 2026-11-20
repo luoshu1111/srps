@@ -45,12 +45,14 @@ public final class AbilityParameterFeedback {
             try {
                 if(!connected)break;
                 if(path!=null) {step.configuration().validateAvailable(path);step.kind().definition().validateParameters(step,state.parameters);}
+                step.kind().definition().validateOrigin(trigger);
                 step.kind().definition().validateSource(step,state,trigger);
                 state.advance(step);
             } catch(IllegalArgumentException invalid) {connected=false;state=new PathNodeFlow();break;}
         }
         var required=new ArrayList<>(node.kind().definition().requirements(node,state,trigger,connected,energy).stream()
             .map(p -> new Parameter(p.label(),p.available(),p.optional())).toList());
+        if(node.kind().definition().imaginaryEnergyExclusive())required.add(new Parameter("srps.node.imaginary_energy.source",connected && trigger.imaginaryEnergy(),false));
         required.addAll(pathRequirements(path,node,connected && trigger.available(path),state));
         prefix.add(node);
         boolean available=connected && required.stream().allMatch(p -> p.available() || p.optional()) && valid(prefix,trigger,path);
@@ -126,6 +128,7 @@ public final class AbilityParameterFeedback {
         try {
             for(var node:steps) {
                 if(path!=null) {node.configuration().validateAvailable(path);node.kind().definition().validateParameters(node,flow.parameters);}
+                node.kind().definition().validateOrigin(trigger);
                 node.kind().definition().validateSource(node,flow,trigger);
                 if(node.kind().terminal() && node.kind().definition().requirements(node,flow,trigger,true,true).stream().anyMatch(p -> !p.available() && !p.optional()))return false;
                 flow.advance(node);

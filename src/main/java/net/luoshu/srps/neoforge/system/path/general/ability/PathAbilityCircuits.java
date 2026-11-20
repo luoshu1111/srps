@@ -162,6 +162,7 @@ public final class PathAbilityCircuits {
         for(var edge:graph.edges())if(edge.from().equals(from)) {
             var node=graph.nodes().stream().filter(n -> n.id().equals(edge.to())).findFirst().orElseThrow();
             var next=flow.copy();node.kind().definition().validateParameters(node,next.parameters);
+            node.kind().definition().validateOrigin(rule.trigger());
             node.kind().definition().validateSource(node,next,rule.trigger());next.advance(node);
             validateRulePrefix(graph,node.id(),rule,new HashSet<>(visited),next);
         }

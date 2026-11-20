@@ -57,7 +57,7 @@ public final class AmberCrystalGrowth {
             ids.add(member.id());if(member.block()!=null)blocks.add(member.block().getBlockPos());else entities.add(member.entity());
         }
         if(ids.isEmpty())return;
-        follow.continuation().resume(follow.input().withBlock(new PathBlockParameter(blocks,Optional.of(player),entities))
+        follow.continuation().resume(follow.input().withBlock(new PathBlockParameter(blocks,Optional.of(player),entities,follow.input().block()==null?null:follow.input().block().generation()))
             .withTargets(new ArrayList<>(entities)).withFilters(0).withCrystals(ids).withGrowth(ids));
     }
     public static CompoundTag algorithm(UUID batch,PathShapeParameter shape,int count,int layer,BlockPos offset) {

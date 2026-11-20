@@ -47,9 +47,10 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         var vector=input.hasDirection() && !parameters(node).shell()?input.motionDirection().resolve(origin):fallback;
         if(vector.lengthSqr()<1.0E-12)vector=fallback;
         var shape=new PathShapeParameter(form,vector);
-        var created=AmberCrystals.create(player,origin,shape,amount,input.value()==null?3:input.value());
+        var generation=new PathBlockParameter.Generation(node.id());
+        var created=AmberCrystals.create(player,origin,shape,amount,input.value()==null?3:input.value(),context.previousCrystals(node.id()),generation);
         if(created.isEmpty())return null;
-        return input.withBlock(new PathBlockParameter(created.stream().map(crystal -> crystal.getBlockPos()).toList(),Optional.of(player)))
+        return input.withBlock(new PathBlockParameter(created.stream().map(crystal -> crystal.getBlockPos()).toList(),Optional.of(player),List.of(),generation))
             .withCrystals(created.stream().map(crystal -> crystal.id).toList());
     }
     @Override public Iterable<PathAbilityExecution.Frame> executeFrames(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {

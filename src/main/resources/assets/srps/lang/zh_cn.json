@@ -1,4 +1,11 @@
 {
+  "srps.node.imaginary_energy.source": "虚数能来源",
+  "srps.node.imaginary_energy.requires_source": "此节点需要虚数能触发源。",
+  "srps.node.box_select.name": "框选",
+  "srps.node.box_select.summary": "再次命中时，将上一栈的目标方块移到新位置。",
+  "srps.node.box_select.usage": "在虚数能接口中，接在提供目标方块的节点后。天然方块保留状态，生成的方块按本次方向、数值重新生成。",
+  "srps.node.box_select.example": "用虚数能连续命中两处，第一处的结晶消失，第二处按本次方向生成晶墙。",
+  "srps.node.box_select.requires_blocks": "框选需要上游提供目标方块。",
   "srps.key_hint.shift": "Shift",
   "srps.key_hint.control": "Ctrl",
   "srps.key_hint.command": "Command",

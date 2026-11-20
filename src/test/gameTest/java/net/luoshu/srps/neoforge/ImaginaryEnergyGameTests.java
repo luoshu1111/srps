@@ -4,6 +4,15 @@ import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
+import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
+import net.luoshu.srps.neoforge.system.path.content.BlockRangeNode;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathPositionParameter;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import java.util.stream.Collectors;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
@@ -320,6 +329,108 @@ public final class ImaginaryEnergyGameTests {
             "two_crystals_can_be_created_in_same_tick_by_normal_trigger");
         h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).ready("crystal", PathRewards.time(player)),
             "crystallize_does_not_write_cooldown");
+        h.succeed();
+    }
+
+    private static void hitPosition(ServerPlayer player,BlockPos pos,double value) {
+        PathAbilityExecution.triggerAt(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,null,value,
+            new PathPositionParameter(Vec3.atCenterOf(pos),Optional.empty()));
+    }
+
+    @GameTest(template="empty")
+    public static void boxSelectMovesTerrainAsOneStack(GameTestHelper h) {
+        var player=TeleportGameTests.player(h,"BoxTerrain");
+        var origin=h.absolutePos(new BlockPos(1,4,1));
+        player.setPos(Vec3.atCenterOf(origin.above(3)));
+        var level=h.getLevel();
+        var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.BLOCK_RANGE,0,0);
+        range=((BlockRangeNode)range.kind().definition()).configure(range,1.0);
+        var box=new PathAbilityDesign.Node("box",SrpsAbilityNodes.BOX_SELECT,0,0);
+        var graph=new PathAbilityDesign.Graph(List.of(range,box),List.of(new PathAbilityDesign.Edge("root.0","range"),new PathAbilityDesign.Edge("range","box")));
+        configureImpact(player,SrpsPaths.TRAILBLAZE,graph.nodes(),graph.edges());
+        h.assertTrue(!PathAbilityCircuits.canConfigureRule(player,SrpsPaths.TRAILBLAZE,0,new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of())),
+            "ordinary_position_trigger_cannot_drive_an_energy_node");
+        for(var pos:BlockPos.betweenClosed(origin.offset(-1,-1,-1),origin.offset(5,1,1)))level.setBlockAndUpdate(pos,Blocks.AIR.defaultBlockState());
+        var barrel=Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING,Direction.WEST);
+        level.setBlockAndUpdate(origin,barrel);
+        ((BarrelBlockEntity)level.getBlockEntity(origin)).setItem(0,new ItemStack(Items.DIAMOND,7));
+        level.setBlockAndUpdate(origin.east(),Blocks.COPPER_BLOCK.defaultBlockState());
+        hitPosition(player,origin,1);
+        PathAbilityExecution.triggerBlock(player,SrpsTriggers.BLOCK_INTERACT,origin.west());
+        h.assertTrue(level.getBlockState(origin)==barrel,"another_source_keeps_previous_selection");
+        level.setBlockAndUpdate(origin.east(2),Blocks.BEDROCK.defaultBlockState());
+        hitPosition(player,origin.east(),2);
+        h.assertTrue(level.getBlockState(origin)==barrel && level.getBlockState(origin.east()).is(Blocks.COPPER_BLOCK),"blocked_destination_preserves_whole_stack");
+        level.setBlockAndUpdate(origin.east(2),Blocks.AIR.defaultBlockState());
+        hitPosition(player,origin.east(),3);
+        h.assertTrue(level.isEmptyBlock(origin) && level.getBlockState(origin.east())==barrel && level.getBlockState(origin.east(2)).is(Blocks.COPPER_BLOCK),
+            "overlapping_translation_moves_every_frame_exactly_once");
+        hitPosition(player,origin.east(3),4);
+        var moved=level.getBlockEntity(origin.east(3));
+        h.assertTrue(moved instanceof BarrelBlockEntity container && container.getItem(0).is(Items.DIAMOND) && container.getItem(0).getCount()==7
+            && level.isEmptyBlock(origin.east()) && level.isEmptyBlock(origin.east(2)) && level.getBlockState(origin.east(4)).is(Blocks.COPPER_BLOCK),
+            "next_hit_moves_same_blocks_with_inventory_and_orientation");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void boxSelectRegeneratesFromCurrentHit(GameTestHelper h) {
+        var player=TeleportGameTests.player(h,"BoxCrystal");
+        var origin=h.absolutePos(new BlockPos(2,5,2));
+        player.setPos(Vec3.atCenterOf(origin.above(3)));
+        var value=new PathAbilityDesign.Node("value",SrpsAbilityNodes.EVENT_VALUE,0,0);
+        var crystal=new PathAbilityDesign.Node("crystal",SrpsAbilityNodes.AMBER_CREATE,0,0);
+        var box=new PathAbilityDesign.Node("box",SrpsAbilityNodes.BOX_SELECT,0,0);
+        configureImpact(player,SrpsPaths.PRESERVATION,List.of(value,crystal,box),List.of(new PathAbilityDesign.Edge("root.0","value"),
+            new PathAbilityDesign.Edge("value","crystal"),new PathAbilityDesign.Edge("crystal","box")));
+        PathData.setLevel(player,SrpsPaths.PRESERVATION,20);
+        var level=h.getLevel();var dest=origin.east();
+        level.setBlockAndUpdate(origin,Blocks.AIR.defaultBlockState());level.setBlockAndUpdate(dest,Blocks.AIR.defaultBlockState());
+        hitPosition(player,origin,2);
+        h.assertTrue(level.getBlockEntity(origin) instanceof AmberCrystalBlockEntity,"initial_stack_created");
+        hitPosition(player,origin,5);
+        h.assertTrue(level.getBlockEntity(origin) instanceof AmberCrystalBlockEntity overlap
+            && overlap.expires==level.getGameTime()+100,"same_position_uses_new_duration");
+        hitPosition(player,dest,3);
+        h.assertTrue(level.isEmptyBlock(origin) && level.getBlockEntity(dest) instanceof AmberCrystalBlockEntity next
+            && next.expires==level.getGameTime()+60,"new_position_replaces_previous_generation");
+        PathData.setLevel(player,SrpsPaths.PRESERVATION,25);
+        player.setXRot(0);player.setYRot(0);
+        hitPosition(player,dest,3);
+        h.assertTrue(level.getBlockState(dest.west()).is(SrpsBlocks.AMBER_CRYSTAL.get()),"first_wall_runs_east_west");
+        player.setYRot(-90);
+        hitPosition(player,dest,4);
+        h.assertTrue(level.isEmptyBlock(dest.west()) && level.getBlockState(dest.north()).is(SrpsBlocks.AMBER_CRYSTAL.get())
+            && level.getBlockState(dest).is(SrpsBlocks.AMBER_CRYSTAL.get()),"overlapping_wall_uses_new_aim");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void skippedSelectionWaitsForMatchingStack(GameTestHelper h) {
+        var player=TeleportGameTests.player(h,"BoxWait");
+        var level=h.getLevel();
+        var origin=h.absolutePos(new BlockPos(2,5,2));
+        player.setPos(Vec3.atCenterOf(origin.above(3)));
+        var crystal=new PathAbilityDesign.Node("crystal",SrpsAbilityNodes.AMBER_CREATE,0,0);
+        var box=new PathAbilityDesign.Node("box",SrpsAbilityNodes.BOX_SELECT,0,0);
+        var count=new PathAbilityDesign.Node("count",SrpsAbilityNodes.COUNT,0,0);
+        var value=new PathAbilityDesign.Node("value",SrpsAbilityNodes.EVENT_VALUE,0,0);
+        configureImpact(player,SrpsPaths.PRESERVATION,List.of(value,crystal,count,box),List.of(new PathAbilityDesign.Edge("root.0","value"),
+            new PathAbilityDesign.Edge("value","crystal"),new PathAbilityDesign.Edge("crystal","count"),new PathAbilityDesign.Edge("count","box")));
+        int needed=(int)count.setting();
+        h.assertTrue(needed>1,"multiple_hits_per_selection");
+        PathData.setLevel(player,SrpsPaths.PRESERVATION,20);
+        for(int i=1;i<=needed;i++)level.setBlockAndUpdate(origin.east(i),Blocks.AIR.defaultBlockState());
+        for(int i=2;i<=needed;i++)level.setBlockAndUpdate(origin.east(needed).south(i-1),Blocks.AIR.defaultBlockState());
+        for(int i=1;i<=needed;i++)hitPosition(player,origin.east(i),2);
+        var selected=origin.east(needed);
+        h.assertTrue(level.getBlockEntity(selected) instanceof AmberCrystalBlockEntity,"matching_stack_produced");
+        hitPosition(player,selected,5);
+        h.assertTrue(level.getBlockEntity(selected) instanceof AmberCrystalBlockEntity previous
+            && previous.expires==level.getGameTime()+40,"rejected_stack_does_not_renew_overlapping_previous_result");
+        for(int i=2;i<=needed;i++)hitPosition(player,selected.south(i-1),3);
+        h.assertTrue(level.getBlockState(selected.south(needed-1)).is(SrpsBlocks.AMBER_CRYSTAL.get()),"next_stack_created_at_destination");
+        h.assertTrue(level.isEmptyBlock(selected),"next_accepted_stack_removes_previous_selection");
         h.succeed();
     }
 

@@ -23,6 +23,7 @@ public final class AmberGrowthNode extends PathGraphNode<Integer> {
         if(!flow.crystals)throw Texts.error("srps.amber.requires_crystals");flow.growth=true;flow.block=true;flow.position=true;
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
+        if(input.block()!=null)input.block().confirmGeneration();
         var growing=AmberCrystals.startGrowth(context.player(),input.crystals(),parameters(node));
         if(growing.isEmpty())return null;
         var output=input.withGrowth(growing).withDeadline(AmberCrystals.growthDeadline(context.player(),growing));

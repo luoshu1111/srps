@@ -33,7 +33,7 @@ public final class SrpsTriggers {
         "srps.trigger.imaginary_energy_hit.summary",
         List.of("srps.trigger.imaginary_energy_hit.usage","srps.trigger.imaginary_energy_hit.example"),
         Codec.BOOL.optionalFieldOf("parameters",false),false,p -> !p,(p,value) -> Double.isFinite(value) && value>=0,
-        new Trigger.Group("imaginary_energy_hit","srps.trigger.imaginary_energy_hit.name"),false));
+        new Trigger.Group("imaginary_energy_hit","srps.trigger.imaginary_energy_hit.name"),false,Trigger.Origin.IMAGINARY_ENERGY));
 
     private static Trigger<Boolean> block(String id,String label,String summary,List<String> details) {
         return Trigger.register(new Trigger<>(id,label,null,List.of(new Trigger.Parameter("position","srps.parameter.position",PathNodeType.ValueType.POSITION),

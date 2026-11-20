@@ -27,9 +27,10 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.target=node.kind();}
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         if(input.block()==null || !context.ready(node.id()))return null;
+        input.block().confirmGeneration();
         var entities=new ArrayList<Entity>();
         for(var entity:input.block().entities())if(entity.isAlive() && entity.level()==context.player().level())entities.add(entity);
-        boolean compact=context.endsUnbranchedRoute(node);
+        boolean compact=context.endsUnbranchedRoute(node) && (input.block().generation()==null || !input.block().generation().selected());
         for(var pos:input.block().positions()) {
             var entity=TransfiguredBlocks.create(context.player(),pos,input.value()==null?1:input.value());
             if(entity!=null) {

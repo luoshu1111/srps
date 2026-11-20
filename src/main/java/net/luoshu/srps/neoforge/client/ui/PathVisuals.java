@@ -147,6 +147,28 @@ public final class PathVisuals {
             }
         });
     }
+    public static void imaginaryEnergyGlow(UIElement element) {
+        if(element.getChildren().stream().anyMatch(child -> child.hasClass("imaginary-energy-glow")))return;
+        element.addClass("imaginary-energy-exclusive");
+        var glow=new UIElement().addClass("path-exclusive-glow").addClass("imaginary-energy-glow");
+        glow.setAllowHitTest(false);
+        glow.style(style -> style.zIndex(35));
+        element.addChild(glow);
+        glow.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
+            float strength=!element.isActive()?.45f:element.isSelfOrChildHover() || element.hasClass("graph-selected")?1f:.8f;
+            for(int i=0;i<5;i++) {
+                float left=x+i,top=y+i,right=x+w-i,bottom=y+h-i;
+                if(right-left<2 || bottom-top<2)break;
+                int rgb=i==0?0x1B0D26:i==1?0x9863BE:0x562F70;
+                int alpha=Math.round(strength*switch(i) {case 0 -> 235;case 1 -> 200;case 2 -> 125;case 3 -> 66;default -> 28;});
+                int color=alpha<<24 | rgb;
+                rect(g,left,top,right-left,1,color);
+                rect(g,left,bottom-1,right-left,1,color);
+                rect(g,left,top+1,1,bottom-top-2,color);
+                rect(g,right-1,top+1,1,bottom-top-2,color);
+            }
+        });
+    }
     public static void exclusiveWatermark(UIElement element, PathType path) {
         var mark=element.getChildren().stream().filter(child -> child.hasClass("path-exclusive-watermark")).findFirst().orElse(null);
         if(path==null) {if(mark!=null)mark.removeSelf();return;}
@@ -391,7 +413,7 @@ public final class PathVisuals {
             boolean selected=control.hasClass("selected-rule");
             int tint=!control.isActive()?ICON_LOCKED:selected || control.isSelfOrChildHover()?0xFFFFFFFF:ICON_BRIGHT;
             texture.setColor(tint).draw(g,mx,my,x+(w-16)/2,y+(h-16)/2,16,16,pt);
-            if(selected)selection.draw(g,mx,my,x,y,w,h,pt);
+            if(selected && !control.hasClass("imaginary-energy-exclusive"))selection.draw(g,mx,my,x,y,w,h,pt);
         });
         button.addChild(icon);
     }
