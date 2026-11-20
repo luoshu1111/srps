@@ -1,6 +1,5 @@
 package net.luoshu.srps.neoforge;
 
-import net.luoshu.srps.neoforge.entity.misc.AmberCrystalEntity;
 import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import java.util.Collections;
@@ -316,8 +315,8 @@ public final class ImaginaryEnergyGameTests {
         var second = first.offset(2, 0, 0);
         PathAbilityExecution.triggerBlock(player, SrpsTriggers.BLOCK_INTERACT, first);
         PathAbilityExecution.triggerBlock(player, SrpsTriggers.BLOCK_INTERACT, second);
-        h.assertTrue(h.getLevel().isEmptyBlock(first) && h.getLevel().isEmptyBlock(second)
-            && AmberCrystalEntity.at(h.getLevel(),first).size()==1 && AmberCrystalEntity.at(h.getLevel(),second).size()==1,
+        h.assertTrue(h.getLevel().getBlockState(first).is(SrpsBlocks.AMBER_CRYSTAL.get())
+            && h.getLevel().getBlockState(second).is(SrpsBlocks.AMBER_CRYSTAL.get()),
             "two_crystals_can_be_created_in_same_tick_by_normal_trigger");
         h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).ready("crystal", PathRewards.time(player)),
             "crystallize_does_not_write_cooldown");

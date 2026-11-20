@@ -20,9 +20,6 @@ public final class SrpsEntities {
     public static final DeferredHolder<EntityType<?>,EntityType<TransfiguredBlockEntity>> TRANSFIGURED_BLOCK=ENTITIES.register("transfigured_block",
         () -> EntityType.Builder.<TransfiguredBlockEntity>of(TransfiguredBlockEntity::new,MobCategory.MISC)
             .sized(.98F,.98F).clientTrackingRange(10).updateInterval(1).build("srps:transfigured_block"));
-    public static final DeferredHolder<EntityType<?>,EntityType<AmberCrystalEntity>> AMBER_FORMATION=ENTITIES.register("amber_formation",
-        () -> EntityType.Builder.<AmberCrystalEntity>of(AmberCrystalEntity::new,MobCategory.MISC)
-            .sized(1,1).clientTrackingRange(10).updateInterval(1).build("srps:amber_formation"));
     private SrpsEntities() {}
     public static void attributes(EntityAttributeCreationEvent event) {
         event.put(CONDENSED_ZOMBIE.get(),Zombie.createAttributes()

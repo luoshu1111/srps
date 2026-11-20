@@ -21,10 +21,10 @@ public final class AmberGrowthIndexGameTests {
         PathData.setLevel(player,SrpsPaths.PRESERVATION,100);
         var shape=new PathShapeParameter(PathShapeParameter.Form.SHELL,Direction.NORTH);
         var members=new ArrayList<AmberCrystalGrowth.Member>();
-        for(var block:LegacyAmberFixture.create(player,center.getCenter(),shape,98))members.add(new AmberCrystalGrowth.Member(block,null));
+        for(var block:AmberCrystals.create(player,center.getCenter(),shape,98))members.add(new AmberCrystalGrowth.Member(block,null));
         h.assertTrue(members.size()==98,"index_initial_members");
         var index=new AmberCrystalGrowth.Sources(members);
-        for(var block:LegacyAmberFixture.create(player,center.offset(12,0,0).getCenter(),shape,98)) {
+        for(var block:AmberCrystals.create(player,center.offset(12,0,0).getCenter(),shape,98)) {
             var member=new AmberCrystalGrowth.Member(block,null);members.add(member);index.add(member);
         }
         h.assertTrue(members.size()==196,"index_insert_and_rebalance");

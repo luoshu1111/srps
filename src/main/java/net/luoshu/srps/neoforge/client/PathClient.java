@@ -51,7 +51,6 @@ public final class PathClient {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(SrpsEntities.IMAGINARY_ENERGY.get(),NoopRenderer::new);
         event.registerEntityRenderer(SrpsEntities.CONDENSED_ZOMBIE.get(),CondensedZombieRenderer::new);
-        event.registerEntityRenderer(SrpsEntities.AMBER_FORMATION.get(),AmberCrystalRenderer::new);
         event.registerEntityRenderer(SrpsEntities.TRANSFIGURED_BLOCK.get(),TransfiguredBlockRenderer::new);
     }
     @SubscribeEvent
