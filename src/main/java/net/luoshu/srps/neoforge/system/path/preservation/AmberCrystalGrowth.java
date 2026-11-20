@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.preservation;
 
+import com.mojang.serialization.Codec;
 import java.util.*;
 import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
 import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
@@ -9,6 +10,7 @@ import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.*;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
@@ -19,6 +21,24 @@ import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
 public final class AmberCrystalGrowth {
+    public enum Mode implements StringRepresentable {
+        VERTICAL("vertical", "srps.amber.growth_vertical"),
+        HORIZONTAL("horizontal", "srps.amber.growth_horizontal"),
+        ALGORITHM("algorithm", "srps.amber.growth_algorithm");
+
+        public static final Codec<Mode> CODEC = StringRepresentable.fromEnum(Mode::values);
+        private final String id;
+        private final String label;
+
+        Mode(String id, String label) {
+            this.id = id;
+            this.label = label;
+        }
+
+        @Override public String getSerializedName() {return id;}
+        public String label() {return label;}
+    }
+
     private static final int COMPLETION_TICKS=32;
     private static final Map<ServerLevel,Map<UUID,Wave>> WORK=new WeakHashMap<>();
     private static final Set<ServerLevel> SCHEDULED=new HashSet<>();
@@ -92,20 +112,23 @@ public final class AmberCrystalGrowth {
         boolean live(ServerLevel level) {return block!=null?!block.isRemoved() && level.getBlockEntity(block.getBlockPos())==block:entity.isAlive() && level.getEntity(entity.getUUID())==entity;}
         void remove(ServerLevel level) {if(!live(level))return;if(block!=null)level.removeBlock(block.getBlockPos(),false);else entity.discard();}
     }
-    private static CompoundTag growth(int waves,boolean pending,long ready,long completeAt) {
-        var tag=new CompoundTag();tag.putInt("waves",waves);tag.putBoolean("pending",pending);tag.putLong("ready_at",ready);tag.putLong("complete_at",completeAt);return tag;
+    private static CompoundTag growth(int waves,boolean pending,long ready,long completeAt,Mode mode) {
+        var tag=new CompoundTag();tag.putInt("waves",waves);tag.putBoolean("pending",pending);tag.putLong("ready_at",ready);tag.putLong("complete_at",completeAt);
+        if (mode != Mode.ALGORITHM) tag.putString("mode", mode.getSerializedName());
+        return tag;
     }
-    static List<UUID> start(ServerPlayer player,List<Member> members,List<UUID> ids,int waves) {
+    static List<UUID> start(ServerPlayer player,List<Member> members,List<UUID> ids,int waves,Mode mode) {
         if(waves<1 || waves>10)return List.of();
         waves=Math.min(waves,5);
         var requested=new HashSet<>(ids);var batches=new HashSet<UUID>();var accepted=new ArrayList<UUID>();
         for(var member:members)if(requested.contains(member.id()) && player.getUUID().equals(member.owner()) && !member.grown() && member.algorithm().hasUUID("batch")) {
             var batch=member.algorithm().getUUID("batch");
-            if(WORK.getOrDefault(player.serverLevel(),Map.of()).containsKey(batch))continue;
+            if(WORK.getOrDefault(player.serverLevel(),Map.of()).containsKey(batch)
+                || member.growth().getInt("waves") > 0 || member.growth().getBoolean("pending"))continue;
             batches.add(batch);accepted.add(member.id());
         }
         for(var member:members)if(member.algorithm().hasUUID("batch") && batches.contains(member.algorithm().getUUID("batch")))
-            member.growth(growth(waves,false,player.level().getGameTime()+1,player.level().getGameTime()+COMPLETION_TICKS));
+            member.growth(growth(waves,false,player.level().getGameTime()+1,player.level().getGameTime()+COMPLETION_TICKS,mode));
         if(!accepted.isEmpty())SCHEDULED.add(player.serverLevel());
         return List.copyOf(accepted);
     }
@@ -164,18 +187,41 @@ public final class AmberCrystalGrowth {
     private static final class Wave {
         final int layer,remaining;
         final long completeAt;
+        final Mode mode;
         final List<BlockPos> offsets;
         final List<Member> sources;
+        final Map<BlockPos, Member> spreadSources;
         int cursor;
         Wave(List<Member> members,long now) {
             completeAt=members.stream().mapToLong(m -> m.growth().contains("complete_at")?m.growth().getLong("complete_at"):now+COMPLETION_TICKS).min().orElse(now+COMPLETION_TICKS);
             var pending=members.stream().filter(m -> m.growth().getBoolean("pending")).findFirst();
-            var seed=pending.orElse(members.getFirst());var algorithm=seed.algorithm();
+            var seed=pending.orElseGet(() -> Collections.max(members, Comparator.comparingInt(member -> member.algorithm().getInt("layer"))));
+            var algorithm=seed.algorithm();
+            mode=Mode.CODEC.parse(NbtOps.INSTANCE, seed.growth().get("mode") == null
+                ? StringTag.valueOf(Mode.ALGORITHM.getSerializedName()) : seed.growth().get("mode")).result().orElse(Mode.ALGORITHM);
             layer=algorithm.getInt("layer")+(pending.isPresent()?0:1);
             remaining=Math.max(0,seed.growth().getInt("waves")-(pending.isPresent()?0:1));
-            var shape=shape(algorithm);
-            offsets=shape.offsets(algorithm.getInt("seed_count"),layer);sources=List.copyOf(members);
+            sources=List.copyOf(members);
+            spreadSources = mode == Mode.ALGORITHM ? Map.of() : spread(members, layer, mode);
+            offsets = mode == Mode.ALGORITHM
+                ? shape(algorithm).offsets(algorithm.getInt("seed_count"), layer)
+                : List.copyOf(spreadSources.keySet());
         }
+    }
+    private static Map<BlockPos, Member> spread(List<Member> members, int layer, Mode mode) {
+        var occupied = new HashSet<BlockPos>();
+        for (var member : members) occupied.add(member.offset());
+        Iterable<Direction> directions = mode == Mode.VERTICAL
+            ? List.of(Direction.UP, Direction.DOWN) : Direction.Plane.HORIZONTAL;
+        var candidates = new LinkedHashMap<BlockPos, Member>();
+        for (var member : members) {
+            if (member.algorithm().getInt("layer") >= layer) continue;
+            for (var direction : directions) {
+                var offset = member.offset().relative(direction);
+                if (!occupied.contains(offset)) candidates.putIfAbsent(offset, member);
+            }
+        }
+        return candidates;
     }
     static void tick(ServerLevel level) {
         if(!SCHEDULED.remove(level) && WORK.getOrDefault(level,Map.of()).isEmpty()
@@ -201,12 +247,15 @@ public final class AmberCrystalGrowth {
                         if(group.stream().allMatch(m -> m.growth().getInt("waves")==0))finishFollow(followers,batch);
                         break;
                     }
-                    if(group.stream().noneMatch(m -> m.growth().getBoolean("pending")) && group.getFirst().algorithm().getInt("layer")>=10) {finishFollow(followers,batch);break;}
+                    if(group.stream().noneMatch(m -> m.growth().getBoolean("pending"))
+                        && group.stream().anyMatch(m -> m.algorithm().getInt("layer")>=10)) {finishFollow(followers,batch);break;}
                     jobs.put(batch,new Wave(group,now));
                 }
                 var wave=jobs.get(batch);
                 deadline=Math.min(deadline,wave.completeAt);
-                int work=wave.offsets.size()-wave.cursor+(int)group.stream().filter(m -> m.algorithm().getInt("layer")<wave.layer).count();
+                boolean replace = wave.mode == Mode.ALGORITHM;
+                int work=wave.offsets.size()-wave.cursor;
+                if (replace) work += (int)group.stream().filter(m -> m.algorithm().getInt("layer")<wave.layer).count();
                 long slice=Math.max(1,(deadline-now-2)/(wave.remaining+1));
                 int allowance=Math.max(sharedBudget,(int)(work==0?0:1+(work-1)/slice)),budget=allowance;
                 var existing=new HashSet<BlockPos>();
@@ -214,27 +263,36 @@ public final class AmberCrystalGrowth {
                 var anchor=Vec3.ZERO;
                 for(var member:group)anchor=anchor.add(member.position().subtract(Vec3.atLowerCornerOf(member.offset())));
                 anchor=anchor.scale(1.0/group.size());
-                var sources=new Sources(group);
+                var sources=replace ? new Sources(group) : null;
                 while(budget>0 && wave.cursor<wave.offsets.size()) {
                     var offset=wave.offsets.get(wave.cursor++);budget--;
                     if(existing.contains(offset))continue;
-                    var source=sources.nearest(level,offset,wave.sources.getFirst());
-                    var created=place(player,batch,wave,source,offset,anchor.add(Vec3.atLowerCornerOf(offset)));
-                    if(created!=null) {existing.add(offset);group.add(created);sources.add(created);}
+                    var source=replace ? sources.nearest(level,offset,wave.sources.getFirst()) : wave.spreadSources.get(offset);
+                    if (!replace && !source.live(level)) continue;
+                    var position = replace ? anchor.add(Vec3.atLowerCornerOf(offset))
+                        : source.position().add(Vec3.atLowerCornerOf(offset.subtract(source.offset())));
+                    var created=place(player,batch,wave,source,offset,position);
+                    if(created!=null) {
+                        existing.add(offset);group.add(created);
+                        if (replace) sources.add(created);
+                    }
                 }
                 sharedBudget=Math.max(0,sharedBudget-(allowance-budget));
                 if(wave.cursor<wave.offsets.size())break;
                 var current=AmberCrystals.members(level).stream().filter(m -> m.algorithm().hasUUID("batch") && m.algorithm().getUUID("batch").equals(batch)).toList();
-                boolean produced=current.stream().anyMatch(m -> m.algorithm().getInt("layer")==wave.layer);
-                if(produced) {
+                var producedMembers = current.stream().filter(m -> m.algorithm().getInt("layer")==wave.layer).toList();
+                boolean produced = !producedMembers.isEmpty();
+                if(produced && replace) {
                     int beforeCleanup=budget;
                     for(var old:current)if(old.algorithm().getInt("layer")<wave.layer && old.live(level) && budget>0) {old.remove(level);budget--;}
                     sharedBudget=Math.max(0,sharedBudget-(beforeCleanup-budget));
                     if(current.stream().anyMatch(m -> m.algorithm().getInt("layer")<wave.layer && m.live(level)))break;
-                    for(var member:current)if(member.live(level))member.growth(growth(wave.remaining,false,now+1,wave.completeAt));
-                } else for(var member:current)member.growth(new CompoundTag());
+                }
+                for (var member : current) if (member.live(level)) {
+                    member.growth(produced ? growth(wave.remaining,false,now+1,wave.completeAt,wave.mode) : new CompoundTag());
+                }
                 jobs.remove(batch);
-                try {if(produced && followers.containsKey(batch))resume(followers.get(batch),player,current);}
+                try {if(produced && followers.containsKey(batch))resume(followers.get(batch),player,producedMembers);}
                 finally {if(!produced || wave.remaining==0)finishFollow(followers,batch);}
                 if(!produced || wave.remaining==0 || deadline-now-2>wave.remaining)break;
                 group=AmberCrystals.members(level).stream().filter(m -> m.algorithm().hasUUID("batch") && m.algorithm().getUUID("batch").equals(batch)).collect(Collectors.toCollection(ArrayList::new));
@@ -252,18 +310,19 @@ public final class AmberCrystalGrowth {
         var level=player.serverLevel();var pos=BlockPos.containing(position);
         if(!AmberCrystals.valid(player,pos) || player.isSpectator() || !player.mayBuild() || !level.mayInteract(player,pos))return null;
         var previous=level.getBlockEntity(pos);var previousState=level.getBlockState(pos);
-        boolean replacing=previous instanceof AmberCrystalBlockEntity crystal && old(crystal,batch,wave.layer);
+        boolean replace = wave.mode == Mode.ALGORITHM;
+        boolean replacing=replace && previous instanceof AmberCrystalBlockEntity crystal && old(crystal,batch,wave.layer);
         if(!level.getBlockState(pos).isAir() && !replacing)return null;
         var bounds=source.entity()!=null?source.entity().getBoundingBox().move(position.subtract(source.position())).deflate(1.0E-6):new AABB(pos).deflate(1.0E-6);
-        for(var entity:level.getEntities(null,bounds))if(!(entity instanceof LivingEntity) && entity.canBeCollidedWith() && !(entity instanceof TransfiguredBlockEntity carried && old(carried,batch,wave.layer)))return null;
+        for(var entity:level.getEntities(null,bounds))if(!(entity instanceof LivingEntity) && entity.canBeCollidedWith() && !(replace && entity instanceof TransfiguredBlockEntity carried && old(carried,batch,wave.layer)))return null;
         for(var at:BlockPos.betweenClosed(BlockPos.containing(bounds.minX,bounds.minY,bounds.minZ),BlockPos.containing(bounds.maxX,bounds.maxY,bounds.maxZ))) {
-            if(level.getBlockEntity(at) instanceof AmberCrystalBlockEntity crystal && old(crystal,batch,wave.layer))continue;
+            if(replace && level.getBlockEntity(at) instanceof AmberCrystalBlockEntity crystal && old(crystal,batch,wave.layer))continue;
             var collision=level.getBlockState(at).getCollisionShape(level,at);
             if(!collision.isEmpty() && collision.toAabbs().stream().anyMatch(box -> box.move(at).intersects(bounds)))return null;
         }
         var tag=source.data(level);tag.putUUID("crystal_id",UUID.randomUUID());tag.putBoolean("grown",true);
         var algorithm=source.algorithm().copy();algorithm.putInt("layer",wave.layer);algorithm.putLong("offset",offset.asLong());tag.put("algorithm",algorithm);
-        tag.put("growth",growth(wave.remaining,true,level.getGameTime()+1,wave.completeAt));
+        tag.put("growth",growth(wave.remaining,true,level.getGameTime()+1,wave.completeAt,wave.mode));
         Member created;
         if(source.entity()==null) {
             var state=source.state();
@@ -287,7 +346,7 @@ public final class AmberCrystalGrowth {
             if(!level.addFreshEntity(child))return null;
             PhasingEntities.inherit(parent,child);if(replacing)level.removeBlock(pos,false);created=new Member(null,child);
         }
-        for(var entity:level.getEntities(null,bounds))if(entity instanceof TransfiguredBlockEntity carried && old(carried,batch,wave.layer))carried.discard();
+        if (replace) for(var entity:level.getEntities(null,bounds))if(entity instanceof TransfiguredBlockEntity carried && old(carried,batch,wave.layer))carried.discard();
         return created;
     }
 }

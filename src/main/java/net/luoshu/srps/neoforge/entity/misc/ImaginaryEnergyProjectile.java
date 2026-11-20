@@ -51,7 +51,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile {
         if (isRemoved()) return;
         if (!level().isClientSide()) {
             flightTicks++;
-            if (remainingEnergy() <= strength) finish(position(), null, strength);
+            if (remainingEnergy() <= strength) finish(position(), null, strength, null);
         } else {
             Vec3 step = position().subtract(start);
             int count = Math.max(1, (int) Math.ceil(step.length() / 0.2));
@@ -64,19 +64,19 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile {
 
     @Override
     protected void onHitEntity(EntityHitResult hit) {
-        finish(hit.getLocation(), hit.getEntity(), remainingEnergy());
+        finish(hit.getLocation(), hit.getEntity(), remainingEnergy(), null);
     }
 
     @Override
     protected void onHitBlock(BlockHitResult hit) {
-        finish(hit.getLocation(), null, remainingEnergy());
+        finish(hit.getLocation(), null, remainingEnergy(), hit);
     }
 
-    private void finish(Vec3 position, Entity target, double energy) {
+    private void finish(Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
         if (!(level() instanceof ServerLevel server) || finished || isRemoved()) return;
         finished = true;
         try {
-            ImaginaryEnergyRelease.onProjectileFinished(this, position, target, energy);
+            ImaginaryEnergyRelease.onProjectileFinished(this, position, target, energy, blockHit);
         } finally {
             discard();
             server.sendParticles(ParticleTypes.END_ROD, position.x, position.y, position.z, 6, 0.08, 0.08, 0.08, 0.02);

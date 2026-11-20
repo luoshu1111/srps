@@ -74,7 +74,10 @@ public final class AbilityParameterFeedback {
     }
     private static List<Parameter> pathRequirements(PathType path,PathAbilityDesign.Node node,boolean available,PathNodeFlow flow) {
         if(path==null || !node.configuration().available(path))return List.of();
-        return Stream.concat(Stream.concat(path.definition().parameters().stream(),flow.parameters.stream()),
+        var ambient = node.kind().definition().showsAmbientPathParameters()
+            ? Stream.concat(path.definition().parameters().stream(),flow.parameters.stream())
+            : Stream.<net.luoshu.srps.neoforge.system.path.general.PathDefinition.Parameter>empty();
+        return Stream.concat(ambient,
             node.kind().definition().requiredPathParameters(node).stream()).distinct()
             .map(parameter -> new Parameter(parameter.label(),available && flow.parameters.stream().anyMatch(p -> p.id().equals(parameter.id())),false)).toList();
     }

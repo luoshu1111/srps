@@ -27,6 +27,14 @@ public final class TransfiguredBlocks {
     private static final String FOLLOWER="srps:transfigure_part";
     private static final int STAGED=Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private TransfiguredBlocks() {}
+    public static void refreshAmber(TransfiguredBlockEntity entity, long now, long deadline) {
+        if (!entity.getBlockState().is(SrpsBlocks.AMBER_CRYSTAL.get()) || entity.blockData == null) return;
+        long expires = entity.blockData.getLong("expires");
+        if (expires <= now || expires >= deadline) return;
+        entity.blockData.putLong("expires", deadline);
+        var lifetime = entity.getPersistentData().getCompound(DATA);
+        if (lifetime.contains("expires")) lifetime.putLong("expires", deadline);
+    }
     public static long durationTicks(double seconds) {
         if(!Double.isFinite(seconds) || seconds<=0 || seconds>Long.MAX_VALUE/20.0)return 0;
         return Math.max(1,(long)Math.ceil(seconds*20));

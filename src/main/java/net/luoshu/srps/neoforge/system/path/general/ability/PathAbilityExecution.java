@@ -18,6 +18,8 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.phys.*;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
+import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyImpact;
 import net.minecraft.world.level.Level;
 
 public final class PathAbilityExecution {
@@ -73,6 +75,8 @@ public final class PathAbilityExecution {
         public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
     }
     private final ServerPlayer player;
+    private ImaginaryEnergyImpact particleImpact;
+    public ImaginaryEnergyImpact particleImpact() {return particleImpact;}
     private final Entity other;
     private final double eventValue;
     private final PathAbilityRule.Trigger<?> trigger;
@@ -119,10 +123,17 @@ public final class PathAbilityExecution {
         trigger(player,trigger,other,value,PathAbilityMovement.Sample.EMPTY,Frame.empty().withPosition(position));
     }
     private static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial) {
+        trigger(player,trigger,other,value,movement,initial,null);
+    }
+    public static void triggerParticle(ServerPlayer player,Entity other,double energy,PathPositionParameter position,ImaginaryEnergyImpact impact) {
+        var initial = Frame.empty().withPosition(position);
+        trigger(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,other,energy,PathAbilityMovement.Sample.EMPTY,initial,impact);
+    }
+    private static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial,ImaginaryEnergyImpact impact) {
         if(player.getServer()==null || !player.getServer().isSameThread() || PathAbilityEffects.isSecondary()
             || !PathAbilityRule.Trigger.availableTypes().contains(trigger) || !Double.isFinite(value))return;
         for(var path:PathType.values())if(trigger.available(path) && PathAbilitySources.eligible(player,path))
-            triggerPath(player,path,trigger,other,value,movement,initial,null,null);
+            triggerPath(player,path,trigger,other,value,movement,initial,null,null,impact);
         if(!player.isAlive() || player.isSpectator())return;
         var inventory=player.getInventory();
         for(int i=0;i<inventory.getContainerSize();i++) {
@@ -132,11 +143,11 @@ public final class PathAbilityExecution {
             if(inscription==null)continue;
             var preset=inscription.preset().resolve(player.registryAccess());
             if(preset!=null && preset.snapshot.rules().stream().anyMatch(rule -> rule.trigger()==trigger))
-                triggerPath(player,preset.path,trigger,other,value,movement,initial,preset,stack);
+                triggerPath(player,preset.path,trigger,other,value,movement,initial,preset,stack,impact);
         }
     }
     private static void triggerPath(ServerPlayer player,PathType path,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial,
-                                    PathReferencePreset page,ItemStack stack) {
+                                    PathReferencePreset page,ItemStack stack,ImaginaryEnergyImpact impact) {
         var editorSources=page==null?player.getData(SrpsPathData.ABILITY_SOURCES):null;
         var inscription=stack==null?null:stack.get(PathReferencePage.CONTENT);
         var state=page==null?player.getData(SrpsPathData.CIRCUIT_STATE)
@@ -165,6 +176,7 @@ public final class PathAbilityExecution {
                 player.getInventory().setChanged();
             }
             var execution=new PathAbilityExecution(player,other,value,movement,path,trigger,state,graph,editorSources);
+            execution.particleImpact=impact;
             for(var node:graph.nodes())if(used.contains(node.id()))execution.nodes.put(node.id(),node);
             for(var edge:graph.edges())if(used.contains(edge.to()))execution.next.computeIfAbsent(edge.from(),key -> new ArrayList<>()).add(edge.to());
             state.status("srps.path_ability_execution.text_5");
