@@ -30,7 +30,7 @@ public final class ErosionTransferNode extends PathGraphNode<Integer> {
         if(targets.isEmpty())return null;
         var settlement=context.settlement();
         var transfer=(ErosionTransfer)settlement.redirect(SrpsPaths.EROSION.id(),() -> new ErosionTransfer(context.player()));
-        double amount=transfer.add(targets,ratio(parameters(node)),settlement.total(SrpsPaths.EROSION.id())+SrpsPaths.EROSION.contribution().applyAsDouble(node));
+        double amount=transfer.add(targets,ratio(parameters(node)),settlement.totalAfter(SrpsPaths.EROSION,node));
         var first=targets.getFirst();
         return input.withValue(amount).withTargets(targets).withPosition(new PathPositionParameter(first.position(),Optional.of(first)));
     }

@@ -97,11 +97,12 @@ public final class ErosionChecks {
         near(MobErosion.aggression(80,false,false),2);near(MobErosion.aggression(80,true,false),2);
         check(MobErosion.speedModifier(79.99)<0 && MobErosion.speedModifier(80)>0,"80_points_reverses_the_speed_penalty");
         var redirected=new ArrayList<Double>();var otherSettlement=new ArrayList<Double>();
-        var redirect=new PathParameterSettlement(List.of(SrpsPaths.EROSION),(parameter,points) -> otherSettlement.add(points));
+        var redirect=new PathParameterSettlement(List.of(SrpsPaths.EROSION),0,SrpsTriggers.IMAGINARY_ENERGY_HIT,(parameter,points) -> otherSettlement.add(points));
         var sink=redirect.redirect(SrpsPaths.EROSION.id(),() -> redirected::add);
         check(redirect.redirect(SrpsPaths.EROSION.id(),() -> points -> {throw new AssertionError("duplicate_redirect");})==sink,"one_handler_per_activation_parameter");
         redirect.passed(transfer);redirect.retain();redirect.release();check(redirected.isEmpty(),"redirect_waits_for_delayed_branches");
-        redirect.passed(transfer);redirect.release();check(redirected.equals(List.of(2.0)) && otherSettlement.isEmpty(),"redirect_settles_once_without_also_charging_original_handler");
+        near(redirect.totalAfter(SrpsPaths.EROSION,transfer),0.2);
+        redirect.passed(transfer);redirect.release();check(redirected.equals(List.of(0.2)) && otherSettlement.isEmpty(),"redirect_settles_discounted_erosion_once");
         var pose=new ErosionPossessionSync(0,0,0,179,0);
         var target=new ErosionPossessionSync(3,0,0,-179,0);
         var first=pose.interpolate(target,1.0/3);
@@ -130,9 +131,11 @@ public final class ErosionChecks {
         check(rebased.withLevel(50)==rebased,"rebalancing_the_old_linear_base_preserves_node_accumulation_exactly_once");
         near(rebased.withLevel(60).points()-rebased.withLevel(60).levelBase(),100);
         var grown=new ArrayList<Double>();
-        new PathParameterSettlement(List.of(SrpsPaths.EROSION),100,(parameter,points) -> grown.add(points)).release();
+        new PathParameterSettlement(List.of(SrpsPaths.EROSION),100,SrpsTriggers.HIT,(parameter,points) -> grown.add(points)).release();
         check(grown.isEmpty(),"level_base_is_never_charged_as_activation_workload");
         var heal=new PathAbilityDesign.Node("heal",SrpsAbilityNodes.HEAL,0,0);
+        var energyHit=new PathParameterSettlement(List.of(SrpsPaths.EROSION),100,SrpsTriggers.IMAGINARY_ENERGY_HIT,(parameter,points) -> grown.add(points));
+        energyHit.passed(heal.withActionTier(3));energyHit.release();near(grown.getFirst(),0.05);
         for(int tier=1;tier<=10;tier++)near(AbundanceErosion.contribution(heal.withActionTier(tier)),tier<5?(tier-1)/4.0:tier-4);
         near(AbundanceErosion.contribution(new PathAbilityDesign.Node("constant",SrpsAbilityNodes.CONSTANT,0,0,19)),1);
         var totals=new ArrayList<Double>();

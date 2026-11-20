@@ -168,9 +168,8 @@ public final class PathAbilityExecution {
             state.status("srps.path_ability_execution.text_5");
             for(int root:roots) {
                 execution.root=root;
-                execution.settlement=new PathParameterSettlement(execution.pathParameters,PathData.getLevel(player,path),(parameter,points) -> {
-                    parameter.settle().accept(player,points);
-                });
+                execution.settlement=new PathParameterSettlement(execution.pathParameters,PathData.getLevel(player,path),trigger,
+                    (parameter,points) -> parameter.settle().accept(player,points));
                 try {
                     for(var condition:rules.get(root).modifiers())execution.settlement.passed(condition.node());
                     execution.walk(PathAbilityDesign.rootId(root),initial.provideParameters(execution.pathParameters));
