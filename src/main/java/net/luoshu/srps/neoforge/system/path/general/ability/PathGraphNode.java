@@ -97,6 +97,7 @@ public abstract class PathGraphNode<P> {
     public List<PathDefinition.Parameter> requiredPathParameters(PathAbilityDesign.Node node) {
         return List.of();
     }
+    public boolean showsAmbientPathParameters() {return true;}
     public List<PathDefinition.Parameter> providedPathParameters(PathAbilityDesign.Node node) {return List.of();}
     public final void validateParameters(PathAbilityDesign.Node node,List<PathDefinition.Parameter> parameters) {
         for(var required:requiredPathParameters(node))if(parameters.stream().noneMatch(parameter -> parameter.id().equals(required.id())))

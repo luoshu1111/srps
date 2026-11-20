@@ -4,7 +4,6 @@ import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
-import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathPositionParameter;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
@@ -122,11 +121,12 @@ public final class ImaginaryEnergyRelease {
         if (event.getEntity() instanceof ServerPlayer player) STATES.remove(player);
     }
 
-    public static void onProjectileFinished(ImaginaryEnergyProjectile projectile, Vec3 position, Entity target, double energy) {
+    public static void onProjectileFinished(ImaginaryEnergyProjectile projectile, Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
         if (!(projectile.getOwner() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
             || player.hasDisconnected() || player.level() != projectile.level()) return;
         var eventPosition = new PathPositionParameter(position, Optional.empty(), Optional.of(projectile.level().dimension()));
-        PathAbilityExecution.triggerAt(player, SrpsTriggers.IMAGINARY_ENERGY_HIT, target, energy, eventPosition);
+        var impact = ImaginaryEnergyImpact.capture(player, position, target, blockHit);
+        PathAbilityExecution.triggerParticle(player, target, energy, eventPosition, impact);
     }
 
     private static final class ReleaseState {

@@ -47,6 +47,7 @@ public final class SrpsAbilityNodes {
     public static final Kind EX_NIHILO=register(new ExNihiloNode());
 
     public static final Kind AMBER_CREATE=register(new AmberCrystalNode());
+    public static final Kind AMBER_CLUSTER=register(new AmberClusterNode());
     public static final Kind AMBER_GROWTH=register(new AmberGrowthNode());
 
     public static final Kind AMBER_STATE=register(new AmberStateNode());
@@ -85,6 +86,7 @@ public final class SrpsAbilityNodes {
         PathNodeUnlocks.register(TRANSFIGURE,40);
         PathNodeUnlocks.register(EXPLOSION,60,30,40,50,50);
         PathNodeUnlocks.register(AMBER_CREATE,20,10,10,20,20,30,30,40,40,50);
+        PathNodeUnlocks.register(AMBER_CLUSTER,20);
         PathNodeUnlocks.register(AMBER_GROWTH,40,20,30,40,50);
         PathNodeUnlocks.register(AMBER_STATE,60);
         PathNodeUnlocks.register(EX_NIHILO,20);
@@ -95,7 +97,7 @@ public final class SrpsAbilityNodes {
         });
         PathNodeAffinities.register(SrpsPaths.PRESERVATION,"life_continuance",PathNodeAffinities.Status.POOR,
             node -> node.kind()==HARM || node.kind()==ENTITY_BLOCK || node.kind()==BLOCK_RANGE
-                || node.kind()==AMBER_CREATE || node.kind()==AMBER_GROWTH || node.kind()==AMBER_STATE
+                || node.kind()==AMBER_CREATE || node.kind()==AMBER_CLUSTER || node.kind()==AMBER_GROWTH || node.kind()==AMBER_STATE
                 || node.kind()==DIRECTION || node.kind().definition().category()==PathGraphNode.Category.NUMBER
                 || node.kind()==RATIO || node.kind()==COUNT || node.kind()==STORE
                 || node.kind().definition() instanceof EntityTypeFilterNode filter && filter.parameters(node)==2);

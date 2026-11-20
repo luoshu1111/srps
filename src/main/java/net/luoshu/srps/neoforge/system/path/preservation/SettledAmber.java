@@ -110,6 +110,32 @@ public final class SettledAmber implements INBTSerializable<CompoundTag> {
         var chunk=level.getChunkAt(pos);
         return chunk.hasData(SrpsPathData.SETTLED_AMBER) && chunk.getData(SrpsPathData.SETTLED_AMBER).cells.containsKey(pos.asLong());
     }
+    static boolean extendWallCell(ServerLevel level, BlockPos pos, long now, int seconds, int bonus) {
+        var chunk = level.getChunkAt(pos);
+        if (!chunk.hasData(SrpsPathData.SETTLED_AMBER)) return false;
+        var group = chunk.getData(SrpsPathData.SETTLED_AMBER).cells.get(pos.asLong());
+        if (group == null || group.expires <= now) return false;
+        long deadline = AmberCrystals.wallDeadline(now, group.expires, seconds, bonus);
+        if (deadline > group.expires) {
+            int row = group.row(pos.asLong());
+            var id = new UUID(group.rows.getLong(row+1), group.rows.getLong(row+2));
+            wake(level,pos);
+            if (level.getEntity(id) instanceof TransfiguredBlockEntity entity)
+                net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks.refreshAmber(entity, now, deadline);
+        }
+        return true;
+    }
+    static void wakeForRefresh(ServerLevel level, LevelChunk chunk, BlockPos center, double rangeSquared, long now, long deadline) {
+        if (!chunk.hasData(SrpsPathData.SETTLED_AMBER)) return;
+        var storage = chunk.getData(SrpsPathData.SETTLED_AMBER);
+        var nearby = new LongArrayList();
+        for (var entry : storage.cells.long2ObjectEntrySet()) {
+            long expires = entry.getValue().expires;
+            if (expires > now && expires < deadline && center.distSqr(BlockPos.of(entry.getLongKey())) <= rangeSquared)
+                nearby.add(entry.getLongKey());
+        }
+        for (int i=0; i<nearby.size(); i++) wake(level, BlockPos.of(nearby.getLong(i)));
+    }
     static UUID batch(ServerLevel level,BlockPos pos) {
         var chunk=level.getChunkAt(pos);
         if(!chunk.hasData(SrpsPathData.SETTLED_AMBER))return null;

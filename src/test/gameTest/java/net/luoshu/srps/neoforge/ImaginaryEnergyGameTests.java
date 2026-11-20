@@ -14,6 +14,7 @@ import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityCircuits;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilitySources;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule;
@@ -320,6 +321,76 @@ public final class ImaginaryEnergyGameTests {
             "two_crystals_can_be_created_in_same_tick_by_normal_trigger");
         h.assertTrue(player.getData(SrpsPathData.CIRCUIT_STATE).ready("crystal", PathRewards.time(player)),
             "crystallize_does_not_write_cooldown");
+        h.succeed();
+    }
+
+    @GameTest(template="empty", batch="amber_cluster")
+    public static void repeatedParticleHitsSpreadClusterAcrossView(GameTestHelper h) {
+        var player = TeleportGameTests.player(h, "EnergyCluster");
+        var center = h.absolutePos(new BlockPos(4, 32, 4));
+        player.setPos(center.north(5).getCenter());
+        player.setYRot(0);
+        player.setXRot(0);
+        var node = new PathAbilityDesign.Node("cluster", SrpsAbilityNodes.AMBER_CLUSTER, 0, 0);
+        var graph = new PathAbilityDesign.Graph(List.of(node), List.of(new PathAbilityDesign.Edge("root.0", "cluster")));
+        var requirements = net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback.evaluate(
+            graph, "root.0", SrpsTriggers.IMAGINARY_ENERGY_HIT, node, true, SrpsPaths.PRESERVATION).required();
+        h.assertTrue(requirements.stream().allMatch(p -> p.available() && !p.optional())
+            && requirements.stream().map(p -> p.label()).toList().equals(List.of("srps.parameter.energy")),
+            "cluster_requires_only_particle_energy");
+        var path = SrpsPaths.PRESERVATION;
+        configureImpact(player, path, List.of(node), List.of());
+        PathAbilitySources.configureRule(player, path, 0, new PathAbilityRule(SrpsTriggers.NONE, List.of()));
+        h.assertTrue(PathAbilityCircuits.canConnect(player, path, "root.0", node), "can_wire_before_selecting_trigger");
+        PathAbilityCircuits.connectConfigured(player, path, "root.0", node.id(), node);
+        h.assertTrue(!PathAbilityCircuits.canConfigureRule(player, path, 0, new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT, List.of())),
+            "cluster_rejects_non_particle_source");
+        PathAbilitySources.configureRule(player, path, 0, new PathAbilityRule(SrpsTriggers.IMAGINARY_ENERGY_HIT, List.of()));
+        PathAbilityCircuits.disconnect(player, path, node.id());
+        h.assertTrue(PathAbilityCircuits.canConnect(player, path, "root.0", node), "can_wire_from_particle_trigger");
+        PathAbilityCircuits.connectConfigured(player, path, "root.0", node.id(), node);
+        spawnEnergy(player, center.getCenter(), Vec3.ZERO, .1, 0).tick();
+        h.assertTrue(h.getLevel().getBlockState(center).is(SrpsBlocks.AMBER_CRYSTAL.get()), "expiry_seeds_one_crystal");
+        var level = h.getLevel();
+        var outside = center.south(13);
+        var detached = center.south(12);
+        for (var pos : List.of(center, detached, outside)) {
+            level.setBlockAndUpdate(pos, SrpsBlocks.AMBER_CRYSTAL.get().defaultBlockState());
+            ((net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity)level.getBlockEntity(pos)).expires = level.getGameTime()+1;
+        }
+        for (int i = 0; i < 8; i++) {
+            spawnEnergy(player, center.north(2).getCenter(), new Vec3(0, 0, 3), 3, 1).tick();
+        }
+        int count = 0;
+        for (var cell : BlockPos.betweenClosed(center.offset(-8,-8,-2), center.offset(8,8,2))) {
+            if (!h.getLevel().getBlockState(cell).is(SrpsBlocks.AMBER_CRYSTAL.get())) continue;
+            h.assertTrue(cell.getZ() == center.getZ(), "cluster_stays_in_seed_plane");
+            count++;
+        }
+        h.assertTrue(count == 79, "expected_79_energy_boosted_crystals_observed_" + count);
+        for (var pos : List.of(center, detached, outside)) {
+            var crystal = (net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity)level.getBlockEntity(pos);
+            int expected = pos.equals(outside) ? 1 : pos.equals(center) ? 200 : 120;
+            h.assertTrue(crystal.expires == level.getGameTime() + expected, "energy_refresh_and_ten_second_cap");
+        }
+        for (int distance = 1; distance < 12; distance++) {
+            var pos = center.south(distance);
+            level.setBlockAndUpdate(pos, SrpsBlocks.AMBER_CRYSTAL.get().defaultBlockState());
+            ((net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity)level.getBlockEntity(pos)).expires = level.getGameTime()+1;
+        }
+        var options = (net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.Choice)
+            node.kind().definition().controls(node).getFirst();
+        for (var option : options.options()) {
+            var configured = option.update().apply(node);
+            var ops = net.minecraft.nbt.NbtOps.INSTANCE;
+            var saved = PathAbilityDesign.Node.CODEC.encodeStart(ops,configured).getOrThrow();
+            var loaded = PathAbilityDesign.Node.CODEC.parse(ops,saved).getOrThrow();
+            h.assertTrue(option.selected().test(loaded), "cluster_mode_round_trip");
+            PathAbilityCircuits.connectConfigured(player,path,"root.0",node.id(),loaded);
+            spawnEnergy(player, center.north(2).getCenter(), new Vec3(0,0,3),3,1).tick();
+        }
+        h.assertTrue(((net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity)level.getBlockEntity(outside)).expires
+            == level.getGameTime()+200, "connected_wall_outside_radius_receives_cumulative_extension");
         h.succeed();
     }
 

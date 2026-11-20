@@ -256,7 +256,7 @@ public final class PathNodeRegistrationChecks {
         check(growingFrame.deadline()==100 && growingFrame.withDeadline(200).deadline()==100 && frame.deadline()==Long.MAX_VALUE,"growth_deadline_survives_parameters_without_extending_or_mutating_siblings");
         for(int waves=1;waves<=5;waves++) {
             var configured=growth.withActionTier(waves);
-            check(((AmberGrowthNode)configured.kind().definition()).parameters(configured)==waves,"tier_preserves_growth_wave_count");
+            check(((AmberGrowthNode)configured.kind().definition()).parameters(configured).waves()==waves,"tier_preserves_growth_wave_count");
         }
         rejects(() -> growth.withActionTier(6));
         check(growth.kind().definition().type().inputs().stream().noneMatch(port -> port.type()==PathNodeType.ValueType.NUMBER)

@@ -103,6 +103,66 @@ public final class AmberCrystals {
         for(var level:event.getServer().getAllLevels())AmberCrystalGrowth.tick(level);
     }
     public static int capacity(long level) {return 1+(int)(Math.clamp(level-20,0,80)*97/80);}
+    static long wallDeadline(long now, long expires, int seconds, int bonus) {
+        if (expires <= now || expires >= now + 200) return expires;
+        return Math.min(now + 200, Math.max(now + 20L * seconds, expires + 20L * bonus));
+    }
+    public static void extendWall(ServerLevel level, BlockPos origin, int seconds, int bonus) {
+        long now = level.getGameTime();
+        var carried = new HashMap<BlockPos,List<TransfiguredBlockEntity>>();
+        for (var entity : ENTITIES.getOrDefault(level,Map.of()).values()) {
+            if (entity.isAlive() && entity.blockData != null && entity.blockData.getLong("expires") > now)
+                carried.computeIfAbsent(entity.blockPosition(), k -> new ArrayList<>()).add(entity);
+        }
+        var seen = new HashSet<BlockPos>();
+        var queue = new ArrayDeque<BlockPos>();
+        queue.add(origin);
+        seen.add(origin);
+        while (!queue.isEmpty()) {
+            var pos = queue.remove();
+            if (!level.hasChunkAt(pos)) continue;
+            boolean amber = false;
+            if (level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal && crystal.expires > now) {
+                amber = true;
+                long deadline = wallDeadline(now, crystal.expires, seconds, bonus);
+                if (deadline != crystal.expires) {crystal.expires = deadline; crystal.setChanged();}
+            } else if (level.getBlockState(pos).is(SrpsBlocks.SETTLED_AMBER.get())) {
+                amber = SettledAmber.extendWallCell(level, pos, now, seconds, bonus);
+            }
+            for (var entity : carried.getOrDefault(pos,List.of())) {
+                amber = true;
+                TransfiguredBlocks.refreshAmber(entity, now, wallDeadline(now, entity.blockData.getLong("expires"), seconds, bonus));
+            }
+            if (!amber) continue;
+            for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+                var next = pos.offset(x,y,z);
+                if (seen.add(next)) queue.add(next);
+            }
+        }
+    }
+    public static void refreshNearby(ServerLevel level, BlockPos center, int radius, int seconds) {
+        long now = level.getGameTime();
+        long deadline = now + 20L * seconds;
+        double rangeSquared = (double)radius * radius;
+        for (int x = (center.getX()-radius)>>4; x <= (center.getX()+radius)>>4; x++) {
+            for (int z = (center.getZ()-radius)>>4; z <= (center.getZ()+radius)>>4; z++) {
+                var chunk = level.getChunkSource().getChunkNow(x,z);
+                if (chunk == null) continue;
+                for (var block : chunk.getBlockEntities().values()) {
+                    if (block instanceof AmberCrystalBlockEntity crystal && center.distSqr(crystal.getBlockPos()) <= rangeSquared
+                        && crystal.expires > now && crystal.expires < deadline) {
+                        crystal.expires = deadline;
+                        crystal.setChanged();
+                    }
+                }
+                SettledAmber.wakeForRefresh(level, chunk, center, rangeSquared, now, deadline);
+            }
+        }
+        for (var entity : level.getEntitiesOfClass(TransfiguredBlockEntity.class, new AABB(center).inflate(radius))) {
+            if (center.distSqr(entity.blockPosition()) <= rangeSquared)
+                TransfiguredBlocks.refreshAmber(entity, now, deadline);
+        }
+    }
     public static List<AmberCrystalBlockEntity> create(ServerPlayer player,Vec3 origin,PathShapeParameter shape,int requested) {
         return create(player,origin,shape,requested,3);
     }
@@ -141,7 +201,10 @@ public final class AmberCrystals {
         return members;
     }
     public static List<UUID> startGrowth(ServerPlayer player,List<UUID> ids,int waves) {
-        return AmberCrystalGrowth.start(player,members(player.serverLevel()),ids,waves);
+        return startGrowth(player, ids, waves, AmberCrystalGrowth.Mode.ALGORITHM);
+    }
+    public static List<UUID> startGrowth(ServerPlayer player,List<UUID> ids,int waves,AmberCrystalGrowth.Mode mode) {
+        return AmberCrystalGrowth.start(player,members(player.serverLevel()),ids,waves,mode);
     }
     public static long growthDeadline(ServerPlayer player,List<UUID> ids) {
         var requested=new HashSet<>(ids);
@@ -151,7 +214,7 @@ public final class AmberCrystals {
         AmberCrystalGrowth.follow(player,members(player.serverLevel()),ids,input,continuation);
     }
     public static boolean valid(ServerPlayer player,BlockPos pos) {
-        return pos.getCenter().distanceToSqr(player.position())<=32*32 && !player.level().isOutsideBuildHeight(pos)
+        return !player.level().isOutsideBuildHeight(pos)
             && player.serverLevel().hasChunkAt(pos) && player.serverLevel().getWorldBorder().isWithinBounds(pos);
     }
     public static boolean placeable(ServerPlayer player,BlockPos pos) {

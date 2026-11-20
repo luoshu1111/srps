@@ -27,6 +27,36 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @GameTestHolder("srps_preservation")
 @PrefixGameTestTemplate(false)
 public final class PreservationGameTests {
+    @GameTest(template="growth", timeoutTicks=40, batch="amber_directional_growth")
+    public static void directionalGrowthKeepsSeedAndSpreadsOnSelectedAxes(GameTestHelper h) {
+        var level = h.getLevel();
+        var vertical = h.absolutePos(new BlockPos(10, 15, 10));
+        var horizontal = h.absolutePos(new BlockPos(18, 15, 10));
+        var player = player(h, "AmberDirectionalGrowth", vertical.north(5));
+        var shape = new PathShapeParameter(PathShapeParameter.Form.WALL, Direction.NORTH);
+        var verticalSeed = AmberCrystals.create(player, vertical.getCenter(), shape, 1).getFirst();
+        var horizontalSeed = AmberCrystals.create(player, horizontal.getCenter(), shape, 1).getFirst();
+        h.assertTrue(AmberCrystals.startGrowth(player, List.of(verticalSeed.id), 2, AmberCrystalGrowth.Mode.VERTICAL).size() == 1,
+            "vertical_growth_scheduled");
+        h.assertTrue(AmberCrystals.startGrowth(player, List.of(horizontalSeed.id), 2, AmberCrystalGrowth.Mode.HORIZONTAL).size() == 1,
+            "horizontal_growth_scheduled");
+        h.runAfterDelay(10, () -> {
+            var actual = new HashSet<BlockPos>();
+            for (var crystal : crystals(h, vertical, player.getUUID())) actual.add(crystal.getBlockPos());
+            var expected = new HashSet<BlockPos>();
+            for (int y = -2; y <= 2; y++) expected.add(vertical.above(y));
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+                if (Math.abs(x) + Math.abs(z) <= 2) expected.add(horizontal.offset(x, 0, z));
+            }
+            h.assertTrue(actual.equals(expected), "each_mode_spreads_two_waves_on_selected_axes");
+            h.assertTrue(level.getBlockEntity(vertical) == verticalSeed && level.getBlockEntity(horizontal) == horizontalSeed,
+                "directional_growth_preserves_original_crystals");
+            actual.forEach(pos -> level.removeBlock(pos, false));
+            player.discard();
+            h.succeed();
+        });
+    }
+
     @GameTest(template="growth",batch="amber_entity_origin")
     public static void crystalOriginUsesInputEntities(GameTestHelper h) {
         var center=h.absolutePos(new BlockPos(10,14,10));
