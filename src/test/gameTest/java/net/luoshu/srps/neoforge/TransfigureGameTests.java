@@ -3,6 +3,7 @@ package net.luoshu.srps.neoforge;
 import com.mojang.authlib.GameProfile;
 import java.util.*;
 import java.util.function.Consumer;
+import net.luoshu.srps.neoforge.system.path.content.BlockRangeNode;
 import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
 import net.luoshu.srps.neoforge.entity.misc.*;
 import net.luoshu.srps.neoforge.system.path.preservation.SettledAmber;
@@ -116,6 +117,40 @@ public final class TransfigureGameTests {
             var entity=entities.getFirst();
             h.assertTrue(entity.getPersistentData().getCompound("srps:transfigure").getLong("remaining")== (explicit?60:20),"optional_seconds_default_to_one_or_use_the_supplied_number");
             h.assertTrue(entity.getDeltaMovement().y>0,"downstream_motion_receives_the_falling_entity");entity.discard();
+        }
+        h.succeed();
+    }
+    @GameTest(template="empty")
+    public static void transfigureCooldownAppliesToBlockAndEnergyHits(GameTestHelper h) {
+        var level=h.getLevel();var center=h.absolutePos(new BlockPos(3,3,3));
+        var path=SrpsPaths.TRAILBLAZE;
+        var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.BLOCK_RANGE,0,0);
+        var nodes=List.of(((BlockRangeNode)range.kind().definition()).configure(range,1.0),
+            new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0));
+        var graph=new PathAbilityDesign.Graph(nodes,List.of(new PathAbilityDesign.Edge("root.0","range"),
+            new PathAbilityDesign.Edge("range","transfigure")));
+        for(var trigger:List.of(SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.IMAGINARY_ENERGY_HIT)) {
+            var player=player(h);
+            PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
+            player.setData(SrpsPathData.NODE_UNLOCKS,nodes.stream().flatMap(node -> PathNodeUnlocks.plan(node.kind()).branches().stream())
+                .map(PathNodeUnlocks.Branch::id).collect(java.util.stream.Collectors.toUnmodifiableSet()));
+            PathAbilityCircuits.applyPreset(player,path,graph,Collections.nCopies(5,new PathAbilityRule(trigger,List.of())));
+            Runnable activate=() -> {
+                if(trigger==SrpsTriggers.BLOCK_INTERACT)PathAbilityExecution.triggerBlock(player,trigger,center);
+                else PathAbilityExecution.triggerAt(player,trigger,null,1,new PathPositionParameter(center.getCenter(),Optional.empty()));
+            };
+            for(var pos:BlockPos.betweenClosed(center.offset(-1,-1,-1),center.offset(1,1,1)))level.setBlock(pos,Blocks.AIR.defaultBlockState(),3);
+            activate.run();
+            level.setBlock(center,Blocks.STONE.defaultBlockState(),3);
+            level.setBlock(center.east(),Blocks.STONE.defaultBlockState(),3);
+            activate.run();
+            h.assertTrue(level.isEmptyBlock(center) && level.isEmptyBlock(center.east()),"one_activation_transfigures_the_whole_range_after_an_empty_attempt");
+            level.setBlock(center,Blocks.GOLD_BLOCK.defaultBlockState(),3);
+            activate.run();
+            h.assertTrue(level.getBlockState(center).is(Blocks.GOLD_BLOCK),"cooldown_blocks_the_next_activation");
+            var state=player.getData(SrpsPathData.CIRCUIT_STATE);long now=PathRewards.time(player);
+            state.activate(path);
+            h.assertTrue(!state.ready("transfigure",now+19) && state.ready("transfigure",now+20),"transfigure_cooldown_lasts_twenty_ticks");
         }
         h.succeed();
     }
