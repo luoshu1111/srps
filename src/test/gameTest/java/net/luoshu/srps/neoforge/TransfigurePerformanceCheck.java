@@ -39,7 +39,14 @@ import net.neoforged.neoforge.common.util.*;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class TransfigurePerformanceCheck {
-    private static final String WORLD=Boolean.getBoolean("srps.amberPerformanceCheck")?"srps-amber-stress":"srps-transfigure-normal";
+    private static final boolean MEASURE_SETTLED=Boolean.getBoolean("srps.measureSettled");
+    private static final int SCALE=Integer.getInteger("srps.transfigureScale",0);
+    private static final String WORLD=SCALE>0?(SCALE==1000000?"srps-transfigure-million":"srps-transfigure-scale-"+SCALE):Boolean.getBoolean("srps.amberPerformanceCheck")?"srps-amber-stress":"srps-transfigure-normal";
+    private static int casts,minRendered,clientPacked;
+    private static long rampFrame,worstRampFrame,worstSample,worstFrameEndMillis;
+    private static boolean sceneInView;
+    private static final List<AABB> scaleCorners=new ArrayList<>(8);
+    private static volatile boolean ramp;
     private static int ticks,stage=-2,wave,rendered,peakRendered;
     private static long previous,renderNanos,tickStart;
     private static volatile long startTime=-1;
@@ -61,7 +68,7 @@ public final class TransfigurePerformanceCheck {
         if(!enabled())return;
         var mc=Minecraft.getInstance();
         if(failure!=null)throw new IllegalStateException("transfigure_benchmark_failed",failure);
-        if(++ticks>3600)throw new IllegalStateException("Transfigure benchmark timeout at "+stage);
+        if(++ticks>(SCALE>0 && stage==3?24000:3600))throw new IllegalStateException("Transfigure benchmark timeout at "+stage);
         if(stage==-2 && mc.screen instanceof TitleScreen) {
             stage=-1;ticks=0;
             if(Boolean.getBoolean("srps.transfigureProfile"))try {
@@ -69,6 +76,10 @@ public final class TransfigurePerformanceCheck {
             } catch(Exception error) {throw new IllegalStateException(error);}
             mc.options.framerateLimit().set(260);mc.options.enableVsync().set(false);mc.options.pauseOnLostFocus=false;
             mc.options.renderDistance().set(12);mc.options.simulationDistance().set(8);mc.options.entityShadows().set(true);
+            if(SCALE>0) {
+                mc.options.entityDistanceScaling().set(5.0);mc.options.fov().set(86);
+                mc.options.renderDistance().set(16);mc.options.simulationDistance().set(16);
+            }
             if(Files.exists(mc.gameDirectory.toPath().resolve("saves/"+WORLD+"/level.dat")))
                 mc.createWorldOpenFlows().openWorld(WORLD,() -> {throw new IllegalStateException("cannot_open_normal_benchmark_world");});
             else mc.createWorldOpenFlows().createFreshLevel(WORLD,new LevelSettings("Transfigure normal world",GameType.CREATIVE,false,
@@ -84,6 +95,8 @@ public final class TransfigurePerformanceCheck {
                     var player=mc.getSingleplayerServer().getPlayerList().getPlayer(id);var level=player.serverLevel();
                     if(!(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator))throw new IllegalStateException("benchmark_requires_normal_terrain");
                     var spawn=level.getSharedSpawnPos();
+                    player.setGameMode(GameType.CREATIVE);player.getAbilities().flying=true;player.onUpdateAbilities();
+                    if(SCALE>0) {prepareScale(player,spawn);ready=true;return;}
                     int x=spawn.getX(),z=spawn.getZ()-24,y=0;
                     var fixture=mc.gameDirectory.toPath().resolve(amber()?"amber-stress-origin.txt":"transfigure-normal-origin.txt");
                     if(Files.exists(fixture)) {
@@ -94,7 +107,6 @@ public final class TransfigurePerformanceCheck {
                         origin=new BlockPos(x-12,y+4,z);
                         Files.writeString(fixture,origin.getX()+" "+origin.getY()+" "+origin.getZ());
                     }
-                    player.setGameMode(GameType.CREATIVE);player.getAbilities().flying=true;player.onUpdateAbilities();
                     player.teleportTo(origin.getX()+12,origin.getY()+5,origin.getZ()+32);player.setYRot(180);player.setXRot(7);
                     if(amber()) {
                         for(int i=0;i<5;i++) {
@@ -112,6 +124,35 @@ public final class TransfigurePerformanceCheck {
         }
         if(!ready || mc.player==null)return;
         mc.player.setYRot(180);mc.player.setXRot(7);
+        if(SCALE>0) {
+            mc.player.setXRot(0);
+            if(stage==0 && ticks>=160) {stage=MEASURE_SETTLED?5:3;ticks=0;ramp=!MEASURE_SETTLED;rampFrame=0;worstRampFrame=0;}
+            if(stage==3 && !ramp) {stage=5;ticks=0;}
+            if(stage==5 && ticks>=120 && ticks%20==0) {
+                int packed=packedCount(mc.level);
+                if(packed!=clientPacked && ticks<1200) {clientPacked=packed;return;}
+                clientPacked=packed;sceneInView=true;worstSample=0;
+                frames.clear();previous=0;minRendered=Integer.MAX_VALUE;stage=4;ticks=0;
+            }
+            if(stage==4 && ticks>=(expectedCount>=SCALE?400:80)) {
+                var sorted=frames.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+                if(sorted.length==0)throw new IllegalStateException("scale_missing_frames");
+                double worst=sorted[sorted.length-1],p95=sorted[(int)((sorted.length-1)*.95)];
+                System.out.printf(Locale.ROOT,"TRANSFIGURE_SCALE requested=%d resident=%d packed=%d minRenderedEntities=%d inView=%s rampMax=%.3fms frames=%d fps=%.1f p95=%.3fms p99=%.3fms max=%.3fms over10ms=%d maxFrameEndMillis=%d%n",
+                    SCALE,expectedCount,clientPacked,minRendered,sceneInView,worstRampFrame/1e6,sorted.length,1000/Arrays.stream(sorted).average().orElseThrow(),p95,
+                    sorted[(int)((sorted.length-1)*.99)],worst,Arrays.stream(sorted).filter(ms -> ms>10).count(),worstFrameEndMillis);
+                if(recording!=null)try {recording.dump(mc.gameDirectory.toPath().resolve("transfigure-scale.jfr"));}
+                catch(IOException error) {throw new IllegalStateException(error);}
+                if(!sceneInView || expectedCount!=casts*98 || minRendered+clientPacked<expectedCount || packedCount(mc.level)!=clientPacked)throw new IllegalStateException("scale_population_or_visibility");
+                if(expectedCount>=SCALE) {
+                    Screenshot.grab(mc.gameDirectory,"transfigure-scale-"+expectedCount+".png",mc.getMainRenderTarget(),message -> {});
+                    if(worst>10 || !MEASURE_SETTLED && worstRampFrame>10000000)throw new IllegalStateException("scale_frame_budget_exceeded");
+                    stage=2;mc.stop();
+                } else if(expectedCount-clientPacked>20000 && worst>50)throw new IllegalStateException("scale_active_entities_saturated");
+                else {stage=3;ticks=0;ramp=true;}
+            }
+            return;
+        }
         if(stage==0 && ticks>=160) {
             frames.clear();renderTimes.clear();serverTimes.clear();previous=0;peakRendered=0;finished=false;
             stage=1;ticks=0;
@@ -143,6 +184,87 @@ public final class TransfigurePerformanceCheck {
             mc.getSingleplayerServer().execute(() -> {try {prepare();}catch(Throwable error){failure=error;}});
         }
     }
+    @SubscribeEvent public static void visibleScale(RenderLevelStageEvent event) {
+        if(SCALE<=0 || stage!=4 || event.getStage()!=RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS)return;
+        for(var corner:scaleCorners)sceneInView&=event.getFrustum().isVisible(corner);
+    }
+    private static AABB scaleArea() {
+        return AABB.encapsulatingFullBlocks(origin.offset(-6,-2,-1),origin.offset(95,115,100));
+    }
+    private static int packedCount(net.minecraft.world.level.Level level) {
+        int[] total={0};int records=0;
+        for(int x=(origin.getX()-5)>>4;x<=(origin.getX()+94)>>4;x++)for(int z=origin.getZ()>>4;z<=(origin.getZ()+99)>>4;z++) {
+            var chunk=level.getChunkSource().getChunkNow(x,z);
+            if(chunk==null)continue;
+            if(!level.isClientSide && chunk.hasData(SrpsPathData.SETTLED_AMBER))records+=chunk.getData(SrpsPathData.SETTLED_AMBER).size();
+            for(var section:chunk.getSections())if(!section.hasOnlyAir() && section.maybeHas(state -> state.is(SrpsBlocks.SETTLED_AMBER.get())))
+                section.getStates().count((state,n) -> {if(state.is(SrpsBlocks.SETTLED_AMBER.get()))total[0]+=n;});
+        }
+        if(!level.isClientSide && records!=total[0])throw new IllegalStateException("scale_chunk_records:"+records+"/"+total[0]);
+        return total[0];
+    }
+    private static void prepareScale(ServerPlayer player,BlockPos spawn) {
+        var level=player.serverLevel();
+        origin=new BlockPos(spawn.getX(),level.getMaxBuildHeight()-120,spawn.getZ());
+        scaleCorners.clear();
+        for(int x:new int[]{-5,95})for(int y:new int[]{0,110})for(int z:new int[]{0,100})
+            scaleCorners.add(new AABB(origin.offset(x,y,z)).deflate(.499));
+        player.teleportTo(origin.getX()+45,origin.getY()+52,origin.getZ()+192);
+        for(int x=(origin.getX()-5)>>4;x<=(origin.getX()+94)>>4;x++)
+            for(int column=origin.getZ()>>4;column<=(origin.getZ()+99)>>4;column++)level.getChunk(x,column);
+        if(MEASURE_SETTLED) {
+            expectedCount=packedCount(level);
+            if(expectedCount!=((SCALE+97)/98)*98)throw new IllegalStateException("saved_scale_count:"+expectedCount);
+            casts=expectedCount/98;return;
+        }
+        level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false,level.getServer());
+        for(var mob:level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,scaleArea().inflate(16)))mob.discard();
+        resetScale(level);
+        var caster=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"ScaleCaster"));
+        caster.setNoGravity(true);level.addNewPlayer(caster);casters.add(caster);
+        for(var pos:BlockPos.betweenClosed(origin.offset(-5,-1,0),origin.offset(94,-1,99)))
+            level.setBlock(pos,Blocks.STONE.defaultBlockState(),18);
+        configureScale(caster);
+    }
+    private static void resetScale(net.minecraft.server.level.ServerLevel level) {
+        for(var entity:level.getEntitiesOfClass(TransfiguredBlockEntity.class,scaleArea()))entity.discard();
+        if(packedCount(level)==0)return;
+        for(var pos:BlockPos.betweenClosed(origin.offset(-5,0,0),origin.offset(94,114,99)))
+            if(level.getBlockState(pos).is(SrpsBlocks.SETTLED_AMBER.get()))level.setBlock(pos,Blocks.AIR.defaultBlockState(),18);
+    }
+    private static void configureScale(ServerPlayer player) {
+        PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.set(1000);
+        var path=SrpsPaths.PRESERVATION;
+        PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
+        var nodes=List.of(new PathAbilityDesign.Node("duration",SrpsAbilityNodes.EVENT_VALUE,0,0),
+            new PathAbilityDesign.Node("crystals",SrpsAbilityNodes.AMBER_CREATE,0,0).withActionTier(10),
+            new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0));
+        var edges=List.of(new PathAbilityDesign.Edge("root.0","duration"),new PathAbilityDesign.Edge("duration","crystals"),
+            new PathAbilityDesign.Edge("crystals","transfigure"));
+        var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
+        rules.set(0,new PathAbilityRule(SrpsTriggers.IMAGINARY_ENERGY_HIT,List.of()));
+        grantNodes(player,nodes);
+        PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,edges),rules);
+        if(PathAbilityCircuits.activeRoutes(player,path).isEmpty())throw new IllegalStateException("scale_graph_inactive");
+    }
+    private static void addScaleWave() {
+        var player=casters.getFirst();var level=player.serverLevel();
+        int checkpoint=Math.min((SCALE+97)/98,expectedCount==0?100:castsAtLastCheckpoint*4);
+        for(int i=0;i<4 && casts<checkpoint;i++,casts++) {
+            var pos=origin.offset(casts%10*10,casts/1000*10,casts/10%100);
+            player.setPos(pos.getCenter().add(0,0,-2));player.setYRot(0);
+            PathAbilityExecution.triggerAt(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,null,3600,new PathPositionParameter(pos.getCenter(),Optional.empty()));
+        }
+        if(casts>=checkpoint) {
+            player.setPos(origin.getCenter().add(-40,0,-20));
+            int packed=packedCount(level);
+            expectedCount=level.getEntitiesOfClass(TransfiguredBlockEntity.class,scaleArea()).size()+packed;
+            System.out.println("TRANSFIGURE_CHECKPOINT casts="+casts+" packed="+packed+" total="+expectedCount);
+            if(expectedCount!=casts*98)throw new IllegalStateException("scale_incomplete:"+expectedCount+"/"+(casts*98));
+            castsAtLastCheckpoint=casts;ramp=false;
+        }
+    }
+    private static int castsAtLastCheckpoint;
     private static AABB area() {return AABB.encapsulatingFullBlocks(origin.offset(-20,-40,-30),origin.offset(50,60,50));}
     private static void prepare() {
         var level=casters.getFirst().serverLevel();
@@ -157,6 +279,11 @@ public final class TransfigurePerformanceCheck {
             level.setBlock(origin.offset(group*16+x,y,z),state,18);
         }
     }
+    private static void grantNodes(ServerPlayer player,List<PathAbilityDesign.Node> nodes) {
+        player.setData(SrpsPathData.NODE_UNLOCKS,nodes.stream()
+            .flatMap(node -> PathNodeUnlocks.plan(node.kind()).branches().stream())
+            .map(PathNodeUnlocks.Branch::id).collect(java.util.stream.Collectors.toUnmodifiableSet()));
+    }
     private static void configure(ServerPlayer player) {
         if(amber()) {configureAmber(player);return;}
         var path=SrpsPaths.TRAILBLAZE;PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
@@ -169,6 +296,7 @@ public final class TransfigurePerformanceCheck {
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
+        grantNodes(player,nodes);
         PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,edges),rules);
     }
     private static void configureAmber(ServerPlayer player) {
@@ -189,12 +317,18 @@ public final class TransfigurePerformanceCheck {
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
+        grantNodes(player,nodes);
         PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,edges),rules);
         if(PathAbilityCircuits.activeRoutes(player,path).isEmpty())throw new IllegalStateException("amber_stress_graph_inactive");
     }
     @SubscribeEvent public static void beforeTick(ServerTickEvent.Pre event) {if(enabled())tickStart=System.nanoTime();}
     @SubscribeEvent public static void afterTick(ServerTickEvent.Post event) {
-        if(!enabled() || startTime<0 || finished)return;
+        if(!enabled())return;
+        if(SCALE>0) {
+            if(ramp)try {addScaleWave();}catch(Throwable error) {ramp=false;failure=error;}
+            return;
+        }
+        if(startTime<0 || finished)return;
         serverTimes.add((System.nanoTime()-tickStart)/1e6);
         if(amber()) {
             var entities=casters.getFirst().serverLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,area());
@@ -218,12 +352,24 @@ public final class TransfigurePerformanceCheck {
     }
     @SubscribeEvent public static void beforeFrame(RenderFrameEvent.Pre event) {
         if(!enabled())return;
+        if(SCALE>0 && !MEASURE_SETTLED && (stage==3 || stage==5)) {
+            long now=System.nanoTime();
+            if(rampFrame!=0)worstRampFrame=Math.max(worstRampFrame,now-rampFrame);
+            rampFrame=now;
+        } else rampFrame=0;
         renderNanos=0;rendered=0;
-        if(stage!=1)return;
-        long now=System.nanoTime();if(previous!=0)frames.add((now-previous)/1e6);previous=now;
+        if(stage!=1 && stage!=4)return;
+        long now=System.nanoTime();
+        if(previous!=0) {
+            long elapsed=now-previous;frames.add(elapsed/1e6);
+            if(stage==4 && elapsed>worstSample) {worstSample=elapsed;worstFrameEndMillis=System.currentTimeMillis();}
+        }
+        previous=now;
     }
     @SubscribeEvent public static void afterFrame(RenderFrameEvent.Post event) {
-        if(!enabled() || stage!=1)return;
+        if(!enabled())return;
+        if(stage==4) {minRendered=Math.min(minRendered,rendered);return;}
+        if(stage!=1)return;
         peakRendered=Math.max(peakRendered,rendered);renderTimes.add(renderNanos/1e6);
     }
     private static void report() {
@@ -257,6 +403,7 @@ public final class TransfigurePerformanceCheck {
         private final TransfiguredBlockRenderer renderer;
         MeasuredRenderer(EntityRendererProvider.Context context) {super(context);renderer=new TransfiguredBlockRenderer(context);shadowRadius=.5F;}
         @Override public void render(TransfiguredBlockEntity entity,float yaw,float partialTick,PoseStack pose,MultiBufferSource buffers,int light) {
+            if(SCALE>0) {renderer.render(entity,yaw,partialTick,pose,buffers,light);rendered++;return;}
             long start=System.nanoTime();renderer.render(entity,yaw,partialTick,pose,buffers,light);renderNanos+=System.nanoTime()-start;rendered++;
         }
         @Override public ResourceLocation getTextureLocation(TransfiguredBlockEntity entity) {return TextureAtlas.LOCATION_BLOCKS;}

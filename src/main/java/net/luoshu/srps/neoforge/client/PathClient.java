@@ -45,6 +45,7 @@ public final class PathClient {
     @SubscribeEvent
     public static void shaders(RegisterShadersEvent event) throws IOException {
         ErosionCrackLayer.shaders(event);
+        TransfiguredBlockRenderer.shaders(event);
     }
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {

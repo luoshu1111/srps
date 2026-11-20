@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.registry;
 
+import net.luoshu.srps.neoforge.block.SettledAmberBlock;
 import net.luoshu.srps.neoforge.block.AmberCrystalBlock;
 import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
 import net.minecraft.core.registries.Registries;
@@ -12,6 +13,11 @@ import net.minecraft.world.level.material.PushReaction;
 public final class SrpsBlocks {
     public static final DeferredRegister.Blocks BLOCKS=DeferredRegister.createBlocks("srps");
     public static final DeferredBlock<AmberCrystalBlock> AMBER_CRYSTAL=BLOCKS.registerBlock("amber_crystal",AmberCrystalBlock::new,BlockBehaviour.Properties.of().strength(50,6).pushReaction(PushReaction.BLOCK));
+    public static final DeferredBlock<SettledAmberBlock> SETTLED_AMBER=BLOCKS.registerBlock(
+        "settled_amber",SettledAmberBlock::new,
+        BlockBehaviour.Properties.of().strength(-1,3600000).noLootTable().pushReaction(PushReaction.BLOCK)
+            .isValidSpawn((state,level,pos,type) -> false).isRedstoneConductor((state,level,pos) -> false)
+            .isSuffocating((state,level,pos) -> false).isViewBlocking((state,level,pos) -> false));
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES=DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,"srps");
     public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<AmberCrystalBlockEntity>> AMBER_CRYSTAL_ENTITY=BLOCK_ENTITIES.register("amber_crystal",() -> BlockEntityType.Builder.of(AmberCrystalBlockEntity::new,AMBER_CRYSTAL.get()).build(null));
     public static final DeferredBlock<Block> AMBER_CRYSTAL_BLOCK=BLOCKS.registerSimpleBlock("amber_crystal_block",BlockBehaviour.Properties.of().strength(50,6));

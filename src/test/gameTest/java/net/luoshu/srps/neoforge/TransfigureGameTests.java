@@ -5,6 +5,8 @@ import java.util.*;
 import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
 import net.luoshu.srps.neoforge.entity.misc.*;
+import net.luoshu.srps.neoforge.system.path.preservation.SettledAmber;
+import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
@@ -104,6 +106,8 @@ public final class TransfigureGameTests {
             for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
             var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
             rules.set(0,new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT,List.of()));
+            player.setData(SrpsPathData.NODE_UNLOCKS,nodes.stream().flatMap(node -> PathNodeUnlocks.plan(node.kind()).branches().stream())
+                .map(PathNodeUnlocks.Branch::id).collect(java.util.stream.Collectors.toUnmodifiableSet()));
             PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,edges),rules);
             var pos=h.absolutePos(new BlockPos(explicit?4:2,3,2));h.getLevel().setBlock(pos,Blocks.STONE.defaultBlockState(),3);
             PathAbilityExecution.triggerBlock(player,SrpsTriggers.BLOCK_INTERACT,pos);
@@ -114,6 +118,116 @@ public final class TransfigureGameTests {
             h.assertTrue(entity.getDeltaMovement().y>0,"downstream_motion_receives_the_falling_entity");entity.discard();
         }
         h.succeed();
+    }
+    @GameTest(template="empty",timeoutTicks=50)
+    public static void compactAmberReloadsAndWakesWithItsIdentity(GameTestHelper h) {
+        var level=h.getLevel();var pos=h.absolutePos(new BlockPos(2,3,2));var player=player(h);
+        for(var at:BlockPos.betweenClosed(pos.below(2),pos.above(2)))level.setBlock(at,Blocks.AIR.defaultBlockState(),18);
+        level.setBlock(pos.below(),Blocks.STONE.defaultBlockState(),3);
+        level.setBlock(pos,SrpsBlocks.AMBER_CRYSTAL.get().defaultBlockState(),3);
+        var crystal=(AmberCrystalBlockEntity)level.getBlockEntity(pos);
+        crystal.owner=player.getUUID();crystal.expires=level.getGameTime()+60;
+        crystal.algorithm.putLong("offset",19L);
+        var entity=TransfiguredBlocks.create(player,pos,6);entity.tick();
+        var lifetime=entity.getPersistentData().getCompound("srps:transfigure");lifetime.putBoolean("compact",true);
+        h.assertTrue(entity.restingOnSupport() && SettledAmber.pack(level,entity,lifetime),"eligible_amber_compacts");
+        var chunk=level.getChunkAt(pos);var data=chunk.getData(SrpsPathData.SETTLED_AMBER);
+        var copy=new SettledAmber();copy.deserializeNBT(level.registryAccess(),data.serializeNBT(level.registryAccess()));
+        chunk.setData(SrpsPathData.SETTLED_AMBER,copy);
+        h.assertTrue(entity.isRemoved() && SettledAmber.contains(level,pos),"chunk_owns_compacted_amber");
+        level.removeBlock(pos.below(),false);
+        h.runAfterDelay(4,() -> {
+            var awake=(TransfiguredBlockEntity)level.getEntity(entity.getUUID());
+            h.assertTrue(awake!=null && awake.isAlive() && awake.getY()<pos.getY(),"lost_support_wakes_original_entity");
+            h.assertTrue(awake.blockData.equals(entity.blockData) && !SettledAmber.contains(level,pos),"wake_restores_crystal_and_removes_record");
+            awake.discard();h.succeed();
+        });
+    }
+    @GameTest(template="empty",timeoutTicks=50)
+    public static void packedColumnFollowsItsLiveSupport(GameTestHelper h) {
+        var level=h.getLevel();var owner=player(h);var pos=h.absolutePos(new BlockPos(2,3,2));
+        level.setBlock(pos.below(2),Blocks.STONE.defaultBlockState(),3);
+        level.setBlock(pos.below(),Blocks.STONE.defaultBlockState(),3);
+        var base=TransfiguredBlocks.create(owner,pos.below(),10);base.tick();
+        level.setBlock(pos,SrpsBlocks.AMBER_CRYSTAL.get().defaultBlockState(),3);
+        var crystal=(AmberCrystalBlockEntity)level.getBlockEntity(pos);
+        crystal.owner=owner.getUUID();crystal.expires=level.getGameTime()+60;
+        var top=TransfiguredBlocks.create(owner,pos,6);top.tick();
+        var data=top.getPersistentData().getCompound("srps:transfigure");data.putBoolean("compact",true);
+        h.assertTrue(SettledAmber.pack(level,top,data),"pack_above_live_support");
+        h.runAfterDelay(3,() -> {
+            h.assertTrue(SettledAmber.contains(level,pos),"column_stays_settled_on_live_support");
+            base.discard();
+            h.succeedWhen(() -> h.assertTrue(level.getEntity(top.getUUID()) instanceof TransfiguredBlockEntity awake
+                && awake.getY()<pos.getY(),"column_rehydrates_when_live_support_leaves"));
+        });
+    }
+    @GameTest(template="empty",timeoutTicks=50)
+    public static void wakingAmberPreservesTheLastPhysicalTick(GameTestHelper h) {
+        var level=h.getLevel();var owner=player(h);var pos=h.absolutePos(new BlockPos(2,3,2));
+        owner.setPos(pos.above(24).getCenter());owner.setNoGravity(true);level.addNewPlayer(owner);
+        level.setBlock(pos.below(),Blocks.STONE.defaultBlockState(),3);
+        level.setBlock(pos,SrpsBlocks.AMBER_CRYSTAL.get().defaultBlockState(),3);
+        var crystal=(AmberCrystalBlockEntity)level.getBlockEntity(pos);
+        crystal.owner=owner.getUUID();crystal.expires=level.getGameTime()+20;
+        var entity=TransfiguredBlocks.create(owner,pos,1);entity.tick();
+        var lifetime=entity.getPersistentData().getCompound("srps:transfigure");lifetime.putBoolean("compact",true);
+        h.assertTrue(SettledAmber.pack(level,entity,lifetime),"pack_one_tick_before_crystal_expiry");
+        SettledAmber.wake(level,pos);
+        var awake=(TransfiguredBlockEntity)level.getEntity(entity.getUUID());
+        awake.tick();
+        var resumed=awake.getPersistentData().getCompound("srps:transfigure");
+        h.assertTrue(resumed.getLong("remaining")==19,"wake_preserves_elapsed_tick");
+        if(awake.isAlive())SettledAmber.pack(level,awake,resumed);
+        h.assertTrue(awake.isRemoved() && SettledAmber.contains(level,pos),"restored_crystal_can_sleep_again");
+        h.succeedWhen(() -> {
+            h.assertTrue(level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity restored
+                && restored.id.equals(crystal.id),"physical_lifetime_restores_original_before_crystal_expiry");
+            owner.discard();
+        });
+    }
+    @GameTest(template="empty",timeoutTicks=50)
+    public static void packedAmberExpiresAndNearbyPlayerWakesIt(GameTestHelper h) {
+        var level=h.getLevel();var owner=player(h);var pos=h.absolutePos(new BlockPos(2,3,2));
+        var ids=new ArrayList<UUID>();
+        for(int i=0;i<2;i++) {
+            var at=pos.offset(i,0,0);
+            level.setBlock(at.below(),Blocks.STONE.defaultBlockState(),3);
+            level.setBlock(at,SrpsBlocks.AMBER_CRYSTAL.get().defaultBlockState(),3);
+            var crystal=(AmberCrystalBlockEntity)level.getBlockEntity(at);
+            crystal.owner=owner.getUUID();crystal.expires=level.getGameTime()+(i==0?3:60);
+            var entity=TransfiguredBlocks.create(owner,at,5);entity.tick();ids.add(entity.getUUID());
+            var data=entity.getPersistentData().getCompound("srps:transfigure");data.putBoolean("compact",true);
+            h.assertTrue(SettledAmber.pack(level,entity,data),"pack_expiry_and_proximity_fixture");
+        }
+        h.runAfterDelay(5,() -> {
+            h.assertTrue(level.getBlockState(pos).isAir() && level.getEntity(ids.getFirst())==null
+                && !SettledAmber.contains(level,pos),"packed_expiry_removes_record_and_block");
+            var nearby=new net.neoforged.neoforge.common.util.FakePlayer(level,new GameProfile(UUID.randomUUID(),"AmberWake"));
+            nearby.setPos(pos.north(3).getCenter());nearby.setNoGravity(true);level.addNewPlayer(nearby);
+            h.runAfterDelay(5,() -> {
+                var awake=level.getEntity(ids.getLast());
+                h.assertTrue(awake instanceof TransfiguredBlockEntity && !SettledAmber.contains(level,pos.east()),"player_proximity_rehydrates_original_entity");
+                awake.discard();nearby.discard();h.succeed();
+            });
+        });
+    }
+    @GameTest(template="empty",timeoutTicks=50)
+    public static void settledStackWakesOnSupportRemovalAndImpulse(GameTestHelper h) {
+        var level=h.getLevel();var player=player(h);var floor=h.absolutePos(new BlockPos(2,3,2));
+        for(var pos:BlockPos.betweenClosed(floor.offset(-1,0,-1),floor.offset(1,4,1)))
+            level.setBlock(pos,Blocks.AIR.defaultBlockState(),18);
+        for(int y=0;y<3;y++)level.setBlock(floor.above(y),Blocks.STONE.defaultBlockState(),3);
+        var bottom=TransfiguredBlocks.create(player,floor.above(),10);
+        var top=TransfiguredBlocks.create(player,floor.above(2),10);
+        bottom.tick();top.tick();
+        h.assertTrue(bottom.restingOnSupport() && top.restingOnSupport(),"stack_reuses_real_support");
+        var start=top.position();level.removeBlock(floor,false);
+        bottom.tick();top.tick();
+        h.assertTrue(bottom.getY()<floor.getY()+1 && top.getY()<start.y,"stack_falls_on_first_unsupported_tick");
+        top.setDeltaMovement(.2,.4,0);bottom.discard();top.tick();
+        h.assertTrue(top.getX()>start.x && top.getY()>start.y,"impulse_moves_previously_settled_block "+start+" "+top.position());
+        top.discard();h.succeed();
     }
     @GameTest(template="empty",timeoutTicks=50)
     public static void lastsUntilExpiryAndRestoresWithoutItems(GameTestHelper h) {

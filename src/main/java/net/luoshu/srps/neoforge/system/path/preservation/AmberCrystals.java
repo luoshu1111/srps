@@ -56,6 +56,7 @@ public final class AmberCrystals {
         var previous=REGISTERED.put(crystal,crystal.id);
         if(previous!=null && !previous.equals(crystal.id))active.remove(previous,crystal);
         active.put(crystal.id,crystal);
+        AmberCrystalGrowth.loaded(level,crystal.growth);
     }
     private static boolean live(ServerLevel level,AmberCrystalBlockEntity crystal) {
         return !crystal.isRemoved() && level.hasChunkAt(crystal.getBlockPos()) && level.getBlockEntity(crystal.getBlockPos())==crystal
@@ -66,8 +67,10 @@ public final class AmberCrystals {
     @SubscribeEvent
     public static void joined(EntityJoinLevelEvent event) {
         if(event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof TransfiguredBlockEntity entity
-            && entity.getBlockState().is(SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockData!=null && entity.blockData.hasUUID("crystal_id"))
+            && entity.getBlockState().is(SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockData!=null && entity.blockData.hasUUID("crystal_id")) {
             ENTITIES.computeIfAbsent(level,key -> new HashMap<>()).put(entity.blockData.getUUID("crystal_id"),entity);
+            AmberCrystalGrowth.loaded(level,entity.blockData.getCompound("growth"));
+        }
     }
     @SubscribeEvent
     public static void left(EntityLeaveLevelEvent event) {
@@ -97,8 +100,7 @@ public final class AmberCrystals {
                 }
             }
         }
-        var levels=new HashSet<>(ACTIVE.keySet());levels.addAll(ENTITIES.keySet());
-        for(var level:levels)AmberCrystalGrowth.tick(level,members(level));
+        for(var level:event.getServer().getAllLevels())AmberCrystalGrowth.tick(level);
     }
     public static int capacity(long level) {return 1+(int)(Math.clamp(level-20,0,80)*97/80);}
     public static List<AmberCrystalBlockEntity> create(ServerPlayer player,Vec3 origin,PathShapeParameter shape,int requested) {
@@ -154,6 +156,7 @@ public final class AmberCrystals {
     }
     public static boolean placeable(ServerPlayer player,BlockPos pos) {
         if(!valid(player,pos) || player.isSpectator() || !player.mayBuild() || !player.serverLevel().mayInteract(player,pos))return false;
+        if(player.level().getBlockState(pos).is(SrpsBlocks.SETTLED_AMBER.get()))SettledAmber.wake(player.serverLevel(),pos);
         var state=player.level().getBlockState(pos);
         return state.isAir()
             && player.level().getEntitiesOfClass(LivingEntity.class,new AABB(pos)).isEmpty();

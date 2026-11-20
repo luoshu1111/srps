@@ -896,6 +896,8 @@
   "srps.trigger.block_place.example": "Example: Block Placement → Transfigure temporarily turns the placed block into a falling block.",
   "srps.parameter.amber_crystal": "Amber Crystal",
   "block.srps.amber_crystal": "Amber Crystal",
+  "block.srps.settled_amber": "Amber Crystal",
+  "srps.transfigure.invalid_chunk_record": "Invalid settled crystal data in chunk.",
   "srps.amber.milestone": "Create Amber Crystal blocks in a chosen shape for 3 seconds by default. Levels increase the quantity.",
   "srps.node.amber_create.name": "Crystallize",
   "srps.node.amber_create.summary": "Place mineable, blastable Amber Crystal blocks that disappear when their duration ends. Crystallize has no node cooldown.",

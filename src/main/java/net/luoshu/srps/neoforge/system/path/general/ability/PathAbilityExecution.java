@@ -199,6 +199,17 @@ public final class PathAbilityExecution {
     public Entity eventEntity() {return other;}
     public double eventValue() {return eventValue;}
     public PathAbilityCircuitState state() {return state;}
+    public boolean endsUnbranchedRoute(PathAbilityDesign.Node node) {
+        if(next.containsKey(node.id()))return false;
+        String current=PathAbilityDesign.rootId(root);
+        for(int i=0;i<nodes.size();i++) {
+            var children=next.get(current);
+            if(children==null || children.size()!=1)return false;
+            current=children.getFirst();
+            if(current.equals(node.id()))return true;
+        }
+        return false;
+    }
     public long time() {return now;}
     public PathAbilityMovement.Sample movement() {return movement;}
     public boolean ready(String node) {return readyNodes.computeIfAbsent(node,id -> state.ready(id,now));}

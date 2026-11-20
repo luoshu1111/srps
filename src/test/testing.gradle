@@ -49,6 +49,8 @@ neoForge.runs {
             gameDirectory = layout.buildDirectory.dir('runs/transfigurePerformance')
             systemProperty 'srps.transfigurePerformanceCheck', 'true'
             systemProperty 'srps.amberPerformanceCheck', providers.gradleProperty('amberPerformance').isPresent().toString()
+            systemProperty 'srps.measureSettled', providers.gradleProperty('measureSettled').isPresent().toString()
+            systemProperty 'srps.transfigureScale', providers.gradleProperty('transfigureScale').getOrElse('0')
             systemProperty 'srps.transfigureProfile', providers.gradleProperty('profileTransfigure').isPresent().toString()
             programArguments.addAll '--width', '1920', '--height', '1080'
             ideName = 'srps Transfigure Performance Check'

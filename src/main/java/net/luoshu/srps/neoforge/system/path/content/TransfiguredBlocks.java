@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.luoshu.srps.neoforge.system.path.preservation.SettledAmber;
 import java.util.List;
 import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEffects;
@@ -106,7 +107,8 @@ public final class TransfiguredBlocks {
             data.putLong("remaining",1);
         }
         long remaining=data.getLong("remaining");
-        if(remaining<=1) {
+        boolean resumed=entity.resumedThisTick(level.getGameTime());
+        if(remaining<=1 && !resumed) {
             if(retained && entity.time++%20!=0)return;
             var player=data.hasUUID("owner")?level.getServer().getPlayerList().getPlayer(data.getUUID("owner")):null;
             if(data.hasUUID("owner") && (player==null || player.level()!=level))
@@ -115,12 +117,17 @@ public final class TransfiguredBlocks {
             if(retained && !restored)return;
             discardPartner(level,entity);entity.discard();return;
         }
-        data.putLong("remaining",remaining-1);
-        if(!entity.isNoGravity())entity.setDeltaMovement(entity.getDeltaMovement().add(0,-.04,0));
-        entity.move(MoverType.SELF,entity.getDeltaMovement());
-        entity.setDeltaMovement(entity.getDeltaMovement().multiply(.98,entity.onGround()?0:.98,.98));
-        var pair=data.getCompound("pair");
-        if(pair.hasUUID("entity") && level.getEntity(pair.getUUID("entity")) instanceof TransfiguredBlockEntity part) {
+        if(!resumed)data.putLong("remaining",remaining-1);
+        if(entity.restingOnSupport()) {
+            if(data.getBoolean("compact") && ((entity.tickCount+entity.getId()) & 3)==0 && !retained
+                && SettledAmber.pack(level,entity,data))return;
+        } else {
+            entity.clearSupport();
+            if(!entity.isNoGravity())entity.setDeltaMovement(entity.getDeltaMovement().add(0,-.04,0));
+            entity.move(MoverType.SELF,entity.getDeltaMovement());
+            entity.setDeltaMovement(entity.getDeltaMovement().multiply(.98,entity.onGround()?0:.98,.98));
+        }
+        if(data.get("pair") instanceof CompoundTag pair && pair.hasUUID("entity") && level.getEntity(pair.getUUID("entity")) instanceof TransfiguredBlockEntity part) {
             var offset=BlockPos.of(pair.getLong("offset"));
             part.setPos(entity.getX()+offset.getX(),entity.getY()+offset.getY(),entity.getZ()+offset.getZ());
             part.getPersistentData().getCompound(FOLLOWER).putLong("parentPos",entity.blockPosition().asLong());

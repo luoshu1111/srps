@@ -1,12 +1,17 @@
 package net.luoshu.srps.neoforge.entity.misc;
 
+import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
 import net.minecraft.network.syncher.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.*;
+import java.util.Set;
+import net.luoshu.srps.neoforge.block.AmberCrystalBlock;
+import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
 import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
@@ -16,6 +21,8 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 public final class TransfiguredBlockEntity extends Entity {
     private static final EntityDataAccessor<BlockState> BLOCK_STATE=SynchedEntityData.defineId(TransfiguredBlockEntity.class,EntityDataSerializers.BLOCK_STATE);
     private static final EntityDataAccessor<CompoundTag> APPEARANCE=SynchedEntityData.defineId(TransfiguredBlockEntity.class,EntityDataSerializers.COMPOUND_TAG);
+    private static final Set<Class<?>> INERT_FLOORS=Set.of(Block.class,GrassBlock.class,SnowyDirtBlock.class,MyceliumBlock.class,
+        RotatedPillarBlock.class,DropExperienceBlock.class,ColoredFallingBlock.class,LeavesBlock.class,AmberCrystalBlock.class);
     public CompoundTag blockData;
     public int time;
     private BlockState partnerState;
@@ -25,6 +32,38 @@ public final class TransfiguredBlockEntity extends Entity {
     private AABB localBounds;
     private Vec3 lerpTarget;
     private int lerpSteps;
+    private TransfiguredBlockEntity support;
+    private long restoredAt=Long.MIN_VALUE;
+
+    public void restoredAt(long gameTime) {restoredAt=gameTime;}
+    public boolean resumedThisTick(long gameTime) {return restoredAt==gameTime;}
+
+    public void clearSupport() {support=null;}
+    public TransfiguredBlockEntity entitySupport() {return support;}
+    void noteSupport(TransfiguredBlockEntity candidate,AABB bounds) {
+        var box=getBoundingBox();
+        if(bounds.maxY==box.minY && bounds.minX<box.maxX && bounds.maxX>box.minX
+            && bounds.minZ<box.maxZ && bounds.maxZ>box.minZ)support=candidate;
+    }
+
+    public boolean restingOnSupport() {
+        if(!onGround() || isNoGravity() || noPhysics || getDeltaMovement().lengthSqr()!=0 || isOnFire()
+            || fallDistance!=0 || wasInPowderSnow || isInPowderSnow || PhasingEntities.active(this))return false;
+        var pos=blockPosition();
+        var box=getBoundingBox();
+        if(box.minY!=pos.getY() || box.maxY>pos.getY()+1 || box.minX<pos.getX() || box.maxX>pos.getX()+1
+            || box.minZ<pos.getZ() || box.maxZ>pos.getZ()+1 || !level().getBlockState(pos).is(Blocks.AIR))return false;
+        var below=pos.below();var state=level().getBlockState(below);
+        if(inertSupport(state,level(),below)) {support=null;return true;}
+        if(!state.is(Blocks.AIR) || support==null || !support.isAlive() || !support.isAddedToLevel()
+            || support.level()!=level() || !canCollideWith(support))return false;
+        var base=support.getBoundingBox();
+        return base.maxY==box.minY && base.minX<box.maxX && base.maxX>box.minX && base.minZ<box.maxZ && base.maxZ>box.minZ;
+    }
+    public static boolean inertSupport(BlockState state,BlockGetter level,BlockPos pos) {
+        return (INERT_FLOORS.contains(state.getBlock().getClass())
+            || state.is(SrpsBlocks.SETTLED_AMBER.get())) && state.isCollisionShapeFullBlock(level,pos);
+    }
     public TransfiguredBlockEntity(EntityType<? extends TransfiguredBlockEntity> type,Level level) {super(type,level);}
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(BLOCK_STATE,Blocks.SAND.defaultBlockState());builder.define(APPEARANCE,new CompoundTag());

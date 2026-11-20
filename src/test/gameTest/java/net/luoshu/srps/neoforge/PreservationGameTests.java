@@ -235,9 +235,8 @@ public final class PreservationGameTests {
     }
     @GameTest(template="empty",timeoutTicks=100)
     public static void realBlocksMiningExplosionAndExpiry(GameTestHelper h) {
-        var level=h.getLevel();var player=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"AmberCheck"));
-        var center=h.absolutePos(new BlockPos(6,12,6));player.setPos(center.getX()+.5,center.getY(),center.getZ()+.5);player.setNoGravity(true);level.addNewPlayer(player);
-        PathRewards.unlock(player,SrpsPaths.PRESERVATION);PathData.setLevel(player,SrpsPaths.PRESERVATION,100);MainPathManager.select(player,SrpsPaths.PRESERVATION);
+        var level=h.getLevel();var center=h.absolutePos(new BlockPos(6,12,6));var player=player(h,"AmberCheck",center);
+        player.setPos(center.getX()+.5,center.getY(),center.getZ()+.5);
         var position=new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0);
         var create=new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0).withActionTier(10);
         create=((AmberCrystalNode)create.kind().definition()).withShape(create,true);
@@ -269,9 +268,7 @@ public final class PreservationGameTests {
     }
     @GameTest(template="empty",timeoutTicks=100)
     public static void shapeAndWholeBlockBatchReachExistingTransfigure(GameTestHelper h) {
-        var level=h.getLevel();var player=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"AmberBatch"));
-        var center=h.absolutePos(new BlockPos(6,12,6));player.setPos(center.getCenter());player.setNoGravity(true);level.addNewPlayer(player);
-        PathRewards.unlock(player,SrpsPaths.PRESERVATION);PathData.setLevel(player,SrpsPaths.PRESERVATION,100);MainPathManager.select(player,SrpsPaths.PRESERVATION);
+        var level=h.getLevel();var center=h.absolutePos(new BlockPos(6,12,6));var player=player(h,"AmberBatch",center);
         var nodes=List.of(new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0).withActionTier(1),
             new PathAbilityDesign.Node("duration",SrpsAbilityNodes.CONSTANT,0,0,10),
             new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0));
@@ -296,6 +293,8 @@ public final class PreservationGameTests {
 
     private static FakePlayer player(GameTestHelper h,String name,BlockPos center) {
         var player=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),name));player.setPos(center.getCenter());player.setNoGravity(true);h.getLevel().addNewPlayer(player);
+        player.setData(SrpsPathData.NODE_UNLOCKS,PathNodeUnlocks.plans().stream().flatMap(plan -> plan.branches().stream())
+            .map(PathNodeUnlocks.Branch::id).collect(java.util.stream.Collectors.toUnmodifiableSet()));
         PathRewards.unlock(player,SrpsPaths.PRESERVATION);PathData.setLevel(player,SrpsPaths.PRESERVATION,100);MainPathManager.select(player,SrpsPaths.PRESERVATION);return player;
     }
     private static List<AmberCrystalBlockEntity> crystals(GameTestHelper h,BlockPos center,UUID owner) {

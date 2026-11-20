@@ -32,7 +32,8 @@ public final class AmberStates {
             && entity.getBlockState().is(SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockPosition().equals(pos));
     }
     private static boolean amber(ServerLevel level,BlockPos pos) {
-        return level.getBlockState(pos).is(SrpsBlocks.AMBER_CRYSTAL.get()) || !entities(level,pos).isEmpty();
+        var state=level.getBlockState(pos);
+        return state.is(SrpsBlocks.AMBER_CRYSTAL.get()) || state.is(SrpsBlocks.SETTLED_AMBER.get()) || !entities(level,pos).isEmpty();
     }
     public static boolean apply(ServerPlayer player,PathAbilityExecution.Frame input,boolean dissolve) {
         var positions=new LinkedHashSet<BlockPos>();
@@ -56,6 +57,7 @@ public final class AmberStates {
             positions.removeIf(pos -> !amber(player.serverLevel(),pos));
             if(positions.isEmpty())return false;
             for(var pos:positions) {
+                if(player.level().getBlockState(pos).is(SrpsBlocks.SETTLED_AMBER.get()))SettledAmber.wake(player.serverLevel(),pos);
                 if(player.level().getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal) {crystal.retained=true;crystal.setChanged();}
                 for(var entity:entities(player.serverLevel(),pos))if(entity.blockData!=null)entity.blockData.putBoolean("retained",true);
             }
@@ -75,6 +77,11 @@ public final class AmberStates {
                 var pos=job.queue().removeFirst();
                 if(accessible(owner,pos)) {
                     boolean removed=false;
+                    if(level.getBlockState(pos).is(SrpsBlocks.SETTLED_AMBER.get())) {
+                        var batch=SettledAmber.batch(level,pos);
+                        if(batch!=null && job.batches().add(batch))AmberCrystalGrowth.cancel(level,batch);
+                        removed=level.removeBlock(pos,false);
+                    }
                     if(level.getBlockEntity(pos) instanceof AmberCrystalBlockEntity crystal) {
                         var broken=new BlockEvent.BreakEvent(level,pos,crystal.getBlockState(),owner);
                         PathAbilityEffects.secondary(() -> NeoForge.EVENT_BUS.post(broken));

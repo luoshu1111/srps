@@ -55,6 +55,8 @@ public final class TransfiguredCollisionIndex {
                 boolean added=entity instanceof PartEntity<?> part?part.getParent().isAddedToLevel():entity.isAddedToLevel();
                 if(entity.isRemoved() || !added || entity.level()!=level
                     || entity.isSpectator() || !source.canCollideWith(entity))continue;
+                if(source instanceof TransfiguredBlockEntity carried && entity instanceof TransfiguredBlockEntity base)
+                    carried.noteSupport(base,entry.bounds);
                 if(entry.shape==null)entry.shape=Shapes.create(entry.bounds);
                 shapes.add(entry.shape);
             }

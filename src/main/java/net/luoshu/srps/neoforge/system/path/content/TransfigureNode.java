@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
+import net.luoshu.srps.neoforge.system.path.preservation.SettledAmber;
 import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
@@ -28,9 +29,13 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
         if(input.block()==null)return null;
         var entities=new ArrayList<Entity>();
         for(var entity:input.block().entities())if(entity.isAlive() && entity.level()==context.player().level())entities.add(entity);
+        boolean compact=context.endsUnbranchedRoute(node);
         for(var pos:input.block().positions()) {
             var entity=TransfiguredBlocks.create(context.player(),pos,input.value()==null?1:input.value());
-            if(entity!=null)entities.add(entity);
+            if(entity!=null) {
+                if(compact)SettledAmber.enable(context.player().serverLevel(),entity);
+                entities.add(entity);
+            }
         }
         if(entities.isEmpty())return null;
         context.state().status("srps.transfigure_node.text_5");

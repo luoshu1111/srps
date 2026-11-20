@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.registry;
 
+import net.luoshu.srps.neoforge.system.path.preservation.SettledAmber;
 import java.util.function.Supplier;
 import net.luoshu.srps.neoforge.SrpsNeoForge;
 import net.luoshu.srps.neoforge.system.path.general.data.*;
@@ -25,6 +26,9 @@ public final class SrpsPathData {
         () -> AttachmentType.builder(() -> java.util.Set.<String>of())
             .serialize(Codec.STRING.listOf().xmap(java.util.Set::copyOf,java.util.List::copyOf)).copyOnDeath()
             .sync(ByteBufCodecs.fromCodec(Codec.STRING.listOf().xmap(java.util.Set::copyOf,java.util.List::copyOf))).build());
+
+    public static final Supplier<AttachmentType<SettledAmber>> SETTLED_AMBER=
+        TYPES.register("settled_amber",() -> AttachmentType.serializable(SettledAmber::new).build());
 
     public static final Supplier<AttachmentType<PathInterfaceProgress>> INTERFACE_PROGRESS = TYPES.register("path_interface_progress",
         () -> AttachmentType.builder(() -> PathInterfaceProgress.EMPTY)

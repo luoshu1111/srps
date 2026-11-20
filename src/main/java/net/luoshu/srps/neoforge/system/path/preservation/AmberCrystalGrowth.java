@@ -21,13 +21,17 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 public final class AmberCrystalGrowth {
     private static final int COMPLETION_TICKS=32;
     private static final Map<ServerLevel,Map<UUID,Wave>> WORK=new WeakHashMap<>();
+    private static final Set<ServerLevel> SCHEDULED=new HashSet<>();
     private record Follow(PathAbilityExecution.Frame input,PathAbilityExecution.Continuation continuation) {}
     private static final Map<ServerLevel,Map<UUID,Follow>> FOLLOW=new WeakHashMap<>();
     private AmberCrystalGrowth() {}
-    static void clear() {WORK.clear();FOLLOW.values().forEach(entries -> entries.values().forEach(follow -> follow.continuation().close()));FOLLOW.clear();}
+    static void clear() {SCHEDULED.clear();WORK.clear();FOLLOW.values().forEach(entries -> entries.values().forEach(follow -> follow.continuation().close()));FOLLOW.clear();}
     static void unload(Object level) {
-        WORK.remove(level);var entries=FOLLOW.remove(level);
+        SCHEDULED.remove(level);WORK.remove(level);var entries=FOLLOW.remove(level);
         if(entries!=null)entries.values().forEach(follow -> follow.continuation().close());
+    }
+    static void loaded(ServerLevel level,CompoundTag growth) {
+        if(growth.getBoolean("pending") || growth.getInt("waves")>0)SCHEDULED.add(level);
     }
     static void follow(ServerPlayer player,List<Member> members,List<UUID> ids,PathAbilityExecution.Frame input,Supplier<PathAbilityExecution.Continuation> continuation) {
         var requested=new HashSet<>(ids);var batches=new HashSet<UUID>();
@@ -39,6 +43,7 @@ public final class AmberCrystalGrowth {
         }
     }
     static void cancel(ServerLevel level,UUID batch) {
+        if(!SCHEDULED.contains(level) && WORK.getOrDefault(level,Map.of()).isEmpty() && FOLLOW.getOrDefault(level,Map.of()).isEmpty())return;
         var jobs=WORK.get(level);if(jobs!=null)jobs.remove(batch);
         var followers=FOLLOW.get(level);if(followers!=null)finishFollow(followers,batch);
         for(var member:AmberCrystals.members(level))if(member.algorithm().hasUUID("batch") && member.algorithm().getUUID("batch").equals(batch))member.growth(new CompoundTag());
@@ -101,6 +106,7 @@ public final class AmberCrystalGrowth {
         }
         for(var member:members)if(member.algorithm().hasUUID("batch") && batches.contains(member.algorithm().getUUID("batch")))
             member.growth(growth(waves,false,player.level().getGameTime()+1,player.level().getGameTime()+COMPLETION_TICKS));
+        if(!accepted.isEmpty())SCHEDULED.add(player.serverLevel());
         return List.copyOf(accepted);
     }
     static final class Sources {
@@ -171,9 +177,14 @@ public final class AmberCrystalGrowth {
             offsets=shape.offsets(algorithm.getInt("seed_count"),layer);sources=List.copyOf(members);
         }
     }
-    static void tick(ServerLevel level,List<Member> members) {
+    static void tick(ServerLevel level) {
+        if(!SCHEDULED.remove(level) && WORK.getOrDefault(level,Map.of()).isEmpty()
+            && FOLLOW.getOrDefault(level,Map.of()).isEmpty())return;
         var groups=new LinkedHashMap<UUID,List<Member>>();
-        for(var member:members)if(member.algorithm().hasUUID("batch"))groups.computeIfAbsent(member.algorithm().getUUID("batch"),id -> new ArrayList<>()).add(member);
+        for(var member:AmberCrystals.members(level))if(member.algorithm().hasUUID("batch")) {
+            loaded(level,member.growth());
+            groups.computeIfAbsent(member.algorithm().getUUID("batch"),id -> new ArrayList<>()).add(member);
+        }
         var jobs=WORK.computeIfAbsent(level,key -> new LinkedHashMap<>());jobs.keySet().retainAll(groups.keySet());
         var followers=FOLLOW.computeIfAbsent(level,key -> new HashMap<>());
         for(var batch:List.copyOf(followers.keySet()))if(!groups.containsKey(batch) || !followers.get(batch).continuation().active())finishFollow(followers,batch);

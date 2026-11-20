@@ -896,6 +896,8 @@
   "srps.trigger.block_place.example": "例：方块放置 → 幻化，让新放的方块暂时下落。",
   "srps.parameter.amber_crystal": "琥珀晶",
   "block.srps.amber_crystal": "琥珀晶",
+  "block.srps.settled_amber": "琥珀晶",
+  "srps.transfigure.invalid_chunk_record": "区块中的幻化结晶记录无效。",
   "srps.amber.milestone": "按形状生成琥珀晶方块，默认存在3秒；升级增加数量。",
   "srps.node.amber_create.name": "结晶",
   "srps.node.amber_create.summary": "放置可挖掘、可炸毁的琥珀晶方块，到期消失。结晶无节点冷却。",
