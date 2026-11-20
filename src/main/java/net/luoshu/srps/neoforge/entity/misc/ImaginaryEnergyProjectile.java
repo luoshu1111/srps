@@ -12,7 +12,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
 
 public final class ImaginaryEnergyProjectile extends ThrowableProjectile {
-    private static final double ENERGY_PER_FLIGHT_TICK = 0.1;
     private double initialEnergy = EnergyReleaseSettings.DEFAULT.energy();
     private double strength = EnergyReleaseSettings.DEFAULT.strength();
     private int flightTicks;
@@ -24,7 +23,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile {
     }
 
     public double remainingEnergy() {
-        return Math.max(strength, initialEnergy - flightTicks * ENERGY_PER_FLIGHT_TICK);
+        return EnergyReleaseSettings.remainingEnergy(initialEnergy, strength, flightTicks);
     }
 
     public ImaginaryEnergyProjectile(EntityType<? extends ImaginaryEnergyProjectile> type, Level level) {

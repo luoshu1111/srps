@@ -9,6 +9,10 @@ import net.minecraft.nbt.NbtOps;
 public record EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed) {
     public static final EnergyReleaseSettings DEFAULT = new EnergyReleaseSettings(2, 1, 1, 1, 1);
 
+    public static double remainingEnergy(double initialEnergy, double strength, int flightTicks) {
+        return Math.max(strength, initialEnergy - flightTicks * 0.1);
+    }
+
     public enum Axis {
         ENERGY("initial_energy", 1, 40),
         STRENGTH("particle_strength", 0, 10),
