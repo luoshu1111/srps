@@ -27,6 +27,12 @@ import net.neoforged.api.distmarker.*;
 
 public final class PathMenu {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("srps", "paths");
+    private static final Map<PathType, String> INTRODUCTIONS = Map.of(
+        SrpsPaths.TRAILBLAZE, "srps.path_menu.introduction.trailblaze",
+        SrpsPaths.ERUDITION, "srps.path_menu.introduction.erudition",
+        SrpsPaths.ABUNDANCE, "srps.path_menu.introduction.abundance",
+        SrpsPaths.PRESERVATION, "srps.path_menu.introduction.preservation"
+    );
     private PathMenu() {}
     public static void register() {
         PlayerUIMenuType.register(ID, player -> PathMenu::create);
@@ -138,7 +144,7 @@ public final class PathMenu {
         var cost=new Label(); cost.addClass("muted");
         cost.bind(DataBindingBuilder.componentS2C(() -> PathData.getLevel(player,path)<100?Texts.component("srps.path_menu.text_8", PathLeveling.nextCost(PathData.getLevel(player,path))):Texts.component("srps.path_detail_actions.text_13")).build());
         var information=new UIElement().addClass("path-information-actions").addClass("tooltip-icon-list");
-        information.addChild(informationButton(player,false,"srps.path_menu.text_7"));
+        information.addChild(informationButton(player,false,INTRODUCTIONS.getOrDefault(path,"srps.path_menu.text_7")));
         if(path==SrpsPaths.ABUNDANCE)information.addChild(informationButton(player,true,
             "srps.path_menu.text_6"));
         dossier.addChildren(portrait,stateLabel,level,points,cost,information);
