@@ -15,7 +15,6 @@ import java.util.*;
 import java.util.function.Supplier;
 import net.luoshu.srps.neoforge.client.ui.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
-import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -67,30 +66,19 @@ public final class PathAbilityCanvas extends GraphView {
         this(player,path,message,null);
     }
     public PathAbilityCanvas(Player player,PathType path,Component[] message,CompoundTag snapshot) {
-        this(player,path,message,snapshot,false);
+        this(player,path,message,snapshot,null);
     }
     public static PathAbilityCanvas reference(Player player,PathReferencePreset preset) {
-        var data=new CompoundTag();
-        data.putInt("level",(int)PathData.getLevel(player,preset.path));
-        var graph=preset.snapshot.graph();
-        data.put("graph",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,graph).getOrThrow());
-        var slots=new ListTag();
-        for(var rule:preset.snapshot.rules()) {
-            var slot=new CompoundTag();
-            slot.put("rule",PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,rule).getOrThrow());
-            slots.add(slot);
-        }
-        data.put("slots",slots);
-        return new PathAbilityCanvas(player,preset.path,new Component[]{Component.empty()},data,true);
+        return new PathAbilityCanvas(player,preset.path,new Component[]{Component.empty()},null,preset.snapshot);
     }
-    private PathAbilityCanvas(Player player,PathType path,Component[] message,CompoundTag snapshot,boolean referencePreview) {
-        this.referencePreview=referencePreview;
+    private PathAbilityCanvas(Player player,PathType path,Component[] message,CompoundTag snapshot,PathAbilityPresets.Snapshot reference) {
+        this.referencePreview=reference!=null;
         this.player=player;this.path=path;this.message=message;this.snapshot=snapshot;localHint.setText("");
         setId("ability-canvas");addClass("ability-canvas");
         graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.35f).maxScale(1.5f)
             .gridLineColor(0x162C3B47).gridAccentColor(0x24455665));
         contentRoot.setAllowHitTest(false);contentRoot.layout(l -> l.width(1800).height(1400));
-        if(snapshot!=null)graphViewStyle(s -> s.allowPan(false).allowZoom(false).minScale(.01f));
+        if(snapshot!=null || referencePreview)graphViewStyle(s -> s.allowPan(false).allowZoom(false).minScale(.01f));
         if(!referencePreview && !PathAbilitySources.supported(path)) {
             message[0]=Texts.component("srps.path_ability_canvas.text_25");
             var notice=new Label().setText(Texts.component("srps.path_ability_canvas.text_24")).addClass("ability-local-hint");
@@ -100,7 +88,7 @@ public final class PathAbilityCanvas extends GraphView {
             if(player.level().isClientSide())PathVisuals.frame(this,false);
             return;
         }
-        if(snapshot==null)onMessage("ability.rule",tag -> {
+        if(snapshot==null && !referencePreview)onMessage("ability.rule",tag -> {
             if(!(player instanceof ServerPlayer server))return;
             try {
                 var rule=PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("rule")).getOrThrow(IllegalArgumentException::new);
@@ -123,11 +111,12 @@ public final class PathAbilityCanvas extends GraphView {
                 if(from!=null)PathVisuals.curve(g,x+from.x,y+from.y,x+pointerX,y+pointerY,graphEditor.wireColor(pendingNode,pointerX,pointerY));
             }
         });
-        if(referencePreview)buildReferenceDetector();else buildDetector();
-        if(snapshot!=null) {
-            graphEditor=new PathAbilityGraphEditor(this,player,path,message,snapshot);
+        if(referencePreview)buildReferenceDetector(reference.rules());else buildDetector();
+        if(snapshot!=null || referencePreview) {
+            var graph=referencePreview?reference.graph():PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,snapshot.getCompound("graph")).getOrThrow();
+            graphEditor=new PathAbilityGraphEditor(this,player,path,message,snapshot,graph);
             freeze(this);
-            PathUiSupport.decorateButtons(this);
+            if(!referencePreview)PathUiSupport.decorateButtons(this);
             PathVisuals.frame(this,false);
             return;
         }
@@ -142,10 +131,9 @@ public final class PathAbilityCanvas extends GraphView {
     }
     private void freeze(UIElement element) {
         element.setAllowHitTest(false);element.setFocusable(false);
-        if(referencePreview && (element.hasClass("graph-remove") || element.hasClass("ability-expand")))element.setVisible(false);
         for(var child:element.getChildren())freeze(child);
     }
-    @Override public void screenTick() {if(snapshot==null)super.screenTick();}
+    @Override public void screenTick() {if(snapshot==null && !referencePreview)super.screenTick();}
     private PathAbilityRule installedRule(int slot) {
         if(snapshot==null)return PathAbilitySources.rule(player,path,slot);
         var slots=snapshot.getList("slots",Tag.TAG_COMPOUND);
@@ -349,13 +337,13 @@ public final class PathAbilityCanvas extends GraphView {
         } catch(IllegalArgumentException exception) {editorHint.setText(Texts.message(exception));editorHint.setDisplay(true);}
     }
     private void closeEditor() {editor.setDisplay(false);closeConditionSettings();editingSlot=-1;localHint.setDisplay(true);}
-    private void buildReferenceDetector() {
+    private void buildReferenceDetector(List<PathAbilityRule> rules) {
         var box=detector.element;
         box.setId("detector-card");box.addClass("ability-detector-card").addClass("reference-detector");
         box.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(35).top(35).width(198));
         box.addChild(new Label().setText(Texts.component("srps.path_ability_canvas.text_10",path.displayName())).addClass("ability-node-heading"));
         for(int slot=0;slot<referencePorts.length;slot++) {
-            var rule=installedRule(slot);
+            var rule=rules.get(slot);
             if(rule.trigger()==SrpsTriggers.NONE)continue;
             var row=new UIElement().addClass("reference-interface");
             row.setId("ability-interface-row-"+slot);

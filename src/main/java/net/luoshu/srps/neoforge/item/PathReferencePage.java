@@ -10,6 +10,7 @@ import net.minecraft.core.*;
 import net.minecraft.core.component.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.Util;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.*;
@@ -34,6 +35,24 @@ public final class PathReferencePage extends Item {
         "reference_page",builder -> builder.persistent(Inscription.CODEC).cacheEncoding());
     public PathReferencePage(Properties properties) {super(properties);}
 
+    public static ItemStack creativeStack(Holder.Reference<PathReferencePreset> entry) {
+        var preset=entry.value();
+        var id=entry.key().location();
+        var stack=new ItemStack(ITEM.get());
+        stack.set(CONTENT,new Inscription(new Reference(id,preset),Util.NIL_UUID,preset.wear));
+        stack.set(DataComponents.ITEM_NAME,Texts.component(preset.titleKey(id)));
+        return stack;
+    }
+
+    public static Inscription assignCopyId(ItemStack stack) {
+        var page=stack.get(CONTENT);
+        if(page!=null && page.copy().equals(Util.NIL_UUID)) {
+            page=new Inscription(page.preset(),UUID.randomUUID(),page.wear());
+            stack.set(CONTENT,page);
+        }
+        return page;
+    }
+
     public static ItemStack roll(RegistryAccess access,RandomSource random) {
         var registry=access.registryOrThrow(PathReferencePreset.REGISTRY);
         long total=0;
@@ -53,7 +72,7 @@ public final class PathReferencePage extends Item {
     }
 
     private static void initialize(ItemStack stack,Level level) {
-        if(level.isClientSide || stack.has(CONTENT))return;
+        if(level.isClientSide || assignCopyId(stack)!=null)return;
         var rolled=roll(level.registryAccess(),level.random);
         if(!rolled.isEmpty())stack.applyComponents(rolled.getComponentsPatch());
     }

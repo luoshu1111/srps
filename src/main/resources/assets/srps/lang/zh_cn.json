@@ -1,4 +1,5 @@
 {
+  "itemGroup.srps.main": "命途模拟",
   "srps.node.teleport.conflicting_destinations": "只能选择一个目的地。",
   "srps.node.teleport.anchor": "锚点",
   "srps.anchor.inventory_changed": "背包已变动，请重新选择锚点。",

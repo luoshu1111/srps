@@ -91,6 +91,10 @@ public final class PathReferencePreset {
         return cost;
     }
 
+    public String titleKey(ResourceLocation id) {
+        return labels.name.isEmpty()?id.toLanguageKey("reference_preset"):labels.name;
+    }
+
     public record Reference(ResourceLocation id,PathType path,PathAbilityPresets.Stored backup,Labels labels) {
         public static final Codec<Reference> CODEC=RecordCodecBuilder.create(i -> i.group(
             ResourceLocation.CODEC.fieldOf("id").forGetter(Reference::id),
@@ -108,7 +112,7 @@ public final class PathReferencePreset {
         public String titleKey(RegistryAccess access) {
             if(!labels.name.isEmpty())return labels.name;
             var current=access.registryOrThrow(REGISTRY).get(id);
-            return current!=null && !current.labels.name.isEmpty()?current.labels.name:id.toLanguageKey("reference_preset");
+            return current!=null?current.titleKey(id):id.toLanguageKey("reference_preset");
         }
         public Component description(RegistryAccess access) {
             if(!labels.description.isEmpty())return Texts.component(labels.description);

@@ -40,10 +40,10 @@ public final class PathAbilityGraphEditor {
     private final CompoundTag snapshot;
     private final Map<String,Card> cards=new HashMap<>();
     private final UIElement palette=new UIElement();
-    private final ScrollerView paletteScroll=new ScrollerView();
+    private ScrollerView paletteScroll;
     private final Label emptyHint=new Label();
     private final Label finishPreview=new Label();
-    private final Button finishButton=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_20"));
+    private Button finishButton;
     private PathAbilityDesign.Graph finishExpected;
     private String finishSource;
     private String finishSignature="";
@@ -55,7 +55,7 @@ public final class PathAbilityGraphEditor {
     private final Map<Button,Category> choiceCategories=new HashMap<>();
     private final Map<Button,String> choiceNames=new HashMap<>();
     private final Map<Category,Button> categoryButtons=new EnumMap<>(Category.class);
-    private final TextField search=new TextField();
+    private TextField search;
     private final UIElement categoryBar=new UIElement();
     private final UIElement preview=new UIElement();
     private Category category=Category.ALL;
@@ -79,12 +79,12 @@ public final class PathAbilityGraphEditor {
     private PathAbilitySelection selection;
     private AnchorBindingDialog anchorPicker;
     public PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,Component[] message) {
-        this(canvas,player,path,message,null);
+        this(canvas,player,path,message,null,null);
     }
-    PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,Component[] message,CompoundTag snapshot) {
+    PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,Component[] message,CompoundTag snapshot,PathAbilityDesign.Graph previewGraph) {
         this.canvas=canvas;this.player=player;this.path=path;this.snapshot=snapshot;
-        if(snapshot!=null) {
-            rendered=PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,snapshot.getCompound("graph")).getOrThrow();
+        if(previewGraph!=null) {
+            rendered=previewGraph;
             for(var node:rendered.nodes()) {
                 var card=buildNode(node);cards.put(node.id(),card);canvas.addContentChild(card.element);
             }
@@ -207,6 +207,9 @@ public final class PathAbilityGraphEditor {
         return wireColor(from);
     }
     private void buildPalette() {
+        paletteScroll=new ScrollerView();
+        finishButton=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_20"));
+        search=new TextField();
         palette.setId("ability-node-palette");palette.addClass("graph-palette");palette.setDisplay(false);
         palette.style(s -> s.zIndex(PathUiLayers.PALETTE));
         palette.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(244));
@@ -339,6 +342,31 @@ public final class PathAbilityGraphEditor {
             var title=new PathEllipsisLabel().setText(node.kind().terminal()?node.kind().label():node.label());title.setId("graph-title-"+node.id());title.addClass("graph-node-title");body.addChild(title);
             if(node.kind().terminal())addActionDetails(body,node);
         }
+        if(!node.kind().terminal() || canvas.referencePreview) {
+            if(!node.kind().terminal())body.addClass("graph-parameter-node");
+            var icon=new Button().setText("");icon.addClass("graph-node-icon");icon.addClass("ability-square");
+            if(canvas.referencePreview)icon.addClass("reference-node-icon");
+            else {
+                icon.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(27).top(22).width(24).height(24));
+                icon.style(st -> st.tooltips(nodeTooltips(node.kind())));
+                tooltipNodes.put(icon,node);
+            }
+            if(player.level().isClientSide())AbilityGraphVisuals.icon(icon,node.kind());body.addChild(icon);
+        }
+        if(canvas.referencePreview) {
+            var setting=referenceSetting(node,player);
+            if(!setting.getString().isEmpty()) {
+                var caption=new Label().setText(setting);
+                caption.addClass("ability-node-note").addClass("reference-node-setting");
+                caption.textStyle(style -> style.adaptiveHeight(true));
+                body.addChild(caption);
+            }
+            addPort(body,node.id(),false);
+            addPort(body,node.id(),true);
+            PathVisuals.frame(body,false);
+            AbilityGraphVisuals.exclusive(body,node);
+            return card;
+        }
         final float[] start=new float[2];
         body.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==0 && PathAbilitySelection.isDragArea(body,e.target)) {e.stopImmediatePropagation();start[0]=card.x;start[1]=card.y;body.startDrag(node.id(),null);}},true);
         body.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,e -> {
@@ -352,38 +380,19 @@ public final class PathAbilityGraphEditor {
             var tag=new CompoundTag();tag.putString("operation","move");tag.putString("id",node.id());tag.putInt("x",(int)card.x);tag.putInt("y",(int)card.y);channel.sendMessage("ability.graph",tag);
         });
         tooltipNodes.put(body,node);
-        if(!node.kind().terminal() || canvas.referencePreview) {
-            if(!node.kind().terminal())body.addClass("graph-parameter-node");
-            var icon=new Button().setText("");icon.addClass("graph-node-icon");icon.addClass("ability-square");
-            icon.style(st -> st.tooltips(nodeTooltips(node.kind())));
-            tooltipNodes.put(icon,node);
-            if(canvas.referencePreview)icon.addClass("reference-node-icon");
-            else icon.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(27).top(22).width(24).height(24));
-            if(player.level().isClientSide())AbilityGraphVisuals.icon(icon,node.kind());body.addChild(icon);
-        }
-        if(canvas.referencePreview) {
-            var setting=referenceSetting(node,player);
-            if(!setting.getString().isEmpty()) {
-                var caption=new Label().setText(setting);
-                caption.addClass("ability-node-note").addClass("reference-node-setting");
-                caption.textStyle(style -> style.adaptiveHeight(true));
-                body.addChild(caption);
-            }
-        }
         var remove=new Button().setText("×");remove.addClass("graph-remove");remove.setId("graph-remove-"+node.id());
         if(player.level().isClientSide())PathVisuals.button(remove);
         remove.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.kind().terminal()?204:64).top(node.kind().terminal()?5:1).width(12).height(12));remove.style(st -> st.tooltips(Texts.component("srps.path_ability_graph_editor.text_26")));
         remove.setOnClick(e -> {if(e.button==0)operation("remove",node.id());});body.addChild(remove);
-        var input=new Button().setText("");input.addClass("ability-port");input.setId("graph-in-"+node.id());
-        input.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(2).top(27).width(10).height(10));body.addChild(input);
+        var input=addPort(body,node.id(),false);
         input.style(st -> st.tooltips(Texts.component("srps.path_ability_graph_editor.text_25")));
 
         input.setOnClick(e -> {if(e.button==0 && canvas.pendingSource()!=null)connect(canvas.pendingSource(),node.id());});
         input.addEventListener(UIEvents.MOUSE_DOWN,e -> disconnectPort(node.id(),false,e));
         input.addEventListener(UIEvents.DRAG_PERFORM,e -> {if(e.dragHandler.draggingObject instanceof PathAbilityCanvas.Connection link) {connect(link.node(),node.id());e.stopPropagation();}});
         {
-            var output=new Button().setText("");output.addClass("ability-port");output.setId("graph-out-"+node.id());
-            output.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).right(2).top(27).width(10).height(10));output.style(st -> st.tooltips(Texts.component("srps.path_ability_graph_editor.text_24")));
+            var output=addPort(body,node.id(),true);
+            output.style(st -> st.tooltips(Texts.component("srps.path_ability_graph_editor.text_24")));
             output.addEventListener(UIEvents.MOUSE_DOWN,e -> {if(e.button==1)disconnectPort(node.id(),true,e);else canvas.beginNodeWire(output,node.id(),e);});
             output.addEventListener(UIEvents.MOUSE_UP,e -> {if(e.button==0)canvas.chooseNodeOutput(node.id());});
             output.addEventListener(UIEvents.TICK,e -> {
@@ -392,7 +401,7 @@ public final class PathAbilityGraphEditor {
                     if(selected)output.addClass("selected-source");else output.removeClass("selected-source");
                 }
             });
-            output.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,canvas::updateNodeWire);output.addEventListener(UIEvents.DRAG_END,e -> canvas.finishNodeWire());body.addChild(output);
+            output.addEventListener(UIEvents.DRAG_SOURCE_UPDATE,canvas::updateNodeWire);output.addEventListener(UIEvents.DRAG_END,e -> canvas.finishNodeWire());
         }
         if(node.kind().configurable()) {
             if(snapshot==null) {
@@ -408,6 +417,17 @@ public final class PathAbilityGraphEditor {
         }
         bindBudgetState(body,node.id());
         if(player.level().isClientSide()) {PathVisuals.frame(body,false);AbilityGraphVisuals.exclusive(body,node);}return card;
+    }
+    private static Button addPort(UIElement body,String nodeId,boolean output) {
+        var port=new Button().setText("");
+        port.addClass("ability-port");
+        port.setId((output?"graph-out-":"graph-in-")+nodeId);
+        port.layout(l -> {
+            l.positionType(TaffyPosition.ABSOLUTE).top(27).width(10).height(10);
+            if(output)l.right(2);else l.left(2);
+        });
+        body.addChild(port);
+        return port;
     }
     private static int nodeWidth(PathAbilityDesign.Kind kind) {return kind.terminal()?220:78;}
     static Component referenceSetting(PathAbilityDesign.Node node,Player player) {
@@ -501,7 +521,7 @@ public final class PathAbilityGraphEditor {
         canvas.placementHint("");return true;
     }
     public void drawWires(GuiGraphics graphics,float x,float y) {
-        var graph=snapshot==null?PathAbilityCircuits.graph(player,path):rendered;
+        var graph=snapshot!=null || canvas.referencePreview?rendered:PathAbilityCircuits.graph(player,path);
         if(placing!=null) {
             var from=canvas.portPosition(placingSource,true);
             if(from!=null)PathVisuals.curve(graphics,x+from.x,y+from.y,x+previewX,y+previewY+32,connectionColor(placingSource,placing));

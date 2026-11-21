@@ -1,4 +1,5 @@
 {
+  "itemGroup.srps.main": "Path Simulation",
   "srps.node.teleport.conflicting_destinations": "Select one destination.",
   "srps.node.teleport.anchor": "Anchor",
   "srps.anchor.inventory_changed": "Your inventory changed. Select an anchor again.",

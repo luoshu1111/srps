@@ -2,15 +2,18 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.*;
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.item.PathReferencePage;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.resources.*;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.*;
 import net.minecraft.world.level.storage.loot.parameters.*;
@@ -21,6 +24,36 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder("srps_ui")
 @PrefixGameTestTemplate(false)
 public final class ReferencePageGameTests {
+    @GameTest(template="empty") public static void creativeTabListsItemsAndPresets(GameTestHelper h) {
+        var level=h.getLevel();
+        var access=level.registryAccess();
+        var tab=BuiltInRegistries.CREATIVE_MODE_TAB.get(ResourceLocation.parse("srps:main"));
+        var parameters=new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(),false,access);
+        tab.buildContents(parameters);
+        h.assertTrue(tab.getIconItem().is(SrpsBlocks.TELEPORT_ANCHOR.asItem()),"anchor_tab_icon");
+        BuiltInRegistries.ITEM.holders().filter(item -> item.key().location().getNamespace().equals("srps"))
+            .forEach(item -> h.assertTrue(tab.contains(item.value().getDefaultInstance()),"registered_item_in_tab"));
+        var presets=access.registryOrThrow(PathReferencePreset.REGISTRY);
+        var ids=new HashSet<ResourceLocation>();
+        var player=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"CreativePage"));
+        for(var stack:tab.getDisplayItems()) {
+            var page=stack.get(PathReferencePage.CONTENT);
+            if(page==null)continue;
+            var id=page.preset().id();
+            h.assertTrue(ids.add(id) && page.preset().resolve(access)==presets.get(id),"one_page_per_preset");
+            h.assertTrue(stack.getHoverName().getString().equals(
+                Texts.resolve(page.preset().titleKey(access))),"searchable_preset_title");
+            var first=stack.copy();
+            var second=stack.copy();
+            first.inventoryTick(level,player,0,false);
+            second.inventoryTick(level,player,1,false);
+            h.assertTrue(!first.get(PathReferencePage.CONTENT).copy().equals(second.get(PathReferencePage.CONTENT).copy())
+                && first.get(PathReferencePage.CONTENT).preset().equals(page.preset()),"independent_creative_copies");
+        }
+        h.assertTrue(ids.equals(presets.keySet()),"all_registered_presets_in_tab");
+        h.succeed();
+    }
+
     @GameTest(template="empty") public static void referenceSingleFileRegistration(GameTestHelper h) {
         var access=h.getLevel().registryAccess();
         var original=access.registryOrThrow(PathReferencePreset.REGISTRY).get(ResourceLocation.parse("srps:second_wind"));

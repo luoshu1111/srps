@@ -7,13 +7,16 @@ import dev.vfyjxf.taffy.style.FlexDirection;
 import java.util.*;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.item.PathReferencePage;
+import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,7 +27,7 @@ import net.neoforged.neoforge.client.event.*;
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class ReferencePageTooltip {
     private record View(PathReferencePage.Inscription content,PathReferencePreset preset,int damage,int maximum,long level,
-                        Set<String> owned,boolean control,int width,int height,Object theme,Object language) {}
+                        Set<String> owned,boolean showUnlocks,int width,int height,Object theme,Object language) {}
     private record Restored(ItemStack stack,int anchorX,int anchorY,int mouseX,int mouseY,ClientTooltipPositioner positioner) {}
     private static ReferenceGraphPreview preview;
     private static Restored restored;
@@ -34,17 +37,33 @@ public final class ReferencePageTooltip {
     private static Label title;
     private ReferencePageTooltip() {}
 
+    @SubscribeEvent public static void preloadIcons(ClientPlayerNetworkEvent.LoggingIn event) {
+        var presets=event.getPlayer().registryAccess().registry(PathReferencePreset.REGISTRY);
+        if(presets.isEmpty())return;
+        var textures=Minecraft.getInstance().getTextureManager();
+        var icons=new HashSet<ResourceLocation>();
+        for(var preset:presets.get()) {
+            for(var node:preset.snapshot.graph().nodes())icons.add(node.kind().definition().icon());
+            for(var rule:preset.snapshot.rules()) {
+                if(rule.trigger()==SrpsTriggers.NONE)continue;
+                icons.add(rule.trigger().icon());
+                for(var condition:rule.modifiers())icons.add(condition.kind().definition().icon());
+            }
+        }
+        for(var icon:icons)textures.preload(icon,Util.backgroundExecutor());
+    }
+
     @SubscribeEvent public static void close(ScreenEvent.Closing event) {release();clear();}
     private static void release() {
         if(preview!=null)preview.close();
         preview=null;restored=null;
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST) public static void click(ScreenEvent.MouseButtonPressed.Pre event) {
-        if(preview!=null && Screen.hasShiftDown() && preview.contains(event.getMouseX(),event.getMouseY()))event.setCanceled(true);
+        if(preview!=null && Screen.hasControlDown() && preview.contains(event.getMouseX(),event.getMouseY()))event.setCanceled(true);
         else release();
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST) public static void scroll(ScreenEvent.MouseScrolled.Pre event) {
-        if(preview==null || !Screen.hasShiftDown() || !preview.contains(event.getMouseX(),event.getMouseY()))return;
+        if(preview==null || !Screen.hasControlDown() || !preview.contains(event.getMouseX(),event.getMouseY()))return;
         preview.zoom(event.getMouseX(),event.getMouseY(),event.getScrollDeltaY());
         event.setCanceled(true);
     }
@@ -55,11 +74,11 @@ public final class ReferencePageTooltip {
             (event.getScreen().width!=preview.screenWidth || event.getScreen().height!=preview.screenHeight)) {
             release();return;
         }
-        if(preview!=null && !Screen.hasShiftDown()) {
+        if(preview!=null && !Screen.hasControlDown()) {
             restored=new Restored(preview.stack,preview.originX,preview.originY,event.getMouseX(),event.getMouseY(),preview.positioner);
             preview.close();preview=null;
         }
-        if(restored!=null && (restored.mouseX!=event.getMouseX() || restored.mouseY!=event.getMouseY() || Screen.hasShiftDown()))restored=null;
+        if(restored!=null && (restored.mouseX!=event.getMouseX() || restored.mouseY!=event.getMouseY() || Screen.hasControlDown()))restored=null;
     }
     @SubscribeEvent public static void afterScreen(ScreenEvent.Render.Post event) {
         if(event.getScreen()!=Minecraft.getInstance().screen)return;
@@ -77,7 +96,7 @@ public final class ReferencePageTooltip {
         var player=mc.player;
         if(player==null || !stack.is(PathReferencePage.ITEM))return;
         event.setCanceled(true);
-        if(Screen.hasShiftDown() && mc.screen!=null && mc.isWindowActive()) {
+        if(Screen.hasControlDown() && mc.screen!=null && mc.isWindowActive()) {
             var content=stack.get(PathReferencePage.CONTENT);
             var preset=content==null?null:content.preset().resolve(player.registryAccess());
             if(preset!=null) {
@@ -92,9 +111,9 @@ public final class ReferencePageTooltip {
         if(player==null)return;
         var content=stack.get(PathReferencePage.CONTENT);
         var preset=content==null?null:content.preset().resolve(player.registryAccess());
-        boolean control=Screen.hasControlDown();
+        boolean showUnlocks=Screen.hasShiftDown();
         var view=new View(content,preset,stack.getDamageValue(),stack.getMaxDamage(),preset==null?0:PathData.getLevel(player,preset.path),
-            control?PathNodeUnlocks.owned(player):Set.of(),control,graphics.guiWidth(),graphics.guiHeight(),
+            showUnlocks?PathNodeUnlocks.owned(player):Set.of(),showUnlocks,graphics.guiWidth(),graphics.guiHeight(),
             PathUiSkin.current(),net.minecraft.locale.Language.getInstance());
         if(!view.equals(shown)) {
             clear();
@@ -123,9 +142,9 @@ public final class ReferencePageTooltip {
     }
     private static void line(Component text,String role) {panel.addChild(label(text,role));}
     private static void build(View view) {
-        var missing=view.control && view.preset!=null?view.preset.missing(view.owned):List.<Component>of();
+        var missing=view.showUnlocks && view.preset!=null?view.preset.missing(view.owned):List.<Component>of();
         int desired=214;
-        if(view.control)desired=Math.max(desired,missing.size()>5?Math.max(280,view.width*3/4):280);
+        if(view.showUnlocks)desired=Math.max(desired,missing.size()>5?Math.max(280,view.width*3/4):280);
         int width=Math.min(desired,Math.max(32,view.width-8));
         var root=new UIElement().addClass("path-themed");
         panel=new UIElement().addClass("ability-tooltip").addClass("reference-tooltip");
@@ -150,8 +169,7 @@ public final class ReferencePageTooltip {
             line(Texts.component("srps.reference.cost",PathAbilityDesign.Node.number(preset.graphCost(view.level)),content.wear()),"ability-tooltip-budget");
             line(Texts.component("srps.reference.durability",view.maximum-view.damage,view.maximum),"ability-tooltip-copy");
             line(Texts.component("srps.reference.use"),"ability-tooltip-hint");
-            line(Texts.component("srps.reference.layout_hint",PathKeyHints.shift()),"ability-tooltip-hint");
-            if(view.control) {
+            if(view.showUnlocks) {
                 if(missing.isEmpty())line(Texts.component("srps.reference.complete"),"ability-tooltip-provided");
                 else {
                     line(Texts.component("srps.reference.missing"),"ability-tooltip-required");
@@ -165,7 +183,8 @@ public final class ReferencePageTooltip {
                         panel.addChild(row);
                     } else for(var entry:missing)line(entry,"ability-tooltip-provided");
                 }
-            } else line(Texts.component("srps.reference.missing_hint",PathKeyHints.tooltipControl()),"ability-tooltip-hint");
+            } else line(Texts.component("srps.reference.missing_hint",PathKeyHints.shift()),"ability-tooltip-hint");
+            line(Texts.component("srps.reference.layout_hint",PathKeyHints.tooltipControl()),"ability-tooltip-hint");
         }
         PathVisuals.frame(panel,false);
         root.setAllowHitTest(false);

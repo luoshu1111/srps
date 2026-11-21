@@ -202,7 +202,7 @@ public final class PathAbilityExecution {
     private static void triggerPath(ServerPlayer player,PathType path,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial,
                                     PathReferencePreset page,ItemStack stack,ImaginaryEnergyImpact impact) {
         var editorSources=page==null?player.getData(SrpsPathData.ABILITY_SOURCES):null;
-        var inscription=stack==null?null:stack.get(PathReferencePage.CONTENT);
+        var inscription=stack==null?null:PathReferencePage.assignCopyId(stack);
         var state=page==null?player.getData(SrpsPathData.CIRCUIT_STATE)
             :player.getData(SrpsPathData.REFERENCE_STATES).computeIfAbsent(inscription.copy(),id -> new PathAbilityCircuitState());
         state.activate(path);
