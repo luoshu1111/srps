@@ -4,8 +4,6 @@ import java.util.*;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.nbt.CompoundTag;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth;
@@ -82,18 +80,18 @@ public final class BoxSelection {
             collecting=terrain.isEmpty();
             terrainResult=null;
             if(!collecting) {
-                var move=SelectedTerrain.move(player,terrain,position.subtract(anchor));
+                var move=SelectedTerrain.move(player,terrain,Set.of(),position.subtract(anchor),true);
                 if(move.failure()!=null) {
                     terrainResult=Texts.component("srps.node.box_select.kept",terrain.size(),move.failure());
                     return null;
                 }
                 collecting=move.count()==0;
                 if(!collecting) {
-                    if(!anchor.equals(position))terrainResult=Texts.component("srps.node.box_select.moved",move.count());
-                    anchor=position;
+                    if(!move.offset().equals(BlockPos.ZERO))terrainResult=Texts.component("srps.node.box_select.moved",move.count());
+                    anchor=anchor.offset(move.offset());
                     if(terrain.isEmpty())return null;
                     var moved=new PathBlockParameter(List.copyOf(terrain.keySet()),blocks.owner());
-                    return input.withBlock(moved).withPosition(input.position());
+                    return input.withBlock(moved).withPosition(landingPosition(input.position(),anchor.subtract(position)));
                 }
             }
             anchor=position;
@@ -105,24 +103,33 @@ public final class BoxSelection {
         return input.withBlock(new PathBlockParameter(List.copyOf(captured),blocks.owner())).withPosition(input.position());
     }
 
+    private static PathPositionParameter landingPosition(PathPositionParameter input,BlockPos correction) {
+        if(correction.equals(BlockPos.ZERO))return input;
+        return new PathPositionParameter(input.pos().add(Vec3.atLowerCornerOf(correction)),input.owner(),input.dimension(),
+            input.impactCell().map(pos -> pos.offset(correction)));
+    }
+
     private PathAbilityExecution.Frame moveGrowth(ServerPlayer player,long next,PathAbilityExecution.Frame input) {
         var level=player.serverLevel();
         var generation=input.block().generation();
         var destination=BlockPos.containing(input.position().pos());
-        var offset=destination.subtract(anchor);
         var cells=new LinkedHashMap<BlockPos,Block>();
+        var mobileCells=new HashSet<BlockPos>();
         var entities=new ArrayList<TransfiguredBlockEntity>();
         var moved=new LinkedHashMap<UUID,BlockPos>();
         var batches=new HashSet<UUID>();
-        var positions=new ArrayList<BlockPos>();
+        var solidIds=new ArrayList<UUID>();
+        BlockPos sharedOffset=null;
         for(var entry:generated.entrySet()) {
             var id=entry.getKey();
+            var relocation=generation.relocation(id);
             var mobile=AmberCrystals.selectedEntity(player,id);
             BlockPos pos;
             CompoundTag algorithm;
             if(mobile!=null) {
                 pos=mobile.blockPosition();
                 entities.add(mobile);
+                if(relocation==null)mobileCells.add(pos);
                 algorithm=mobile.blockData.getCompound("algorithm");
             } else {
                 var crystal=AmberCrystals.selectedBlock(player,entry.getValue(),id);
@@ -131,34 +138,34 @@ public final class BoxSelection {
                     continue;
                 }
                 pos=crystal.getBlockPos();
-                if(!generation.relocated(id))cells.put(pos,crystal.getBlockState().getBlock());
+                solidIds.add(id);
+                if(relocation==null)cells.put(pos,crystal.getBlockState().getBlock());
                 algorithm=crystal.algorithm;
             }
-            var dest=generation.relocated(id)?pos:pos.offset(offset);
-            if(mobile==null)positions.add(dest);
-            if(!TransfiguredBlocks.accessible(player,pos) || !TransfiguredBlocks.accessible(player,dest))return null;
-            if(!dest.equals(pos) && !level.getEntitiesOfClass(LivingEntity.class,new AABB(dest)).isEmpty())return null;
-            moved.put(id,dest);
+            if(!TransfiguredBlocks.accessible(player,pos))return null;
+            if(relocation!=null) {
+                if(sharedOffset!=null && !sharedOffset.equals(relocation))return null;
+                sharedOffset=relocation;
+            }
+            moved.put(id,pos);
             if(algorithm.hasUUID("batch"))batches.add(algorithm.getUUID("batch"));
         }
         if(moved.isEmpty())return null;
-        for(var mobile:entities) {
-            if(generation.relocated(mobile.blockData.getUUID("crystal_id")))continue;
-            var dest=mobile.blockPosition().offset(offset);
-            if(!offset.equals(BlockPos.ZERO) && !cells.containsKey(dest) && !level.getBlockState(dest).getCollisionShape(level,dest).isEmpty())return null;
-        }
-        if(SelectedTerrain.move(player,cells,offset).failure()!=null)return null;
-        for(var mobile:entities)if(!generation.relocated(mobile.blockData.getUUID("crystal_id")))
+        var move=SelectedTerrain.move(player,cells,mobileCells,sharedOffset==null?destination.subtract(anchor):sharedOffset,sharedOffset==null);
+        if(move.failure()!=null)return null;
+        var offset=move.offset();
+        moved.replaceAll((id,pos) -> generation.relocation(id)==null?pos.offset(offset):pos);
+        for(var mobile:entities)if(generation.relocation(mobile.blockData.getUUID("crystal_id"))==null)
             mobile.setPos(mobile.position().add(Vec3.atLowerCornerOf(offset)));
-        generation.markRelocated(moved.keySet());
+        generation.markRelocated(moved.keySet(),offset);
         for(var batch:batches)AmberCrystalGrowth.cancel(level,batch);
         generated=moved;
         activation=next;
-        anchor=destination;
+        anchor=anchor.offset(offset);
         previous=generation;
-        var blocks=new PathBlockParameter(positions,input.block().owner(),entities,generation);
+        var blocks=new PathBlockParameter(solidIds.stream().map(moved::get).toList(),input.block().owner(),entities,generation);
         var ids=List.copyOf(generated.keySet());
-        return input.withBlock(blocks).withPosition(input.position()).withCrystals(ids).withGrowth(ids);
+        return input.withBlock(blocks).withPosition(landingPosition(input.position(),anchor.subtract(destination))).withCrystals(ids).withGrowth(ids);
     }
 
     private PathAbilityExecution.Frame generated(ServerPlayer player,long next,PathAbilityExecution.Frame input) {

@@ -10,6 +10,8 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.*;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -18,6 +20,11 @@ import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
 final class SelectedTerrain {
+    private static final int LANDING_RADIUS=8;
+    private static final List<BlockPos> LANDINGS=BlockPos.withinManhattanStream(BlockPos.ZERO,LANDING_RADIUS,LANDING_RADIUS,LANDING_RADIUS)
+        .takeWhile(pos -> pos.distManhattan(BlockPos.ZERO)<=LANDING_RADIUS).map(BlockPos::immutable)
+        .sorted(Comparator.comparingInt((BlockPos pos) -> pos.distManhattan(BlockPos.ZERO)).thenComparingInt(pos -> -pos.getY()))
+        .toList();
     private SelectedTerrain() {}
 
     static void capture(ServerPlayer player,BlockPos pos,Map<BlockPos,Block> selection,Set<BlockPos> captured) {
@@ -59,11 +66,11 @@ final class SelectedTerrain {
         }
     }
 
-    record Move(int count,Component failure) {
-        static Move failed(String key,Object... args) {return new Move(0,Texts.component(key,args));}
+    record Move(int count,BlockPos offset,Component failure) {
+        static Move failed(String key,Object... args) {return new Move(0,BlockPos.ZERO,Texts.component(key,args));}
     }
 
-    static Move move(ServerPlayer player,Map<BlockPos,Block> selection,BlockPos offset) {
+    static Move move(ServerPlayer player,Map<BlockPos,Block> selection,Set<BlockPos> mobile,BlockPos requested,boolean allowNearby) {
         var level=player.serverLevel();
         var sources=new LinkedHashSet<BlockPos>();
         for(var entry:selection.entrySet()) {
@@ -71,10 +78,16 @@ final class SelectedTerrain {
             if(!TransfiguredBlocks.accessible(player,pos))return Move.failed("srps.node.box_select.unavailable");
             if(level.getBlockState(pos).is(entry.getValue()))sources.add(pos);
         }
-        if(offset.equals(BlockPos.ZERO) || sources.isEmpty()) {
+        if(requested.equals(BlockPos.ZERO) || sources.isEmpty() && mobile.isEmpty()) {
             selection.keySet().retainAll(sources);
-            return new Move(sources.size(),null);
+            return new Move(sources.size(),requested,null);
         }
+        var footprint=new LinkedHashSet<>(sources);
+        footprint.addAll(mobile);
+        for(var pos:footprint)if(!TransfiguredBlocks.accessible(player,pos.offset(requested)))return Move.failed("srps.node.box_select.unavailable");
+        var landing=findLanding(player,sources,footprint,requested,allowNearby);
+        if(landing.failure()!=null)return landing;
+        var offset=landing.offset();
         var before=new LinkedHashMap<BlockPos,Cell>();
         var after=new LinkedHashMap<BlockPos,Cell>();
         for(var pos:sources) {
@@ -123,7 +136,33 @@ final class SelectedTerrain {
                 if(level.getBlockState(dest).is(block))selection.put(dest,block);
             }
         }
-        return new Move(failure==null?sources.size():0,failure);
+        return new Move(failure==null?sources.size():0,offset,failure);
+    }
+
+    private static Move findLanding(ServerPlayer player,Set<BlockPos> sources,Set<BlockPos> footprint,BlockPos requested,boolean allowNearby) {
+        var level=player.serverLevel();
+        Move blocked=null;
+        for(var correction:allowNearby?LANDINGS:List.of(BlockPos.ZERO)) {
+            var offset=requested.offset(correction);
+            if(offset.equals(BlockPos.ZERO))continue;
+            boolean fits=true;
+            for(var pos:footprint) {
+                var dest=pos.offset(offset);
+                if(!correction.equals(BlockPos.ZERO) && !TransfiguredBlocks.accessible(player,dest)) {fits=false;break;}
+                var state=level.getBlockState(dest);
+                if(!sources.contains(dest) && (sources.contains(pos)?!state.isAir() && !state.liquid():!state.getCollisionShape(level,dest).isEmpty())) {
+                    if(blocked==null)blocked=Move.failed("srps.node.box_select.occupied",state.getBlock().getName());
+                    fits=false;break;
+                }
+                var occupants=level.getEntitiesOfClass(LivingEntity.class,new AABB(dest),entity -> entity.isAlive() && !entity.isSpectator());
+                if(!occupants.isEmpty()) {
+                    if(blocked==null)blocked=Move.failed("srps.node.box_select.occupied",occupants.getFirst().getDisplayName());
+                    fits=false;break;
+                }
+            }
+            if(fits)return new Move(0,offset,null);
+        }
+        return blocked;
     }
 
     private static boolean permitted(ServerPlayer player,BlockPos source,BlockPos dest,BlockState state) {

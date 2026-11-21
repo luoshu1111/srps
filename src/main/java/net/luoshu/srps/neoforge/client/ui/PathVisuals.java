@@ -44,6 +44,23 @@ public final class PathVisuals {
                 line(g,cx-r*.65f,cy-r*.25f,cx,cy-r,.9f,color);
                 line(g,cx+r*.65f,cy-r*.25f,cx,cy-r,.9f,color);
                 line(g,cx-r*.65f,cy+r,cx+r*.65f,cy+r,.9f,color);
+            } else if(action.equals("trajectory")) {
+                line(g,cx-r,cy+r*.7f,cx-r*.35f,cy-r*.6f,1,color);
+                line(g,cx-r*.35f,cy-r*.6f,cx+r*.3f,cy+r*.15f,1,color);
+                line(g,cx+r*.3f,cy+r*.15f,cx+r,cy-r,.95f,color);
+                rect(g,cx+r-1,cy-r-1,2,2,color);
+            } else if(action.equals("launch_frame")) {
+                if (progress.getAsDouble() > 0) {
+                    arc(g,cx,cy,r,0,360,.8f,color);
+                    line(g,cx+r*.42f,cy-r*.65f,cx+r*.15f,cy+r*.2f,1,color);
+                    line(g,cx+r*.15f,cy+r*.2f,cx-r*.42f,cy+r*.65f,1,color);
+                    line(g,cx-r*.42f,cy+r*.65f,cx-r*.15f,cy-r*.2f,1,color);
+                    line(g,cx-r*.15f,cy-r*.2f,cx+r*.42f,cy-r*.65f,1,color);
+                } else {
+                    arc(g,cx,cy,r*.65f,0,360,.8f,color);
+                    for (int angle = 0; angle < 360; angle += 90)
+                        radial(g,cx,cy,r*.4f,r,angle,1,color);
+                }
             } else if(action.equals("rotation")) {
                 if(progress.getAsDouble()>0) {
                     arc(g,cx,cy,r,-55,290,.9f,color);

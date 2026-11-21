@@ -26,14 +26,17 @@ public final class ImaginaryEnergyMenu {
     public static ModularUI create(Player player) {
         var root = new UIElement().setId("imaginary-energy-shell");
         Component[] message = {Component.empty()};
-        root.addChild(new UIElement().addClass("page-heading-row").addChild(
-            new Label().setText(Texts.component("srps.energy_config.title")).addClass("page-heading")));
+        var title = new Label();
+        title.setText(Texts.component("srps.energy_config.title"));
+        root.addChild(new UIElement().addClass("page-heading-row").addChild(title.addClass("page-heading")));
         var save = new Button();
-        root.addChild(new EnergyReleaseEditor().create(root, player, message, save));
+        var sketch = new Button();
+        var editor = new EnergyReleaseEditor();
+        root.addChild(editor.create(root, player, message, save, sketch, title));
         var status = new Label();
         status.addClass("menu-status");
         status.bind(DataBindingBuilder.componentS2C(() -> message[0]).build());
-        root.addChild(new UIElement().addClass("energy-config-footer").addChildren(status, save));
+        root.addChild(new UIElement().addClass("energy-config-footer").addChildren(status, sketch, editor.relativePosition, save));
         return PathUiSupport.finish(root, player, MainPageNavigation.create(player, true, message));
     }
 }

@@ -139,6 +139,9 @@ public final class LocalizationMenuGameTests {
         helper.assertTrue(energy.getElementById("imaginary-energy-shell").select("#main-navigation-toggle").findAny().isPresent(),"energy_navigation_inside_page");
         helper.assertTrue(!energy.getElementById("main-navigation-choices").isVisible(),"energy_navigation_starts_collapsed");
         helper.assertTrue(energy.getElementById("energy-release-chart")!=null,"energy_radar_present");
+        helper.assertTrue(energy.getElementById("energy-path-open")!=null,"energy_path_editor_entry");
+        helper.assertTrue(energy.getElementById("energy-frame-relative") instanceof com.lowdragmc.lowdraglib2.gui.ui.elements.Button button
+            && button.hasClass("path-icon-action") && !button.isDisplayed(), "launch_frame_only_in_drawing_board");
         for (var axis : net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.Axis.values())
             helper.assertTrue(energy.getElementById("energy-release-"+axis.id) instanceof Slider.Horizontal,"energy_parameter_slider");
         helper.assertTrue(energy.getElementById("main-navigation-energy").hasClass("selected-navigation-tab"),"energy_tab_selected");

@@ -28,6 +28,10 @@ public final class PathBackNavigation {
         boolean abilities = ui.select("#ability-shell").findAny().isPresent();
         boolean energy = ui.select("#imaginary-energy-shell").findAny().isPresent();
         if (!tree && !abilities && !energy && ui.select("#paths-shell").findAny().isEmpty()) return;
+        if (energy && !PathPageTransition.active()) {
+            var target = ui.hitTestAtScreen((float) event.getMouseX(), (float) event.getMouseY());
+            if (target != null && target.hasClass("energy-path-canvas")) return;
+        }
         event.setCanceled(true);
         if(PathPageTransition.active())return;
         var confirmation=ui.select("#path-switch-dialog",Dialog.class).filter(dialog -> dialog.isDisplayed()).findFirst();

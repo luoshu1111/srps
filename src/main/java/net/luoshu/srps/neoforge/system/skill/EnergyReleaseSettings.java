@@ -5,9 +5,29 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.util.StringRepresentable;
 
-public record EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed) {
+public record EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed, EnergyFlightPath path, Frame frame) {
     public static final EnergyReleaseSettings DEFAULT = new EnergyReleaseSettings(2, 1, 1, 1, 1);
+
+    public EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed) {
+        this(energy, strength, frequency, radius, speed, EnergyFlightPath.STRAIGHT);
+    }
+
+    public EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed, EnergyFlightPath path) {
+        this(energy, strength, frequency, radius, speed, path, Frame.VIEW);
+    }
+
+    public enum Frame implements StringRepresentable {
+        VIEW("view"), RELATIVE("relative");
+
+        private static final Codec<Frame> CODEC = StringRepresentable.fromEnum(Frame::values);
+        private final String id;
+
+        Frame(String id) { this.id = id; }
+        @Override public String getSerializedName() { return id; }
+        public String label() { return "srps.energy_config.frame." + id; }
+    }
 
     public static double remainingEnergy(double initialEnergy, double strength, int flightTicks) {
         return Math.max(strength, initialEnergy - flightTicks * 0.1);
@@ -44,12 +64,14 @@ public record EnergyReleaseSettings(double energy, double strength, double frequ
             Axis.STRENGTH.codec().fieldOf("particle_strength").forGetter(EnergyReleaseSettings::strength),
             frequencyCodec.fieldOf("frequency").forGetter(EnergyReleaseSettings::frequency),
             Axis.RADIUS.codec().fieldOf("radius").forGetter(EnergyReleaseSettings::radius),
-            Axis.SPEED.codec().fieldOf("initial_speed").forGetter(EnergyReleaseSettings::speed)
+            Axis.SPEED.codec().fieldOf("initial_speed").forGetter(EnergyReleaseSettings::speed),
+            EnergyFlightPath.CODEC.optionalFieldOf("flight_path", EnergyFlightPath.STRAIGHT).forGetter(EnergyReleaseSettings::path),
+            Frame.CODEC.optionalFieldOf("launch_frame", Frame.VIEW).forGetter(EnergyReleaseSettings::frame)
         ).apply(instance, EnergyReleaseSettings::new)).validate(settings -> settings.valid()
             ? DataResult.success(settings) : DataResult.error(() -> "srps.energy_config.invalid"));
     }
     public boolean valid() {
-        if (energy <= strength || frequency != Math.rint(frequency)) return false;
+        if (energy <= strength || frequency != Math.rint(frequency) || !path.valid()) return false;
         for (var axis : Axis.values()) {
             double value = value(axis);
             if (!Double.isFinite(value) || value < axis.min || value > axis.max) return false;

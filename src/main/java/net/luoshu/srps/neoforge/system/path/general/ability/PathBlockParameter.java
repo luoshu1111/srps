@@ -12,9 +12,9 @@ public record PathBlockParameter(List<BlockPos> positions,Optional<Entity> owner
         public final BlockPos origin;
         public boolean growthStarted;
         public boolean movingGrowth;
-        private final Set<UUID> relocated=new HashSet<>();
-        public boolean relocated(UUID id) {return relocated.contains(id);}
-        public void markRelocated(Collection<UUID> ids) {relocated.addAll(ids);}
+        private final Map<UUID,BlockPos> relocations=new HashMap<>();
+        public BlockPos relocation(UUID id) {return relocations.get(id);}
+        public void markRelocated(Collection<UUID> ids,BlockPos offset) {for(var id:ids)relocations.putIfAbsent(id,offset);}
         private final List<Map<UUID,BlockPos>> selections=new ArrayList<>();
         public boolean selected() {return !selections.isEmpty();}
         public void select(Map<UUID,BlockPos> members) {

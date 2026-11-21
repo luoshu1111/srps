@@ -20,11 +20,14 @@ import java.util.List;
 import net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip;
 import net.luoshu.srps.neoforge.client.ui.EnergyReleaseRadar;
 import net.luoshu.srps.neoforge.client.ui.EnergyReleaseTrajectory;
+import net.luoshu.srps.neoforge.client.ui.EnergyPathBoard;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
+import net.luoshu.srps.neoforge.system.skill.EnergyFlightPath;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.Axis;
+import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.Frame;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -35,32 +38,40 @@ final class EnergyReleaseEditor {
     private record Control(Slider slider, Label value) {}
     private final EnumMap<Axis, Control> controls = new EnumMap<>(Axis.class);
     private final EnumMap<Axis, Double> draft = new EnumMap<>(Axis.class);
+    final Button relativePosition = new Button();
+    private Frame frame = Frame.VIEW;
     private Runnable refreshTrajectory = () -> {};
+    private EnergyFlightPath path = EnergyFlightPath.STRAIGHT;
+    private EnergyPathBoard activeBoard;
     private boolean ready;
+    private EnergyReleaseSettings lastSnapshot;
+    private CompoundTag encodedSnapshot;
 
-    UIElement create(UIElement root, Player player, Component[] message, Button save) {
+    UIElement create(UIElement root, Player player, Component[] message, Button save, Button sketch, Label title) {
         var panel = new UIElement().setId("imaginary-energy-content").addClass("energy-config-content");
         var preview = new UIElement().addClass("path-preview").addClass("energy-release-preview");
         var chart = new UIElement().setId("energy-release-chart").addClass("path-preview-view");
         preview.addChildren(heading("srps.energy_config.preview"), chart);
         var flight = new UIElement().addClass("path-preview").addClass("energy-flight-preview");
         var trajectory = new UIElement().setId("energy-release-trajectory").addClass("path-preview-view");
-        var legend = new Label().setText(Texts.component("srps.energy_config.gravity_guide")).addClass("micro");
+        var legend = new Label();
+        legend.addClass("micro");
         var speed = new Label();
         var flightHeading = new UIElement().addClass("energy-flight-heading")
             .addChildren(speed.addClass("path-preview-heading"), legend);
         var diameter = new Label();
+        var diameterGauge = new UIElement().addClass("energy-diameter-gauge");
         var distance = new Label();
         var strength = new Label();
         var metrics = new UIElement().addClass("energy-flight-metrics").addChildren(
-            metric("srps.energy_config.diameter", diameter),
+            metric("srps.energy_config.diameter", diameter).addChild(diameterGauge),
             metric("srps.energy_config.flight_distance", distance).addClass("energy-flight-distance"),
             metric("srps.energy_config.end_strength", strength));
         flight.addChildren(flightHeading, trajectory, metrics);
         var parameters = new UIElement().addClass("path-preview").addClass("energy-release-controls");
         var rows = new ScrollerView();
         rows.addClass("path-info-scroll");
-        rows.scrollerStyle(style -> style.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.AUTO)
+        rows.scrollerStyle(style -> style.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.NEVER)
             .horizontalScrollDisplay(ScrollDisplay.NEVER).scrollerViewStyle(3));
         rows.viewContainer.addClass("energy-release-rows").addClass("tooltip-icon-list");
         rows.viewPort.layout(layout -> layout.paddingAll(0));
@@ -88,6 +99,13 @@ final class EnergyReleaseEditor {
         save.setText(Texts.component("srps.energy_config.save"));
         save.addClass("primary-action");
         save.setActive(false);
+        relativePosition.setId("energy-frame-relative").addClass("path-icon-action");
+        relativePosition.removeChild(relativePosition.text);
+        relativePosition.setDisplay(false);
+        sketch.setId("energy-path-open").addClass("path-icon-action");
+        sketch.removeChild(sketch.text);
+        sketch.style(style -> style.tooltips(Texts.component("srps.energy_path.title"), Texts.component("srps.energy_path.behavior")));
+        sketch.setActive(false);
         parameters.addChildren(heading("srps.energy_config.parameters"), rows);
         var sidebar = new UIElement().addClass("energy-release-sidebar").addChildren(flight, parameters);
         panel.addChildren(preview, sidebar);
@@ -95,13 +113,14 @@ final class EnergyReleaseEditor {
 
         var snapshot = new BindableValue<Tag>(new CompoundTag());
         snapshot.setDisplay(false);
-        snapshot.bind(DataBindingBuilder.tagS2C(() -> player.getData(SrpsPathData.ENERGY_RELEASE_SETTINGS).encode())
+        snapshot.bind(DataBindingBuilder.tagS2C(() -> snapshot(player))
             .onRemoteSyncReceived(tag -> {
                 if (tag instanceof CompoundTag data) EnergyReleaseSettings.decode(data).result().ifPresent(settings -> {
                     ready = true;
                     load(settings);
                     controls.values().forEach(control -> control.slider().setActive(true));
                     save.setActive(true);
+                    sketch.setActive(true);
                 });
             }).build());
         panel.addChild(snapshot);
@@ -122,6 +141,8 @@ final class EnergyReleaseEditor {
             PathVisuals.frame(flight, false);
             PathVisuals.frame(parameters, false);
             AbilityNodeTooltip.install(root, element -> {
+                if (element == relativePosition) return new AbilityNodeTooltip.Content(frame.label(),
+                    "srps.energy_config.frame.description", List.of(), List.of(), List.of());
                 var axis = axesByRow.get(element);
                 return axis == null ? null
                     : new AbilityNodeTooltip.Content(axis.label(), axis.label() + ".description", List.of(), List.of(), List.of());
@@ -131,11 +152,38 @@ final class EnergyReleaseEditor {
                 var settings = settings();
                 if (settings.valid()) panel.sendMessage("energy_release.save", settings.encode());
             });
+            PathVisuals.actionIcon(relativePosition, "launch_frame", () -> frame == Frame.RELATIVE ? 1 : 0);
+            relativePosition.setOnClick(event -> {
+                if (event.button == 0) frame = frame == Frame.VIEW ? Frame.RELATIVE : Frame.VIEW;
+            });
             EnergyReleaseRadar.install(chart, draft::get, this::edit);
-            var plot = new EnergyReleaseTrajectory(trajectory);
+            var plot = new EnergyReleaseTrajectory(trajectory, diameterGauge);
+            PathVisuals.actionIcon(sketch, "trajectory", () -> 0);
+            sketch.setOnClick(event -> {
+                if (event.button != 0 || !ready) return;
+                preview.setDisplay(false);
+                sidebar.setDisplay(false);
+                sketch.setDisplay(false);
+                relativePosition.setDisplay(true);
+                title.setText(Texts.component("srps.energy_path.title"));
+                var board = new EnergyPathBoard(path, () -> frame);
+                activeBoard = board;
+                panel.addChild(board.create(() -> {
+                    path = board.draftPath();
+                    activeBoard = null;
+                    panel.removeChild(board);
+                    preview.setDisplay(true);
+                    sidebar.setDisplay(true);
+                    sketch.setDisplay(true);
+                    relativePosition.setDisplay(false);
+                    title.setText(Texts.component("srps.energy_config.title"));
+                    refreshTrajectory.run();
+                }));
+            });
             refreshTrajectory = () -> {
                 var settings = settings();
                 double reach = plot.update(settings);
+                legend.setText(Texts.component(path.points().isEmpty() ? "srps.energy_config.gravity_guide" : "srps.energy_path.preview"));
                 speed.setText(Texts.component("srps.energy_config.launch_speed", format(settings.speed())));
                 diameter.setText(Texts.component("srps.unit.blocks", format(settings.radius() * 2)));
                 distance.setText(Texts.component("srps.unit.blocks", format(reach)));
@@ -155,14 +203,27 @@ final class EnergyReleaseEditor {
             new Label().setText(Texts.component(key)).addClass("micro"), value.addClass("path-preview-heading"));
     }
 
+    private CompoundTag snapshot(Player player) {
+        var current = player.getData(SrpsPathData.ENERGY_RELEASE_SETTINGS);
+        if (current != lastSnapshot) {
+            encodedSnapshot = current.encode();
+            lastSnapshot = current;
+        }
+        return encodedSnapshot;
+    }
+
     private EnergyReleaseSettings settings() {
         return new EnergyReleaseSettings(draft.get(Axis.ENERGY), draft.get(Axis.STRENGTH),
-            draft.get(Axis.FREQUENCY), draft.get(Axis.RADIUS), draft.get(Axis.SPEED));
+            draft.get(Axis.FREQUENCY), draft.get(Axis.RADIUS), draft.get(Axis.SPEED), activeBoard == null ? path : activeBoard.draftPath(),
+            frame);
     }
 
     private void load(EnergyReleaseSettings settings) {
+        path = settings.path();
+        frame = settings.frame();
         for (var axis : Axis.values()) setValue(axis, settings.value(axis));
-        refreshTrajectory.run();
+        if (activeBoard != null) activeBoard.load(path);
+        else refreshTrajectory.run();
     }
 
     private void edit(Axis axis, double value) {

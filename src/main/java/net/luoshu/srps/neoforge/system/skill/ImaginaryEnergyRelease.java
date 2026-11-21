@@ -64,20 +64,32 @@ public final class ImaginaryEnergyRelease {
         double chargeableEnergy = Math.min(settings.energy(), STANDARD_ENERGY_LIMIT)
             + 0.5 * Math.max(0, settings.energy() - STANDARD_ENERGY_LIMIT);
         double chance = settings.frequency() / EnergyReleaseSettings.Axis.FREQUENCY.max;
-        long tickCost = Math.round(chargeableEnergy * radiusMultiplier * chance);
+        long baseUpkeep = Math.round(chargeableEnergy * radiusMultiplier * chance);
+        if (state.costedPath != settings.path()) {
+            state.costedPath = settings.path();
+            state.pathCostPercent = 100 + settings.path().extraCostPercent();
+        }
+        long costPercent = state.pathCostPercent;
+        double tickCost = baseUpkeep * costPercent / 100.0;
         double energy = PathData.getImaginaryEnergy(player);
-        if (energy < tickCost) {
+        if (!canAfford(energy, tickCost)) {
             state.stopped = true;
             return;
         }
-        double remaining = energy - tickCost;
+        double cost = tickCost;
         if (chance >= 1 || player.getRandom().nextDouble() < chance) {
             int speedCost = (int) Math.ceil(settings.speed() * LAUNCH_COST_PER_SPEED);
-            if (remaining < speedCost) state.stopped = true;
-            else if (launch(player, settings, sampleCount(settings.radius()))) remaining -= speedCost;
+            double firingCost = (baseUpkeep + speedCost) * costPercent / 100.0;
+            if (!canAfford(energy, firingCost)) state.stopped = true;
+            else if (launch(player, settings, sampleCount(settings.radius()))) cost = firingCost;
         }
+        double remaining = Math.max(0, energy - cost);
         if (remaining != energy) PathData.setImaginaryEnergy(player, remaining);
-        if (remaining < tickCost) state.stopped = true;
+        if (!canAfford(remaining, tickCost)) state.stopped = true;
+    }
+
+    private static boolean canAfford(double energy, double cost) {
+        return energy + 1e-9 >= cost;
     }
 
     private static int sampleCount(double radius) {
@@ -91,8 +103,10 @@ public final class ImaginaryEnergyRelease {
     private static boolean launch(ServerPlayer player, EnergyReleaseSettings settings, int count) {
         var level = player.serverLevel();
         Vec3 origin = player.getEyePosition().add(0, -0.1, 0);
-        Vec3 direction = player.getLookAngle().normalize();
+        boolean view = settings.frame() == EnergyReleaseSettings.Frame.VIEW;
+        Vec3 direction = view ? player.getLookAngle().normalize() : new Vec3(0, 0, 1);
         Vec3 right = direction.cross(Math.abs(direction.y) > 0.99 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
+        if (view && !settings.path().points().isEmpty()) right = Vec3.directionFromRotation(0, player.getYRot() + 90);
         Vec3 up = right.cross(direction);
         var spawned = new ArrayList<ImaginaryEnergyProjectile>(count);
         for (int i = 0; i < count; i++) {
@@ -108,6 +122,7 @@ public final class ImaginaryEnergyRelease {
             projectile.setOwner(player);
             projectile.setPos(start);
             projectile.shoot(direction.x, direction.y, direction.z, (float) settings.speed(), 0.0F);
+            if (!settings.path().points().isEmpty()) projectile.follow(settings.path().worldPoints(start, right, up, direction));
             projectile.setEnergy(settings.energy(), settings.strength());
             if (!level.addFreshEntity(projectile)) {
                 spawned.forEach(ImaginaryEnergyProjectile::discard);
@@ -136,5 +151,7 @@ public final class ImaginaryEnergyRelease {
         private boolean stopped;
         private int lastInput;
         private ResourceKey<Level> dimension;
+        private EnergyFlightPath costedPath;
+        private long pathCostPercent;
     }
 }

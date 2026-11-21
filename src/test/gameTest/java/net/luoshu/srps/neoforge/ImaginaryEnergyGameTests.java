@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.function.Consumer;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.nbt.CompoundTag;
@@ -21,6 +23,7 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathShapeParameter;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathPositionParameter;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
@@ -46,6 +49,7 @@ import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
+import net.luoshu.srps.neoforge.system.skill.EnergyFlightPath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.gametest.framework.*;
@@ -54,6 +58,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.*;
@@ -133,6 +138,161 @@ public final class ImaginaryEnergyGameTests {
         saved.putDouble("frequency", 4);
         saved.putDouble("radius", 5.01);
         h.assertTrue(EnergyReleaseSettings.decode(saved).result().isEmpty(), "radius_above_bound_rejected");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void pathTurnsRaiseReleaseCost(GameTestHelper h) {
+        var forward = new Vec3(0, 0, 2);
+        var ahead = new Vec3(0, 0, 5);
+        var side = new Vec3(3, 0, 5);
+        var path = new EnergyFlightPath(List.of(forward, ahead, side));
+        h.assertTrue(EnergyFlightPath.STRAIGHT.extraCostPercent() == 0
+            && new EnergyFlightPath(List.of(forward, ahead)).extraCostPercent() == 0, "collinear_samples_are_free");
+        h.assertTrue(path.extraCostPercent() == 5
+            && new EnergyFlightPath(List.of(forward, ahead, side, ahead)).extraCostPercent() == 10
+            && new EnergyFlightPath(List.of(new Vec3(0, 2, 0))).extraCostPercent() == 5, "turns_reversals_and_initial_heading");
+        var player = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "EnergyTurnCost")) {
+            @Override public boolean hasDisconnected() { return false; }
+        };
+        player.setPos(Vec3.atCenterOf(h.absolutePos(new BlockPos(1, 6, 1))));
+        player.tickCount = 1;
+        var settings = new EnergyReleaseSettings(8, 1, 5, 0, 1, path);
+        player.setData(SrpsPathData.ENERGY_RELEASE_SETTINGS, EnergyReleaseSettings.decode(settings.encode()).result().orElseThrow());
+        PathData.setMaxImaginaryEnergy(player, 40);
+        PathData.setImaginaryEnergy(player, 9.44);
+        ImaginaryEnergyRelease.setHeld(player, true);
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        var bounds = player.getBoundingBox().inflate(3);
+        h.assertTrue(h.getLevel().getEntitiesOfClass(ImaginaryEnergyProjectile.class, bounds, shot -> shot.getOwner() == player).isEmpty()
+            && Math.abs(PathData.getImaginaryEnergy(player) - 1.04) < 1e-8, "unaffordable_shot_only_charges_scaled_upkeep");
+        ImaginaryEnergyRelease.setHeld(player, false);
+        PathData.setImaginaryEnergy(player, 9.45);
+        ImaginaryEnergyRelease.setHeld(player, true);
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        ImaginaryEnergyRelease.setHeld(player, false);
+        h.assertTrue(h.getLevel().getEntitiesOfClass(ImaginaryEnergyProjectile.class, bounds, shot -> shot.getOwner() == player).size() == 1
+            && PathData.getImaginaryEnergy(player) == 0, "exact_fractional_cost_fires_once");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void drawnReleaseTurnsWithinTick(GameTestHelper h) {
+        var player = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "EnergyPath")) {
+            @Override public boolean hasDisconnected() { return false; }
+        };
+        var points = List.of(new Vec3(0, 0, 1), new Vec3(2, 0, 1), new Vec3(2, 1, 1));
+        var settings = new EnergyReleaseSettings(8, 1, 5, 0, 3, new EnergyFlightPath(points));
+        var saved = settings.encode();
+        h.assertTrue(EnergyReleaseSettings.decode(saved).result().orElseThrow().equals(settings), "flight_path_round_trip");
+        var legacy = new net.minecraft.nbt.ListTag();
+        for (var point : points) legacy.add(new net.minecraft.nbt.IntArrayTag(new int[]{(int) point.x, (int) point.y, (int) point.z}));
+        saved.put("flight_path", legacy);
+        h.assertTrue(EnergyReleaseSettings.decode(saved).result().orElseThrow().equals(settings), "legacy_grid_path_round_trip");
+        saved.putIntArray("flight_path", new int[]{0, 9 * 256, 256});
+        h.assertTrue(EnergyReleaseSettings.decode(saved).result().isEmpty(), "out_of_layer_path_rejected");
+        saved.remove("flight_path");
+        h.assertTrue(EnergyReleaseSettings.decode(saved).result().orElseThrow().path().points().isEmpty(), "legacy_straight_path");
+        player.setPos(Vec3.atCenterOf(h.absolutePos(new BlockPos(3, 10, 1))));
+        player.setYRot(0);
+        player.setXRot(0);
+        player.setData(SrpsPathData.ENERGY_RELEASE_SETTINGS, settings);
+        PathData.setMaxImaginaryEnergy(player, 40);
+        PathData.setImaginaryEnergy(player, 40);
+        ImaginaryEnergyRelease.setHeld(player, true);
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        ImaginaryEnergyRelease.setHeld(player, false);
+        var shot = h.getLevel().getEntitiesOfClass(ImaginaryEnergyProjectile.class, player.getBoundingBox().inflate(4),
+            entity -> entity.getOwner() == player).getFirst();
+        var origin = shot.position();
+        player.setData(SrpsPathData.ENERGY_RELEASE_SETTINGS, EnergyReleaseSettings.DEFAULT);
+        player.setYRot(90);
+        shot.tick();
+        h.assertTrue(shot.position().distanceToSqr(origin.add(-2, 0, 1)) < 1e-6, "shot_keeps_launch_frame_and_full_tick_distance");
+        h.assertTrue(Math.abs(shot.remainingEnergy() - 7.9) < 1e-6, "corners_consume_one_tick");
+        var tracked = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), h.getLevel());
+        tracked.setPos(shot.position());
+        var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), player.registryAccess());
+        try {
+            shot.writeSpawnData(buffer);
+            tracked.readSpawnData(buffer);
+        } finally {
+            buffer.release();
+        }
+        tracked.tick();
+        h.assertTrue(tracked.position().distanceToSqr(origin.add(-2, 2.97, 1)) < 1e-6, "tracking_mid_flight_resumes_remaining_path");
+        h.getLevel().setBlockAndUpdate(BlockPos.containing(origin.add(-2, 2, 1)), Blocks.STONE.defaultBlockState());
+        shot.tick();
+        h.assertTrue(shot.isRemoved(), "continued_final_leg_hits_block");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void launchFramesRespectAimAndPosition(GameTestHelper h) {
+        var player = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "EnergyFrame")) {
+            @Override public boolean hasDisconnected() { return false; }
+        };
+        PathData.setMaxImaginaryEnergy(player, 1000);
+        PathData.setImaginaryEnergy(player, 1000);
+        var start = Vec3.atCenterOf(h.absolutePos(new BlockPos(1, 9, 1)));
+        var bend = new EnergyFlightPath(List.of(new Vec3(1, 1, 2), new Vec3(0, 1, 3)));
+        for (var frame : EnergyReleaseSettings.Frame.values()) {
+            for (var path : List.of(EnergyFlightPath.STRAIGHT, bend)) {
+                var settings = new EnergyReleaseSettings(2, 1, 5, 1, 1, path, frame);
+                var tag = settings.encode();
+                h.assertTrue(EnergyReleaseSettings.decode(tag).getOrThrow().equals(settings), "launch_frame_round_trip");
+                tag.remove("launch_frame");
+                h.assertTrue(EnergyReleaseSettings.decode(tag).getOrThrow().frame() == EnergyReleaseSettings.Frame.VIEW, "legacy_frame_follows_view");
+                tag.putString("launch_frame", "unknown");
+                h.assertTrue(EnergyReleaseSettings.decode(tag).result().isEmpty(), "unknown_frame_rejected");
+                player.setData(SrpsPathData.ENERGY_RELEASE_SETTINGS, settings);
+                for (int pose = 0; pose < 2; pose++) {
+                    player.setPos(start.add(3 * pose, pose, 0));
+                    player.setYRot(90 * pose);
+                    player.setXRot(-45 * pose);
+                    player.tickCount++;
+                    ImaginaryEnergyRelease.setHeld(player, true);
+                    NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+                    ImaginaryEnergyRelease.setHeld(player, false);
+                    var origin = player.getEyePosition().add(0, -0.1, 0);
+                    var forward = frame == EnergyReleaseSettings.Frame.RELATIVE ? new Vec3(0, 0, 1) : player.getLookAngle().normalize();
+                    var right = forward.cross(new Vec3(0, 1, 0)).normalize();
+                    var direction = path == bend ? right.add(right.cross(forward)).add(forward.scale(2)).normalize() : forward;
+                    var shots = h.getLevel().getEntitiesOfClass(ImaginaryEnergyProjectile.class, player.getBoundingBox().inflate(3),
+                        shot -> shot.getOwner() == player);
+                    h.assertTrue(shots.size() == 6 && shots.stream().anyMatch(shot -> shot.position().distanceToSqr(origin) < 1e-9),
+                        "launch_origin_follows_player");
+                    for (var shot : shots) {
+                        h.assertTrue(Math.abs(shot.position().subtract(origin).dot(forward)) < 1e-5, "spread_uses_launch_frame");
+                        h.assertTrue(shot.getDeltaMovement().distanceToSqr(direction) < 1e-8, "flight_uses_launch_frame");
+                        shot.discard();
+                    }
+                }
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void longFlightPathSync(GameTestHelper h) {
+        var points = java.util.stream.IntStream.range(1, 8193)
+            .mapToObj(i -> new Vec3(i / 256.0, 0, (i % 7) / 256.0)).toList();
+        var settings = new EnergyReleaseSettings(8, 1, 5, 0, 1, new EnergyFlightPath(points));
+        h.assertTrue(EnergyReleaseSettings.decode(settings.encode()).getOrThrow().equals(settings), "long_subgrid_path_storage");
+        var shot = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), h.getLevel());
+        var tracked = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), h.getLevel());
+        shot.follow(points);
+        var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
+        try {
+            shot.writeSpawnData(buffer);
+            tracked.readSpawnData(buffer);
+            buffer.clear();
+            tracked.writeSpawnData(buffer);
+            h.assertTrue(buffer.readVarInt() == points.size(), "full_spawn_path_count");
+            for (var point : points) h.assertTrue(buffer.readVec3().equals(point), "full_spawn_path_shape");
+        } finally {
+            buffer.release();
+        }
         h.succeed();
     }
 
@@ -423,8 +583,17 @@ public final class ImaginaryEnergyGameTests {
         PathAbilityExecution.triggerBlock(player,SrpsTriggers.BLOCK_INTERACT,origin.west());
         h.assertTrue(level.getBlockState(origin)==barrel,"another_source_keeps_previous_selection");
         level.setBlockAndUpdate(origin.east(2),Blocks.BEDROCK.defaultBlockState());
+        Consumer<BlockEvent.EntityPlaceEvent> protectLanding=event -> {
+            if(event.getEntity()==player && event.getPos().equals(origin.east().above()))event.setCanceled(true);
+        };
+        NeoForge.EVENT_BUS.addListener(protectLanding);
+        try {hitPosition(player,origin.east(),2);}
+        finally {NeoForge.EVENT_BUS.unregister(protectLanding);}
+        h.assertTrue(level.getBlockState(origin)==barrel && level.getBlockState(origin.east()).is(Blocks.COPPER_BLOCK)
+            && level.isEmptyBlock(origin.east().above()),"denied_fallback_preserves_whole_selection");
         hitPosition(player,origin.east(),2);
-        h.assertTrue(level.getBlockState(origin)==barrel && level.getBlockState(origin.east()).is(Blocks.COPPER_BLOCK),"blocked_destination_preserves_whole_stack");
+        h.assertTrue(level.getBlockState(origin.east().above())==barrel && level.getBlockState(origin.east(2).above()).is(Blocks.COPPER_BLOCK)
+            && level.getBlockState(origin.east(2)).is(Blocks.BEDROCK) && level.isEmptyBlock(origin),"blocked_destination_lifts_whole_stack");
         level.setBlockAndUpdate(origin.east(2),Blocks.AIR.defaultBlockState());
         hitPosition(player,origin.east(),3);
         h.assertTrue(level.isEmptyBlock(origin) && level.getBlockState(origin.east())==barrel && level.getBlockState(origin.east(2)).is(Blocks.COPPER_BLOCK),
@@ -460,6 +629,11 @@ public final class ImaginaryEnergyGameTests {
             var endpoint=Vec3.atLowerCornerOf(second).add(.04,.07,.91);
             spawnEnergy(player,endpoint,Vec3.ZERO,.1,0).tick();
             h.assertTrue(level.isEmptyBlock(first) && level.getBlockState(second).is(Blocks.COPPER_BLOCK),"off_center_air_endpoint_moves_selection_"+i);
+            var floor=second.east(3);
+            level.setBlockAndUpdate(floor,Blocks.STONE.defaultBlockState());
+            spawnEnergy(player,floor.above(2).getCenter(),new Vec3(0,-3,0),1,0).tick();
+            h.assertTrue(level.getBlockState(floor).is(Blocks.STONE) && level.getBlockState(floor.above()).is(Blocks.COPPER_BLOCK)
+                && level.isEmptyBlock(second),"direct_ground_hit_lands_selection_on_top_"+i);
         }
         h.succeed();
     }
@@ -496,14 +670,16 @@ public final class ImaginaryEnergyGameTests {
         var shot=spawnEnergy(player,origin.above(2).getCenter(),new Vec3(0,-3,0),1,0);
         shot.tick();
         h.assertTrue(Collections.frequency(messages,Texts.component("srps.node.box_select.captured",selected.size()))==1,"full_radius_reports_entire_canopy_once");
-        var blocked=origin.above(9);
-        level.setBlockAndUpdate(blocked.east(2),Blocks.STONE.defaultBlockState());
+        var blocked=origin.above(45);
+        var obstacles=BlockPos.withinManhattanStream(blocked,8,8,8).takeWhile(pos -> pos.distManhattan(blocked)<=8).map(BlockPos::immutable).toList();
+        for(var pos:obstacles)level.setBlock(pos,Blocks.STONE.defaultBlockState(),Block.UPDATE_CLIENTS);
         h.runAfterDelay(2,() -> {
             selected.replaceAll((pos,state) -> level.getBlockState(pos));
             spawnEnergy(player,blocked.getCenter(),Vec3.ZERO,.1,0).tick();
             h.assertTrue(messages.contains(Texts.component("srps.node.box_select.kept",selected.size(),
                 Texts.component("srps.node.box_select.occupied",Blocks.STONE.getName()))),"blocked_air_destination_names_obstacle");
             h.assertTrue(selected.entrySet().stream().allMatch(e -> level.getBlockState(e.getKey())==e.getValue()),"blocked_move_keeps_all_sources");
+            for(var pos:obstacles)level.removeBlock(pos,false);
             var suspended=origin.above(23);
             spawnEnergy(player,suspended.getCenter(),Vec3.ZERO,.1,0).tick();
             h.assertTrue(messages.contains(Texts.component("srps.node.box_select.moved",selected.size())),"plant_at_selection_edge_allows_whole_move");
@@ -699,10 +875,11 @@ public final class ImaginaryEnergyGameTests {
                 if(mode!=AmberCrystalGrowth.Mode.ALGORITHM)
                     h.assertTrue(snapshot.get(BlockPos.ZERO).getUUID("crystal_id").equals(initialId),"original_seed_in_selection_"+mode);
                 var blocked=center.west(8);
-                var obstacle=blocked.offset(overlap.subtract(center));
+                var obstacle=blocked.offset(snapshot.keySet().stream().min(Comparator.comparingInt(BlockPos::getY)).orElseThrow());
                 level.setBlockAndUpdate(obstacle,Blocks.STONE.defaultBlockState());
                 hitPosition(player,blocked,1);
-                h.assertTrue(crystalSnapshot(player,center,separate.id).equals(snapshot) && crystalSnapshot(player,blocked,separate.id).isEmpty(),"blocked_growth_stays_intact_"+mode);
+                h.assertTrue(crystalSnapshot(player,blocked.above(),separate.id).equals(snapshot) && level.getBlockState(obstacle).is(Blocks.STONE),
+                    "blocked_growth_relocates_whole_shape_"+mode);
                 level.removeBlock(obstacle,false);
                 hitPosition(player,overlap,1);
                 h.assertTrue(crystalSnapshot(player,overlap,separate.id).equals(snapshot),"overlap_preserves_entire_stack_"+mode);
