@@ -3,6 +3,7 @@ package net.luoshu.srps.neoforge.client;
 import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.luoshu.srps.neoforge.block.entity.TeleportAnchorBlockEntity;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 import software.bernie.geckolib.model.DefaultedBlockGeoModel;
 import net.luoshu.srps.neoforge.SrpsNeoForge;
 import net.luoshu.srps.neoforge.client.input.ModKeyMappings;
@@ -54,13 +55,15 @@ public final class PathClient {
     }
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(SrpsBlocks.TELEPORT_ANCHOR_ENTITY.get(),
-            ctx -> new GeoBlockRenderer<TeleportAnchorBlockEntity>(
+        event.registerBlockEntityRenderer(SrpsBlocks.TELEPORT_ANCHOR_ENTITY.get(), ctx -> {
+            var renderer = new GeoBlockRenderer<TeleportAnchorBlockEntity>(
                 new DefaultedBlockGeoModel<>(ResourceLocation.parse("srps:teleport_anchor"))) {
-                    @Override public AABB getRenderBoundingBox(TeleportAnchorBlockEntity anchor) {
-                        return new AABB(anchor.getBlockPos()).expandTowards(0,1,0);
-                    }
-                }.withScale(0.57f));
+                @Override public AABB getRenderBoundingBox(TeleportAnchorBlockEntity anchor) {
+                    return new AABB(anchor.getBlockPos()).expandTowards(0,1,0);
+                }
+            }.withScale(0.57f);
+            return renderer.addRenderLayer(new AutoGlowingGeoLayer<>(renderer));
+        });
         event.registerEntityRenderer(SrpsEntities.IMAGINARY_ENERGY.get(),NoopRenderer::new);
         event.registerEntityRenderer(SrpsEntities.CONDENSED_ZOMBIE.get(),CondensedZombieRenderer::new);
         event.registerEntityRenderer(SrpsEntities.TRANSFIGURED_BLOCK.get(),TransfiguredBlockRenderer::new);

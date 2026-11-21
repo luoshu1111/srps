@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.entity.misc;
 
+import net.luoshu.srps.neoforge.system.skill.BoxScan;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
 import java.util.ArrayDeque;
@@ -30,6 +31,16 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     private double strength = EnergyReleaseSettings.DEFAULT.strength();
     private int flightTicks;
     private boolean finished;
+    private BoxScan boxScan;
+
+    public BoxScan boxScan() {return boxScan;}
+    public void setBoxScan(BoxScan scan) {boxScan=scan;}
+
+    @Override
+    public void onRemovedFromLevel() {
+        if (boxScan != null) boxScan.finish();
+        super.onRemovedFromLevel();
+    }
 
     public void setEnergy(double initialEnergy, double strength) {
         this.initialEnergy = initialEnergy;
@@ -102,7 +113,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     private void tickPath() {
         double speed = getDeltaMovement().length();
         Vec3 start = position();
-        Vec3 step = nextStep(speed, getDeltaMovement().normalize());
+        Vec3 step = nextStep(waypoints, start, speed, getDeltaMovement().normalize());
         setDeltaMovement(step);
         super.tick();
         if (isRemoved() || pathDeflected) return;
@@ -115,7 +126,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
         double remaining = speed - length;
         while (remaining > 1e-7) {
             start = position();
-            step = nextStep(remaining, direction);
+            step = nextStep(waypoints, start, remaining, direction);
             double stepLength = step.length();
             if (stepLength < 1e-8) break;
             setDeltaMovement(step);
@@ -134,9 +145,9 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
         setDeltaMovement(direction.scale(nextSpeed));
     }
 
-    private Vec3 nextStep(double distance, Vec3 direction) {
+    public static Vec3 nextStep(ArrayDeque<Vec3> waypoints, Vec3 position, double distance, Vec3 direction) {
         while (!waypoints.isEmpty()) {
-            var delta = waypoints.element().subtract(position());
+            var delta = waypoints.element().subtract(position);
             double length = delta.length();
             if (length > distance) return delta.scale(distance / length);
             waypoints.remove();
@@ -148,6 +159,10 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     @Override
     protected void onDeflection(Entity deflector, boolean deflectedByPlayer) {
         super.onDeflection(deflector, deflectedByPlayer);
+        if (boxScan != null && !boxScan.belongsTo(getOwner())) {
+            boxScan.finish();
+            boxScan = null;
+        }
         if (!waypoints.isEmpty()) level().broadcastEntityEvent(this, END_PATH);
         pathDeflected = true;
         waypoints.clear();
@@ -161,10 +176,12 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
 
     private void trail(Vec3 start) {
         if (!level().isClientSide() || isRemoved()) return;
+        Vec3 camera = net.luoshu.srps.neoforge.client.BoxLandingGrid.firstPersonScanCamera(getOwner());
         Vec3 step = position().subtract(start);
         int count = Math.max(1, (int) Math.ceil(step.length() / 0.2));
         for (int i = 0; i < count; i++) {
             Vec3 point = start.add(step.scale((double) i / count));
+            if (camera != null && (i > 0 || point.distanceToSqr(camera) < 9)) continue;
             level().addParticle(ParticleTypes.END_ROD, point.x, point.y, point.z, 0, 0, 0);
         }
     }
@@ -185,6 +202,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
         try {
             ImaginaryEnergyRelease.onProjectileFinished(this, position, target, energy, blockHit);
         } finally {
+            if (boxScan != null) boxScan.finish();
             discard();
             server.sendParticles(ParticleTypes.END_ROD, position.x, position.y, position.z, 6, 0.08, 0.08, 0.08, 0.02);
         }

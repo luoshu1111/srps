@@ -41,6 +41,13 @@ neoForge.runs {
             programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
             ideName = 'srps UI Smoke Test'
         }
+        boxLandingClient {
+            client()
+            sourceSet = sourceSets.gameTest
+            gameDirectory = layout.buildDirectory.dir('runs/boxLandingClient')
+            systemProperty 'srps.boxLandingClient', 'true'
+            programArguments.addAll '--width', '960', '--height', '600'
+        }
         amberSyncClient {
             client()
             sourceSet = sourceSets.gameTest

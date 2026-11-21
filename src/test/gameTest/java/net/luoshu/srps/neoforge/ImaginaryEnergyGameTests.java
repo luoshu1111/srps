@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
+import net.luoshu.srps.neoforge.network.BoxPreviewSync;
 import java.util.UUID;
 import java.util.ArrayList;
 import net.minecraft.network.chat.Component;
@@ -265,6 +266,12 @@ public final class ImaginaryEnergyGameTests {
                     for (var shot : shots) {
                         h.assertTrue(Math.abs(shot.position().subtract(origin).dot(forward)) < 1e-5, "spread_uses_launch_frame");
                         h.assertTrue(shot.getDeltaMovement().distanceToSqr(direction) < 1e-8, "flight_uses_launch_frame");
+                        if(shot.position().distanceToSqr(origin)<1e-9) {
+                            var expected=ImaginaryEnergyRelease.predictFlight(player).orElseThrow().impact();
+                            for(int i=0;i<12 && !shot.isRemoved();i++)shot.tick();
+                            h.assertTrue(shot.isRemoved() && shot.position().distanceToSqr(expected.getLocation())<1e-8,
+                                "predicted_air_endpoint_matches_central_shot_in_both_frames");
+                        }
                         shot.discard();
                     }
                 }
@@ -606,6 +613,64 @@ public final class ImaginaryEnergyGameTests {
         h.succeed();
     }
 
+    @GameTest(template="empty",batch="box_scan")
+    public static void boxScanOnlyPulsesOnNewPress(GameTestHelper h) {
+        var level=h.getLevel();
+        var player=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"BoxScan")) {
+            @Override public boolean hasDisconnected() {return false;}
+        };
+        var source=h.absolutePos(new BlockPos(0,45,0));
+        player.setPos(source.west(5).getCenter());
+        player.setData(SrpsPathData.ENERGY_RELEASE_SETTINGS,new EnergyReleaseSettings(8,1,5,0,1));
+        var sent=AbilityMovementGameTests.connection(h,player);
+        java.util.function.Supplier<List<BoxPreviewSync>> scans=() -> sent.stream()
+            .filter(net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket.class::isInstance)
+            .map(p -> ((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket)p).payload())
+            .filter(BoxPreviewSync.class::isInstance).map(BoxPreviewSync.class::cast).toList();
+        Runnable tick=() -> {player.tickCount++;NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));};
+        var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.BLOCK_RANGE,0,0);
+        var box=new PathAbilityDesign.Node("box",SrpsAbilityNodes.BOX_SELECT,0,0);
+        configureImpact(player,SrpsPaths.TRAILBLAZE,List.of(range,box),List.of(
+            new PathAbilityDesign.Edge("root.0","range"),new PathAbilityDesign.Edge("range","box")));
+        player.setPos(source.south(4).getCenter());
+        player.setYRot(180);player.setXRot(16);
+        level.setBlockAndUpdate(source,Blocks.COPPER_BLOCK.defaultBlockState());
+        for(int i=0;i<15;i++)tick.run();
+        h.assertTrue(scans.get().size()==0,"no_scan_while_idle");
+        ImaginaryEnergyRelease.setHeld(player,true);tick.run();
+        ImaginaryEnergyRelease.setHeld(player,true);tick.run();tick.run();
+        h.assertTrue(scans.get().size()==1,"first_capture_previews_once_per_press");
+        ImaginaryEnergyRelease.setHeld(player,false);
+        var preview=scans.get().getFirst();
+        var capture=(ImaginaryEnergyProjectile)level.getEntity(preview.projectileId());
+        h.assertTrue(capture!=null && preview.flightTicks()>0 && preview.cells().contains(source),"forecast_identifies_shot_and_surface");
+        capture.setDeltaMovement(capture.getDeltaMovement().scale(.16));
+        for(int i=0;i<24;i++)capture.tick();
+        h.assertTrue(!capture.isRemoved() && preview.flightTicks()<24 && scans.get().size()==1,"no_confirmation_after_estimate_expires");
+        for(int i=0;i<55 && !capture.isRemoved();i++)capture.tick();
+        h.assertTrue(capture.isRemoved() && scans.get().size()==2,"actual_capture_confirms_once");
+        var confirmed=scans.get().getLast();
+        h.assertTrue(confirmed.projectileId()==preview.projectileId() && confirmed.flightTicks()==0 && confirmed.cells().contains(source),
+            "confirm_same_projectile_and_selected_surface");
+        player.setData(SrpsPathData.ENERGY_RELEASE_SETTINGS,new EnergyReleaseSettings(2,1,5,0,1));
+        player.setYRot(0);player.setXRot(0);
+        ImaginaryEnergyRelease.setHeld(player,true);tick.run();
+        var shots=level.getEntitiesOfClass(ImaginaryEnergyProjectile.class,player.getBoundingBox().inflate(4),
+            shot -> shot.getOwner()==player && shot.getDeltaMovement().z>0);
+        h.assertTrue(shots.size()==1 && scans.get().size()==2,"move_shot_has_no_launch_scan");
+        var move=shots.getFirst();
+        for(int i=0;i<12 && !move.isRemoved();i++)move.tick();
+        h.assertTrue(move.isRemoved() && level.isEmptyBlock(source) && scans.get().size()==2,"successful_move_has_no_impact_scan");
+        ImaginaryEnergyRelease.setHeld(player,false);
+        configureImpact(player,SrpsPaths.TRAILBLAZE,List.of(),List.of());
+        ImaginaryEnergyRelease.setHeld(player,true);tick.run();
+        h.assertTrue(scans.get().size()==2,"ordinary_energy_shot_has_no_grid");
+        ImaginaryEnergyRelease.setHeld(player,false);
+        level.getEntitiesOfClass(ImaginaryEnergyProjectile.class,player.getBoundingBox().inflate(4),
+            shot -> shot.getOwner()==player).forEach(ImaginaryEnergyProjectile::discard);
+        h.succeed();
+    }
+
     @GameTest(template="empty",batch="terrain_projectiles")
     public static void boxMovesDirectBlockHitsToAirEndpoints(GameTestHelper h) {
         var level=h.getLevel();
@@ -913,7 +978,7 @@ public final class ImaginaryEnergyGameTests {
         return snapshot;
     }
 
-    private static void configureImpact(ServerPlayer player, PathType path, List<PathAbilityDesign.Node> nodes,
+    static void configureImpact(ServerPlayer player, PathType path, List<PathAbilityDesign.Node> nodes,
                                         List<PathAbilityDesign.Edge> edges) {
         PathRewards.unlock(player, path);
         PathData.setLevel(player, path, 100);

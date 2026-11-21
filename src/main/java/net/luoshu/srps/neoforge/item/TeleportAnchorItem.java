@@ -15,6 +15,7 @@ import software.bernie.geckolib.animatable.GeoItem;
 import software.bernie.geckolib.animatable.client.GeoRenderProvider;
 import software.bernie.geckolib.model.DefaultedBlockGeoModel;
 import software.bernie.geckolib.renderer.GeoItemRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.util.GeckoLibUtil;
@@ -54,7 +55,10 @@ public final class TeleportAnchorItem extends BlockItem implements GeoItem {
             private GeoItemRenderer<TeleportAnchorItem> renderer;
 
             @Override public BlockEntityWithoutLevelRenderer getGeoItemRenderer() {
-                if (renderer == null) renderer = new GeoItemRenderer<>(new DefaultedBlockGeoModel<>(ResourceLocation.parse("srps:teleport_anchor")));
+                if (renderer == null) {
+                    renderer = new GeoItemRenderer<>(new DefaultedBlockGeoModel<>(ResourceLocation.parse("srps:teleport_anchor")));
+                    renderer.addRenderLayer(new AutoGlowingGeoLayer<>(renderer));
+                }
                 return renderer;
             }
         });

@@ -1,5 +1,12 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.LivingEntity;
 import java.util.*;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.minecraft.network.chat.Component;
@@ -41,6 +48,33 @@ public final class BoxSelection {
     }
 
     public Set<UUID> crystalIds() {return generated.keySet();}
+    public boolean hasSelection() {return !terrain.isEmpty() || !generated.isEmpty();}
+    public boolean collecting() {return collecting;}
+
+    public static Set<BlockPos> previewCapture(ServerPlayer player,HitResult hit,PathAbilityDesign.Node producer) {
+        var level=player.serverLevel();
+        var dest=BlockPos.containing(hit.getLocation());
+        var cells=new LinkedHashSet<BlockPos>();
+        if(producer.kind().definition() instanceof BlockRangeNode range) {
+            if(hit instanceof BlockHitResult block)dest=block.getBlockPos();
+            var position=new PathPositionParameter(hit.getLocation(),Optional.empty(),Optional.of(level.dimension()),Optional.of(dest));
+            var input=PathAbilityExecution.Frame.empty().withPosition(position);
+            var scratch=new HashMap<BlockPos,Block>();
+            for(var frame:BlockRangeNode.select(input,range.setting(producer),level::hasChunkAt))
+                SelectedTerrain.capture(player,frame.block().pos(),scratch,cells);
+        } else if(producer.kind().definition() instanceof AmberCrystalNode amber) {
+            var target=hit instanceof EntityHitResult entity?entity.getEntity():player;
+            var shape=amber.parameters(producer);
+            var direction=shape.shape()==PathShapeParameter.Form.WALL?target.getLookAngle().multiply(1,0,1):new Vec3(0,1,0);
+            int count=AmberCrystalNode.count(AmberCrystals.capacity(PathData.getLevel(player,SrpsPaths.PRESERVATION)),shape.tier());
+            for(var offset:new PathShapeParameter(shape.shape(),direction).offsets(count)) {
+                var pos=dest.offset(offset);
+                if(TransfiguredBlocks.accessible(player,pos) && level.isEmptyBlock(pos)
+                    && level.getEntitiesOfClass(LivingEntity.class,new AABB(pos)).isEmpty())cells.add(pos);
+            }
+        }
+        return cells;
+    }
 
     public PathAbilityExecution.Frame previousGrowth(ServerPlayer player,PathBlockParameter.Generation generation,PathAbilityExecution.Frame input) {
         if(!previous.growthStarted && !previous.movingGrowth)return null;
@@ -159,6 +193,7 @@ public final class BoxSelection {
             mobile.setPos(mobile.position().add(Vec3.atLowerCornerOf(offset)));
         generation.markRelocated(moved.keySet(),offset);
         for(var batch:batches)AmberCrystalGrowth.cancel(level,batch);
+        collecting=false;
         generated=moved;
         activation=next;
         anchor=anchor.offset(offset);
@@ -187,6 +222,9 @@ public final class BoxSelection {
         }
         if(selected.isEmpty())return null;
         if(next!=activation) {
+            collecting=generated.entrySet().stream().noneMatch(entry ->
+                !level.hasChunkAt(entry.getValue()) || AmberCrystals.selectedBlock(player,entry.getValue(),entry.getKey())!=null
+                    || AmberCrystals.selectedEntity(player,entry.getKey())!=null);
             generated.forEach((id,pos) -> {
                 if(!selected.containsKey(id))AmberCrystals.removeSelected(player,pos,id);
             });

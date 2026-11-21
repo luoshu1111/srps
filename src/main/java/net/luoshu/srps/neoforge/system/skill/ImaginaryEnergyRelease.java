@@ -1,5 +1,8 @@
 package net.luoshu.srps.neoforge.system.skill;
 
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.core.Direction;
 import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
@@ -43,7 +46,10 @@ public final class ImaginaryEnergyRelease {
             state.stopped = false;
             return;
         }
-        if (!state.held) state.dimension = player.level().dimension();
+        if (!state.held) {
+            state.dimension = player.level().dimension();
+            state.scanPending = true;
+        }
         state.held = true;
     }
 
@@ -81,7 +87,10 @@ public final class ImaginaryEnergyRelease {
             int speedCost = (int) Math.ceil(settings.speed() * LAUNCH_COST_PER_SPEED);
             double firingCost = (baseUpkeep + speedCost) * costPercent / 100.0;
             if (!canAfford(energy, firingCost)) state.stopped = true;
-            else if (launch(player, settings, sampleCount(settings.radius()))) cost = firingCost;
+            else if (launch(player, settings, sampleCount(settings.radius()), state.scanPending)) {
+                state.scanPending = false;
+                cost = firingCost;
+            }
         }
         double remaining = Math.max(0, energy - cost);
         if (remaining != energy) PathData.setImaginaryEnergy(player, remaining);
@@ -100,15 +109,12 @@ public final class ImaginaryEnergyRelease {
         return samples + (int) Math.ceil(outerArea * 0.8);
     }
 
-    private static boolean launch(ServerPlayer player, EnergyReleaseSettings settings, int count) {
+    private static boolean launch(ServerPlayer player, EnergyReleaseSettings settings, int count, boolean scan) {
         var level = player.serverLevel();
-        Vec3 origin = player.getEyePosition().add(0, -0.1, 0);
-        boolean view = settings.frame() == EnergyReleaseSettings.Frame.VIEW;
-        Vec3 direction = view ? player.getLookAngle().normalize() : new Vec3(0, 0, 1);
-        Vec3 right = direction.cross(Math.abs(direction.y) > 0.99 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
-        if (view && !settings.path().points().isEmpty()) right = Vec3.directionFromRotation(0, player.getYRot() + 90);
-        Vec3 up = right.cross(direction);
+        var aim = aim(player, settings);
+        Vec3 origin = aim.origin(), direction = aim.direction(), right = aim.right(), up = aim.up();
         var spawned = new ArrayList<ImaginaryEnergyProjectile>(count);
+
         for (int i = 0; i < count; i++) {
             Vec3 start = origin;
             if (i > 0) {
@@ -130,7 +136,53 @@ public final class ImaginaryEnergyRelease {
             }
             spawned.add(projectile);
         }
-        return !spawned.isEmpty();
+        if (spawned.isEmpty()) return false;
+        if (scan) spawned.getFirst().setBoxScan(PathAbilityExecution.previewBoxes(player, spawned.getFirst().getId()));
+        return true;
+    }
+
+    private record Aim(Vec3 origin, Vec3 direction, Vec3 right, Vec3 up) {}
+
+    private static Aim aim(ServerPlayer player, EnergyReleaseSettings settings) {
+        boolean view = settings.frame() == EnergyReleaseSettings.Frame.VIEW;
+        Vec3 direction = view ? player.getLookAngle().normalize() : new Vec3(0, 0, 1);
+        Vec3 right = direction.cross(Math.abs(direction.y) > 0.99 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
+        if (view && !settings.path().points().isEmpty()) right = Vec3.directionFromRotation(0, player.getYRot() + 90);
+        return new Aim(player.getEyePosition().add(0, -0.1, 0), direction, right, right.cross(direction));
+    }
+
+    public record Forecast(HitResult impact, int ticks) {}
+
+    public static Optional<Forecast> predictFlight(ServerPlayer player) {
+        var settings = player.getData(SrpsPathData.ENERGY_RELEASE_SETTINGS);
+        var aim = aim(player, settings);
+        var level = player.serverLevel();
+        Vec3 pos = aim.origin(), direction = aim.direction();
+        var points = new ArrayDeque<>(settings.path().worldPoints(pos, aim.right(), aim.up(), direction));
+        double speed = (float) settings.speed();
+        int ticks = 0;
+        do {
+            double distance = speed;
+            float drag = level.getFluidState(BlockPos.containing(pos)).is(FluidTags.WATER) ? .8F : .99F;
+            while (distance > 1e-7) {
+                var step = ImaginaryEnergyProjectile.nextStep(points, pos, distance, direction);
+                var end = pos.add(step);
+                if (!level.hasChunkAt(BlockPos.containing(end))) return Optional.empty();
+                var hit = level.clip(new ClipContext(pos, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                var entity = ProjectileUtil.getEntityHitResult(level, player, pos,
+                    hit.getLocation(), new AABB(pos, end).inflate(1), candidate -> candidate.canBeHitByProjectile()
+                        && !(candidate instanceof ImaginaryEnergyProjectile) && !player.isPassengerOfSameVehicle(candidate));
+                if (entity != null) return Optional.of(new Forecast(entity, ticks + 1));
+                if (hit.getType() != HitResult.Type.MISS) return Optional.of(new Forecast(hit, ticks + 1));
+                pos = end;
+                double length = step.length();
+                if (length < 1e-8) break;
+                direction = step.scale(1 / length);
+                distance -= length;
+            }
+            speed *= drag;
+        } while (EnergyReleaseSettings.remainingEnergy(settings.energy(), settings.strength(), ++ticks) > settings.strength());
+        return Optional.of(new Forecast(BlockHitResult.miss(pos, Direction.UP, BlockPos.containing(pos)), ticks));
     }
 
     private static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -142,12 +194,12 @@ public final class ImaginaryEnergyRelease {
             || player.hasDisconnected() || player.level() != projectile.level()) return;
         var cell = blockHit == null ? BlockPos.containing(position) : blockHit.getBlockPos();
         var eventPosition = new PathPositionParameter(position, Optional.empty(), Optional.of(projectile.level().dimension()), Optional.of(cell));
-        var impact = ImaginaryEnergyImpact.capture(player, position, target, blockHit);
+        var impact = ImaginaryEnergyImpact.capture(player, position, target, blockHit, projectile.boxScan());
         PathAbilityExecution.triggerParticle(player, target, energy, eventPosition, impact);
     }
 
     private static final class ReleaseState {
-        private boolean held;
+        private boolean held, scanPending;
         private boolean stopped;
         private int lastInput;
         private ResourceKey<Level> dimension;

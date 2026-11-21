@@ -52,7 +52,7 @@ public final class AbilityMovementGameTests {
         PathAbilityCircuits.applyPreset(player,SrpsPaths.TRAILBLAZE,new PathAbilityDesign.Graph(List.of(nodes),edges),rules);
     }
     private static void flush(ServerPlayer player) {PathAbilityMovement.tick(new PlayerTickEvent.Post(player));}
-    private static List<Packet<?>> connection(GameTestHelper h,ServerPlayer player) {
+    static List<Packet<?>> connection(GameTestHelper h,ServerPlayer player) {
         var sent=new ArrayList<Packet<?>>();
         player.connection=new ServerGamePacketListenerImpl(h.getLevel().getServer(),
             new Connection(PacketFlow.SERVERBOUND),player,

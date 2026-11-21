@@ -23,6 +23,7 @@ public final class SrpsNeoForge {
         container.registerConfig(ModConfig.Type.SERVER, PathAbilityConfig.SPEC, "srps-abilities-server.toml");
         SrpsRegistries.register(modBus);
         modBus.addListener(PathMovementSync::register);
+        modBus.addListener(BoxPreviewSync::register);
         modBus.addListener(SkillActivationPayload::register);
         modBus.addListener(ErosionDarknessSync::register);
         modBus.addListener(InactivePathNoticePayload::register);

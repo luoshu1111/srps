@@ -1,5 +1,10 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import com.google.common.base.Suppliers;
+import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
+import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
+import net.luoshu.srps.neoforge.system.skill.BoxScan;
+import java.util.function.Supplier;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 
@@ -134,6 +139,37 @@ public final class PathAbilityExecution {
     private static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial) {
         trigger(player,trigger,other,value,movement,initial,null);
     }
+    public static BoxScan previewBoxes(ServerPlayer player,int projectileId) {
+        var hit=Suppliers.memoize(() -> ImaginaryEnergyRelease.predictFlight(player));
+        var forecast=new HashSet<BlockPos>();
+        for(var path:PathType.values())if(PathAbilitySources.eligible(player,path)) {
+            previewBoxes(player,path,PathAbilityCircuits.activeRoutes(player,path),player.getData(SrpsPathData.ABILITY_SOURCES).rules(path),
+                player.getData(SrpsPathData.CIRCUIT_STATE),hit,forecast);
+        }
+        var inventory=player.getInventory();
+        for(int i=0;i<inventory.getContainerSize();i++) {
+            var page=inventory.getItem(i).get(PathReferencePage.CONTENT);
+            if(page==null)continue;
+            var preset=page.preset().resolve(player.registryAccess());
+            if(preset!=null)previewBoxes(player,preset.path,preset.routes,preset.snapshot.rules(),
+                player.getData(SrpsPathData.REFERENCE_STATES).get(page.copy()),hit,forecast);
+        }
+        return new BoxScan(player,projectileId,forecast,forecast.isEmpty()?0:hit.get().orElseThrow().ticks());
+    }
+
+    private static void previewBoxes(ServerPlayer player,PathType path,List<PathAbilityDesign.Route> routes,List<PathAbilityRule> rules,
+                                     PathAbilityCircuitState state,Supplier<Optional<ImaginaryEnergyRelease.Forecast>> impact,Set<BlockPos> forecast) {
+        for(var route:routes) {
+            var rule=rules.get(route.root());
+            var steps=route.steps();
+            if(rule.trigger()!=SrpsTriggers.IMAGINARY_ENERGY_HIT || !rule.modifiers().isEmpty() || steps.size()!=2
+                || route.output().kind()!=SrpsAbilityNodes.BOX_SELECT)continue;
+            var selection=state==null?null:state.selected(path,route.root(),route.output().id(),player.level().dimension());
+            if(selection!=null && selection.hasSelection())continue;
+            impact.get().ifPresent(hit -> forecast.addAll(BoxSelection.previewCapture(player,hit.impact(),steps.getFirst())));
+        }
+    }
+
     public static void triggerParticle(ServerPlayer player,Entity other,double energy,PathPositionParameter position,ImaginaryEnergyImpact impact) {
         var initial = Frame.empty().withPosition(position);
         trigger(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,other,energy,PathAbilityMovement.Sample.EMPTY,initial,impact);
@@ -251,13 +287,19 @@ public final class PathAbilityExecution {
     public List<BoxSelection> previousSelections(String producer) {
         return state.previousSelections(root,producer,activation,player.level().dimension());
     }
+    private final Set<BlockPos> scannedCells=new LinkedHashSet<>();
     private final Set<BoxSelection> terrainSelections=new LinkedHashSet<>();
     public Frame boxSelect(PathAbilityDesign.Node node,Frame input) {
         if(!trigger.imaginaryEnergy() || input.block()==null || input.position()==null
             || input.position().dimension().filter(key -> !player.level().dimension().equals(key)).isPresent())return null;
         var selection=state.selection(root,node.id(),player.level().dimension());
         if(input.block().generation()==null)terrainSelections.add(selection);
-        return selection.apply(player,activation,input);
+        var result=selection.apply(player,activation,input);
+        if(result!=null && selection.collecting() && particleImpact!=null && particleImpact.boxScan()!=null) {
+            scannedCells.addAll(result.block().positions());
+            for(var entity:result.block().entities())scannedCells.add(entity.blockPosition());
+        }
+        return result;
     }
     public long time() {return now;}
     public PathAbilityMovement.Sample movement() {return movement;}
@@ -314,6 +356,10 @@ public final class PathAbilityExecution {
         finally {
             for(var selection:terrainSelections)selection.showTerrainResult(player,activation);
             terrainSelections.clear();
+            if(!scannedCells.isEmpty()) {
+                particleImpact.boxScan().capture(scannedCells);
+                scannedCells.clear();
+            }
         }
     }
     private void walkChildren(String from,Frame input) {

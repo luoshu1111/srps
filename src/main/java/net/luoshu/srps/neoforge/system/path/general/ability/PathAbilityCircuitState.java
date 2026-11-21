@@ -30,6 +30,9 @@ public final class PathAbilityCircuitState {
             return key.path==path && key.root==root && key.dimension.equals(dimension) && entry.getValue().matches(producer,activation);
         }).map(Map.Entry::getValue).toList();
     }
+    public BoxSelection selected(PathType path,int root,String node,ResourceKey<Level> dimension) {
+        return selections.get(new BoxKey(path,root,node,dimension));
+    }
     private final Map<String,Integer> counts=new HashMap<>();
     private record Pending(PathType path,int root,long due,Runnable resume,Runnable cancel,boolean sourceCooldown) {}
     private final List<Pending> pending=new ArrayList<>();
