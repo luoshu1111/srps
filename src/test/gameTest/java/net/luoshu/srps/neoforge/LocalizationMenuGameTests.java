@@ -152,7 +152,7 @@ public final class LocalizationMenuGameTests {
         verifyMenu(helper,player,"paths-shell");
         helper.assertTrue(dispatcher.execute("srps get",source)==1,"get_command_result");
         helper.assertTrue(!messages.isEmpty(),"get_command_keeps_feedback");
-        var original=player.registryAccess().registryOrThrow(PathReferencePreset.REGISTRY).get(ResourceLocation.parse("srps:second_wind"));
+        var original=player.registryAccess().registryOrThrow(PathReferencePreset.REGISTRY).get(ResourceLocation.parse("srps_ui:second_wind"));
         var reprint=new PathReferencePreset.Reference(ResourceLocation.parse("test:healing_note"),original);
         PathAbilityPresets.learn(player,reprint);
         for(var path:PathType.enabledValues()) {

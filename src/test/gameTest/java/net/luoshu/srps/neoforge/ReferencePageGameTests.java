@@ -56,7 +56,7 @@ public final class ReferencePageGameTests {
 
     @GameTest(template="empty") public static void referenceSingleFileRegistration(GameTestHelper h) {
         var access=h.getLevel().registryAccess();
-        var original=access.registryOrThrow(PathReferencePreset.REGISTRY).get(ResourceLocation.parse("srps:second_wind"));
+        var original=access.registryOrThrow(PathReferencePreset.REGISTRY).get(ResourceLocation.parse("srps_ui:second_wind"));
         var file=new com.google.gson.JsonObject();
         file.addProperty("name","example.reference.name");
         file.addProperty("description","example.reference.description");
@@ -88,7 +88,7 @@ public final class ReferencePageGameTests {
             var restored=ItemStack.parse(level.registryAccess(),stack.save(level.registryAccess())).orElseThrow();
             h.assertTrue(ItemStack.matches(stack,restored),"item_round_trip");
         }
-        h.assertTrue(ids.containsAll(List.of(ResourceLocation.parse("srps:second_wind"),ResourceLocation.parse("srps:return_stroke"))),"both_presets_in_vanilla_chest");
+        h.assertTrue(ids.containsAll(List.of(ResourceLocation.parse("srps_ui:second_wind"),ResourceLocation.parse("srps_ui:return_stroke"))),"both_presets_in_vanilla_chest");
         h.succeed();
     }
 
@@ -106,7 +106,7 @@ public final class ReferencePageGameTests {
         file.addProperty("path",path.getSerializedName());
         file.addProperty("preset",PathAbilityPresets.share(path,snapshot));
         var preset=PathReferencePreset.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,file).getOrThrow();
-        var ref=new PathReferencePreset.Reference(ResourceLocation.parse("srps:second_wind"),preset);
+        var ref=new PathReferencePreset.Reference(ResourceLocation.parse("srps_ui:second_wind"),preset);
         h.assertTrue(ref.resolve(level.registryAccess()).snapshot.equals(snapshot),"older_working_edition_remains_fixed");
         var stack=new ItemStack(PathReferencePage.ITEM.get());
         var page=new PathReferencePage.Inscription(ref,UUID.randomUUID(),preset.wear);
