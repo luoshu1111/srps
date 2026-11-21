@@ -123,7 +123,7 @@ public final class PathProgressChecks {
             check(conditions.length==PathUnlocks.specialConditions(path).size()+(PathUnlocks.hasFallback(path)?1:0),"numbered_conditions_include_applicable_fallback");
             for(int i=0;i<conditions.length;i++)
                 check(conditions[i].startsWith((i+1)+"，") && !conditions[i].contains("srps.path_progress_checks.text_56"),"one_numbered_unlock_condition_per_line");
-            double threshold=path==SrpsPaths.ELATION?225:625;
+            double threshold=625;
             var below=PathState.EMPTY.withProgress(path,new PathProgress(threshold-0.01,0));
             check(!PathUnlocks.apply(below).selection().unlocked().contains(path), "below_fallback_threshold");
             var reached=PathUnlocks.apply(below.withProgress(path,new PathProgress(threshold,0)));
@@ -229,9 +229,9 @@ public final class PathProgressChecks {
     private static void check(boolean condition, String message) { if (!condition) throw new AssertionError(message); }
     private static void growthChecks() {
         int[][] expected = {
-            {60,1800,1500,0,0}, {30,2400,0,0,45}, {90,0,0,0,135},
-            {0,0,0,2250,45}, {20,0,6000,600,0}, {0,0,0,450,225},
-            {90,1200,0,450,0}, {100,0,2000,600,0}, {60,800,2000,0,60}, {36,720,1800,540,54}
+            {60,1800,1500,0,0}, {30,2400,0,0,75}, {100,0,0,500,150},
+            {0,0,0,3750,75}, {20,400,5000,500,50}, {20,400,0,1000,250},
+            {90,1200,0,750,0}, {100,0,2000,1000,0}, {40,800,1000,1000,100}, {20,400,1000,1500,150}
         };
         for (var path : PathType.values()) {
             var wanted = expected[path.ordinal()];

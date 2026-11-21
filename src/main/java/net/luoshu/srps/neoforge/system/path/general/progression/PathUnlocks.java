@@ -14,7 +14,6 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 public final class PathUnlocks {
     public static final double FALLBACK_EXP = 625;
     public static final double DESTRUCTION_EXP = 25;
-    public static final double ELATION_EXP = 225;
     private PathUnlocks() {}
     public static PathState apply(PathState state) {
         for (var path : PathType.enabledValues()) {

@@ -41,7 +41,7 @@ public final class PathMovementChecks {
 
     private static void erudition() {
         var path=SrpsPaths.ERUDITION;
-        check(PathAbilitySources.supported(path) && path.definition().growthWeights().equals(List.of(18,18,18,18,18)),"erudition_opens_with_balanced_growth");
+        check(PathAbilitySources.supported(path) && path.definition().growthWeights().equals(List.of(10,10,10,30,30)),"erudition_opens_with_energy_focused_growth");
         for(var kind:PathAbilityDesign.Kind.availableTypes())for(var candidate:kind.definition().paletteVariants(node(kind))) {
             candidate.configuration().validateAvailable(path);
             var expected=candidate.configuration().exclusivePath()!=null && candidate.configuration().exclusivePath()!=path?PathNodeAffinities.Status.POOR:switch(kind.definition().category()) {

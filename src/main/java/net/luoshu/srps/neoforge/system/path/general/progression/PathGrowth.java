@@ -12,8 +12,8 @@ public final class PathGrowth {
         HEALTH("srps.path_growth.text_8", new Bonus(2, 0, 0, 0, 0)),
         ATTACK("srps.path_growth.text_7", new Bonus(0, 40, 0, 0, 0)),
         DEFENSE("srps.path_growth.text_6", new Bonus(0, 0, 100, 0, 0)),
-        CAPACITY("srps.path_growth.text_5", new Bonus(0, 0, 0, 30, 0)),
-        RECOVERY("srps.path_growth.text_4", new Bonus(0, 0, 0, 0, 3));
+        CAPACITY("srps.path_growth.text_5", new Bonus(0, 0, 0, 50, 0)),
+        RECOVERY("srps.path_growth.text_4", new Bonus(0, 0, 0, 0, 5));
 
         private final String description;
         private final Bonus bonus;

@@ -4,7 +4,6 @@ import net.luoshu.srps.neoforge.registry.*;
 
 import net.luoshu.srps.neoforge.system.path.general.gameplay.*;
 import net.luoshu.srps.neoforge.system.path.general.data.*;
-import net.luoshu.srps.neoforge.system.path.general.progression.PathUnlocks;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,10 +25,6 @@ public final class ElationRewards {
         bus.addListener(ElationRewards::lightning);
         bus.addListener(EventPriority.LOWEST, ElationRewards::igniteBlock);
         bus.addListener(EventPriority.LOWEST, ElationRewards::igniteEntity);
-    }
-    public static PathState checkPoints(PathState state) {
-        return state.progress(SrpsPaths.ELATION).pathExp() >= PathUnlocks.ELATION_EXP
-            ? state.withSelection(state.selection().unlock(SrpsPaths.ELATION)) : state;
     }
     private static void food(LivingEntityUseItemEvent.Finish event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.getItem().getFoodProperties(player) == null) return;

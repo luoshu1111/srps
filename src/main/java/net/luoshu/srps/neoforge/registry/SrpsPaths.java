@@ -36,7 +36,7 @@ public final class SrpsPaths {
 
     private static PathType erudition() {
         return PathType.register("erudition",new PathDefinition("srps.srps_paths.text_111",ResourceLocation.parse("srps:textures/path_logo/erudition.png"),true,true,
-            List.of(18,18,18,18,18),true,List.of("srps.erudition.unlock.iron_tools"),List.of("srps.erudition.points.recipe_unlock"),List.of(
+            List.of(10, 10, 10, 30, 30),true,List.of("srps.erudition.unlock.iron_tools"),List.of("srps.erudition.points.recipe_unlock"),List.of(
                 new PathDefinition.Milestone(20,"srps.srps_paths.text_109","srps.srps_paths.text_108"),
                 new PathDefinition.Milestone(20,"srps.srps_paths.text_107","srps.srps_paths.text_106"),
                 new PathDefinition.Milestone(20,"srps.srps_paths.text_105","srps.srps_paths.text_104")),
@@ -71,7 +71,7 @@ public final class SrpsPaths {
     }
     private static PathType abundance() {
         return PathType.register("abundance",new PathDefinition("srps.srps_paths.text_81",ResourceLocation.parse("srps:textures/path_logo/abundance.png"),true,true,
-            List.of(45, 0, 0, 0, 45),true,List.of("srps.srps_paths.text_80", "srps.srps_paths.text_79", "srps.srps_paths.text_78"),List.of(
+            List.of(50, 0, 0, 10, 30),true,List.of("srps.srps_paths.text_80", "srps.srps_paths.text_79", "srps.srps_paths.text_78"),List.of(
                 "srps.srps_paths.text_77",
                 "srps.srps_paths.text_76",
                 "srps.srps_paths.text_75",
@@ -90,14 +90,14 @@ public final class SrpsPaths {
     }
     private static PathType preservation() {
         return PathType.register("preservation",new PathDefinition("srps.srps_paths.text_63",ResourceLocation.parse("srps:textures/path_logo/preservation.png"),true,true,
-            List.of(10,0,60,20,0),true,List.of("srps.srps_paths.text_62","srps.srps_paths.text_61"),
+            List.of(10, 10, 50, 10, 10),true,List.of("srps.srps_paths.text_62","srps.srps_paths.text_61"),
             List.of("srps.srps_paths.text_60","srps.srps_paths.text_59","srps.srps_paths.text_58","srps.srps_paths.text_57"),
             List.of(new PathDefinition.Milestone(20,"srps.parameter.amber_crystal","srps.amber.milestone")),
             PreservationRewards::register,Optional.of(new PathDefinition.Palette(0xF08C49,0xFFFF87,0xFFFFD5)),PathNodeAffinities.Status.GOOD,List.of(AMBER_CRYSTAL)));
     }
     private static PathType elation() {
         return PathType.register("elation",new PathDefinition("srps.srps_paths.text_49",ResourceLocation.parse("srps:textures/path_logo/elation.png"),true,true,
-            List.of(0, 0, 0, 15, 75),true,List.of("srps.srps_paths.text_48", "srps.srps_paths.text_47", "srps.srps_paths.text_46", "srps.srps_paths.text_45"),List.of(
+            List.of(10, 10, 0, 20, 50),true,List.of("srps.srps_paths.text_48", "srps.srps_paths.text_47", "srps.srps_paths.text_46"),List.of(
                 "srps.srps_paths.text_44",
                 "srps.srps_paths.text_43",
                 "srps.srps_paths.text_42",
@@ -131,7 +131,7 @@ public final class SrpsPaths {
     }
     private static PathType trailblaze() {
         return PathType.register("trailblaze",new PathDefinition("srps.srps_paths.text_15",ResourceLocation.parse("srps:textures/path_logo/trailblaze.png"),true,true,
-            List.of(30, 20, 20, 0, 20),true,List.of("srps.srps_paths.text_14", "srps.srps_paths.text_13"),List.of(
+            List.of(20, 20, 10, 20, 20),true,List.of("srps.srps_paths.text_14", "srps.srps_paths.text_13"),List.of(
                 "srps.srps_paths.text_12",
                 "srps.srps_paths.text_11"),
             List.of(
