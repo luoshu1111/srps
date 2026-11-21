@@ -815,7 +815,8 @@ public final class ImaginaryEnergyGameTests {
         }
         var options = (net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.Choice)
             node.kind().definition().controls(node).getFirst();
-        for (var option : options.options()) {
+        for (var entry : options.options()) {
+            var option = (net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.Option)entry;
             var configured = option.update().apply(node);
             var ops = net.minecraft.nbt.NbtOps.INSTANCE;
             var saved = PathAbilityDesign.Node.CODEC.encodeStart(ops,configured).getOrThrow();

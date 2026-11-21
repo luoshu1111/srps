@@ -22,7 +22,7 @@ K 打开 LDLib2 命途菜单。当前开放开拓和丰饶，20级可编辑能�
 
 首次构建依赖未缓存时去掉`--offline`。脚本为本次Java进程设置Unix socket目录以启用TCP回退，结束后恢复环境变量。构建输出`build/libs/srps-neoforge-1.21.1-1.0.0.jar`。
 
-运行需要独立安装 LDLib2 2.2.41。项目已移除全部自定义生物和物品，不再依赖 GeckoLib。LDLib2依赖已通过官方Maven声明，兼容范围上界暂定2.3；升级依赖后应重新验证。
+客户端和服务端都需要安装 LDLib2 2.2.45、Photon 2.2.11 和 GeckoLib 4.8.4 的 Minecraft 1.21.1 NeoForge 版本。传送锚点的方块和物品共用 GeckoLib 模型与待机动画。
 
 开发运行环境自动加载 Jade 15.10.5（目标信息与血量）和 Cloth Config 15.0.140。这些辅助模组不会打包进发布 JAR。Cloth Config 为客户端可选依赖，未安装时仍可运行；安装后可在“模组 → srps → 配置”通过尺寸滑块调整命途界面，保存后重新打开命途菜单生效。
 

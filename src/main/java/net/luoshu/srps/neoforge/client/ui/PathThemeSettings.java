@@ -29,7 +29,7 @@ public final class PathThemeSettings {
         var ui=shell.getModularUI();
         var existing=ui.select("#path-theme-dialog").findFirst().orElse(null);
         if(existing instanceof Dialog dialog)return dialog;
-        var dialog=new Dialog();dialog.setId("path-theme-dialog");dialog.setTitle(Texts.format("srps.path_theme_settings.text_4"));
+        var dialog=new Dialog();dialog.setId("path-theme-dialog");dialog.addClass("path-picker-dialog");dialog.setTitle(Texts.format("srps.path_theme_settings.text_4"));
         dialog.style(s -> s.zIndex(PathUiLayers.PRESETS));
         var choices=PathUiSkin.themes();
         var selector=new PathSelector<ResourceLocation>();selector.setId("path-theme-selector");

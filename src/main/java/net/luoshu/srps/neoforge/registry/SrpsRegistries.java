@@ -1,5 +1,8 @@
 package net.luoshu.srps.neoforge.registry;
 
+import net.luoshu.srps.neoforge.system.path.trailblaze.TeleportAnchors;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.item.*;
 import net.neoforged.neoforge.registries.DataPackRegistryEvent;
@@ -22,6 +25,10 @@ public final class SrpsRegistries {
             event.dataPackRegistry(PathReferencePreset.REGISTRY,PathReferencePreset.CODEC,PathReferencePreset.CODEC));
         PathReferencePage.ITEMS.register(bus);
         PathReferencePage.COMPONENTS.register(bus);
+        TeleportAnchors.COMPONENTS.register(bus);
+        bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
+            if (event.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS) event.accept(SrpsBlocks.TELEPORT_ANCHOR);
+        });
         ReferenceChestLoot.TYPES.register(bus);
         SrpsPathData.register(bus);
         SrpsSounds.SOUNDS.register(bus);

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "srps:block/teleport_anchor"
+    }
+  }
+}

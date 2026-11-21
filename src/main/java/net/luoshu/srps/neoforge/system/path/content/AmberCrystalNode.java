@@ -41,6 +41,7 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         var player=context.player();
         var target=context.targetOrSelf(input);
         if(target==null || !target.isAlive() || target.level()!=player.level())return null;
+        if (input.position()!=null && !input.position().isIn(player.level())) return null;
         var origin=input.position()==null?target.position().add(target.getLookAngle().multiply(1,0,1).normalize().scale(3)):input.position().pos();
         int amount=count(AmberCrystals.capacity(PathData.getLevel(player,SrpsPaths.PRESERVATION)),parameters(node).tier());
         var form=parameters(node).shape();

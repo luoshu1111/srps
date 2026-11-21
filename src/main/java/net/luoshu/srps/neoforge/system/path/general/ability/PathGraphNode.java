@@ -18,10 +18,19 @@ public abstract class PathGraphNode<P> {
         public Tier {if(minimum<1 || baseline<minimum || current<minimum)throw Texts.error("srps.path_graph_node.text_8");}
     }
     public sealed interface Control permits Choice,NumberControl {}
-    public record Option(String id,Component label,Predicate<PathAbilityDesign.Node> selected,UnaryOperator<PathAbilityDesign.Node> update) {
+    public sealed interface ChoiceEntry permits Option,ItemBinding {
+        String id();
+        Component label();
+        Predicate<PathAbilityDesign.Node> selected();
+    }
+    public record ItemBinding(String id,Component label,Function<PathAbilityDesign.Node,Optional<UUID>> current,
+        BiFunction<PathAbilityDesign.Node,UUID,PathAbilityDesign.Node> update) implements ChoiceEntry {
+        @Override public Predicate<PathAbilityDesign.Node> selected() { return n -> current.apply(n).isPresent(); }
+    }
+    public record Option(String id,Component label,Predicate<PathAbilityDesign.Node> selected,UnaryOperator<PathAbilityDesign.Node> update) implements ChoiceEntry {
         public Option(String id,String label,Predicate<PathAbilityDesign.Node> selected,UnaryOperator<PathAbilityDesign.Node> update) {this(id,Texts.component(label),selected,update);}
     }
-    public record Choice(List<Option> options) implements Control {public Choice {options=List.copyOf(options);}}
+    public record Choice(List<? extends ChoiceEntry> options) implements Control {public Choice {options=List.copyOf(options);}}
     public record NumberControl(String id,float min,float max,float step,ToDoubleFunction<PathAbilityDesign.Node> value,
         BiFunction<PathAbilityDesign.Node,Float,PathAbilityDesign.Node> update,float[] marks,String[] labels) implements Control {
         public NumberControl {

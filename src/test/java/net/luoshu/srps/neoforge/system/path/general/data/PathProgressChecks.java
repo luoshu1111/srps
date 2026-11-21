@@ -16,6 +16,7 @@ import net.luoshu.srps.neoforge.client.ui.PathGalaxyChecks;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.render.entity.ErosionCrackChecks;
 import net.luoshu.srps.neoforge.system.path.abundance.ErosionChecks;
+import net.luoshu.srps.neoforge.system.skill.EnergyPathGridChecks;
 import net.luoshu.srps.neoforge.ui.*;
 import net.luoshu.srps.neoforge.ui.overview.PathDetailChecks;
 
@@ -111,6 +112,7 @@ public final class PathProgressChecks {
         AbilityGraphBudgetChecks.run();
         PathThemeChecks.run();
         PathGalaxyChecks.run();
+        EnergyPathGridChecks.run();
         PathDetailChecks.run();
         trialContentChecks();
         PathNodeRegistrationChecks.run();

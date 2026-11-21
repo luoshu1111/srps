@@ -30,7 +30,7 @@ public record EnergyFlightPath(List<Vec3> points) {
         points = List.copyOf(points);
     }
 
-    private static int pack(double value) { return Math.toIntExact(Math.round(value * PRECISION)); }
+    static int pack(double value) { return Math.toIntExact(Math.round(value * PRECISION)); }
     private static double unpack(int value) { return (double) value / PRECISION; }
 
     public static Vec3 snapToGrid(Vec3 position) {
@@ -47,7 +47,7 @@ public record EnergyFlightPath(List<Vec3> points) {
         return true;
     }
 
-    private static boolean representable(double value) {
+    static boolean representable(double value) {
         double fixed = value * PRECISION;
         return fixed >= Integer.MIN_VALUE && fixed <= Integer.MAX_VALUE && fixed == Math.rint(fixed);
     }

@@ -41,7 +41,7 @@ public final class AmberStates {
             positions.addAll(input.block().positions());
             for(var entity:input.block().entities())if(entity.isAlive() && entity.level()==player.level())positions.add(entity.blockPosition());
         }
-        if(input.position()!=null)positions.add(BlockPos.containing(input.position().pos()));
+        if(input.position()!=null && input.position().isIn(player.level()))positions.add(BlockPos.containing(input.position().pos()));
         for(var entity:input.targets())if(entity instanceof TransfiguredBlockEntity && entity.isAlive() && entity.level()==player.level())positions.add(entity.blockPosition());
         positions.removeIf(pos -> !AmberCrystals.valid(player,pos) || !accessible(player,pos));
         if(positions.isEmpty())return false;

@@ -161,9 +161,9 @@ button.__disabled__ .__button_text__ { text-color: #6d7680; }
 }
 
 #imaginary-energy-shell.path-solid, #paths-shell.path-solid, #skill-tree-shell.path-solid, #ability-shell.path-solid { background: rect(#ff080d13); }
-#path-theme-dialog .__dialog_overlay__, #path-theme-dialog .__dialog_title__,
-#path-theme-dialog .__dialog_content-container__, #path-theme-dialog .__dialog_button-container__ { background: rect(#ff0d151f) !important; }
-#path-theme-dialog label { font-size: 8; text-color: #d7dee6; }
+.path-picker-dialog .__dialog_overlay__, .path-picker-dialog .__dialog_title__,
+.path-picker-dialog .__dialog_content-container__, .path-picker-dialog .__dialog_button-container__ { background: rect(#ff0d151f) !important; }
+.path-picker-dialog label { font-size: 8; text-color: #d7dee6; }
 
 .path-selector-arrow { background: sprite(ldlib2:textures/gui/down.png); }
 
@@ -171,3 +171,7 @@ button.__disabled__ .__button_text__ { text-color: #6d7680; }
 .inactive-path-notice .inactive-path-title { font-size: 12; text-color: #ff8585; text-shadow: false; }
 .inactive-path-notice .inactive-path-hint { font-size: 8; text-color: #edf3f8; text-shadow: false; }
 .inactive-path-filter { background: rect(#704c080e); }
+
+.anchor-empty-cell { background: rect(#101821, 0, 1, #2c3945); }
+.anchor-cell.ability-square { base-background: rect(#22303d, 0, 1, #697c8f); }
+.anchor-cell.selected-rule { base-background: rect(#353e48, 0, 1, #d5b77b); hover-background: rect(#455462, 0, 1, #d5b77b); }

@@ -228,3 +228,13 @@ button { height: 20; flex-shrink: 0; }
 #imaginary-energy-shell #main-page-navigation { bottom: 8; right: 8; }
 
 .inactive-path-filter { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+
+#anchor-binding-dialog .__dialog_content-container__ { padding-all: 6; gap-all: 3; }
+.anchor-inventory { width: 100%; align-items: flex-start; gap-all: 3; padding-horizontal: 2; }
+#anchor-location { width: 100%; horizontal-align: left; }
+.anchor-section { gap-all: 1; flex-shrink: 0; }
+.anchor-row, .anchor-equipment { flex-direction: row; gap-all: 1; flex-shrink: 0; }
+.anchor-equipment { gap-all: 5; }
+#anchor-binding-dialog .anchor-cell { width: 15; height: 15; min-width: 15; min-height: 15; padding-all: 0; align-items: center; justify-content: center; flex-shrink: 0; }
+.anchor-item { position: absolute; left: 1; top: 1; width: 13; height: 13; }
+#anchor-binding-dialog .__dialog_button-container__ button { width: 44; min-width: 0; height: 15; min-height: 0; padding-all: 0; flex-grow: 0; }

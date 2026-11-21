@@ -26,6 +26,7 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
 import net.luoshu.srps.neoforge.system.skill.EnergyFlightPath;
+import net.luoshu.srps.neoforge.system.skill.EnergyPathGrid;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.Axis;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.Frame;
 import net.minecraft.nbt.CompoundTag;
@@ -130,6 +131,12 @@ final class EnergyReleaseEditor {
             var settings = EnergyReleaseSettings.decode(tag).result();
             if (settings.isEmpty()) {
                 message[0] = Texts.component("srps.energy_config.invalid");
+                return;
+            }
+            var path = settings.get().path();
+            if (!path.equals(server.getData(SrpsPathData.ENERGY_RELEASE_SETTINGS).path())
+                && !new EnergyPathGrid().appendPath(path)) {
+                message[0] = Texts.component("srps.energy_config.invalid_path");
                 return;
             }
             server.setData(SrpsPathData.ENERGY_RELEASE_SETTINGS, settings.get());

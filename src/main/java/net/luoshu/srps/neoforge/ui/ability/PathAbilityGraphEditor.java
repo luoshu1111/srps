@@ -77,6 +77,7 @@ public final class PathAbilityGraphEditor {
     private PathAbilityDesign.Edge pendingDisconnect;
     private UIElement parameterPopup;
     private PathAbilitySelection selection;
+    private AnchorBindingDialog anchorPicker;
     public PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,Component[] message) {
         this(canvas,player,path,message,null);
     }
@@ -90,6 +91,7 @@ public final class PathAbilityGraphEditor {
             return;
         }
         channel.setDisplay(false);canvas.addChild(channel);
+        anchorPicker=new AnchorBindingDialog(channel,player);
         channel.onMessage("ability.graph",tag -> {
             if(!(player instanceof ServerPlayer server))return;
             try {
@@ -393,7 +395,7 @@ public final class PathAbilityGraphEditor {
                 var options=new UIElement().addClass("graph-node-options");options.setDisplay(false);
                 options.addChild(PathAbilityNodeSettings.create(node,player,this::nodeCost,value -> {
                     var tag=new CompoundTag();tag.putString("operation","setting");tag.putString("id",node.id());tag.put("node",PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,value).getOrThrow());channel.sendMessage("ability.graph",tag);
-                },(button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),null))));body.addChild(options);
+                },(button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),null)),anchorPicker));body.addChild(options);
             }
             var toggle=new Button().setText("");toggle.setId("graph-toggle-"+node.id());toggle.addClass("ability-expand");
             toggle.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(node.kind().terminal()?185:47).top(node.kind().terminal()?7:1).width(node.kind().terminal()?18:12).height(node.kind().terminal()?18:12));
@@ -599,7 +601,7 @@ public final class PathAbilityGraphEditor {
         var title=new Label().setText(Texts.component("srps.path_ability_graph_editor.format_2", node.label(), (interfaceCondition?"srps.path_ability_graph_editor.text_11":"srps.path_ability_graph_editor.text_10"))).addClass("ability-editor-title");parameterPopup.addChild(title);
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
         var settings=PathAbilityNodeSettings.create(node,player,value -> interfaceCondition?0:nodeCost(value,source),value -> {submit.accept(value);closeParameterPopup();},
-            (button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),source)));
+            (button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),source)),anchorPicker);
         settings.setId("graph-connection-setting");
         settings.select(".ability-slider").forEach(slider -> slider.setId(slider.hasClass("motion-tier-slider")?"graph-connection-tier-slider":"graph-connection-slider"));
         settings.select("#graph-setting-confirm-"+node.id()).forEach(button -> button.setId("graph-connection-confirm"));

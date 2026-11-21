@@ -24,6 +24,7 @@ public final class CondensationNode extends PathGraphNode<Integer> {
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         if(!context.state().ready(node.id(),context.time()))return null;
+        if (input.position()!=null && !input.position().isIn(context.player().level())) return null;
         int cooldown=cooldownTicks(AbundanceErosion.syncLevel(context.player()));
         var summons=CondensedZombie.summon(context.player(),parameters(node),input.position()==null?null:input.position().pos(),input.hasPathParameter(SrpsPaths.EROSION.id()));
         if(summons.isEmpty())return null;

@@ -38,6 +38,11 @@ repositories {
             includeGroup 'dev.vfyjxf'
         }
     }
+    maven {
+        name = 'GeckoLib'
+        url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+        content { includeGroup 'software.bernie.geckolib' }
+    }
     mavenCentral()
 }
 
@@ -53,6 +58,7 @@ dependencies {
     compileOnly("maven.modrinth:waystones:${waystones_version}") { transitive = false }
     localRuntime("maven.modrinth:waystones:${waystones_version}") { transitive = false }
     localRuntime("maven.modrinth:balm:${balm_version}") { transitive = false }
+    implementation "software.bernie.geckolib:geckolib-neoforge-1.21.1:${geckolib_version}"
     implementation "com.lowdragmc.ldlib2:ldlib2-neoforge-1.21.1:${ldlib2_version}:all"
     implementation("com.lowdragmc.photon:photon-neoforge-1.21.1:${photon_version}:all") {
         transitive = false
@@ -121,6 +127,7 @@ def metadataProperties = [
     mod_version: mod_version,
     mod_authors: mod_authors,
     mod_description: mod_description,
+    geckolib_version: geckolib_version,
     ldlib2_version: ldlib2_version,
     photon_version: photon_version,
     cloth_config_version: cloth_config_version
