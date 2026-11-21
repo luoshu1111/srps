@@ -79,8 +79,9 @@ public final class ErosionCrackLayer<T extends LivingEntity,M extends EntityMode
         var camera=minecraft.gameRenderer.getMainCamera().getPosition();
         var nearest=new PriorityQueue<LivingEntity>(17,Comparator
             .<LivingEntity>comparingDouble(entity -> entity.position().distanceToSqr(camera)).thenComparingInt(LivingEntity::getId).reversed());
-        for(var entity:minecraft.level.entitiesForRendering())if(entity instanceof LivingEntity living && !living.isInvisible() && !living.isSpectator()
-            && living.hasData(SrpsPathData.EROSION_STAGE) && living.getData(SrpsPathData.EROSION_STAGE)>0 && living.position().distanceToSqr(camera)<256) {
+        var nearby=net.minecraft.world.phys.AABB.ofSize(camera,32,32,32);
+        for(var living:minecraft.level.getEntitiesOfClass(LivingEntity.class,nearby,entity -> !entity.isInvisible() && !entity.isSpectator()
+            && entity.hasData(SrpsPathData.EROSION_STAGE) && entity.getData(SrpsPathData.EROSION_STAGE)>0 && entity.position().distanceToSqr(camera)<256)) {
             nearest.add(living);if(nearest.size()>16)nearest.poll();
         }
         for(var entity:nearest)detailedEntities.add(entity.getId());

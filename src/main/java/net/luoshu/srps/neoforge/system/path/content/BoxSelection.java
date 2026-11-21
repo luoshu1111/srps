@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.Block;
 public final class BoxSelection {
     private Map<UUID,BlockPos> generated=new LinkedHashMap<>();
     private final Map<BlockPos,Block> terrain=new LinkedHashMap<>();
+    private final Set<BlockPos> captured=new LinkedHashSet<>();
     private PathBlockParameter.Generation previous;
     private BlockPos anchor;
     private long activation;
@@ -50,6 +51,7 @@ public final class BoxSelection {
     public Set<UUID> crystalIds() {return generated.keySet();}
     public boolean hasSelection() {return !terrain.isEmpty() || !generated.isEmpty();}
     public boolean collecting() {return collecting;}
+    public boolean finishedTerrainMove(long next) {return activation==next && !collecting;}
 
     public static Set<BlockPos> previewCapture(ServerPlayer player,HitResult hit,PathAbilityDesign.Node producer) {
         var level=player.serverLevel();
@@ -131,10 +133,11 @@ public final class BoxSelection {
             anchor=position;
         }
         if(!collecting)return null;
-        var captured=new LinkedHashSet<BlockPos>();
+        captured.clear();
         for(var pos:blocks.positions())SelectedTerrain.capture(player,pos,terrain,captured);
         if(captured.isEmpty())return null;
-        return input.withBlock(new PathBlockParameter(List.copyOf(captured),blocks.owner())).withPosition(input.position());
+        if(captured.size()==1 && blocks.positions().size()==1 && blocks.entities().isEmpty())return input;
+        return input.withBlockAt(new PathBlockParameter(List.copyOf(captured),blocks.owner()),input.position());
     }
 
     private static PathPositionParameter landingPosition(PathPositionParameter input,BlockPos correction) {

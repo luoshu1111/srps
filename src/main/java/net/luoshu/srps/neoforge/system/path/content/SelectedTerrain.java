@@ -43,13 +43,15 @@ final class SelectedTerrain {
 
     private record Cell(BlockState state,CompoundTag data) {
         static Cell read(ServerLevel level,BlockPos pos) {
-            var entity=level.getBlockEntity(pos);
-            return new Cell(level.getBlockState(pos),entity==null?null:entity.saveWithoutMetadata(level.registryAccess()));
+            var state=level.getBlockState(pos);
+            var entity=state.hasBlockEntity()?level.getBlockEntity(pos):null;
+            return new Cell(state,entity==null?null:entity.saveWithoutMetadata(level.registryAccess()));
         }
         boolean write(ServerLevel level,BlockPos pos) {
             int flags=Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
-            if(!level.getBlockState(pos).equals(state)) {
-                level.removeBlockEntity(pos);
+            var old=level.getBlockState(pos);
+            if(old!=state) {
+                if(old.hasBlockEntity())level.removeBlockEntity(pos);
                 if(!level.setBlock(pos,state,flags))return false;
             }
             if(data!=null) {
@@ -141,6 +143,14 @@ final class SelectedTerrain {
 
     private static Move findLanding(ServerPlayer player,Set<BlockPos> sources,Set<BlockPos> footprint,BlockPos requested,boolean allowNearby) {
         var level=player.serverLevel();
+        List<LivingEntity> nearby=null;
+        if(footprint.size()>=32) {
+            AABB bounds=new AABB(footprint.iterator().next());
+            for(var pos:footprint)bounds=bounds.minmax(new AABB(pos));
+            if(Math.max(bounds.getXsize(),Math.max(bounds.getYsize(),bounds.getZsize()))<=64)
+                nearby=level.getEntitiesOfClass(LivingEntity.class,bounds.move(requested).inflate(allowNearby?LANDING_RADIUS:0),
+                    entity -> entity.isAlive() && !entity.isSpectator());
+        }
         Move blocked=null;
         for(var correction:allowNearby?LANDINGS:List.of(BlockPos.ZERO)) {
             var offset=requested.offset(correction);
@@ -154,9 +164,13 @@ final class SelectedTerrain {
                     if(blocked==null)blocked=Move.failed("srps.node.box_select.occupied",state.getBlock().getName());
                     fits=false;break;
                 }
-                var occupants=level.getEntitiesOfClass(LivingEntity.class,new AABB(dest),entity -> entity.isAlive() && !entity.isSpectator());
-                if(!occupants.isEmpty()) {
-                    if(blocked==null)blocked=Move.failed("srps.node.box_select.occupied",occupants.getFirst().getDisplayName());
+                if(nearby!=null && nearby.isEmpty())continue;
+                var cell=new AABB(dest);
+                var occupants=nearby==null?level.getEntitiesOfClass(LivingEntity.class,cell,entity -> entity.isAlive() && !entity.isSpectator()):nearby;
+                LivingEntity occupant=null;
+                for(var entity:occupants)if(entity.getBoundingBox().intersects(cell)) {occupant=entity;break;}
+                if(occupant!=null) {
+                    if(blocked==null)blocked=Move.failed("srps.node.box_select.occupied",occupant.getDisplayName());
                     fits=false;break;
                 }
             }

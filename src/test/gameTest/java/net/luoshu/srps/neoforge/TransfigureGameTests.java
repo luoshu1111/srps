@@ -41,6 +41,24 @@ public final class TransfigureGameTests {
         player.setPos(h.absolutePos(new BlockPos(6,2,6)).getCenter());return player;
     }
     @GameTest(template="empty")
+    public static void overdueTerrainRestoresAfterChunkReload(GameTestHelper h) {
+        var level=h.getLevel();var owner=player(h);
+        var pos=h.absolutePos(new BlockPos(1,5,1));
+        level.setBlockAndUpdate(pos,Blocks.GOLD_BLOCK.defaultBlockState());
+        var original=TransfiguredBlocks.create(owner,pos,100);
+        var tag=new CompoundTag();original.save(tag);original.discard();
+        var loaded=new TransfiguredBlockEntity(SrpsEntities.TRANSFIGURED_BLOCK.get(),level);
+        loaded.load(tag);loaded.setNoGravity(true);
+        var data=loaded.getPersistentData().getCompound("srps:transfigure");
+        h.assertTrue(data.contains("terrainDeadline"),"terrain_deadline_persisted");
+        data.putLong("terrainDeadline",level.getGameTime()-1);
+        level.addFreshEntity(loaded);
+        h.runAfterDelay(2,() -> {
+            h.assertTrue(loaded.isRemoved() && level.getBlockState(pos).is(Blocks.GOLD_BLOCK),"overdue_terrain_restores_without_another_lifetime");
+            h.succeed();
+        });
+    }
+    @GameTest(template="empty")
     public static void spatialCollisionsMatchVanillaDuringMovementAndSpawns(GameTestHelper h) {
         var level=h.getLevel();var origin=h.absolutePos(new BlockPos(1,1,1));
         var entities=new ArrayList<TransfiguredBlockEntity>();

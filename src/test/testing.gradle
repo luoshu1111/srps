@@ -60,6 +60,9 @@ neoForge.runs {
             client()
             sourceSet = sourceSets.gameTest
             gameDirectory = layout.buildDirectory.dir('runs/transfigurePerformance')
+            systemProperty 'srps.stationarySnapshots', providers.gradleProperty('stationarySnapshots').isPresent().toString()
+            systemProperty 'srps.stationaryComparison', providers.gradleProperty('stationaryComparison').isPresent().toString()
+            systemProperty 'srps.spreadPerformance', providers.gradleProperty('spreadPerformance').isPresent().toString()
             systemProperty 'srps.transfigurePerformanceCheck', 'true'
             systemProperty 'srps.amberPerformanceCheck', providers.gradleProperty('amberPerformance').isPresent().toString()
             systemProperty 'srps.measureSettled', providers.gradleProperty('measureSettled').isPresent().toString()

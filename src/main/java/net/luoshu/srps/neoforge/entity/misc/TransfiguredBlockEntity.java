@@ -23,6 +23,16 @@ public final class TransfiguredBlockEntity extends Entity {
     private static final EntityDataAccessor<CompoundTag> APPEARANCE=SynchedEntityData.defineId(TransfiguredBlockEntity.class,EntityDataSerializers.COMPOUND_TAG);
     private static final Set<Class<?>> INERT_FLOORS=Set.of(Block.class,GrassBlock.class,SnowyDirtBlock.class,MyceliumBlock.class,
         RotatedPillarBlock.class,DropExperienceBlock.class,ColoredFallingBlock.class,LeavesBlock.class,AmberCrystalBlock.class);
+    public long terrainExpiryCheck=Long.MIN_VALUE;
+    @Override public void onAddedToLevel() {
+        super.onAddedToLevel();
+        TransfiguredBlocks.trackExpiry(this);
+    }
+    @Override public void onRemovedFromLevel() {
+        TransfiguredBlocks.forgetExpiry(this);
+        super.onRemovedFromLevel();
+    }
+
     public CompoundTag blockData;
     public int time;
     private BlockState partnerState;
@@ -112,6 +122,10 @@ public final class TransfiguredBlockEntity extends Entity {
     }
     @Override public void recreateFromPacket(ClientboundAddEntityPacket packet) {
         super.recreateFromPacket(packet);refreshBounds();
+    }
+    @Override public void updateFluidHeightAndDoFluidPushing() {
+        if(!level().isClientSide() || SectionContents.mayContain(level(),getBoundingBox(),0,state -> !state.getFluidState().isEmpty()))
+            super.updateFluidHeightAndDoFluidPushing();
     }
     @Override public void tick() {
         if(!level().isClientSide) {TransfiguredBlocks.tick(this);return;}

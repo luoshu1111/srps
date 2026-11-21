@@ -1,7 +1,11 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import net.luoshu.srps.neoforge.system.path.preservation.SettledAmber;
-import java.util.List;
+import java.util.*;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEffects;
 import net.minecraft.core.BlockPos;
@@ -22,11 +26,64 @@ import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
 
+@EventBusSubscriber(modid="srps")
 public final class TransfiguredBlocks {
     private static final String DATA="srps:transfigure";
     private static final String FOLLOWER="srps:transfigure_part";
     private static final int STAGED=Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private TransfiguredBlocks() {}
+    private static final Map<ServerLevel,NavigableMap<Long,Set<TransfiguredBlockEntity>>> EXPIRIES=new HashMap<>();
+
+    public static void trackExpiry(TransfiguredBlockEntity entity) {
+        if(!(entity.level() instanceof ServerLevel level))return;
+        var data=entity.getPersistentData().getCompound(DATA);
+        if(!data.contains("remaining") || data.contains("expires") || entity.getBlockState().is(SrpsBlocks.AMBER_CRYSTAL.get()))return;
+        long now=level.getGameTime();
+        long due=data.contains("terrainDeadline")?data.getLong("terrainDeadline"):now+Math.clamp(data.getLong("remaining"),1L,Long.MAX_VALUE-now);
+        data.putLong("terrainDeadline",due);
+        schedule(level,entity,due);
+    }
+    private static void schedule(ServerLevel level,TransfiguredBlockEntity entity,long time) {
+        entity.terrainExpiryCheck=time;
+        EXPIRIES.computeIfAbsent(level,key -> new TreeMap<>()).computeIfAbsent(time,key -> new LinkedHashSet<>()).add(entity);
+    }
+    public static void forgetExpiry(TransfiguredBlockEntity entity) {
+        if(entity.terrainExpiryCheck==Long.MIN_VALUE || !(entity.level() instanceof ServerLevel level))return;
+        var queue=EXPIRIES.get(level);
+        if(queue!=null) {
+            var group=queue.get(entity.terrainExpiryCheck);
+            if(group!=null && group.remove(entity) && group.isEmpty())queue.remove(entity.terrainExpiryCheck);
+            if(queue.isEmpty())EXPIRIES.remove(level);
+        }
+        entity.terrainExpiryCheck=Long.MIN_VALUE;
+    }
+    @SubscribeEvent public static void expireTerrain(LevelTickEvent.Post event) {
+        if(!(event.getLevel() instanceof ServerLevel level))return;
+        var queue=EXPIRIES.get(level);
+        if(queue==null)return;
+        long now=level.getGameTime(),start=System.nanoTime();
+        while(!queue.isEmpty() && queue.firstKey()<=now) {
+            var entry=queue.firstEntry();
+            var iterator=entry.getValue().iterator();
+            var entity=iterator.next();
+            iterator.remove();
+            if(entry.getValue().isEmpty())queue.remove(entry.getKey());
+            entity.terrainExpiryCheck=Long.MIN_VALUE;
+            if(!entity.isRemoved() && entity.isAddedToLevel()) {
+                var pos=entity.blockPosition();
+                if(level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null)schedule(level,entity,now+20);
+                else {
+                    entity.getPersistentData().getCompound(DATA).putLong("remaining",1);
+                    tick(entity);
+                }
+            }
+            if(System.nanoTime()-start>=2_000_000)break;
+        }
+        if(queue.isEmpty())EXPIRIES.remove(level,queue);
+    }
+    @SubscribeEvent public static void unloaded(LevelEvent.Unload event) {
+        if(event.getLevel() instanceof ServerLevel level)EXPIRIES.remove(level);
+    }
     public static void refreshAmber(TransfiguredBlockEntity entity, long now, long deadline) {
         if (!entity.getBlockState().is(SrpsBlocks.AMBER_CRYSTAL.get()) || entity.blockData == null) return;
         long expires = entity.blockData.getLong("expires");

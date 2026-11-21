@@ -36,7 +36,7 @@ public record PathBlockParameter(List<BlockPos> positions,Optional<Entity> owner
     }
     public void confirmGeneration() {if(generation!=null)generation.confirm();}
     public PathBlockParameter {
-        positions=positions.stream().map(pos -> Objects.requireNonNull(pos).immutable()).distinct().toList();
+        positions=positions.size()==1?List.of(positions.getFirst().immutable()):positions.stream().map(pos -> Objects.requireNonNull(pos).immutable()).distinct().toList();
         entities=List.copyOf(entities);
         if(positions.isEmpty() && entities.isEmpty())throw Texts.error("srps.parameter.empty_blocks");
         Objects.requireNonNull(owner);

@@ -122,7 +122,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             });
             case RATIO -> value=value*node.setting();
             case COUNT -> {if(!context.state().count(node.id(),(int)node.setting()))return null;}
-            case SNEAKING,SPRINTING,JUMPING -> {if(!new PathAbilityRule.Condition(node).matches(context.player()))return null;}
+            case SNEAKING,SPRINTING,JUMPING -> {if(!matches(context.player(),node))return null;}
             case STORE -> {
                 value=context.state().accumulate(node.id(),value,context.time(),node.setting());
                 if(value+1e-8<node.setting())return null;

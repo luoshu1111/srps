@@ -20,7 +20,7 @@ public final class PreservationRewards {
     }
     private static void place(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        PathTasks.later(() -> { if (!event.isCanceled()) PathRewards.grant(player, SrpsPaths.PRESERVATION, 1); });
+        PathTasks.blockReward(player,SrpsPaths.PRESERVATION,1,() -> !event.isCanceled());
     }
     private static void craft(PlayerEvent.ItemCraftedEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getCrafting().getItem() instanceof ArmorItem armor)) return;

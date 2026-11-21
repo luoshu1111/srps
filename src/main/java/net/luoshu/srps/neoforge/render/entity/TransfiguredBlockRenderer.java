@@ -27,14 +27,19 @@ import net.neoforged.neoforge.client.event.*;
 import org.joml.Vector3f;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
-public final class TransfiguredBlockRenderer extends EntityRenderer<TransfiguredBlockEntity> {
+public class TransfiguredBlockRenderer extends EntityRenderer<TransfiguredBlockEntity> {
     private static final long[] revisions=new long[4096];
     private static long generation;
+    private static final long[] samplePositions=new long[8192];
+    private static final int[] sampleLights=new int[8192],sampleFrames=new int[8192];
+    private static int frame;
+    private static net.minecraft.world.level.Level sampleLevel;
+    private static final BlockState[] sampleStates=new BlockState[8192];
     private static int sectionSlot(int x,int y,int z) {
         return (int)HashCommon.mix(SectionPos.asLong(x,y,z)) & (revisions.length-1);
     }
-    public static void sectionChanged(int x,int y,int z) {revisions[sectionSlot(x,y,z)]=++generation;}
-    public static void resetLighting() {Arrays.fill(revisions,++generation);}
+    public static void sectionChanged(int x,int y,int z) {revisions[sectionSlot(x,y,z)]=++generation;frame++;}
+    public static void resetLighting() {Arrays.fill(revisions,++generation);frame++;sampleLevel=null;StationaryBlockBatch.clear();}
     private static long revision(BlockPos pos) {
         long revision=0;
         for(int x=(pos.getX()-1)>>4;x<=(pos.getX()+1)>>4;x++)
@@ -55,6 +60,7 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
         final BlockState[] neighbours=new BlockState[27];
         final int[] lights=new int[27];
         final BlockPos.MutableBlockPos sample=new BlockPos.MutableBlockPos();
+        boolean stationaryModel;
         int tint;
         boolean ao,dynamic;
         long revision=-1;
@@ -65,7 +71,7 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
         final RenderType type;
         float[] vertices=new float[32*8];
         int[] attributes=new int[32*3];
-        int size;
+        int size,version;
         TransfiguredMeshBatch batch;
         final Vector3f transformed=new Vector3f();
         Mesh(RenderType type) {this.type=type;}
@@ -93,6 +99,25 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
             }
         }
     }
+    private final long[] probePositions=new long[8192],probeRevisions=new long[8192];
+    private final int[] probeLights=new int[8192];
+    private int probe(TransfiguredBlockEntity entity,BlockPos pos) {
+        int slot=entity.getId() & (probeLights.length-1);
+        long key=pos.asLong(),revision=revisions[sectionSlot(pos.getX()>>4,pos.getY()>>4,pos.getZ()>>4)];
+        if(probeLights[slot]==0 || probePositions[slot]!=key || probeRevisions[slot]!=revision) {
+            int sky=entity.level().getBrightness(net.minecraft.world.level.LightLayer.SKY,pos);
+            int block=entity.level().getBrightness(net.minecraft.world.level.LightLayer.BLOCK,pos);
+            probeLights[slot]=1+(sky<<4 | block);probePositions[slot]=key;probeRevisions[slot]=revision;
+        }
+        return probeLights[slot]-1;
+    }
+    @Override protected int getSkyLightLevel(TransfiguredBlockEntity entity,BlockPos pos) {
+        return entity.level()==Minecraft.getInstance().level?probe(entity,pos)>>4:super.getSkyLightLevel(entity,pos);
+    }
+    @Override protected int getBlockLightLevel(TransfiguredBlockEntity entity,BlockPos pos) {
+        if(entity.level()!=Minecraft.getInstance().level)return super.getBlockLightLevel(entity,pos);
+        return entity.isOnFire()?15:probe(entity,pos)&15;
+    }
     public TransfiguredBlockRenderer(EntityRendererProvider.Context context) {super(context);this.context=context;shadowRadius=.5F;}
     private static Map<RenderType,RenderType> batches() {
         var result=new LinkedHashMap<RenderType,RenderType>();
@@ -109,12 +134,19 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
     }
     @SubscribeEvent
     public static void renderStage(RenderLevelStageEvent event) {
-        if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS)TransfiguredMeshBatch.begin();
+        if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
+            frame++;
+            TransfiguredMeshBatch.begin();
+            StationaryBlockBatch.begin(Minecraft.getInstance().level,event.getCamera());
+        }
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
+        StationaryBlockBatch.flush();
         TransfiguredMeshBatch.flush();
         var buffers=Minecraft.getInstance().renderBuffers().bufferSource();
         for(var type:BATCHES.values())if(!type.sortOnUpload())buffers.endBatch(type);
     }
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {resetLighting();}
     private BlockEntity blockEntity(TransfiguredBlockEntity entity,BlockState state,BlockPos offset,CompoundTag tag) {
         if(!(state.getBlock() instanceof EntityBlock block))return null;
         var result=block.newBlockEntity(entity.blockPosition().offset(offset),state);
@@ -128,11 +160,19 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
         boolean changed=tint!=part.tint || ao!=part.ao || graphics!=part.graphics;
         long revision=revision(pos);
         if(!changed && !part.dynamic && pos.equals(part.pos) && part.revision==revision)return false;
+        if(sampleLevel!=entity.level()) {sampleLevel=entity.level();frame++;}
         part.revision=revision;part.dynamic=false;
         part.tint=tint;part.ao=ao;part.graphics=graphics;int index=0;
         for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++) {
-            var at=part.sample.setWithOffset(pos,x,y,z);var neighbour=entity.level().getBlockState(at);
-            int light=LevelRenderer.getLightColor(entity.level(),neighbour,at);
+            var at=part.sample.setWithOffset(pos,x,y,z);
+            long key=at.asLong();
+            int slot=(int)HashCommon.mix(key) & (sampleStates.length-1);
+            if(sampleFrames[slot]!=frame || samplePositions[slot]!=key || sampleStates[slot]==null) {
+                var sampled=entity.level().getBlockState(at);
+                sampleLights[slot]=LevelRenderer.getLightColor(entity.level(),sampled,at);
+                sampleStates[slot]=sampled;samplePositions[slot]=key;sampleFrames[slot]=frame;
+            }
+            var neighbour=sampleStates[slot];int light=sampleLights[slot];
             part.dynamic|=neighbour.getBlock().hasDynamicShape();
             changed|=part.neighbours[index]!=neighbour || part.lights[index]!=light || neighbour.getBlock().hasDynamicShape();
             part.neighbours[index]=neighbour;part.lights[index++]=light;
@@ -148,11 +188,10 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
             cache.put(entity,parts);
         }
         renderPart(entity,entity.getBlockState(),BlockPos.ZERO,parts.root(),partialTick,pose,buffers,light);
-        if(appearance.contains("state"))renderPart(entity,entity.partnerState(),entity.partnerOffset(),parts.partner(),partialTick,pose,buffers,light);
+        if(parts.partner()!=null)renderPart(entity,entity.partnerState(),entity.partnerOffset(),parts.partner(),partialTick,pose,buffers,light);
         super.render(entity,yaw,partialTick,pose,buffers,light);
     }
     private void renderPart(TransfiguredBlockEntity entity,BlockState state,BlockPos offset,CachedPart part,float partialTick,PoseStack pose,MultiBufferSource buffers,int light) {
-        pose.pushPose();pose.translate(offset.getX()-.5,offset.getY(),offset.getZ()-.5);
         var blockEntity=part.blockEntity;
         if(state.getRenderShape()==RenderShape.MODEL) {
             var pos=entity.blockPosition().offset(offset);
@@ -162,7 +201,7 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
                 boolean staticModel=(part.blockEntity==null || part.blockEntity instanceof AmberCrystalBlockEntity) && (modelClass==SimpleBakedModel.class
                     || modelClass==WeightedBakedModel.class || modelClass==MultiPartBakedModel.class);
                 boolean changed=!staticModel || environmentChanged(entity,state,pos,part);
-                if(changed || !pos.equals(part.pos) && (modelClass!=SimpleBakedModel.class || !(blockEntity instanceof AmberCrystalBlockEntity))) {
+                if(changed || !pos.equals(part.pos) && (modelClass!=SimpleBakedModel.class || state.hasOffsetFunction() || blockEntity!=null && !(blockEntity instanceof AmberCrystalBlockEntity))) {
                     long seed=state.getSeed(pos);var random=RandomSource.create(seed);
                     var modelData=blockEntity==null?ModelData.EMPTY:blockEntity.getModelData();
                     var localPose=new PoseStack();int index=0;
@@ -171,18 +210,26 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
                         movingType=BATCHES.getOrDefault(movingType,movingType);
                         if(index>=part.meshes.size())part.meshes.add(new Mesh(movingType));
                         if(part.meshes.get(index).type!=movingType || part.meshes.get(index).batch!=null)part.meshes.set(index,new Mesh(movingType));
-                        var mesh=part.meshes.get(index++);mesh.size=0;
+                        var mesh=part.meshes.get(index++);mesh.size=0;mesh.version++;
                         dispatcher.getModelRenderer().tesselateBlock(entity.level(),model,state,pos,localPose,mesh,false,
                             random,seed,OverlayTexture.NO_OVERLAY,modelData,type);
                         if(staticModel && type==RenderType.solid() && mesh.size>0)
                             part.meshes.set(index-1,TransfiguredMeshBatch.share(mesh));
                     }
                     part.meshes.subList(index,part.meshes.size()).clear();
+                    part.stationaryModel=staticModel && blockEntity==null && !state.hasOffsetFunction() && !part.meshes.isEmpty();
+                    for(var mesh:part.meshes)part.stationaryModel&=mesh.size>0 && opaqueBatch(mesh.type);
                 }
                 part.tick=entity.level().getGameTime();part.pos=pos;
             }
+            if(part.stationaryModel && !part.dynamic && entity.xo==entity.getX()
+                && entity.yo==entity.getY() && entity.zo==entity.getZ()
+                && StationaryBlockBatch.enqueue(entity,offset,part.meshes,pose.last(),buffers))return;
+        }
+        pose.pushPose();pose.translate(offset.getX()-.5,offset.getY(),offset.getZ()-.5);
+        if(state.getRenderShape()==RenderShape.MODEL) {
             draw(part,pose,buffers);
-            var modelOffset=state.getOffset(entity.level(),pos);
+            var modelOffset=state.getOffset(entity.level(),part.pos);
             pose.translate(modelOffset.x*part.meshes.size(),modelOffset.y*part.meshes.size(),modelOffset.z*part.meshes.size());
         }
         if(blockEntity!=null) {
@@ -191,6 +238,7 @@ public final class TransfiguredBlockRenderer extends EntityRenderer<Transfigured
         }
         pose.popPose();
     }
+    private static boolean opaqueBatch(RenderType type) {return type==BATCHES.get(RenderType.solid()) || type==BATCHES.get(RenderType.cutoutMipped()) || type==BATCHES.get(RenderType.cutout());}
     private static void draw(CachedPart part,PoseStack pose,MultiBufferSource buffers) {
         for(var mesh:part.meshes) {
             if(mesh.batch==null || !mesh.batch.enqueue(pose.last(),buffers))mesh.render(pose.last(),buffers.getBuffer(mesh.type));

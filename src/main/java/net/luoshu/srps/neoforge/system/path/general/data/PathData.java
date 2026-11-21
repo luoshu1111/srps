@@ -65,10 +65,17 @@ public final class PathData {
             throw new IllegalStateException("srps.path_data.text_1");
         }
         progress = PathUnlocks.apply(progress);
+        var previous=get(entity);
         entity.setData(SrpsPathData.PROGRESS, progress);
-        if (entity instanceof ServerPlayer player) {
+        if (entity instanceof ServerPlayer player && changedGrowth(previous,progress)) {
             PathInterfaceGrowth.reconcile(player);
             PathNodeAttributes.refresh(player);
         }
+    }
+    private static boolean changedGrowth(PathState previous,PathState current) {
+        if(!previous.selection().equals(current.selection()))return true;
+        for(var entry:current.paths().entrySet())
+            if(entry.getValue().level()!=previous.progress(entry.getKey()).level())return true;
+        return false;
     }
 }

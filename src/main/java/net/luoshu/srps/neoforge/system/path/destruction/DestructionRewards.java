@@ -36,10 +36,8 @@ public final class DestructionRewards {
         if (!(event.getPlayer() instanceof ServerPlayer player) || player.isCreative()) return;
         var state = event.getState();
         var pos = event.getPos().immutable();
-        PathTasks.later(() -> {
-            if (!event.isCanceled() && !event.getLevel().getBlockState(pos).equals(state))
-                PathRewards.grant(player, SrpsPaths.DESTRUCTION, 0.1);
-        });
+        PathTasks.blockReward(player,SrpsPaths.DESTRUCTION,0.1,
+            () -> !event.isCanceled() && !event.getLevel().getBlockState(pos).equals(state));
     }
     private static void igniteBlock(PlayerInteractEvent.RightClickBlock event) {
         IgnitionChecks.block(event, DestructionRewards::ignited);

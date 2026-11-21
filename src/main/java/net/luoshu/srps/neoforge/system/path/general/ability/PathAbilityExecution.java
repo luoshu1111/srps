@@ -26,6 +26,8 @@ import net.minecraft.core.BlockPos;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyImpact;
 import net.luoshu.srps.neoforge.system.path.content.BoxSelection;
+import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.Level;
 
 public final class PathAbilityExecution {
@@ -77,7 +79,12 @@ public final class PathAbilityExecution {
         public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
-        public Frame withBlock(PathBlockParameter block) {return new Frame(value,targets,direction,charge,filters,block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()),pathParameters,crystals,growth,deadline);}
+        public Frame withBlock(PathBlockParameter block) {
+            return withBlockAt(block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()));
+        }
+        public Frame withBlockAt(PathBlockParameter block,PathPositionParameter position) {
+            return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);
+        }
         public PathPositionParameter position() {return position;}
         public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
     }
@@ -103,6 +110,7 @@ public final class PathAbilityExecution {
     private final Map<String,PathAbilityDesign.Node> nodes=new HashMap<>();
     private final Map<String,List<String>> next=new HashMap<>();
     private double spent,motionEnergy;
+    private final Map<PathAbilityDesign.Node,Set<String>> checkedUnlocks=new IdentityHashMap<>();
     private int remainingSteps=32768;
     private boolean exhausted;
     private final Map<String,Boolean> readyNodes=new HashMap<>();
@@ -287,6 +295,7 @@ public final class PathAbilityExecution {
     public List<BoxSelection> previousSelections(String producer) {
         return state.previousSelections(root,producer,activation,player.level().dimension());
     }
+    private final Set<PathBlockParameter> largeTerrainMoves=Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<BlockPos> scannedCells=new LinkedHashSet<>();
     private final Set<BoxSelection> terrainSelections=new LinkedHashSet<>();
     public Frame boxSelect(PathAbilityDesign.Node node,Frame input) {
@@ -295,6 +304,8 @@ public final class PathAbilityExecution {
         var selection=state.selection(root,node.id(),player.level().dimension());
         if(input.block().generation()==null)terrainSelections.add(selection);
         var result=selection.apply(player,activation,input);
+        if(result!=null && !selection.collecting() && result.block().generation()==null && result.block().positions().size()>64)
+            largeTerrainMoves.add(result.block());
         if(result!=null && selection.collecting() && particleImpact!=null && particleImpact.boxScan()!=null) {
             scannedCells.addAll(result.block().positions());
             for(var entity:result.block().entities())scannedCells.add(entity.blockPosition());
@@ -363,20 +374,99 @@ public final class PathAbilityExecution {
         }
     }
     private void walkChildren(String from,Frame input) {
+        walkChildren(from,input,null);
+    }
+    private void walkChildren(String from,Frame input,Set<String> credited) {
         var children=next.getOrDefault(from,List.of());
         for(String id:children) {
             if(!allowStep())return;
             var node=nodes.get(id);
-            if(editorSources!=null)PathNodeUnlocks.validate(player,node);
+            if(editorSources!=null) {
+                var owned=PathNodeUnlocks.owned(player);
+                if(checkedUnlocks.get(node)!=owned) {
+                    PathNodeUnlocks.validate(player,node);
+                    checkedUnlocks.put(node,owned);
+                }
+            }
             node.kind().definition().validateOrigin(trigger);
             node.kind().definition().validateParameters(node,input.pathParameters());
             settlement.ensureParameters(input.pathParameters());
+            if(node.kind()==SrpsAbilityNodes.TRANSFIGURE && largeTerrainMoves.contains(input.block()) && isSpreadTail(id)) {
+                if(ready(id))new SpreadRelease(node,input).run();
+                continue;
+            }
+            var box=node.kind()==SrpsAbilityNodes.BLOCK_RANGE?onlyChild(id,SrpsAbilityNodes.BOX_SELECT):null;
+            var rangeSelection=box==null?null:state.selection(root,box.id(),player.level().dimension());
             boolean passed=false;
             for(var frame:node.kind().definition().executeFrames(this,node,input)) {
-                if(!passed) {settlement.passed(node,input.pathParameters());passed=true;}
+                if(!passed) {
+                    if(credited==null || credited.add(id))settlement.passed(node,input.pathParameters());
+                    passed=true;
+                }
                 if(!allowStep())return;
-                walkChildren(id,frame.provideParameters(node.kind().definition().providedPathParameters(node)));
+                walkChildren(id,frame.provideParameters(node.kind().definition().providedPathParameters(node)),credited);
+                if(rangeSelection!=null && rangeSelection.finishedTerrainMove(activation))break;
             }
+        }
+    }
+    private PathAbilityDesign.Node onlyChild(String parent,PathAbilityDesign.Kind kind) {
+        var ids=next.getOrDefault(parent,List.of());
+        if(ids.size()!=1)return null;
+        var child=nodes.get(ids.getFirst());
+        return child.kind()==kind?child:null;
+    }
+    private boolean isSpreadTail(String id) {
+        if(trigger!=SrpsTriggers.IMAGINARY_ENERGY_HIT)return false;
+        var phase=onlyChild(id,SrpsAbilityNodes.IGNORE_COLLISION);
+        var toward=phase==null?null:onlyChild(phase.id(),SrpsAbilityNodes.DIRECTION);
+        if(toward==null || toward.preset()!=6)return false;
+        var reverse=onlyChild(toward.id(),SrpsAbilityNodes.DIRECTION);
+        if(reverse==null || reverse.preset()!=5)return false;
+        var motion=onlyChild(reverse.id(),SrpsAbilityNodes.MOTION);
+        return motion!=null && !next.containsKey(motion.id());
+    }
+    private final class SpreadRelease implements Runnable {
+        private final PathAbilityDesign.Node node;
+        private final Frame input;
+        private final Level level=player.level();
+        private final int source=root;
+        private final PathParameterSettlement retained=settlement;
+        private final Set<String> credited=new HashSet<>();
+        private final List<BlockState> expected;
+        private final double seconds;
+        private int cursor;
+
+        SpreadRelease(PathAbilityDesign.Node node,Frame input) {
+            this.node=node;this.input=input;seconds=optionalNumber(input,1);
+            expected=input.block().positions().stream().map(level::getBlockState).toList();
+            retained.retain();
+        }
+        @Override public void run() {
+            boolean scheduled=false;
+            try {
+                long current=PathRewards.time(player);
+                if(!stillActive(level) || exhausted || current>=input.deadline())return;
+                state.activate(path);root=source;now=current;settlement=retained;
+                var targets=new ArrayList<Entity>();
+                var positions=input.block().positions();
+                int end=Math.min(cursor+16,positions.size());
+                for(;cursor<end;cursor++) {
+                    var pos=positions.get(cursor);
+                    if(!level.hasChunkAt(pos) || level.getBlockState(pos)!=expected.get(cursor))continue;
+                    var entity=TransfiguredBlocks.create(player,pos,seconds);
+                    if(entity!=null)targets.add(entity);
+                }
+                if(!targets.isEmpty()) {
+                    if(credited.add(node.id())) {
+                        retained.passed(node,input.pathParameters());
+                        state.cooldown(node.id(),now);state.status("srps.transfigure_node.text_5");
+                    }
+                    walkChildren(node.id(),input.withTargets(targets).withFilters(0)
+                        .provideParameters(node.kind().definition().providedPathParameters(node)),credited);
+                }
+                if(cursor<positions.size() && !exhausted)
+                    scheduled=state.defer(path,source,current+1,this,retained::release,false);
+            } finally {if(!scheduled)retained.release();}
         }
     }
     private boolean allowStep() {

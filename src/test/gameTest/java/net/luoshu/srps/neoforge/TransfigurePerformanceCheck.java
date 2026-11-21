@@ -41,7 +41,17 @@ import net.neoforged.neoforge.common.util.*;
 public final class TransfigurePerformanceCheck {
     private static final boolean MEASURE_SETTLED=Boolean.getBoolean("srps.measureSettled");
     private static final int SCALE=Integer.getInteger("srps.transfigureScale",0);
-    private static final String WORLD=SCALE>0?(SCALE==1000000?"srps-transfigure-million":"srps-transfigure-scale-"+SCALE):Boolean.getBoolean("srps.amberPerformanceCheck")?"srps-amber-stress":"srps-transfigure-normal";
+    private static final boolean COMPARE=Boolean.getBoolean("srps.stationaryComparison");
+    private static final boolean SNAPSHOTS=Boolean.getBoolean("srps.stationarySnapshots");
+    private static boolean stationary() {return COMPARE && (wave==0 || wave>=3);}
+    public static boolean referenceGeometry() {return COMPARE && wave==4;}
+    private static final boolean SPREAD=COMPARE || Boolean.getBoolean("srps.spreadPerformance");
+    private static volatile boolean fullPopulation;
+    private static final List<Double> fullFrames=new ArrayList<>(),fullTicks=new ArrayList<>();
+    private static int fullMinRendered,visualFrame;
+    private static boolean denseSlow;
+    private static volatile boolean captureStationary;
+    private static final String WORLD=SPREAD?"srps-spread-five":SCALE>0?(SCALE==1000000?"srps-transfigure-million":"srps-transfigure-scale-"+SCALE):Boolean.getBoolean("srps.amberPerformanceCheck")?"srps-amber-stress":"srps-transfigure-normal";
     private static int casts,minRendered,clientPacked;
     private static long rampFrame,worstRampFrame,worstSample,worstFrameEndMillis;
     private static boolean sceneInView;
@@ -76,6 +86,7 @@ public final class TransfigurePerformanceCheck {
             } catch(Exception error) {throw new IllegalStateException(error);}
             mc.options.framerateLimit().set(260);mc.options.enableVsync().set(false);mc.options.pauseOnLostFocus=false;
             mc.options.renderDistance().set(12);mc.options.simulationDistance().set(8);mc.options.entityShadows().set(true);
+            if(COMPARE)mc.options.entityDistanceScaling().set(2.0);
             if(SCALE>0) {
                 mc.options.entityDistanceScaling().set(5.0);mc.options.fov().set(86);
                 mc.options.renderDistance().set(16);mc.options.simulationDistance().set(16);
@@ -96,6 +107,7 @@ public final class TransfigurePerformanceCheck {
                     if(!(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator))throw new IllegalStateException("benchmark_requires_normal_terrain");
                     var spawn=level.getSharedSpawnPos();
                     player.setGameMode(GameType.CREATIVE);player.getAbilities().flying=true;player.onUpdateAbilities();
+                    if(SPREAD) {prepareSpread(player,spawn);ready=true;return;}
                     if(SCALE>0) {prepareScale(player,spawn);ready=true;return;}
                     int x=spawn.getX(),z=spawn.getZ()-24,y=0;
                     var fixture=mc.gameDirectory.toPath().resolve(amber()?"amber-stress-origin.txt":"transfigure-normal-origin.txt");
@@ -124,6 +136,23 @@ public final class TransfigurePerformanceCheck {
         }
         if(!ready || mc.player==null)return;
         mc.player.setYRot(180);mc.player.setXRot(7);
+        if(SPREAD) {
+            mc.player.setXRot(COMPARE?20:12);
+            if(stage==0 && ticks>=160) {
+                fullFrames.clear();fullTicks.clear();fullMinRendered=Integer.MAX_VALUE;fullPopulation=false;
+                frames.clear();serverTimes.clear();previous=0;peakRendered=0;visibleGroups=0;finished=false;stage=1;spreadRequested=true;
+            }
+            if(stage==1 && finished) {
+                reportSpread(mc);
+                startTime=-1;stage=0;ticks=0;wave++;
+                if(wave==(COMPARE?(SNAPSHOTS?7:6):3)) {
+                    if(denseSlow)throw new IllegalStateException("stationary_frame_or_tick_budget");
+                    if(spreadSlow)throw new IllegalStateException("spread_frame_or_tick_budget");
+                    stage=2;mc.stop();
+                } else mc.getSingleplayerServer().execute(() -> prepareSpreadTerrain());
+            }
+            return;
+        }
         if(SCALE>0) {
             mc.player.setXRot(0);
             if(stage==0 && ticks>=160) {stage=MEASURE_SETTLED?5:3;ticks=0;ramp=!MEASURE_SETTLED;rampFrame=0;worstRampFrame=0;}
@@ -321,7 +350,111 @@ public final class TransfigurePerformanceCheck {
         PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,edges),rules);
         if(PathAbilityCircuits.activeRoutes(player,path).isEmpty())throw new IllegalStateException("amber_stress_graph_inactive");
     }
-    @SubscribeEvent public static void beforeTick(ServerTickEvent.Pre event) {if(enabled())tickStart=System.nanoTime();}
+    private static volatile boolean spreadRequested;
+    private static boolean spreadSlow;
+    private static int spreadBlocks;
+    private static long spreadStartNanos,spreadEndNanos;
+    private static long lastLaunch;
+    private static final Map<Integer,Integer> spreadRenderGroups=new java.util.concurrent.ConcurrentHashMap<>();
+    private static int visibleGroups;
+    private static final Set<UUID> firstCasters=new HashSet<>();
+    private static final List<TransfiguredBlockEntity> spawned=new ArrayList<>();
+    @SubscribeEvent public static void spreadSpawn(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if(SPREAD && !event.getLevel().isClientSide() && startTime>=0 && event.getEntity() instanceof TransfiguredBlockEntity block)spawned.add(block);
+    }
+    private static double captureMillis;
+    private static BlockPos spreadCenter(int i) {return origin.offset((i%3-1)*18,0,(i/3)*18);}
+    private static void prepareSpread(ServerPlayer viewer,BlockPos spawn) {
+        var level=viewer.serverLevel();
+        int y=level.getChunkSource().getGenerator().getBaseHeight(spawn.getX(),spawn.getZ(),Heightmap.Types.MOTION_BLOCKING,level,level.getChunkSource().randomState());
+        PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.set(300);
+        origin=new BlockPos(spawn.getX(),y+36,spawn.getZ());
+        viewer.teleportTo(origin.getX(),origin.getY()+(COMPARE?36:26),origin.getZ()+(COMPARE?75:57));
+        var range=new PathAbilityDesign.Node("range",SrpsAbilityNodes.BLOCK_RANGE,0,0);
+        range=((BlockRangeNode)range.kind().definition()).configure(range,8.0);
+        var nodes=List.of(range,new PathAbilityDesign.Node("box",SrpsAbilityNodes.BOX_SELECT,0,0),
+            new PathAbilityDesign.Node("crouch",SrpsAbilityNodes.SNEAKING,0,0),
+            new PathAbilityDesign.Node("five",SrpsAbilityNodes.CONSTANT,0,0,4),
+            new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0),
+            new PathAbilityDesign.Node("phase",SrpsAbilityNodes.IGNORE_COLLISION,0,0),
+            new PathAbilityDesign.Node("toward",SrpsAbilityNodes.DIRECTION,0,0,6),
+            new PathAbilityDesign.Node("reverse",SrpsAbilityNodes.DIRECTION,0,0,5),
+            new PathAbilityDesign.Node("motion",SrpsAbilityNodes.MOTION,0,0).withMotion(1,5));
+        var edges=new ArrayList<PathAbilityDesign.Edge>();
+        for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
+        var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
+        rules.set(0,new PathAbilityRule(SrpsTriggers.IMAGINARY_ENERGY_HIT,List.of()));
+        for(int i=0;i<5;i++) {
+            var caster=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"Spread"+i)) {
+                @Override public boolean hasDisconnected() {return false;}
+            };
+            caster.setPos(viewer.position());
+            var path=SrpsPaths.PRESERVATION;
+            PathRewards.unlock(caster,path);PathData.setLevel(caster,path,100);MainPathManager.select(caster,path);
+            grantNodes(caster,nodes);
+            PathAbilityCircuits.applyPreset(caster,path,new PathAbilityDesign.Graph(nodes,edges),rules);
+            if(PathAbilityCircuits.activeRoutes(caster,path).isEmpty())throw new IllegalStateException("spread_graph_inactive");
+            casters.add(caster);
+        }
+        prepareSpreadTerrain();
+    }
+    private static void prepareSpreadTerrain() {
+        spreadBlocks=0;
+        for(int i=0;i<5;i++) {
+            var c=spreadCenter(i);var level=casters.get(i).serverLevel();
+            PathAbilitySources.clearRuntime(casters.get(i),SrpsPaths.PRESERVATION);
+            for(var pos:BlockPos.betweenClosed(c.offset(-8,-8,-8),c.offset(8,20,8))) {
+                if(pos.getY()>c.getY() || pos.getCenter().distanceToSqr(c.getCenter().add(0,.5,0))>64) {
+                    if(!level.isEmptyBlock(pos))level.setBlock(pos,Blocks.AIR.defaultBlockState(),3);
+                    continue;
+                }
+                level.setBlock(pos,pos.getY()==c.getY()?Blocks.GRASS_BLOCK.defaultBlockState():Blocks.STONE.defaultBlockState(),3);
+                spreadBlocks++;
+            }
+        }
+    }
+    private static void castSpread(boolean release) {
+        for(int i=0;i<5;i++) {
+            var player=casters.get(i);player.setShiftKeyDown(release);
+            var center=spreadCenter(i).above(release?12:0);
+            var position=new PathPositionParameter(center.getCenter().add(0,.5,0),Optional.empty(),Optional.of(player.level().dimension()),Optional.of(center));
+            PathAbilityExecution.triggerAt(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,null,1,position);
+        }
+    }
+    @SubscribeEvent public static void beforeTick(ServerTickEvent.Pre event) {
+        if(!enabled())return;
+        tickStart=System.nanoTime();
+        if(SPREAD && !finished && !casters.isEmpty())try {
+            var level=casters.getFirst().serverLevel();
+            if(spreadRequested) {
+                spreadRequested=false;spawned.clear();spreadRenderGroups.clear();firstCasters.clear();expectedCount=0;lastLaunch=-1;startTime=level.getGameTime();spreadStartNanos=tickStart;
+                castSpread(false);captureMillis=(System.nanoTime()-tickStart)/1e6;
+            } else if(startTime>=0 && level.getGameTime()==startTime+10) {
+                castSpread(true);triggerMillis=(System.nanoTime()-tickStart)/1e6;
+            }
+            if(startTime>=0)for(var caster:casters)
+                caster.getData(SrpsPathData.CIRCUIT_STATE).resume(PathRewards.time(caster));
+        } catch(Throwable error) {failure=error;}
+    }
+    private static void reportSpread(Minecraft mc) {
+        var f=frames.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+        var t=serverTimes.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+        double fps=1000/Arrays.stream(f).average().orElseThrow(),p95=f[(int)(f.length*.95)],mspt=t[(int)(t.length*.95)];
+        System.out.printf(Locale.ROOT,"SPREAD wave=%d blocks=%d rendered=%d fps=%.1f p95=%.2f p99=%.2f max=%.2f tps=%.2f mspt95=%.2f msptMax=%.2f capture=%.2f release=%.2f%n",
+            wave,expectedCount,peakRendered,fps,p95,f[(int)(f.length*.99)],f[f.length-1],Math.min(20,t.length*1e9/(spreadEndNanos-spreadStartNanos)),mspt,t[t.length-1],captureMillis,triggerMillis);
+        if(COMPARE) {
+            var dense=fullFrames.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+            var ticks=fullTicks.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+            if(dense.length==0 || ticks.length!=22 || stationary() && fullMinRendered!=spreadBlocks)
+                throw new IllegalStateException("spread_full_population:"+fullMinRendered+"/"+spreadBlocks+" frames="+dense.length+" ticks="+ticks.length);
+            if(stationary() && !referenceGeometry())denseSlow|=dense[(int)(dense.length*.95)]>1000.0/60 || ticks[(int)(ticks.length*.95)]>50;
+            System.out.printf(Locale.ROOT,"FULL wave=%d stationary=%s reference=%s minRendered=%d frames=%d fps=%.1f p95=%.2f p99=%.2f mspt95=%.2f%n",
+                wave,stationary(),referenceGeometry(),fullMinRendered,dense.length,1000/Arrays.stream(dense).average().orElseThrow(),dense[(int)(dense.length*.95)],dense[(int)(dense.length*.99)],ticks[(int)(ticks.length*.95)]);
+        }
+        if(visibleGroups!=31)throw new IllegalStateException("spread_groups_not_rendered:"+visibleGroups);
+        if(!referenceGeometry() && wave!=6)spreadSlow|=p95>1000.0/60 || t[t.length-1]>50;
+        if(recording!=null)try {recording.dump(mc.gameDirectory.toPath().resolve("spread-five.jfr"));}catch(IOException e) {throw new IllegalStateException(e);}
+    }
     @SubscribeEvent public static void afterTick(ServerTickEvent.Post event) {
         if(!enabled())return;
         if(SCALE>0) {
@@ -330,6 +463,37 @@ public final class TransfigurePerformanceCheck {
         }
         if(startTime<0 || finished)return;
         serverTimes.add((System.nanoTime()-tickStart)/1e6);
+        if(SPREAD) {
+            long elapsed=casters.getFirst().level().getGameTime()-startTime;
+            for(var block:spawned) {
+                if(!net.luoshu.srps.neoforge.system.path.content.PhasingEntities.active(block) || block.getDeltaMovement().lengthSqr()<1)
+                    failure=new IllegalStateException("spread_block_missing_phase_or_motion");
+                if(stationary()) {
+                    block.setNoGravity(true);block.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);block.hurtMarked=true;
+                }
+                var owner=block.getPersistentData().getCompound("srps:transfigure").getUUID("owner");
+                for(int i=0;i<casters.size();i++)if(casters.get(i).getUUID().equals(owner))spreadRenderGroups.put(block.getId(),1<<i);
+                if(elapsed==11)firstCasters.add(owner);
+                lastLaunch=elapsed;expectedCount++;
+            }
+            if(SNAPSHOTS && wave==6 && elapsed==106)captureStationary=true;
+            fullPopulation=COMPARE && elapsed>=84 && elapsed<=105;
+            if(fullPopulation)fullTicks.add((System.nanoTime()-tickStart)/1e6);
+            spawned.clear();
+            if(elapsed==11 && firstCasters.size()!=5)failure=new IllegalStateException("spread_not_simultaneous:"+firstCasters.size());
+            if(elapsed>=350 || expectedCount>=spreadBlocks && elapsed>=lastLaunch+101) {
+                if(expectedCount!=spreadBlocks)failure=new IllegalStateException("spread_incomplete:"+expectedCount+"/"+spreadBlocks);
+                int remaining=0;
+                for(var entity:casters.getFirst().serverLevel().getAllEntities())
+                    if(entity instanceof TransfiguredBlockEntity block && block.isAlive()
+                        && block.getPersistentData().getCompound("srps:transfigure").hasUUID("owner")
+                        && firstCasters.contains(block.getPersistentData().getCompound("srps:transfigure").getUUID("owner")))remaining++;
+                if(remaining>0 && elapsed<lastLaunch+140)return;
+                if(remaining>0)failure=new IllegalStateException("spread_still_resident:"+remaining);
+                spreadEndNanos=System.nanoTime();finished=true;
+            }
+            return;
+        }
         if(amber()) {
             var entities=casters.getFirst().serverLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,area());
             peakEntities=Math.max(peakEntities,entities.size());int pending=0;
@@ -364,12 +528,21 @@ public final class TransfigurePerformanceCheck {
             long elapsed=now-previous;frames.add(elapsed/1e6);
             if(stage==4 && elapsed>worstSample) {worstSample=elapsed;worstFrameEndMillis=System.currentTimeMillis();}
         }
+        if(fullPopulation && previous!=0)fullFrames.add((now-previous)/1e6);
         previous=now;
     }
     @SubscribeEvent public static void afterFrame(RenderFrameEvent.Post event) {
         if(!enabled())return;
+        if(captureStationary && visualFrame<2) {
+            String name=visualFrame==0?"stationary-cached.png":"stationary-reference.png";
+            try(var image=Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
+                image.writeToFile(Minecraft.getInstance().gameDirectory.toPath().resolve(name));
+            } catch(IOException error) {throw new IllegalStateException(error);}
+            if(visualFrame++==0)TransfiguredBlockRenderer.resetLighting();
+        }
         if(stage==4) {minRendered=Math.min(minRendered,rendered);return;}
         if(stage!=1)return;
+        if(fullPopulation)fullMinRendered=Math.min(fullMinRendered,rendered);
         peakRendered=Math.max(peakRendered,rendered);renderTimes.add(renderNanos/1e6);
     }
     private static void report() {
@@ -399,12 +572,12 @@ public final class TransfigurePerformanceCheck {
             if(enabled())event.registerEntityRenderer(SrpsEntities.TRANSFIGURED_BLOCK.get(),MeasuredRenderer::new);
         }
     }
-    private static final class MeasuredRenderer extends EntityRenderer<TransfiguredBlockEntity> {
-        private final TransfiguredBlockRenderer renderer;
-        MeasuredRenderer(EntityRendererProvider.Context context) {super(context);renderer=new TransfiguredBlockRenderer(context);shadowRadius=.5F;}
+    private static final class MeasuredRenderer extends TransfiguredBlockRenderer {
+        MeasuredRenderer(EntityRendererProvider.Context context) {super(context);}
         @Override public void render(TransfiguredBlockEntity entity,float yaw,float partialTick,PoseStack pose,MultiBufferSource buffers,int light) {
-            if(SCALE>0) {renderer.render(entity,yaw,partialTick,pose,buffers,light);rendered++;return;}
-            long start=System.nanoTime();renderer.render(entity,yaw,partialTick,pose,buffers,light);renderNanos+=System.nanoTime()-start;rendered++;
+            if(SCALE>0) {super.render(entity,yaw,partialTick,pose,buffers,light);rendered++;return;}
+            if(SPREAD)visibleGroups|=spreadRenderGroups.getOrDefault(entity.getId(),0);
+            long start=System.nanoTime();super.render(entity,yaw,partialTick,pose,buffers,light);renderNanos+=System.nanoTime()-start;rendered++;
         }
         @Override public ResourceLocation getTextureLocation(TransfiguredBlockEntity entity) {return TextureAtlas.LOCATION_BLOCKS;}
     }

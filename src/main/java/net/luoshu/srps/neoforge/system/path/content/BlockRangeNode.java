@@ -42,7 +42,7 @@ public final class BlockRangeNode extends PathGraphNode<Double> {
         return () -> {
             var cells=BlockPos.betweenClosedStream(min,max).filter(pos -> pos.getCenter().distanceToSqr(center)<=radiusSquared);
             if(extra.isPresent())cells=Stream.concat(extra.stream(),cells);
-            return cells.filter(available).map(pos -> input.withBlock(new PathBlockParameter(pos,position.owner())).withPosition(position)).iterator();
+            return cells.filter(available).map(pos -> input.withBlockAt(new PathBlockParameter(pos,position.owner()),position)).iterator();
         };
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {

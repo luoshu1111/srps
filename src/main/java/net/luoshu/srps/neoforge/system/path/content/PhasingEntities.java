@@ -9,6 +9,10 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.*;
 import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
+import net.luoshu.srps.neoforge.entity.misc.SectionContents;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.BlockCollisions;
 import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.*;
@@ -38,8 +42,10 @@ public final class PhasingEntities {
     }
     public static Vec3 clipProtectedBlocks(Entity entity,AABB box,Vec3 movement) {
         var level=entity.level();
+        var swept=box.expandTowards(movement);
+        if(movement.lengthSqr()==0 || movement.lengthSqr()<=256 && !SectionContents.mayContain(level,swept,1,PhasingEntities::possiblyProtected))return movement;
         var shapes=new ArrayList<VoxelShape>();
-        new BlockCollisions<VoxelShape>(level,entity,box.expandTowards(movement),false,
+        new BlockCollisions<VoxelShape>(level,entity,swept,false,
             (pos,shape) -> level.getBlockState(pos).getDestroySpeed(level,pos)<0?shape:Shapes.empty())
             .forEachRemaining(shape -> {if(!shape.isEmpty())shapes.add(shape);});
         double x=movement.x,y=movement.y,z=movement.z;
@@ -49,6 +55,9 @@ public final class PhasingEntities {
         x=Shapes.collide(Direction.Axis.X,box,shapes,x);box=box.move(x,0,0);
         if(!zFirst)z=Shapes.collide(Direction.Axis.Z,box,shapes,z);
         return new Vec3(x,y,z);
+    }
+    private static boolean possiblyProtected(BlockState state) {
+        return state.getClass()!=BlockState.class || state.getDestroySpeed(EmptyBlockGetter.INSTANCE,BlockPos.ZERO)<0;
     }
     public static List<Entity> apply(ServerPlayer owner,List<Entity> targets,double seconds) {
         return apply(owner,targets,seconds,SrpsPaths.TRAILBLAZE);

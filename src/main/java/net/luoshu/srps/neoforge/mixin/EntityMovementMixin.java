@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.*;
 import com.llamalad7.mixinextras.injector.wrapoperation.*;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import java.util.List;
 import net.luoshu.srps.neoforge.entity.misc.*;
 import net.luoshu.srps.neoforge.system.path.abundance.AbundanceErosion;
@@ -39,12 +40,13 @@ public abstract class EntityMovementMixin {
     private void srps$begin(MoverType type,Vec3 movement,CallbackInfo ci) {
         srps$resolved=Vec3.ZERO;srps$origin=((Entity)(Object)this).getBoundingBox();
     }
-    @Inject(method="collide",at=@At("RETURN"),cancellable=true)
-    private void srps$collide(Vec3 movement,CallbackInfoReturnable<Vec3> cir) {
+    @WrapMethod(method="collide")
+    private Vec3 srps$collide(Vec3 movement,Operation<Vec3> original) {
         var entity=(Entity)(Object)this;
-        srps$resolved=PathAbilityMovement.clipSupport(entity,PhasingEntities.active(entity)
-            ?PhasingEntities.clipProtectedBlocks(entity,entity.getBoundingBox(),movement):cir.getReturnValue());
-        cir.setReturnValue(srps$resolved);
+        var clipped=PhasingEntities.active(entity)
+            ?PhasingEntities.clipProtectedBlocks(entity,entity.getBoundingBox(),movement):original.call(movement);
+        srps$resolved=PathAbilityMovement.clipSupport(entity,clipped);
+        return srps$resolved;
     }
     @Inject(method="push(Lnet/minecraft/world/entity/Entity;)V",at=@At("HEAD"),cancellable=true)
     private void srps$push(Entity other,CallbackInfo ci) {
