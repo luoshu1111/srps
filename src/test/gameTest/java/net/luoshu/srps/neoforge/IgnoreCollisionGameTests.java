@@ -28,11 +28,36 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 @PrefixGameTestTemplate(false)
 public final class IgnoreCollisionGameTests {
     @GameTest(template="empty")
+    public static void cleanupFollowsPhaseOwnerAndPath(GameTestHelper h) {
+        var owner=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"PhaseOwner"));
+        var other=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"OtherOwner"));
+        var first=h.spawn(EntityType.PIG,new BlockPos(1,4,1));
+        var child=h.spawn(EntityType.PIG,new BlockPos(2,4,1));
+        var page=h.spawn(EntityType.PIG,new BlockPos(3,4,1));
+        PhasingEntities.apply(owner,List.of(first),5,SrpsPaths.PRESERVATION);
+        PhasingEntities.inherit(first,child);
+        PhasingEntities.apply(owner,List.of(page),5,null);
+        PhasingEntities.apply(other,List.of(first),5,SrpsPaths.PRESERVATION);
+        PhasingEntities.clear(owner,false,SrpsPaths.TRAILBLAZE);
+        h.assertTrue(PhasingEntities.active(child),"unrelated_path_keeps_phase");
+        PhasingEntities.clear(owner,false,SrpsPaths.PRESERVATION);
+        h.assertTrue(!PhasingEntities.active(child) && PhasingEntities.active(first) && PhasingEntities.active(page),"clear_only_matching_owner_and_path");
+        PhasingEntities.apply(owner,List.of(child),5,SrpsPaths.PRESERVATION);
+        PhasingEntities.clear(owner,false,SrpsPaths.PRESERVATION);
+        h.assertTrue(!PhasingEntities.active(child),"reapplied_phase_can_be_cleared_again");
+        PhasingEntities.clear(owner,false);
+        PhasingEntities.clear(other,false);
+        h.assertTrue(!PhasingEntities.active(first) && !PhasingEntities.active(page),"full_cleanup_includes_reference_page");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void omittedEntityDefaultsToSelf(GameTestHelper h) {
         var player=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"PhaseSelf"));
         player.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2,4,2))));
         PathRewards.unlock(player,SrpsPaths.TRAILBLAZE);PathData.setLevel(player,SrpsPaths.TRAILBLAZE,100);
         MainPathManager.select(player,SrpsPaths.TRAILBLAZE);
+        TeleportGameTests.unlockNodes(player,IGNORE_COLLISION,SUPPORT);
         var nodes=List.of(new PathAbilityDesign.Node("phase",IGNORE_COLLISION,0,0),new PathAbilityDesign.Node("support",SUPPORT,0,0));
         var edges=List.of(new PathAbilityDesign.Edge("root.0","phase"),new PathAbilityDesign.Edge("phase","support"));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
@@ -104,6 +129,7 @@ public final class IgnoreCollisionGameTests {
         h.assertTrue(PhasingEntities.apply(owner,List.of(mob),Double.NaN).isEmpty(),"invalid_duration_rejected");
         PathRewards.unlock(owner,SrpsPaths.TRAILBLAZE);PathData.setLevel(owner,SrpsPaths.TRAILBLAZE,100);
         MainPathManager.select(owner,SrpsPaths.TRAILBLAZE);
+        TeleportGameTests.unlockNodes(owner,OTHER,IGNORE_COLLISION,DIRECTION,MOTION);
         var nodes=List.of(new PathAbilityDesign.Node("other",OTHER,0,0),new PathAbilityDesign.Node("phase",IGNORE_COLLISION,0,0),
             new PathAbilityDesign.Node("direction",DIRECTION,0,0,3),new PathAbilityDesign.Node("motion",MOTION,0,0));
         var edges=new ArrayList<PathAbilityDesign.Edge>();

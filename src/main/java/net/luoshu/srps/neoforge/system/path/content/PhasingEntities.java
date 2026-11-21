@@ -1,6 +1,8 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
 import java.util.*;
+import com.google.common.collect.HashMultimap;
+import com.google.common.collect.SetMultimap;
 import net.luoshu.srps.neoforge.network.PathMovementSync;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
@@ -22,6 +24,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 public final class PhasingEntities {
     private record Phase(UUID owner,PathType path,long until) {}
     private static final Map<Entity,Phase> ACTIVE=Collections.synchronizedMap(new WeakHashMap<>());
+    private static final SetMultimap<UUID,PathType> APPLIED_PATHS=HashMultimap.create();
     private PhasingEntities() {}
     public static boolean active(Entity entity) {
         var phase=ACTIVE.get(entity);
@@ -61,6 +64,7 @@ public final class PhasingEntities {
             var old=ACTIVE.get(target);
             long until=Math.max(now+ticks,old==null?0:old.until());
             ACTIVE.put(target,new Phase(owner.getUUID(),path,until));
+            APPLIED_PATHS.put(owner.getUUID(),path);
             PathMovementSync.sendPhase(target,until-now);affected.add(target);
         }
         return List.copyOf(affected);
@@ -73,6 +77,10 @@ public final class PhasingEntities {
         clear(owner,includeTarget,null);
     }
     public static void clear(ServerPlayer owner,boolean includeTarget,PathType path) {
+        boolean applied = path == null
+            ? !APPLIED_PATHS.removeAll(owner.getUUID()).isEmpty()
+            : APPLIED_PATHS.remove(owner.getUUID(),path);
+        if(!applied && !includeTarget)return;
         var removed=new ArrayList<Entity>();
         synchronized(ACTIVE) {
             ACTIVE.entrySet().removeIf(entry -> {
