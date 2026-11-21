@@ -11,6 +11,7 @@ public final class PathNodeType<P> {
     public enum ValueType { FLOW, BOOLEAN, NUMBER, ENTITY, ENTITIES, VECTOR, BLOCK, POSITION, CRYSTALS, GROWTH, PATH_PARAMETER }
 
     public record Port(String name,ValueType type,boolean optional) {
+        public static final Port IMAGINARY_ENERGY=new Port("imaginary_energy",ValueType.NUMBER,false);
         public Port {
             if(name==null || !name.matches("[a-z][a-z0-9_]{0,47}"))throw Texts.error("srps.path_node_type.text_2");
             Objects.requireNonNull(type);

@@ -13,6 +13,7 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 public final class AbilityParameterFeedbackChecks {
     public static void run() {
         pathParameters();
+        imaginaryEnergyParameters();
         int limit=PathAbilityConfig.nodeLimit();
         var longKinds=new Kind[limit];Arrays.fill(longKinds,SrpsAbilityNodes.COUNT);
         longKinds[0]=SrpsAbilityNodes.CONSTANT;longKinds[limit-1]=SrpsAbilityNodes.HEAL;
@@ -255,6 +256,25 @@ public final class AbilityParameterFeedbackChecks {
         var foreignRequirements=AbilityParameterFeedback.pathRequirements(SrpsPaths.ABUNDANCE,new PathAbilityDesign.Node("foreign",SrpsAbilityNodes.MOTION,0,0),true);
         check(foreignRequirements.size()==1 && foreignRequirements.getFirst().label().equals("srps.parameter.erosion")
             && foreignRequirements.getFirst().available(),"available_foreign_nodes_receive_selected_path_parameters");
+    }
+    private static void imaginaryEnergyParameters() {
+        var hit=SrpsTriggers.IMAGINARY_ENERGY_HIT;
+        var energy=new AbilityParameterFeedback.Parameter("srps.parameter.energy",true,false);
+        var cluster=chain(SrpsAbilityNodes.AMBER_CLUSTER);
+        var box=chain(SrpsAbilityNodes.AMBER_CREATE,SrpsAbilityNodes.BOX_SELECT);
+        check(feedback(cluster,0,hit).required().equals(List.of(energy)),"cluster_only_requires_imaginary_energy");
+        check(!SrpsAbilityNodes.AMBER_CREATE.definition().imaginaryEnergyExclusive(),"crystallize_keeps_ordinary_triggers");
+        for(var graph:List.of(cluster,box)) {
+            int index=graph.nodes().size()-1;
+            var definition=graph.nodes().get(index).kind().definition();
+            definition.validateOrigin(hit);
+            try {definition.validateOrigin(SrpsTriggers.BLOCK_INTERACT);throw new AssertionError("ordinary_trigger_cannot_supply_energy");}
+            catch(IllegalArgumentException expected) {}
+            check(Collections.frequency(feedback(graph,index,hit).required(),energy)==1,"exclusive_node_has_one_energy_requirement");
+            check(feedback(graph,index,SrpsTriggers.BLOCK_INTERACT).required().stream().anyMatch(p -> p.label().equals(energy.label()) && !p.available()),"ordinary_trigger_shows_missing_energy");
+            var outputs=AbilityParameterFeedback.triggerParameters(graph,"root.0",new PathAbilityRule(hit,List.of()),true);
+            check(outputs.stream().anyMatch(p -> p.label().equals(energy.label()) && p.available()),"exclusive_node_uses_trigger_energy");
+        }
     }
     private static AbilityParameterFeedback.Parameters feedback(PathAbilityDesign.Graph graph,int index,Trigger<?> trigger) {
         var node=graph.nodes().get(index);

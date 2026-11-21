@@ -1,5 +1,4 @@
 {
-  "srps.node.imaginary_energy.source": "虚数能来源",
   "srps.node.imaginary_energy.requires_source": "此节点需要虚数能触发源。",
   "srps.node.box_select.name": "框选",
   "srps.node.box_select.summary": "第一次命中时选中方块，再次命中时把它们一起移到新落点。",
@@ -26,7 +25,6 @@
   "srps.config.clusterRadius": "续时半径（格）",
   "srps.config.clusterSeconds": "晶簇寿命（秒）",
   "srps.config.clusterSearch": "每次命中搜索上限",
-  "srps.node.amber_cluster.requires_particle": "晶簇需要虚数能粒子触发。",
   "srps.key_hint.shift": "Shift",
   "srps.key_hint.control": "Ctrl",
   "srps.key_hint.command": "Command",
@@ -972,7 +970,6 @@
   "srps.trigger.entity_death.name": "实体死亡时",
   "srps.trigger.imaginary_energy_hit.name": "虚数能命中",
   "srps.trigger.imaginary_energy_hit.entity": "命中实体",
-  "srps.trigger.imaginary_energy_hit.energy": "虚数能量",
   "srps.trigger.imaginary_energy_hit.summary": "虚数能命中实体、方块或自然结束时触发。每个投射物独立触发，无入口冷却。",
   "srps.trigger.imaginary_energy_hit.usage": "读取结束位置或剩余能量。只有命中实体时才提供命中实体。由此触发的施加运动、治疗和伤害跳过节点冷却。",
   "srps.trigger.imaginary_energy_hit.example": "例如连接传送节点，可传送到投射物结束的位置。",

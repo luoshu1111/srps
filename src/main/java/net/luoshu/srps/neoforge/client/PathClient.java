@@ -18,7 +18,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
-@EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT)
 public final class PathClient {
     private PathClient() {}
     @SubscribeEvent

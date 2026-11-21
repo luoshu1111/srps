@@ -52,7 +52,6 @@ public final class AbilityParameterFeedback {
         }
         var required=new ArrayList<>(node.kind().definition().requirements(node,state,trigger,connected,energy).stream()
             .map(p -> new Parameter(p.label(),p.available(),p.optional())).toList());
-        if(node.kind().definition().imaginaryEnergyExclusive())required.add(new Parameter("srps.node.imaginary_energy.source",connected && trigger.imaginaryEnergy(),false));
         required.addAll(pathRequirements(path,node,connected && trigger.available(path),state));
         prefix.add(node);
         boolean available=connected && required.stream().allMatch(p -> p.available() || p.optional()) && valid(prefix,trigger,path);

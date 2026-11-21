@@ -164,10 +164,10 @@ public final class PathVisuals {
     }
     private static final Palette IMAGINARY_ENERGY=new Palette(0x82639E,0x503760,0x211829);
 
-    public static void exclusiveState(UIElement element,PathType path,boolean allEdges) {
+    public static void exclusiveState(UIElement element,PathType path,boolean imaginaryEnergy) {
         var control=element.hasClass("graph-choice-icon") && element.getParent()!=null?element.getParent():element;
-        var palette=allEdges?IMAGINARY_ENERGY:path==null?null:path.definition().palette().orElse(null);
-        exclusiveState(element,palette,allEdges,control::isActive,() -> control.hasClass("selected-rule"));
+        var palette=path==null?null:path.definition().palette().orElse(null);
+        exclusiveState(element,palette,imaginaryEnergy,control::isActive,() -> control.hasClass("selected-rule"));
     }
     public static void exclusiveState(UIElement element,PathType path) {
         exclusiveState(element,path,false);
@@ -175,8 +175,8 @@ public final class PathVisuals {
     public static void exclusiveState(UIElement element,PathType path,BooleanSupplier available,BooleanSupplier selected) {
         exclusiveState(element,path==null?null:path.definition().palette().orElse(null),false,available,selected);
     }
-    private static void exclusiveState(UIElement element,Palette palette,boolean allEdges,BooleanSupplier available,BooleanSupplier selected) {
-        if(palette!=null) {
+    private static void exclusiveState(UIElement element,Palette palette,boolean imaginaryEnergy,BooleanSupplier available,BooleanSupplier selected) {
+        if(palette!=null || imaginaryEnergy) {
             for(var parent=element.getParent();parent!=null;parent=parent.getParent())if(parent.getChildren().stream().anyMatch(child -> child.hasClass("path-exclusive-wash"))) {
                 removeThemeLayers(element);return;
             }
@@ -184,7 +184,7 @@ public final class PathVisuals {
         }
         var glow=element.getChildren().stream().filter(child -> child.hasClass("path-exclusive-glow")).findFirst().orElse(null);
         var wash=element.getChildren().stream().filter(child -> child.hasClass("path-exclusive-wash")).findFirst().orElse(null);
-        if(palette==null) {if(glow!=null)glow.removeSelf();if(wash!=null)wash.removeSelf();return;}
+        if(palette==null && !imaginaryEnergy) {if(glow!=null)glow.removeSelf();if(wash!=null)wash.removeSelf();return;}
         if(wash==null) {
             wash=new UIElement().addClass("path-exclusive-wash");wash.setAllowHitTest(false);element.addChildAt(wash,0);
         }
@@ -193,44 +193,54 @@ public final class PathVisuals {
             glow.style(s -> s.zIndex(35));element.addChild(glow);
         }
         BooleanSupplier highlight=() -> selected.getAsBoolean() || element.hasClass("graph-selected") || element.isSelfOrChildHover();
-        wash.getStyle().backgroundTexture(exclusiveLight(palette,allEdges,false,available,highlight));
-        glow.getStyle().overlayTexture(exclusiveLight(palette,allEdges,true,available,highlight));
+        wash.getStyle().backgroundTexture(exclusiveLight(palette,imaginaryEnergy,false,available,highlight));
+        glow.getStyle().overlayTexture(exclusiveLight(palette,imaginaryEnergy,true,available,highlight));
     }
     public static IGuiTexture themeBorder(PathType path,BooleanSupplier available,BooleanSupplier highlighted) {
         return exclusiveLight(PathThemes.forPath(path),false,true,available,highlighted);
     }
-    private static IGuiTexture exclusiveLight(Palette palette,boolean allEdges,boolean border,BooleanSupplier available,BooleanSupplier highlighted) {
+    private static IGuiTexture exclusiveLight(Palette pathPalette,boolean imaginaryEnergy,boolean border,BooleanSupplier available,BooleanSupplier highlighted) {
         return (g,mx,my,x,y,w,h,pt) -> {
             if(w<=2 || h<=2 || border && (w<6 || h<6))return;
             boolean active=available.getAsBoolean(),bright=active && highlighted.getAsBoolean();
             int alpha=active?(border || bright?255:230):75;
-            float stroke=(bright?1.6f:1.1f)*(allEdges?.5f:1f);
             var pose=g.pose();
             pose.pushPose();
             pose.translate(x+w/2,y+h/2,0);
-            float depth=allEdges?(Math.min(w,h)-2)*.25f:h*.54f-1;
-            for(int side=0;side<(allEdges?4:1);side++) {
+            boolean split=imaginaryEnergy && pathPalette!=null;
+            float rimDepth=(Math.min(w,h)-2)*.25f;
+            float splitDepth=(h-2)*.62f;
+            for(int side=0;side<(imaginaryEnergy?4:1);side++) {
+                boolean energyEdge=imaginaryEnergy && (side!=0 || pathPalette==null);
+                var palette=energyEdge?IMAGINARY_ENERGY:pathPalette;
+                float stroke=(bright?1.6f:1.1f)*(energyEdge?.5f:1f);
+                float depth=energyEdge?rimDepth:h*.54f-1;
+                if(split && side%2==0)depth=splitDepth;
+                int opacity=split && !border?Math.round(alpha*.72f):alpha;
                 float span=(side%2==0?w:h)-2,edge=(side%2==0?h:w)/2-1;
-                int cycles=allEdges?Math.max(2,Math.round(span/52f)):1;
+                int cycles=energyEdge?Math.max(2,Math.round(span/52f)):1;
+                int fadeDirection=split && side%2==1?2-side:0;
+                float inset=energyEdge?rimDepth:0;
+                float startInset=fadeDirection>0?splitDepth:inset,endInset=fadeDirection<0?splitDepth:inset;
                 for(int light=0;light<3;light++) {
-                    if(border)lightBorder(g,span,edge,depth,stroke,palette,alpha,light,allEdges,cycles);
-                    else lightField(g,-span/2,edge-depth,span,depth,allEdges?depth:0,palette.color(light),alpha,light,palette.lightOrder(),cycles);
+                    if(border)lightBorder(g,span,edge,depth,stroke,palette,opacity,light,energyEdge,cycles,fadeDirection);
+                    else lightField(g,-span/2,edge-depth,span,depth,startInset,endInset,palette.color(light),opacity,light,palette.lightOrder(),cycles,fadeDirection);
                 }
-                if(allEdges)pose.mulPose(Axis.ZP.rotationDegrees(90));
+                if(imaginaryEnergy)pose.mulPose(Axis.ZP.rotationDegrees(90));
             }
             pose.popPose();
         };
     }
-    private static void lightBorder(GuiGraphics g,float span,float edge,float depth,float stroke,Palette palette,int alpha,int light,boolean allEdges,int cycles) {
+    private static void lightBorder(GuiGraphics g,float span,float edge,float depth,float stroke,Palette palette,int alpha,int light,boolean energyEdge,int cycles,int fadeDirection) {
         int rgb=palette.color(light);
         var order=palette.lightOrder();
         int segments=16*cycles;
         for(int part=0;part<segments;part++) {
             float a=(float)part/segments,b=(float)(part+1)/segments;
-            int ca=edgeAlpha(alpha,part,cycles,light,order)<<24|rgb,cb=edgeAlpha(alpha,part+1,cycles,light,order)<<24|rgb;
+            int ca=edgeAlpha(alpha,part,cycles,light,order,fadeDirection)<<24|rgb,cb=edgeAlpha(alpha,part+1,cycles,light,order,fadeDirection)<<24|rgb;
             line(g,span*(a-.5f),edge,span*(b-.5f),edge,stroke,ca,cb);
         }
-        if(allEdges)return;
+        if(energyEdge)return;
         for(int side=0;side<2;side++)for(int part=0;part<6;part++) {
             float a=part/6f,b=(part+1)/6f,sx=span*(side-.5f);
             int ca=lightAlpha(alpha,side,a,light,order)<<24|rgb,cb=lightAlpha(alpha,side,b,light,order)<<24|rgb;
@@ -255,22 +265,28 @@ public final class PathVisuals {
         }
         return Math.round(alpha*Math.min(1,strength)*lightFade(upward));
     }
-    private static int edgeAlpha(int alpha,int sample,int cycles,int light,List<Integer> order) {
+    private static int edgeAlpha(int alpha,int sample,int cycles,int light,List<Integer> order,int fadeDirection) {
+        if(fadeDirection!=0) {
+            float height=sample/(16f*cycles);
+            if(fadeDirection<0)height=1-height;
+            alpha=Math.round(alpha*lightFade((height-.30f)/.32f));
+        }
         float across=cycles==1?sample/16f:((sample+8)%16)/16f;
         return lightAlpha(alpha,across,0,light,order);
     }
-    private static void lightField(GuiGraphics g,float x,float y,float w,float h,float innerInset,int rgb,int alpha,int light,List<Integer> order,int cycles) {
+    private static void lightField(GuiGraphics g,float x,float y,float w,float h,float startInset,float endInset,int rgb,int alpha,int light,List<Integer> order,int cycles,int fadeDirection) {
         if(w<=0 || h<=0)return;
         var buffer=g.bufferSource().getBuffer(RenderType.guiOverlay());var pose=g.pose().last().pose();
         RenderSystem.disableDepthTest();
         int segments=16*cycles;
         for(int column=0;column<segments;column++) {
             float left=(float)column/segments,right=(float)(column+1)/segments;
-            int leftAlpha=edgeAlpha(alpha,column,cycles,light,order),rightAlpha=edgeAlpha(alpha,column+1,cycles,light,order);
+            int leftAlpha=edgeAlpha(alpha,column,cycles,light,order,fadeDirection),rightAlpha=edgeAlpha(alpha,column+1,cycles,light,order,fadeDirection);
+            if(leftAlpha==0 && rightAlpha==0)continue;
             for(int row=0;row<6;row++) {
                 float top=row/6f,bottom=(row+1)/6f,topFade=lightFade(1-top),bottomFade=lightFade(1-bottom);
-                float topInset=innerInset*(1-top),bottomInset=innerInset*(1-bottom);
-                float topX=x+topInset,topWidth=w-2*topInset,bottomX=x+bottomInset,bottomWidth=w-2*bottomInset;
+                float topX=x+startInset*(1-top),bottomX=x+startInset*(1-bottom);
+                float topWidth=w-(startInset+endInset)*(1-top),bottomWidth=w-(startInset+endInset)*(1-bottom);
                 buffer.addVertex(pose,topX+topWidth*left,y+h*top,0).setColor(Math.round(leftAlpha*topFade)<<24|rgb);
                 buffer.addVertex(pose,bottomX+bottomWidth*left,y+h*bottom,0).setColor(Math.round(leftAlpha*bottomFade)<<24|rgb);
                 buffer.addVertex(pose,bottomX+bottomWidth*right,y+h*bottom,0).setColor(Math.round(rightAlpha*bottomFade)<<24|rgb);

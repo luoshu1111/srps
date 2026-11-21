@@ -1,5 +1,4 @@
 {
-  "srps.node.imaginary_energy.source": "Imaginary Energy source",
   "srps.node.imaginary_energy.requires_source": "This node requires an Imaginary Energy trigger.",
   "srps.node.box_select.name": "Box Select",
   "srps.node.box_select.summary": "The first hit selects the blocks. Each new hit moves them together to where it lands.",
@@ -26,7 +25,6 @@
   "srps.config.clusterRadius": "Refresh radius in blocks",
   "srps.config.clusterSeconds": "Crystal lifetime in seconds",
   "srps.config.clusterSearch": "Search limit per hit",
-  "srps.node.amber_cluster.requires_particle": "Crystal Cluster requires an imaginary energy particle trigger.",
   "srps.key_hint.shift": "Shift",
   "srps.key_hint.control": "Ctrl",
   "srps.key_hint.command": "Command",
@@ -972,7 +970,6 @@
   "srps.trigger.entity_death.name": "Entity Death",
   "srps.trigger.imaginary_energy_hit.name": "Imaginary Energy Hit",
   "srps.trigger.imaginary_energy_hit.entity": "Hit Entity",
-  "srps.trigger.imaginary_energy_hit.energy": "Imaginary Energy",
   "srps.trigger.imaginary_energy_hit.summary": "Triggers when Imaginary Energy hits an entity or block, or expires. Each projectile triggers separately with no trigger cooldown.",
   "srps.trigger.imaginary_energy_hit.usage": "Read the end position or remaining energy. The hit entity is available only on an entity impact. Apply Movement, Heal, and Damage skip their node cooldowns when this trigger starts them.",
   "srps.trigger.imaginary_energy_hit.example": "Connect a Teleport node to move to the projectile's end position.",

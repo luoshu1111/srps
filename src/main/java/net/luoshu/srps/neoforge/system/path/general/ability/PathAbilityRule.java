@@ -26,6 +26,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         public static final Codec<Trigger<?>> CODEC=REGISTRY.codec();
         public static final MapCodec<Instance<?>> INSTANCE_CODEC=CODEC.dispatchMap("trigger",Instance::type,Trigger::instanceCodec);
         public record Parameter(String id,String label,PathNodeType.ValueType type) {
+            public static final Parameter IMAGINARY_ENERGY=new Parameter("event_value","srps.parameter.energy",PathNodeType.ValueType.NUMBER);
             public Parameter {new PathNodeType.Port(id,type,false);Objects.requireNonNull(label);}
         }
         private final String id,name,summary;

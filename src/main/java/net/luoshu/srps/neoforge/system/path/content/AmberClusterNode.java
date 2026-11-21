@@ -27,7 +27,7 @@ public final class AmberClusterNode extends PathGraphNode<AmberClusterNode.Mode>
 
     public AmberClusterNode() {
         super(new PathNodeType<>(ResourceLocation.parse("srps:amber_cluster"), PathNodeType.Role.RESULT, FIELDS.codec(), Mode.ALL,
-            List.of(new PathNodeType.Port("imaginary_energy", PathNodeType.ValueType.NUMBER, false)),
+            List.of(PathNodeType.Port.IMAGINARY_ENERGY),
             List.of(new PathNodeType.Port("crystals", PathNodeType.ValueType.CRYSTALS, false),
                 new PathNodeType.Port("blocks", PathNodeType.ValueType.BLOCK, false)), SrpsPaths.PRESERVATION), FIELDS,
             "srps.node.amber_cluster.name", "srps.node.amber_cluster.summary", Category.ACTION);
@@ -46,17 +46,6 @@ public final class AmberClusterNode extends PathGraphNode<AmberClusterNode.Mode>
             PathAbilityConfig.clusterValue(PathAbilityConfig.CLUSTER_RADIUS), PathAbilityConfig.clusterValue(PathAbilityConfig.CLUSTER_SECONDS),
             PathAbilityConfig.clusterValue(PathAbilityConfig.CLUSTER_SEARCH),
             Texts.resolve(parameters(node).label));
-    }
-    @Override public void validateSource(PathAbilityDesign.Node node, PathNodeFlow flow, PathAbilityRule.Trigger<?> trigger) {
-        if (trigger != SrpsTriggers.NONE && trigger != SrpsTriggers.IMAGINARY_ENERGY_HIT)
-            throw Texts.error("srps.node.amber_cluster.requires_particle");
-    }
-    @Override public List<Requirement> requirements(PathAbilityDesign.Node node, PathNodeFlow flow, PathAbilityRule.Trigger<?> trigger, boolean connected, boolean energy) {
-        boolean particle = trigger == SrpsTriggers.IMAGINARY_ENERGY_HIT;
-        return List.of(new Requirement("srps.parameter.energy", connected && particle, false));
-    }
-    @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node, PathNodeFlow flow, PathAbilityRule.Trigger.Parameter parameter) {
-        return parameter.id().equals("event_value");
     }
     @Override public void advance(PathAbilityDesign.Node node, PathNodeFlow flow) {
         flow.block = flow.position = flow.crystals = true;

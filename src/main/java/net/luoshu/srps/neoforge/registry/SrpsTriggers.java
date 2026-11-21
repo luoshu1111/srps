@@ -29,7 +29,7 @@ public final class SrpsTriggers {
         "srps.trigger.imaginary_energy_hit.name",null,List.of(
             new Trigger.Parameter("position","srps.parameter.position",PathNodeType.ValueType.POSITION),
             new Trigger.Parameter("event_entity","srps.trigger.imaginary_energy_hit.entity",PathNodeType.ValueType.ENTITY),
-            new Trigger.Parameter("event_value","srps.trigger.imaginary_energy_hit.energy",PathNodeType.ValueType.NUMBER)),
+            Trigger.Parameter.IMAGINARY_ENERGY),
         "srps.trigger.imaginary_energy_hit.summary",
         List.of("srps.trigger.imaginary_energy_hit.usage","srps.trigger.imaginary_energy_hit.example"),
         Codec.BOOL.optionalFieldOf("parameters",false),false,p -> !p,(p,value) -> Double.isFinite(value) && value>=0,

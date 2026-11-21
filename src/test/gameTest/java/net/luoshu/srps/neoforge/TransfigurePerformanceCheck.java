@@ -392,7 +392,7 @@ public final class TransfigurePerformanceCheck {
             throw new IllegalStateException("Dense transfigure misses 60 FPS / 20 TPS p95 target: "+result);
     }
 
-    @EventBusSubscriber(modid="srps",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
+    @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
     public static final class Renderers {
         @SubscribeEvent(priority=EventPriority.LOWEST)
         public static void register(EntityRenderersEvent.RegisterRenderers event) {

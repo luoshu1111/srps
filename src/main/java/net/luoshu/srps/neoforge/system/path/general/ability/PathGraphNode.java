@@ -103,7 +103,7 @@ public abstract class PathGraphNode<P> {
         for(var required:requiredPathParameters(node))if(parameters.stream().noneMatch(parameter -> parameter.id().equals(required.id())))
             throw Texts.error("srps.path_graph_node.text_1", node.label(), required.label());
     }
-    public boolean imaginaryEnergyExclusive() {return false;}
+    public boolean imaginaryEnergyExclusive() {return type.inputs().contains(PathNodeType.Port.IMAGINARY_ENERGY);}
     public final void validateOrigin(PathAbilityRule.Trigger<?> trigger) {
         if(imaginaryEnergyExclusive() && !trigger.imaginaryEnergy())throw Texts.error("srps.node.imaginary_energy.requires_source");
     }
@@ -114,6 +114,7 @@ public abstract class PathGraphNode<P> {
         var frame=execute(context,node,input);return frame==null?List.of():List.of(frame);
     }
     public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
+        if(imaginaryEnergyExclusive())return List.of(new Requirement(PathAbilityRule.Trigger.Parameter.IMAGINARY_ENERGY.label(),connected && trigger.imaginaryEnergy(),false));
         return List.of(new Requirement("srps.parameter.flow",connected,false));
     }
     public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.flow");}
@@ -121,5 +122,7 @@ public abstract class PathGraphNode<P> {
     public boolean stacks(PathAbilityDesign.Node node,String parameter) {return false;}
     public boolean consumes(PathAbilityDesign.Node node,PathNodeFlow flow,String parameter) {return stacks(node,parameter) || consumes(node,parameter);}
     public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return false;}
-    public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {return false;}
+    public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
+        return imaginaryEnergyExclusive() && parameter.equals(PathAbilityRule.Trigger.Parameter.IMAGINARY_ENERGY);
+    }
 }
