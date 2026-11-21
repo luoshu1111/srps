@@ -12,7 +12,8 @@ import net.minecraft.world.phys.*;
 
 public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
     public enum Mode implements StringRepresentable {
-        BELOW("below","srps.entity_block_node.text_14"),ABOVE("above","srps.entity_block_node.text_13"),LOOK("look","srps.entity_block_node.text_12"),FRONT("front","srps.entity_block_node.text_11"),BACK("back","srps.entity_block_node.text_10"),LEFT("left","srps.entity_block_node.text_9"),RIGHT("right","srps.entity_block_node.text_8");
+        BELOW("below","srps.entity_block_node.text_14"),ABOVE("above","srps.entity_block_node.text_13"),LOOK("look","srps.entity_block_node.text_12"),FRONT("front","srps.entity_block_node.text_11"),BACK("back","srps.entity_block_node.text_10"),LEFT("left","srps.entity_block_node.text_9"),RIGHT("right","srps.entity_block_node.text_8"),
+        FRONT_BELOW("front_below","srps.node.entity_block.front_below");
         private final String id,label;
         Mode(String id,String label) {this.id=id;this.label=label;}
         @Override public String getSerializedName() {return id;}
@@ -32,6 +33,7 @@ public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
         }
         if(mode==Mode.BELOW)return BlockPos.containing(target.getX(),box.minY-.001,target.getZ());
         if(mode==Mode.ABOVE)return BlockPos.containing(target.getX(),Math.ceil(box.maxY),target.getZ());
+        if(mode==Mode.FRONT_BELOW)return resolve(target,Mode.FRONT).below();
         Direction front=target.getDirection();
         Direction direction=switch(mode) {case FRONT -> front;case BACK -> front.getOpposite();case LEFT -> front.getCounterClockWise();case RIGHT -> front.getClockWise();default -> throw Texts.error("srps.entity_block_node.text_5");};
         return BlockPos.containing(direction==Direction.EAST?Math.ceil(box.maxX):direction==Direction.WEST?Math.floor(box.minX)-1:target.getX(),

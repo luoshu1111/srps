@@ -1,0 +1,29 @@
+{
+  "uses": 2,
+  "vector": {
+    "path": "preservation",
+    "graph": {
+      "nodes": [
+        {"id": "ledge", "kind": "entity_block", "x": 258, "y": 53, "side": "front_below"},
+        {"id": "normal", "kind": "direction", "x": 360, "y": 53, "preset": 3},
+        {"id": "amber_create", "kind": "amber_create", "x": 462, "y": 53, "shape": "wall", "tier": 1},
+        {"id": "amber_growth", "kind": "amber_growth", "x": 706, "y": 53, "growth_mode": "horizontal", "tier": 3},
+        {"id": "amber_state", "kind": "amber_state", "x": 950, "y": 53, "mode": "persist"}
+      ],
+      "edges": [
+        {"from": "root.0", "to": "ledge"},
+        {"from": "ledge", "to": "normal"},
+        {"from": "normal", "to": "amber_create"},
+        {"from": "amber_create", "to": "amber_growth"},
+        {"from": "amber_growth", "to": "amber_state"}
+      ]
+    },
+    "rules": [
+      {"trigger": "block_interact", "modifiers": [{"kind": "sneaking", "preset": 0}]},
+      {"trigger": "none", "modifiers": []},
+      {"trigger": "none", "modifiers": []},
+      {"trigger": "none", "modifiers": []},
+      {"trigger": "none", "modifiers": []}
+    ]
+  }
+}

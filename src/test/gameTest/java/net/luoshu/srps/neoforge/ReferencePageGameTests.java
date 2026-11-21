@@ -7,12 +7,17 @@ import net.luoshu.srps.neoforge.item.PathReferencePage;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.resources.*;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.*;
@@ -24,6 +29,112 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder("srps_ui")
 @PrefixGameTestTemplate(false)
 public final class ReferencePageGameTests {
+    private static ItemStack carry(ServerPlayer player,String preset) {
+        var pages=player.registryAccess().registryOrThrow(PathReferencePreset.REGISTRY);
+        var key=ResourceKey.create(PathReferencePreset.REGISTRY,ResourceLocation.fromNamespaceAndPath("srps",preset));
+        var stack=PathReferencePage.creativeStack(pages.getHolderOrThrow(key));
+        player.setItemInHand(InteractionHand.OFF_HAND,stack);
+        return stack;
+    }
+
+    private static void resumePage(ServerPlayer reader,ItemStack stack,int ticks) {
+        var page=stack.get(PathReferencePage.CONTENT);
+        reader.getData(SrpsPathData.REFERENCE_STATES).get(page.copy()).resume(PathRewards.time(reader)+ticks);
+    }
+
+    @GameTest(template="empty") public static void crossingAndReturnTicket(GameTestHelper h) {
+        var reader=TeleportGameTests.player(h,"Pathfinder");
+        var home=h.absolutePos(new BlockPos(2,7,2));
+        reader.setPos(home.getCenter());
+        var crossing=carry(reader,"arrowhead_crossing");
+        var target=h.spawn(EntityType.COW,new BlockPos(5,4,1));
+        PathAbilityExecution.trigger(reader,SrpsTriggers.HIT,target,2);
+        h.assertTrue(crossing.getDamageValue()==0 && reader.position().equals(home.getCenter()),"standing_does_not_spend_crossing");
+        reader.setShiftKeyDown(true);
+        PathAbilityExecution.trigger(reader,SrpsTriggers.HIT,target,2);
+        h.assertTrue(reader.position().distanceToSqr(target.position())<.001,"crossing_moves_reader_to_hit_target");
+        var ticket=carry(reader,"return_ticket");
+        reader.setPos(home.getCenter());
+        reader.setShiftKeyDown(true);
+        h.assertTrue(h.getLevel().noCollision(reader,reader.getBoundingBox()),"ticket_mark_is_clear");
+        PathAbilityExecution.triggerBlock(reader,SrpsTriggers.BLOCK_INTERACT,home.below());
+        h.assertTrue(ticket.getDamageValue()>0 && reader.getData(SrpsPathData.REFERENCE_STATES).get(ticket.get(PathReferencePage.CONTENT).copy()).hasPending(),"ticket_scheduled");
+        reader.setPos(target.position());
+        resumePage(reader,ticket,99);
+        h.assertTrue(reader.position().equals(target.position()),"ticket_waits_five_seconds");
+        resumePage(reader,ticket,100);
+        h.assertTrue(reader.position().distanceToSqr(home.getCenter())<.001,"ticket_returns_to_departure_position");
+        h.succeed();
+    }
+
+    @GameTest(template="empty") public static void transfusionOnlyHealsPlayersAtImpact(GameTestHelper h) {
+        var reader=TeleportGameTests.player(h,"FieldMedic");
+        var ally=TeleportGameTests.player(h,"FrontLine");
+        var target=h.spawn(EntityType.COW,new BlockPos(2,3,2));
+        target.setHealth(5);
+        ally.setPos(target.position().add(1,0,0));
+        h.getLevel().addNewPlayer(ally);
+        try {
+            ally.setHealth(8);
+            reader.setPos(target.position().add(10,0,0));
+            reader.setHealth(8);
+            reader.setShiftKeyDown(true);
+            carry(reader,"field_transfusion");
+            PathAbilityExecution.trigger(reader,SrpsTriggers.HIT,target,4);
+            h.assertTrue(ally.getHealth()==12 && target.getHealth()==5 && reader.getHealth()==8,"heals_nearby_player_for_hit_amount");
+        } finally {ally.discard();}
+        h.succeed();
+    }
+
+    @GameTest(template="empty") public static void curtainCallScattersPursuers(GameTestHelper h) {
+        var reader=TeleportGameTests.player(h,"Stagehand");
+        reader.setShiftKeyDown(true);
+        var page=carry(reader,"curtain_call");
+        var site=h.absolutePos(new BlockPos(2,3,2));
+        h.getLevel().setBlockAndUpdate(site.below(),Blocks.STONE.defaultBlockState());
+        h.getLevel().setBlockAndUpdate(site,Blocks.TORCH.defaultBlockState());
+        var target=h.spawn(EntityType.IRON_GOLEM,new BlockPos(4,3,2));
+        var opposite=h.spawn(EntityType.IRON_GOLEM,new BlockPos(0,3,2));
+        float before=target.getHealth();
+        PathAbilityExecution.triggerBlock(reader,SrpsTriggers.BLOCK_PLACE,site);
+        resumePage(reader,page,39);
+        h.assertTrue(target.getHealth()==before,"curtain_call_has_a_fuse");
+        resumePage(reader,page,40);
+        h.assertTrue(target.getHealth()<before && target.getDeltaMovement().x>0 && opposite.getDeltaMovement().x<0
+            && h.getLevel().getBlockState(site).is(Blocks.TORCH),"curtain_call_knocks_outward_and_preserves_torch");
+        h.succeed();
+    }
+
+    @GameTest(template="empty",timeoutTicks=140) public static void cantileverLeavesWalkableDeck(GameTestHelper h) {
+        var reader=TeleportGameTests.player(h,"Bridgewright");
+        var ledge=h.absolutePos(new BlockPos(2,7,3));
+        var site=ledge.east();
+        var start=Vec3.atBottomCenterOf(ledge.above());
+        h.getLevel().setBlockAndUpdate(ledge,Blocks.COBBLESTONE.defaultBlockState());
+        reader.setPos(start);
+        reader.setYRot(-90);
+        h.getLevel().addNewPlayer(reader);
+        reader.setShiftKeyDown(true);
+        PathData.setLevel(reader,SrpsPaths.PRESERVATION,100);
+        carry(reader,"cantilever");
+        PathAbilityExecution.triggerBlock(reader,SrpsTriggers.BLOCK_INTERACT,ledge);
+        h.assertTrue(h.getLevel().getBlockState(site).is(SrpsBlocks.AMBER_CRYSTAL.get()),"cantilever_starts_below_feet_ahead");
+        h.runAfterDelay(85,() -> {
+            try {
+                reader.setShiftKeyDown(false);
+                for(int step=0;step<=4;step++) {
+                    var floor=h.getLevel().getBlockState(ledge.east(step));
+                    h.assertTrue(step==0?floor.is(Blocks.COBBLESTONE):
+                        floor.is(SrpsBlocks.SETTLED_AMBER.get()) || floor.is(SrpsBlocks.AMBER_CRYSTAL.get()),"cantilever_keeps_a_continuous_floor");
+                    if(step>0)reader.move(net.minecraft.world.entity.MoverType.SELF,new Vec3(1,0,0));
+                    h.assertTrue(reader.position().distanceToSqr(start.add(step,0,0))<.001
+                        && h.getLevel().noCollision(reader,reader.getBoundingBox()),"cantilever_reader_can_walk_out");
+                }
+            } finally {reader.discard();}
+            h.succeed();
+        });
+    }
+
     @GameTest(template="empty") public static void creativeTabListsItemsAndPresets(GameTestHelper h) {
         var level=h.getLevel();
         var access=level.registryAccess();

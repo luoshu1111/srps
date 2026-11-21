@@ -1,0 +1,23 @@
+{
+  "uses": 3,
+  "vector": {
+    "path": "elation",
+    "graph": {
+      "nodes": [
+        {"id": "wait_trigger", "kind": "wait_trigger", "x": 258, "y": 53, "seconds": 2},
+        {"id": "explosion", "kind": "explosion", "x": 360, "y": 53, "mode": "damage_only", "tier": 2}
+      ],
+      "edges": [
+        {"from": "root.0", "to": "wait_trigger"},
+        {"from": "wait_trigger", "to": "explosion"}
+      ]
+    },
+    "rules": [
+      {"trigger": "block_place", "modifiers": [{"kind": "sneaking", "preset": 0}]},
+      {"trigger": "none", "modifiers": []},
+      {"trigger": "none", "modifiers": []},
+      {"trigger": "none", "modifiers": []},
+      {"trigger": "none", "modifiers": []}
+    ]
+  }
+}
