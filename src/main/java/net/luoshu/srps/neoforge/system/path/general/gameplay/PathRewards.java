@@ -28,7 +28,10 @@ public final class PathRewards {
     public static void grant(ServerPlayer player, PathType path, double base, double cap) {
         if (!path.enabled() || player.isRemoved() || base <= 0) return;
         PathState state = PathData.get(player);
-        double amount = amount(state.selection(), path, base, cap);
+        credit(player, path, state, amount(state.selection(), path, base, cap));
+    }
+
+    static void credit(ServerPlayer player, PathType path, PathState state, double amount) {
         double next = BigDecimal.valueOf(state.progress(path).pathExp()).add(BigDecimal.valueOf(amount))
             .min(BigDecimal.valueOf(PathProgress.MAX_PATH_EXP)).doubleValue();
         PathData.setPathExp(player, path, next);

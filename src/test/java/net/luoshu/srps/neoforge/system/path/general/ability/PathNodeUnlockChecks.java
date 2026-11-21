@@ -31,8 +31,12 @@ public final class PathNodeUnlockChecks {
                     var selection=PathNodeUnlocks.Selection.tier(plan,branch);
                     var chain=selection.branches();
                     int price=chain.stream().filter(part -> part!=base).mapToInt(PathNodeUnlocks.Branch::price).sum();
-                    check(chain.getFirst()==base && PathNodeUnlocks.canPurchase(Set.of(),plan,branch,path,base.level(),base.price()+price),"cumulative_from_unowned");
-                    check(branch.level()==0 && PathNodeUnlocks.canPurchase(baseOnly,plan,branch,path,1,price),"tier_without_level_gate");
+                    check(chain.getFirst()==base && PathNodeUnlocks.canPurchase(Set.of(),plan,branch,path,Math.max(base.level(),branch.level()),base.price()+price),"cumulative_from_unowned");
+                    check(PathNodeUnlocks.canPurchase(baseOnly,plan,branch,path,branch.level(),price),"tier_at_level");
+                    if (plan.owner()==null) {
+                        check(branch.level()==(branch==plan.branches().getLast()?60:40),"common_stage_level");
+                        check(!PathNodeUnlocks.canPurchase(baseOnly,plan,branch,path,branch.level()-1,price),"tier_level_gate");
+                    } else check(branch.level()==0,"exclusive_tiers_follow_base");
                     check(!PathNodeUnlocks.canPurchase(baseOnly,plan,branch,path,100,price-1),"cumulative_price_gate");
                     check(selection.price(owned)==branch.price(),"no_charge_for_owned_tiers");
                 } else check(branch.level()>=plan.level() && branch.level()<=100 && branch.level()%20==0,"milestone_levels");
@@ -51,6 +55,9 @@ public final class PathNodeUnlockChecks {
                 for(var foreign:PathType.values())check(variant.configuration().available(foreign),"cross_path_usage");
             }
         }
+        var common = PathNodeUnlocks.Selection.subtree(PathNodeUnlocks.plans().stream().filter(p -> p.owner()==null).toList(),net.minecraft.network.chat.Component.empty());
+        check(common.forLevel(19).price(Set.of())==0 && common.forLevel(20).price(Set.of())==110
+            && common.forLevel(40).price(Set.of())==190 && common.forLevel(60).price(Set.of())==350,"common_library_prices");
         var teleport=PathNodeUnlocks.plan(SrpsAbilityNodes.TELEPORT);
         var destination=((TeleportNode)teleport.kind().definition())
             .configure(teleport.initial(),Optional.of(new UUID(0,1)));

@@ -18,7 +18,7 @@ public final class AbundanceRewards {
     private static void food(LivingEntityUseItemEvent.Finish event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         var stack = event.getItem();
-        double amount = stack.is(Items.ENCHANTED_GOLDEN_APPLE) ? 10 : stack.is(Items.GOLDEN_APPLE) ? 5 : stack.is(Items.GOLDEN_CARROT) ? 1 : 0;
+        double amount = stack.is(Items.ENCHANTED_GOLDEN_APPLE) ? 100 : stack.is(Items.GOLDEN_APPLE) ? 50 : stack.is(Items.GOLDEN_CARROT) ? 10 : 0;
         if (amount > 0) {
             PathRewards.grant(player, SrpsPaths.ABUNDANCE, amount);
             PathRewards.unlock(player, SrpsPaths.ABUNDANCE);
@@ -26,7 +26,7 @@ public final class AbundanceRewards {
     }
     private static void totem(LivingUseTotemEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !event.getTotem().is(Items.TOTEM_OF_UNDYING)) return;
-        PathTasks.later(() -> { if (!event.isCanceled()) PathRewards.grant(player, SrpsPaths.ABUNDANCE, 20); });
+        PathTasks.later(() -> { if (!event.isCanceled()) PathRewards.grant(player, SrpsPaths.ABUNDANCE, 200); });
     }
     private static void heal(LivingHealEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
@@ -35,7 +35,7 @@ public final class AbundanceRewards {
         PathTasks.later(() -> {
             if(!event.isCanceled() && before>0) {
                 float after=AbundanceErosion.healthAfter(before,Math.min(maximum,before+event.getAmount()),maximum,erosion);
-                PathRewards.grant(player,SrpsPaths.ABUNDANCE,Math.max(0,after-before)*.05);
+                PathRewards.grant(player,SrpsPaths.ABUNDANCE,Math.max(0,after-before));
             }
         });
     }

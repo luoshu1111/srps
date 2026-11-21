@@ -36,7 +36,7 @@ public final class SrpsPaths {
 
     private static PathType erudition() {
         return PathType.register("erudition",new PathDefinition("srps.srps_paths.text_111",ResourceLocation.parse("srps:textures/path_logo/erudition.png"),true,true,
-            List.of(10, 10, 10, 30, 30),true,List.of("srps.erudition.unlock.iron_tools"),List.of("srps.erudition.points.recipe_unlock"),List.of(
+            List.of(10, 10, 10, 30, 30),true,List.of("srps.erudition.unlock.iron_tools", "srps.erudition.unlock.redstone"),List.of("srps.erudition.points.recipe_unlock"),List.of(
                 new PathDefinition.Milestone(20,"srps.srps_paths.text_109","srps.srps_paths.text_108"),
                 new PathDefinition.Milestone(20,"srps.srps_paths.text_107","srps.srps_paths.text_106"),
                 new PathDefinition.Milestone(20,"srps.srps_paths.text_105","srps.srps_paths.text_104")),
