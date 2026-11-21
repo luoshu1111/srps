@@ -9,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.*;
-import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
 
 public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
     public enum Mode implements StringRepresentable {
@@ -39,13 +38,13 @@ public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
             box.minY,direction==Direction.SOUTH?Math.ceil(box.maxZ):direction==Direction.NORTH?Math.floor(box.minZ)-1:target.getZ());
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
-        if(flow.target==null)flow.target=SrpsAbilityNodes.SELF;
+        flow.captureTarget(node);
         flow.position=true;flow.block=true;
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         if(input.targets().size()>1)throw Texts.error("srps.entity_block_node.text_4");
-        var target=input.targets().isEmpty()?context.player():input.targets().getFirst();
-        if(!target.isAlive() || target.level()!=context.player().level())return null;
+        var target=context.targetOrSelf(input);
+        if(target==null || !target.isAlive() || target.level()!=context.player().level())return null;
         var pos=resolve(target,parameters(node));
         if(pos==null || !target.level().isInWorldBounds(pos) || !target.level().hasChunkAt(pos))return null;
         return input.withTargets(List.of(target)).withBlock(new PathBlockParameter(pos,Optional.of(target)));
@@ -55,7 +54,7 @@ public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
         return () -> input.targets().stream().map(target -> execute(context,node,input.withTargets(List.of(target)))).filter(Objects::nonNull).iterator();
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
-        return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.entities",flow.target!=null,true));
+        return List.of(new Requirement("srps.parameter.flow",connected,false),flow.optionalInput(trigger,connected,PathNodeType.ValueType.ENTITY));
     }
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.position","srps.parameter.block");}
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.entities");}

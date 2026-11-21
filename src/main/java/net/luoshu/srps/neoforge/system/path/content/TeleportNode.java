@@ -17,21 +17,20 @@ public final class TeleportNode extends PathGraphNode<Optional<UUID>> {
             List.of(new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,false)),SrpsPaths.TRAILBLAZE),FIELDS,
             "srps.node.teleport.name","srps.node.teleport.description",Category.ACTION);
     }
-    @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.position=true;}
+    @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.captureTarget(node);flow.position=true;}
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         var stone=parameters(node);
         var destination=stone.isPresent()?WaystoneDestinations.resolve(context.player(),stone.get()):input.position();
         if(stone.isPresent() && destination==null)return null;
-        return TeleportEntities.apply(context.player(),input,destination);
+        return TeleportEntities.apply(context.player(),input.withTargets(context.optionalTargets(input,context.player())),destination);
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
-        return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.entities",flow.target!=null,true),
-            new Requirement("srps.parameter.position",parameters(node).isEmpty() && (flow.position || trigger.hasPosition()),true));
+        return List.of(new Requirement("srps.parameter.flow",connected,false),flow.optionalInput(trigger,connected,PathNodeType.ValueType.ENTITY),
+            flow.optionalInput(trigger,connected && parameters(node).isEmpty(),PathNodeType.ValueType.POSITION));
     }
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.position");}
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.entities") || parameter.equals("srps.parameter.position") && parameters(node).isEmpty();}
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.position");}
-    @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {return parameters(node).isEmpty() && !flow.position && parameter.id().equals("position");}
     @Override public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of(SrpsPaths.TRAILBLAZE);}
     @Override public PathAbilityDesign.Kind initialTarget() {return SrpsAbilityNodes.SELF;}
     @Override public int defaultCost() {return 4;}

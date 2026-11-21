@@ -114,7 +114,7 @@ public final class PathAbilityCircuits {
             var candidate=new PathAbilityDesign.Graph(nodes,edges);
             candidate.compile(PathInterfaceGrowth.slotCount(player,path));
             validateRules(player,path,candidate,-1,null);
-            validateRulePrefix(candidate,PathAbilityDesign.rootId(root),rule,new HashSet<>(),new PathNodeFlow(rule.trigger().pathParameters(path)));
+            validateRulePrefix(candidate,PathAbilityDesign.rootId(root),rule,new HashSet<>(),new PathNodeFlow(rule.trigger(),path));
             return true;
         } catch(IllegalArgumentException exception) {return false;}
     }
@@ -153,7 +153,7 @@ public final class PathAbilityCircuits {
     public static boolean canConfigureRule(Player player,PathType path,int root,PathAbilityRule rule) {
         try {
             var graph=graph(player,path);validateRules(player,path,graph,root,rule);
-            validateRulePrefix(graph,PathAbilityDesign.rootId(root),rule,new HashSet<>(),new PathNodeFlow(rule.trigger().pathParameters(path)));return true;
+            validateRulePrefix(graph,PathAbilityDesign.rootId(root),rule,new HashSet<>(),new PathNodeFlow(rule.trigger(),path));return true;
         }
         catch(IllegalArgumentException exception) {return false;}
     }
@@ -176,7 +176,7 @@ public final class PathAbilityCircuits {
         for(var node:graph.nodes()) {node.configuration().validateAvailable(path);PathNodeUnlocks.validate(player,node); }
         for(int root=0;root<5;root++) {rules.apply(root).validateAvailable(path);for(var condition:rules.apply(root).modifiers())PathNodeUnlocks.validate(player,condition.node());}
         for(int root=0;root<PathInterfaceGrowth.slotCount(player,path);root++)
-            validateRulePrefix(graph,PathAbilityDesign.rootId(root),rules.apply(root),new HashSet<>(),new PathNodeFlow(rules.apply(root).trigger().pathParameters(path)));
+            validateRulePrefix(graph,PathAbilityDesign.rootId(root),rules.apply(root),new HashSet<>(),new PathNodeFlow(rules.apply(root).trigger(),path));
     }
     public static void save(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {
         validate(player,path,graph);commit(player,path,graph);

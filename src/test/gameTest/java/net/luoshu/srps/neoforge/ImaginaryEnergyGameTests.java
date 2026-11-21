@@ -14,6 +14,7 @@ import java.util.Optional;
 import net.luoshu.srps.neoforge.block.entity.AmberCrystalBlockEntity;
 import net.luoshu.srps.neoforge.system.path.content.BlockRangeNode;
 import net.luoshu.srps.neoforge.system.path.content.AmberGrowthNode;
+import net.luoshu.srps.neoforge.system.path.content.TeleportEntities;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystalGrowth;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCrystals;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathShapeParameter;
@@ -245,6 +246,35 @@ public final class ImaginaryEnergyGameTests {
     }
 
     @GameTest(template="empty")
+    public static void teleportResolvesEachOptionalInputIndependently(GameTestHelper h) {
+        var player=TeleportGameTests.player(h,"EnergyPriority");
+        var start=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1,16,1)));
+        player.setPos(start);
+        var pig=h.spawn(EntityType.PIG,new BlockPos(3,4,1));
+        pig.setNoAi(true);
+        var end=new PathPositionParameter(start.add(0,2,2),Optional.empty());
+        h.assertTrue(PathAbilityExecution.canHarm(player,pig),"movable_hit_entity");
+        h.assertTrue(h.getLevel().noCollision(pig,pig.getBoundingBox().move(end.pos().subtract(pig.position()))),"open_destination_for_hit_entity");
+        var teleport=new PathAbilityDesign.Node("teleport",SrpsAbilityNodes.TELEPORT,0,0);
+        var self=new PathAbilityDesign.Node("self",SrpsAbilityNodes.SELF,0,0);
+        configureImpact(player,SrpsPaths.TRAILBLAZE,List.of(teleport),List.of(new PathAbilityDesign.Edge("root.0","teleport")));
+        PathAbilityExecution.triggerAt(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,pig,3,end);
+        h.assertTrue(pig.position().distanceToSqr(end.pos())<1e-6 && player.position().equals(start),"hit_entity_precedes_default_self: pig="+pig.position()+" end="+end.pos()+" player="+player.position()+" start="+start+" status="+player.getData(SrpsPathData.CIRCUIT_STATE).status());
+        var pigPos=pig.position();
+        var emptyTargets=PathAbilityExecution.Frame.empty().withTargets(List.of());
+        h.assertTrue(TeleportEntities.apply(player,emptyTargets,end)==null && player.position().equals(start),"explicit_empty_selection_never_teleports_self");
+        var next=new PathPositionParameter(start.add(0,2,0),Optional.empty());
+        PathAbilityExecution.triggerAt(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,null,0,next);
+        h.assertTrue(player.position().distanceToSqr(next.pos())<1e-6,"missing_hit_entity_uses_self");
+        configureImpact(player,SrpsPaths.TRAILBLAZE,List.of(self,teleport),List.of(new PathAbilityDesign.Edge("root.0","self"),new PathAbilityDesign.Edge("self","teleport")));
+        var override=new PathPositionParameter(start,Optional.empty());
+        PathAbilityExecution.triggerAt(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,pig,2,override);
+        h.assertTrue(player.position().distanceToSqr(start)<1e-6 && pig.position().equals(pigPos),"explicit_self_precedes_hit_entity");
+        pig.discard();
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void projectileHealingKeepsEnergyAndBypassesResultCooldown(GameTestHelper h) {
         var player = TeleportGameTests.player(h, "EnergyTarget");
         var start = h.absolutePos(new BlockPos(1, 2, 1));
@@ -297,6 +327,27 @@ public final class ImaginaryEnergyGameTests {
     }
 
     @GameTest(template="empty")
+    public static void healPrefersExplicitNumberThenRemainingEnergy(GameTestHelper h) {
+        var player=TeleportGameTests.player(h,"EnergyAmount");
+        var pig=h.spawn(EntityType.PIG,new BlockPos(3,4,1));
+        pig.setNoAi(true);
+        pig.setHealth(2);
+        var end=new PathPositionParameter(pig.position(),Optional.empty());
+        var heal=new PathAbilityDesign.Node("heal",SrpsAbilityNodes.HEAL,0,0);
+        var constant=new PathAbilityDesign.Node("two",SrpsAbilityNodes.CONSTANT,0,0).withPreset(1);
+        configureImpact(player,SrpsPaths.ABUNDANCE,List.of(heal),List.of(new PathAbilityDesign.Edge("root.0","heal")));
+        PathAbilityExecution.triggerAt(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,pig,0,end);
+        h.assertTrue(pig.getHealth()==2,"offered_zero_precedes_default_heal");
+        PathAbilityExecution.triggerAt(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,pig,3,end);
+        h.assertTrue(pig.getHealth()==5,"offered_energy_precedes_default_heal");
+        configureImpact(player,SrpsPaths.ABUNDANCE,List.of(constant,heal),List.of(new PathAbilityDesign.Edge("root.0","two"),new PathAbilityDesign.Edge("two","heal")));
+        PathAbilityExecution.triggerAt(player,SrpsTriggers.IMAGINARY_ENERGY_HIT,pig,4,end);
+        h.assertTrue(pig.getHealth()==7,"constant_overrides_energy_without_overriding_hit_entity");
+        pig.discard();
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void projectileCooldownBypassSurvivesWait(GameTestHelper h) {
         var player = TeleportGameTests.player(h, "EnergyWait");
         var start = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 2, 1)));
@@ -311,12 +362,12 @@ public final class ImaginaryEnergyGameTests {
         long now = PathRewards.time(player);
         state.activate(path);
         state.cooldown("heal", now, 100);
-        spawnEnergy(player, start.add(0, 2, 0), Vec3.ZERO, .1, 0).tick();
-        spawnEnergy(player, start.add(0, 2, 0), Vec3.ZERO, .1, 0).tick();
+        spawnEnergy(player, start.add(0, 2, 0), Vec3.ZERO, 2.05, 2).tick();
+        spawnEnergy(player, start.add(0, 2, 0), Vec3.ZERO, 2.05, 2).tick();
         state.resume(now + 19);
         h.assertTrue(player.getHealth() == 4, "waiting_still_delays_both_activations");
         state.resume(now + 20);
-        h.assertTrue(Math.abs(player.getHealth() - (4 + 2 * heal.actionValue(null))) < 1e-4
+        h.assertTrue(Math.abs(player.getHealth() - (4 + 2 * heal.actionValue(2.0))) < 1e-4
             && state.sourceReady(path, 0, now + 20), "both_delayed_projectile_results_bypass_cooldown");
         h.succeed();
     }

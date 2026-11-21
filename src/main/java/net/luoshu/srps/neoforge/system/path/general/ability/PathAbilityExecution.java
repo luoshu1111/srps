@@ -40,11 +40,11 @@ public final class PathAbilityExecution {
         private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters,List<UUID> crystals,List<UUID> growth,long deadline) {
             this.deadline=deadline;
             this.crystals=List.copyOf(crystals);this.growth=List.copyOf(growth);
-            this.value=value;this.targets=List.copyOf(targets);this.direction=direction;
+            this.value=value;this.targets=targets==null?null:List.copyOf(targets);this.direction=direction;
             this.charge=charge;this.filters=filters;this.block=block;this.position=position;
             this.pathParameters=List.copyOf(pathParameters);
         }
-        public static Frame empty() {return new Frame(null,List.of(),null,null,0,null,null,List.of(),List.of(),List.of(),Long.MAX_VALUE);}
+        public static Frame empty() {return new Frame(null,null,null,null,0,null,null,List.of(),List.of(),List.of(),Long.MAX_VALUE);}
         public List<PathDefinition.Parameter> pathParameters() {return pathParameters;}
         public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
         public Frame provideParameters(List<PathDefinition.Parameter> parameters) {
@@ -58,7 +58,8 @@ public final class PathAbilityExecution {
         public long deadline() {return deadline;}
         public Frame withDeadline(long deadline) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,Math.min(this.deadline,deadline));}
         public Double value() {return value;}
-        public List<Entity> targets() {return targets;}
+        public boolean hasTargets() {return targets!=null;}
+        public List<Entity> targets() {return targets==null?List.of():targets;}
         public boolean hasDirection() {return direction!=null;}
         public Vec3 direction() {return direction==null || direction.positional()?Vec3.ZERO:direction.resolve(Vec3.ZERO);}
         public PathDirectionParameter motionDirection() {return direction==null?PathDirectionParameter.fixed(Vec3.ZERO):direction;}
@@ -66,7 +67,7 @@ public final class PathAbilityExecution {
         public int filters() {return filters;}
         public PathBlockParameter block() {return block;}
         public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
-        public Frame withTargets(List<Entity> targets) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withTargets(List<Entity> targets) {return new Frame(value,Objects.requireNonNull(targets),direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public Frame withDirection(Vec3 direction) {return withMotionDirection(PathDirectionParameter.fixed(direction));}
         public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,crystals,growth,deadline);}
         public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
@@ -80,6 +81,9 @@ public final class PathAbilityExecution {
     public ImaginaryEnergyImpact particleImpact() {return particleImpact;}
     private final Entity other;
     private final double eventValue;
+    private final Double offeredNumber;
+    private final List<Entity> offeredTargets;
+    private final PathDirectionParameter offeredDirection;
     private final PathAbilityRule.Trigger<?> trigger;
     private final PathAbilityMovement.Sample movement;
     private final PathAbilityCircuitState state;
@@ -105,6 +109,10 @@ public final class PathAbilityExecution {
                                  PathAbilityCircuitState state,PathAbilityDesign.Graph graph,PathAbilitySourceConfig editorSources) {
         this.player=player;this.other=other;this.eventValue=eventValue;this.movement=movement;
         this.path=path;this.pathParameters=trigger.pathParameters(path);this.trigger=trigger;
+        this.offeredNumber=trigger.provides(PathNodeType.ValueType.NUMBER)?eventValue:null;
+        this.offeredTargets=other!=null && trigger.provides(PathNodeType.ValueType.ENTITY)?List.of(other):List.of();
+        this.offeredDirection=trigger.provides(PathNodeType.ValueType.VECTOR) && movement.movement().lengthSqr()>0
+            ?PathDirectionParameter.fixed(movement.movement().normalize()):null;
         this.activation=state.nextActivation();
         this.state=state;this.graph=graph;this.editorSources=editorSources;now=PathRewards.time(player);
     }
@@ -211,6 +219,22 @@ public final class PathAbilityExecution {
     public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
     public PathParameterSettlement settlement() {return settlement;}
     public Entity eventEntity() {return other;}
+    public double optionalNumber(Frame input,double fallback) {
+        if(input.value()!=null)return input.value();
+        return offeredNumber==null?fallback:offeredNumber;
+    }
+    public List<Entity> optionalTargets(Frame input,Entity fallback) {
+        if(input.hasTargets())return input.targets();
+        if(!offeredTargets.isEmpty())return offeredTargets;
+        return fallback==null?List.of():List.of(fallback);
+    }
+    public Entity targetOrSelf(Frame input) {
+        var targets=optionalTargets(input,player);
+        return targets.isEmpty()?null:targets.getFirst();
+    }
+    public PathDirectionParameter optionalDirection(Frame input) {
+        return input.hasDirection()?input.motionDirection():offeredDirection;
+    }
     public double eventValue() {return eventValue;}
     public PathAbilityCircuitState state() {return state;}
     public boolean endsUnbranchedRoute(PathAbilityDesign.Node node) {

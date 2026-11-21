@@ -75,7 +75,7 @@ public final class PathReferencePreset {
         for(int root=0;root<5;root++) {
             var rule=snapshot.rules().get(root);
             rule.validateAvailable(path);
-            PathAbilityCircuits.validateRulePrefix(snapshot.graph(),PathAbilityDesign.rootId(root),rule,new HashSet<>(),new PathNodeFlow(rule.trigger().pathParameters(path)));
+            PathAbilityCircuits.validateRulePrefix(snapshot.graph(),PathAbilityDesign.rootId(root),rule,new HashSet<>(),new PathNodeFlow(rule.trigger(),path));
             complexity+=rule.modifiers().size();
         }
         for(var route:routes)if(snapshot.rules().get(route.root()).trigger()==SrpsTriggers.NONE)throw Texts.error("srps.reference.no_route");

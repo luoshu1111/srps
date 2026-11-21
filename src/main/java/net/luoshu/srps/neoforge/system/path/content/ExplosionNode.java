@@ -40,18 +40,17 @@ public final class ExplosionNode extends PathGraphNode<ExplosionNode.Settings> {
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {}
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
-        return NodeExplosions.apply(context.player(),parameters(node),input)?input:null;
+        var direction=context.optionalDirection(input);
+        var explosion=direction==null?input:input.withMotionDirection(direction);
+        return NodeExplosions.apply(context.player(),parameters(node),explosion)?input:null;
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
         return List.of(new Requirement("srps.parameter.flow",connected,false),
-            new Requirement("srps.parameter.position",connected && (flow.position || trigger.hasPosition()),true),
-            new Requirement("srps.parameter.direction",connected && (flow.direction || trigger.outputs().stream().anyMatch(p -> p.type()==PathNodeType.ValueType.VECTOR)),true));
+            flow.optionalInput(trigger,connected,PathNodeType.ValueType.POSITION),
+            flow.optionalInput(trigger,connected,PathNodeType.ValueType.VECTOR));
     }
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {
         return super.consumes(node,parameter) || parameter.equals("srps.parameter.position") || parameter.equals("srps.parameter.direction");
-    }
-    @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
-        return !flow.position && parameter.type()==PathNodeType.ValueType.POSITION || !flow.direction && parameter.type()==PathNodeType.ValueType.VECTOR;
     }
     @Override public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of(SrpsPaths.ELATION);}
     @Override public Tier tier(PathAbilityDesign.Node node) {return new Tier(parameters(node).tier(),1,1);}

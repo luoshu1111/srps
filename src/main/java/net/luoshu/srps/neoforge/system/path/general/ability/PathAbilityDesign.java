@@ -173,7 +173,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             }
         }
         public static void validateRoute(List<Node> steps) {
-            var flow=new PathNodeFlow();
+            var flow=PathNodeFlow.unknownSource();
             for(var node:steps)flow.advance(node);
         }
     }

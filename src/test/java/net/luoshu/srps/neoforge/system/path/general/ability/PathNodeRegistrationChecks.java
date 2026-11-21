@@ -134,7 +134,7 @@ public final class PathNodeRegistrationChecks {
         check(PathAbilityCircuits.nodeCost(lowGraph,SrpsPaths.PRESERVATION,dissolve,80)==8.7,"state_modes_share_dynamic_cost");
         check(definition.type().inputs().stream().anyMatch(port -> port.type()==PathNodeType.ValueType.ENTITIES && port.optional())
             && definition.consumes(create,"srps.parameter.entities"),"crystallize_accepts_optional_entity_input");
-        check(definition.requirements(create,new PathNodeFlow(),SrpsTriggers.HIT,true,false).stream().anyMatch(requirement -> requirement.label().equals("srps.parameter.entities") && requirement.optional() && !requirement.available()),"crystallize_entity_input_defaults_when_missing");
+        check(definition.requirements(create,new PathNodeFlow(),SrpsTriggers.BLOCK_INTERACT,true,false).stream().anyMatch(requirement -> requirement.label().equals("srps.parameter.entities") && requirement.optional() && !requirement.available()),"crystallize_entity_input_defaults_when_missing");
         for(var vector:List.of(new Vec3(0,1,0),new Vec3(0,-1,0),
             new Vec3(1,0,0),new Vec3(-1,0,0),
             new Vec3(0,0,1),new Vec3(0,0,-1),
@@ -305,7 +305,7 @@ public final class PathNodeRegistrationChecks {
         var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow();
         encoded.getAsJsonObject().addProperty("mode","unknown");
         check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).error().isPresent(),"explosion_rejects_unknown_mode");
-        check(definition.consumesTriggerParameter(node,new PathNodeFlow(),SrpsTriggers.BLOCK_INTERACT.outputs().stream()
+        check(definition.usesTriggerParameter(node,new PathNodeFlow(),SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_INTERACT.outputs().stream()
             .filter(p -> p.type()==PathNodeType.ValueType.POSITION).findFirst().orElseThrow()),"explosion_consumes_event_position");
     }
 

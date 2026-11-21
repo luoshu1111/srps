@@ -29,14 +29,11 @@ public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
         return List.of(new Requirement("srps.parameter.flow",connected,false),
-            new Requirement("srps.parameter.block",flow.block || trigger.outputs().stream().anyMatch(port -> port.type()==PathNodeType.ValueType.BLOCK),true),
-            new Requirement("srps.parameter.position",flow.position || trigger.outputs().stream().anyMatch(port -> port.type()==PathNodeType.ValueType.POSITION),true));
+            flow.optionalInput(trigger,connected,PathNodeType.ValueType.BLOCK),
+            flow.optionalInput(trigger,connected,PathNodeType.ValueType.POSITION));
     }
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {
         return super.consumes(node,parameter) || parameter.equals("srps.parameter.block") || parameter.equals("srps.parameter.position");
-    }
-    @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
-        return !flow.block && parameter.type()==PathNodeType.ValueType.BLOCK || !flow.position && parameter.type()==PathNodeType.ValueType.POSITION;
     }
     @Override public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,long level) {
         var visited=new HashSet<String>();String current=node.id();

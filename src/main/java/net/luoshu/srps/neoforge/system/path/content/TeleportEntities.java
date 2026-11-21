@@ -14,7 +14,7 @@ public final class TeleportEntities {
         var origin=player.serverLevel();
         var moved=new ArrayList<Entity>();
         var permitted=new ArrayList<Entity>();
-        for(var entity:input.targets().isEmpty()?List.of(player):input.targets()) {
+        for(var entity:input.hasTargets()?input.targets():List.of(player)) {
             if(!entity.isAlive() || entity.isSpectator() || entity.level()!=origin)continue;
             if(entity!=player && (entity instanceof LivingEntity living?!PathAbilityExecution.canHarm(player,living):entity.isInvulnerable() || entity.isAlliedTo(player) || player.isAlliedTo(entity)))continue;
             permitted.add(entity);

@@ -2,7 +2,11 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.*;
+import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.content.*;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
+import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
@@ -21,6 +25,33 @@ import net.minecraft.world.level.*;
 @GameTestHolder("srps_explosion")
 @PrefixGameTestTemplate(false)
 public final class ExplosionGameTests {
+    @GameTest(template="empty")
+    public static void movementSuppliesExplosionDirection(GameTestHelper h) {
+        var player=TeleportGameTests.player(h,"MoveExplosion");
+        var center=Vec3.atCenterOf(h.absolutePos(new BlockPos(2,16,2)));
+        player.setPos(center);
+        var path=SrpsPaths.TRAILBLAZE;
+        PathRewards.unlock(player,path);
+        PathData.setLevel(player,path,100);
+        MainPathManager.select(player,path);
+        var kind=SrpsAbilityNodes.EXPLOSION;
+        var definition=(ExplosionNode)kind.definition();
+        var blast=definition.configure(new PathAbilityDesign.Node("blast",kind,0,0),
+            new ExplosionNode.Settings(ExplosionNode.Mode.DAMAGE_ONLY,2));
+        player.setData(SrpsPathData.NODE_UNLOCKS,PathNodeUnlocks.plan(kind).branches().stream()
+            .map(PathNodeUnlocks.Branch::id).collect(java.util.stream.Collectors.toSet()));
+        var graph=new PathAbilityDesign.Graph(List.of(blast),List.of(new PathAbilityDesign.Edge("root.0","blast")));
+        PathAbilityCircuits.applyPreset(player,path,graph,Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.MOVE,List.of())));
+        var target=h.spawn(EntityType.COW,new BlockPos(4,16,2));
+        target.setNoAi(true);
+        var movement=new PathAbilityMovement.Sample(new Vec3(0,0,1),1,List.of());
+        PathAbilityExecution.trigger(player,SrpsTriggers.MOVE,null,1,movement);
+        var impulse=target.getDeltaMovement();
+        h.assertTrue(impulse.z>0 && Math.abs(impulse.x)<1e-8 && Math.abs(impulse.y)<1e-8,"move_direction_overrides_radial_knockback");
+        target.discard();
+        h.succeed();
+    }
+
     @GameTest(template="empty") public static void modesDamageDirectionAndDefaults(GameTestHelper h) {
         var level=h.getLevel();
         var player=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"ExplosionCheck"));

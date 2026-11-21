@@ -211,10 +211,10 @@ public final class AbilityParameterFeedbackChecks {
         check(!overwrittenPosition.get(1).available(),"replaced_trigger_position_remains_gray");
         check(AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL),"root.0",blockRule,false).stream().noneMatch(AbilityParameterFeedback.Parameter::available),"unapplied_source_preview_stays_gray");
         var hitRule=new PathAbilityRule(SrpsTriggers.HIT,List.of());
-        var damageRead=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.HEAL),"root.0",hitRule,true);
+        var damageRead=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL),"root.0",hitRule,true);
         check(damageRead.get(1).available() && !damageRead.get(2).available(),"reading_event_value_does_not_light_event_entity");
         var defaultTarget=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.HARM),"root.0",hitRule,true);
-        check(!defaultTarget.get(1).available() && defaultTarget.get(2).available(),"default_opponent_consumes_event_entity_only");
+        check(defaultTarget.get(1).available() && defaultTarget.get(2).available(),"direct_action_receives_offered_number_and_target");
         var invalidTriggerOutput=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.MOTION),"root.0",hitRule,true);
         check(invalidTriggerOutput.stream().noneMatch(AbilityParameterFeedback.Parameter::available),"invalid_downstream_input_does_not_light_trigger_outputs");
     }
@@ -259,6 +259,25 @@ public final class AbilityParameterFeedbackChecks {
     }
     private static void imaginaryEnergyParameters() {
         var hit=SrpsTriggers.IMAGINARY_ENERGY_HIT;
+        var rule=new PathAbilityRule(hit,List.of());
+        var teleport=chain(SrpsAbilityNodes.TELEPORT);
+        var inputs=feedback(teleport,0,hit).required();
+        var teleportOutputs=AbilityParameterFeedback.triggerParameters(teleport,"root.0",rule,true);
+        check(inputs.stream().allMatch(AbilityParameterFeedback.Parameter::available) && teleportOutputs.get(1).available()
+            && teleportOutputs.get(2).available() && !teleportOutputs.get(3).available(),"teleport_receives_only_offered_position_and_entity");
+        var explicit=chain(SrpsAbilityNodes.SELF,SrpsAbilityNodes.TELEPORT);
+        check(!AbilityParameterFeedback.triggerParameters(explicit,"root.0",rule,true).get(2).available()
+            && feedback(explicit,0,hit).provided().getFirst().available(),"explicit_self_overrides_hit_entity");
+        var crystal=chain(SrpsAbilityNodes.AMBER_CREATE);
+        check(AbilityParameterFeedback.triggerParameters(crystal,"root.0",rule,true).stream().allMatch(AbilityParameterFeedback.Parameter::available),
+            "crystallize_receives_position_entity_and_remaining_energy");
+        var move=new PathAbilityRule(SrpsTriggers.MOVE,List.of());
+        var blast=chain(SrpsAbilityNodes.EXPLOSION);
+        check(AbilityParameterFeedback.triggerParameters(blast,"root.0",move,true).getLast().available()
+            && feedback(blast,0,SrpsTriggers.MOVE).required().getLast().available(),"blast_receives_movement_direction");
+        var phase=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.COUNT,SrpsAbilityNodes.IGNORE_COLLISION);
+        var used=AbilityParameterFeedback.triggerParameters(phase,"root.0",rule,true);
+        check(used.get(2).available() && !used.get(3).available(),"number_override_crosses_pass_through_without_shadowing_target");
         var energy=new AbilityParameterFeedback.Parameter("srps.parameter.energy",true,false);
         var cluster=chain(SrpsAbilityNodes.AMBER_CLUSTER);
         var box=chain(SrpsAbilityNodes.AMBER_CREATE,SrpsAbilityNodes.BOX_SELECT);

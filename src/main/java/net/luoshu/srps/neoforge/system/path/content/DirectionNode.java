@@ -38,8 +38,12 @@ public final class DirectionNode extends PathGraphNode<Integer> {
         if(node.preset()==6)return input.position()==null?null:input.withMotionDirection(PathDirectionParameter.toward(input.position().pos()));
         if(transforms(node,input.hasDirection(),input.motionDirection().positional()))return input.withMotionDirection(node.preset()==2
             ?input.motionDirection().horizontally():input.motionDirection().reverse());
+        if(node.preset()==1) {
+            var target=context.targetOrSelf(input);
+            return target==null || !target.isAlive() || target.level()!=context.player().level()?null:input.withDirection(target.getLookAngle());
+        }
         return input.withDirection(switch(node.preset()) {
-            case 0 -> context.movement().movement().normalize();case 1 -> (input.targets().isEmpty()?context.player():input.targets().getFirst()).getLookAngle();
+            case 0 -> context.movement().movement().normalize();
             case 2 -> context.movement().movement().multiply(1,0,1).normalize();
             case 3 -> new Vec3(0,1,0);case 4 -> new Vec3(0,-1,0);
             default -> context.movement().movement().normalize().scale(-1);
@@ -47,10 +51,10 @@ public final class DirectionNode extends PathGraphNode<Integer> {
     }
     @Override public Iterable<PathAbilityExecution.Frame> executeFrames(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         if(node.preset()!=1 || input.targets().size()<=1)return super.executeFrames(context,node,input);
-        return () -> input.targets().stream().map(target -> execute(context,node,input.withTargets(List.of(target)))).iterator();
+        return () -> input.targets().stream().map(target -> execute(context,node,input.withTargets(List.of(target)))).filter(Objects::nonNull).iterator();
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
-        if(node.preset()==1)return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.entities",flow.target!=null,true));
+        if(node.preset()==1)return List.of(new Requirement("srps.parameter.flow",connected,false),flow.optionalInput(trigger,connected,PathNodeType.ValueType.ENTITY));
         if(node.preset()==6)return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.position",connected && (flow.position || trigger.hasPosition()),false));
         if(transforms(node,flow))return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.direction",flow.direction,false));
         boolean movement=needsMovement(node,flow);

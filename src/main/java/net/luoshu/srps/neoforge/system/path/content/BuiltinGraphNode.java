@@ -149,12 +149,9 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case HEAL,HARM,MOTION,SUPPORT -> {
                 boolean cooldown=builtin!=BuiltinNode.SUPPORT && context.usesResultCooldown(node);
                 if(cooldown && !context.ready(node.id()))return null;
-                if(targets.isEmpty()) {
-                    Entity target=node.initialTarget()==SrpsAbilityNodes.OTHER?context.eventEntity():context.player();
-                    if(target==null || !target.isAlive() || target.level()!=context.player().level())return null;
-                    targets=List.of(target);
-                }
-                double amount=node.actionValue(value);
+                targets=context.optionalTargets(input,node.initialTarget()==SrpsAbilityNodes.OTHER?context.eventEntity():context.player());
+                if(targets.isEmpty())return null;
+                double amount=node.actionValue(context.optionalNumber(input,node.initialValue()));
                 if(!Double.isFinite(amount) || amount<=0)return null;
                 double actual=0;
                 if(node.kind()==SrpsAbilityNodes.MOTION)actual=context.applyMotion(amount,targets,direction,node.motionMode()==1);
@@ -165,13 +162,15 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 value=actual;
                 if(value<=0)return null;
                 if(charge!=null)context.state().consume(charge,value);
-                charge=null;targets=input.targets();
+                charge=null;
             }
             default -> throw Texts.error("srps.builtin_graph_node.text_54");
         }
         if(builtin==BuiltinNode.EVENT_VALUE || builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT)charge=null;
         if(builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE)filters=0;
-        return input.withValue(value).withTargets(targets).withCharge(charge).withFilters(filters);
+        if(builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE || builtin==BuiltinNode.FILTER)
+            input=input.withTargets(targets);
+        return input.withValue(value).withCharge(charge).withFilters(filters);
     }
     private static String description(BuiltinNode kind) {
         return switch(kind) {
@@ -239,8 +238,8 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case RANGE -> {
                 required.add(new Requirement("srps.parameter.flow",flow,false));
                 boolean position=state.position || flow && trigger.hasPosition();
-                required.add(new Requirement("srps.parameter.position",position,true));
-                if(node.range().eventCenter() && !position)required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));
+                required.add(state.optionalInput(trigger,flow,PathNodeType.ValueType.POSITION));
+                if(node.range().eventCenter() && !position)required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false,PathNodeType.ValueType.ENTITY));
             }
             case READ -> required.add(new Requirement(node.preset()==0?"srps.srps_triggers.text_10":"srps.parameter.flow",flow && (node.preset()!=0 || trigger==SrpsTriggers.MOVE),false));
             case OTHER -> {required.add(new Requirement("srps.parameter.flow",flow,false));required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));}
@@ -251,11 +250,11 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 if(node.preset()==0)required.add(new Requirement("srps.builtin_graph_node.text_9",flow && trigger==SrpsTriggers.MOVE,false));
             }
             case HEAL,HARM,MOTION,SUPPORT -> {
-                required.add(new Requirement("srps.parameter.number",value,true));
+                required.add(state.optionalInput(trigger,flow,PathNodeType.ValueType.NUMBER));
                 if(node.kind()==SrpsAbilityNodes.MOTION)required.add(new Requirement("srps.parameter.direction",direction,false));
-                required.add(new Requirement("srps.parameter.entities",target!=null && (node.kind()!=SrpsAbilityNodes.HARM || target!=SrpsAbilityNodes.SELF),true));
-                if(target==null && node.initialTarget()==SrpsAbilityNodes.OTHER)
-                    required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));
+                required.add(state.optionalInput(trigger,flow && (builtin!=BuiltinNode.HARM || target!=SrpsAbilityNodes.SELF),PathNodeType.ValueType.ENTITY));
+                if(target==null && node.initialTarget()==SrpsAbilityNodes.OTHER && !trigger.provides(PathNodeType.ValueType.ENTITY))
+                    required.add(new Requirement(trigger.entityLabel(),false,false));
                 required.add(new Requirement("srps.parameter.energy",energy,false));
             }
         }
@@ -280,8 +279,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
         return switch(parameter.id()) {
             case "event_value" -> builtin==BuiltinNode.EVENT_VALUE;
-            case "event_entity" -> builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE && node.range().eventCenter() && !flow.position
-                || terminal() && flow.target==null && node.initialTarget()==SrpsAbilityNodes.OTHER;
+            case "event_entity" -> builtin==BuiltinNode.OTHER;
             case "motion_speed" -> builtin==BuiltinNode.READ && node.preset()==0;
             case "position" -> builtin==BuiltinNode.RANGE && !flow.position;
             default -> false;

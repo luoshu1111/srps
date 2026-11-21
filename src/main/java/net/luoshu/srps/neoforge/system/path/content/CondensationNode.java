@@ -32,12 +32,9 @@ public final class CondensationNode extends PathGraphNode<Integer> {
     }
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.entities");}
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
-        return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.position",connected && (flow.position || trigger.hasPosition()),true));
+        return List.of(new Requirement("srps.parameter.flow",connected,false),flow.optionalInput(trigger,connected,PathNodeType.ValueType.POSITION));
     }
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.position");}
-    @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
-        return !flow.position && parameter.type()==PathNodeType.ValueType.POSITION;
-    }
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.entities");}
     @Override public Tier tier(PathAbilityDesign.Node node) {return new Tier(parameters(node),1,1);}
     @Override public PathAbilityDesign.Node withActionTier(PathAbilityDesign.Node node,int tier) {return configure(node,tier);}

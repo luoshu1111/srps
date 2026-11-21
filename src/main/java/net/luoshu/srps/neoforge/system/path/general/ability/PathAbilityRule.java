@@ -99,7 +99,8 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         public String entityLabel() {return label("event_entity","srps.parameter.event_entity");}
         public boolean hasEventValue() {return outputs.stream().anyMatch(p -> p.id().equals("event_value"));}
         public boolean hasEventEntity() {return outputs.stream().anyMatch(p -> p.id().equals("event_entity"));}
-        public boolean hasPosition() {return outputs.stream().anyMatch(p -> p.type()==PathNodeType.ValueType.POSITION);}
+        public boolean provides(PathNodeType.ValueType type) {return outputs.stream().anyMatch(p -> p.type()==type);}
+        public boolean hasPosition() {return provides(PathNodeType.ValueType.POSITION);}
         public static Trigger<?>[] values() {return REGISTRY.values().toArray(Trigger<?>[]::new);}
         public boolean available(PathType path) {return !id.equals("none") && (owner==null || owner==path || path!=null && path.definition().abilityAccess().allTriggers());}
         public int ordinal() {return REGISTRY.values().indexOf(this);}

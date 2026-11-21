@@ -38,7 +38,7 @@ public final class AbilityParameterFeedback {
             current=graph.edges().stream().filter(e -> e.to().equals(id)).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
         }
         boolean connected=current!=null && trigger!=SrpsTriggers.NONE;
-        var state=new PathNodeFlow(trigger.pathParameters(path));
+        var state=new PathNodeFlow(trigger,path);
         var prefix=new ArrayList<PathAbilityDesign.Node>();
         for(var step:steps) {
             prefix.add(step);
@@ -84,12 +84,12 @@ public final class AbilityParameterFeedback {
         var trigger=rule.trigger();var provided=new ArrayList<Parameter>();
         provided.addAll(providedParameters(installed && trigger!=SrpsTriggers.NONE && (!rule.modifiers().isEmpty() || usedDownstream(graph,source,"srps.parameter.flow",List.of(),trigger,path)),"srps.parameter.flow"));
         for(var parameter:trigger.outputs())provided.addAll(providedParameters(installed && usesSourceParameter(graph,source,trigger,path,
-            (node,flow) -> node.kind().definition().consumesTriggerParameter(node,flow,parameter),List.of(),
-            new PathNodeFlow(trigger.pathParameters(path))),parameter.label()));
+            (node,flow) -> node.kind().definition().usesTriggerParameter(node,flow,trigger,parameter),List.of(),
+            new PathNodeFlow(trigger,path)),parameter.label()));
         for(var parameter:trigger.pathParameters(path)) {
             boolean used=installed && (rule.modifiers().stream().anyMatch(condition -> condition.configuration().available(path))
                 || usesSourceParameter(graph,source,trigger,path,(node,flow) -> true,List.of(),
-                    new PathNodeFlow(trigger.pathParameters(path))));
+                    new PathNodeFlow(trigger,path)));
             provided.addAll(providedParameters(used,parameter.label()));
         }
         return List.copyOf(provided);
@@ -111,7 +111,7 @@ public final class AbilityParameterFeedback {
         return false;
     }
     private static boolean usedDownstream(PathAbilityDesign.Graph graph,String source,String parameter,List<PathAbilityDesign.Node> prefix,Trigger<?> trigger,PathType path) {
-        var flow=new PathNodeFlow(trigger.pathParameters(path));
+        var flow=new PathNodeFlow(trigger,path);
         for(var node:prefix)flow.advance(node);
         for(var edge:graph.edges())if(edge.from().equals(source)) {
             var child=graph.nodes().stream().filter(node -> node.id().equals(edge.to())).findFirst().orElse(null);
@@ -126,7 +126,7 @@ public final class AbilityParameterFeedback {
         return false;
     }
     private static boolean valid(List<PathAbilityDesign.Node> steps,Trigger<?> trigger,PathType path) {
-        var flow=new PathNodeFlow(trigger.pathParameters(path));
+        var flow=new PathNodeFlow(trigger,path);
         try {
             for(var node:steps) {
                 if(path!=null) {node.configuration().validateAvailable(path);node.kind().definition().validateParameters(node,flow.parameters);}

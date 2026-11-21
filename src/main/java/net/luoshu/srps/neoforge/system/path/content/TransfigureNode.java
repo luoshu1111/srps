@@ -32,7 +32,7 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
         for(var entity:input.block().entities())if(entity.isAlive() && entity.level()==context.player().level())entities.add(entity);
         boolean compact=context.endsUnbranchedRoute(node) && (input.block().generation()==null || !input.block().generation().selected());
         for(var pos:input.block().positions()) {
-            var entity=TransfiguredBlocks.create(context.player(),pos,input.value()==null?1:input.value());
+            var entity=TransfiguredBlocks.create(context.player(),pos,context.optionalNumber(input,1));
             if(entity!=null) {
                 if(compact)SettledAmber.enable(context.player().serverLevel(),entity);
                 entities.add(entity);
@@ -44,7 +44,7 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
         return input.withTargets(entities).withFilters(0);
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
-        return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.block",connected && hasBlock(flow,trigger),false),new Requirement("srps.parameter.number",flow.value,true));
+        return List.of(new Requirement("srps.parameter.flow",connected,false),new Requirement("srps.parameter.block",connected && hasBlock(flow,trigger),false),flow.optionalInput(trigger,connected,PathNodeType.ValueType.NUMBER));
     }
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.entities");}
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {

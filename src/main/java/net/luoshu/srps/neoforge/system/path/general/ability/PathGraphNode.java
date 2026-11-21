@@ -11,7 +11,9 @@ import net.minecraft.network.chat.Component;
 
 public abstract class PathGraphNode<P> {
     public enum Category { NUMBER,TARGET,JUDGMENT,ACTION,OPERATOR }
-    public record Requirement(String label,boolean available,boolean optional) {}
+    public record Requirement(String label,boolean available,boolean optional,PathNodeType.ValueType triggerInput) {
+        public Requirement(String label,boolean available,boolean optional) {this(label,available,optional,null);}
+    }
     public record Tier(int current,int minimum,int baseline) {
         public Tier {if(minimum<1 || baseline<minimum || current<minimum)throw Texts.error("srps.path_graph_node.text_8");}
     }
@@ -122,6 +124,10 @@ public abstract class PathGraphNode<P> {
     public boolean stacks(PathAbilityDesign.Node node,String parameter) {return false;}
     public boolean consumes(PathAbilityDesign.Node node,PathNodeFlow flow,String parameter) {return stacks(node,parameter) || consumes(node,parameter);}
     public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return false;}
+    public final boolean usesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,PathAbilityRule.Trigger.Parameter parameter) {
+        return consumesTriggerParameter(node,flow,parameter) || requirements(node,flow,trigger,true,true).stream()
+            .anyMatch(input -> input.triggerInput()==parameter.type());
+    }
     public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
         return imaginaryEnergyExclusive() && parameter.equals(PathAbilityRule.Trigger.Parameter.IMAGINARY_ENERGY);
     }

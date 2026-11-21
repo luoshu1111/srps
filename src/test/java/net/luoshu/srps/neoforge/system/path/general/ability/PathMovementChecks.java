@@ -263,7 +263,7 @@ public final class PathMovementChecks {
         var definition=DIRECTION.definition();
         var flow=new PathNodeFlow();
         var look=node(DIRECTION).withPreset(1);
-        check(definition.requirements(look,flow,SrpsTriggers.HIT,true,true).stream().anyMatch(requirement -> requirement.label().equals("srps.parameter.entities") && requirement.optional() && !requirement.available()),"look_direction_accepts_optional_entity_input");
+        check(definition.requirements(look,flow,SrpsTriggers.BLOCK_INTERACT,true,true).stream().anyMatch(requirement -> requirement.label().equals("srps.parameter.entities") && requirement.optional() && !requirement.available()),"look_direction_accepts_optional_entity_input");
         var entityFlow=new PathNodeFlow();entityFlow.advance(node(OTHER));
         check(definition.requirements(look,entityFlow,SrpsTriggers.HIT,true,true).stream().anyMatch(requirement -> requirement.label().equals("srps.parameter.entities") && requirement.available()),"look_direction_recognizes_upstream_entities");
         rejects(() -> definition.validateSource(destination,flow,SrpsTriggers.HIT));
