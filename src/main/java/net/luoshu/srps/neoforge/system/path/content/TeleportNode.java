@@ -22,7 +22,7 @@ public final class TeleportNode extends PathGraphNode<Optional<UUID>> {
         var stone=parameters(node);
         var destination=stone.isPresent()?WaystoneDestinations.resolve(context.player(),stone.get()):input.position();
         if(stone.isPresent() && destination==null)return null;
-        return TeleportEntities.apply(context.player(),input.withTargets(context.optionalTargets(input,context.player())),destination);
+        return TeleportEntities.apply(context.player(),input.withTargets(context.optionalTargets(input,context.player())),destination,stone.isPresent());
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
         return List.of(new Requirement("srps.parameter.flow",connected,false),flow.optionalInput(trigger,connected,PathNodeType.ValueType.ENTITY),

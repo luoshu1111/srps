@@ -25,6 +25,11 @@ import net.minecraft.server.network.*;
 @GameTestHolder("srps_teleport")
 @PrefixGameTestTemplate(false)
 public final class TeleportGameTests {
+    static void unlockNodes(ServerPlayer player,PathAbilityDesign.Kind... kinds) {
+        var unlocks=new HashSet<>(PathNodeUnlocks.owned(player));
+        for(var kind:kinds)for(var branch:PathNodeUnlocks.plan(kind).branches())unlocks.add(branch.id());
+        player.setData(SrpsPathData.NODE_UNLOCKS,Set.copyOf(unlocks));
+    }
     static ServerPlayer player(GameTestHelper h,String name) {
         var player=new ServerPlayer(h.getLevel().getServer(),h.getLevel(),new GameProfile(UUID.randomUUID(),name),ClientInformation.createDefault());
         var connection=new Connection(PacketFlow.SERVERBOUND);
@@ -58,6 +63,7 @@ public final class TeleportGameTests {
         PathData.setImaginaryEnergy(player,100);
         MainPathManager.select(player,SrpsPaths.TRAILBLAZE);
         var definition=(TeleportNode)SrpsAbilityNodes.TELEPORT.definition();
+        unlockNodes(player,SrpsAbilityNodes.TELEPORT);
         var teleport=new PathAbilityDesign.Node("teleport",SrpsAbilityNodes.TELEPORT,0,0);
         var graph=new PathAbilityDesign.Graph(List.of(teleport),List.of(new PathAbilityDesign.Edge("root.0","teleport")));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
@@ -84,6 +90,7 @@ public final class TeleportGameTests {
         var player=player(h,"ArrowTeleport");
         player.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1,2,1))));
         var path=SrpsPaths.TRAILBLAZE;
+        unlockNodes(player,SrpsAbilityNodes.OTHER,SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.SELF,SrpsAbilityNodes.TELEPORT);
         PathRewards.unlock(player,path);
         PathData.setLevel(player,path,100);
         MainPathManager.select(player,path);
