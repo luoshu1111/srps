@@ -51,24 +51,25 @@ public final class PathNodeBranches extends UIElement {
             float reveal=PathUiSkin.reducedMotion()?1:Math.clamp((System.nanoTime()-expandedAt)/220_000_000f,0,1);
             for(var link:links)PathVisuals.branchElbow(g,x+link.x1(),y-origin+link.y1(),x+link.x2(),y-origin+link.y2(),link.tier()?reveal:1,PathUiSkin.color("wire_normal",0xFF718D9E));
         });
-        var common=PathNodeUnlocks.plans().stream().filter(plan -> plan.owner()==null).toList();
-        if(!common.isEmpty()) {
-            int start=common.stream().mapToInt(PathNodeUnlocks.Plan::level).min().orElseThrow();
-            var library=group(libraries.computeIfAbsent(start,key -> new ArrayList<>()),"tree-node-library-common",
+        var commonByLevel = new TreeMap<Integer, List<PathNodeUnlocks.Plan>>();
+        PathNodeUnlocks.plans().stream().filter(plan -> plan.owner() == null)
+            .forEach(plan -> commonByLevel.computeIfAbsent(plan.level(), ignored -> new ArrayList<>()).add(plan));
+        commonByLevel.forEach((start, common) -> {
+            var library=group(libraries.computeIfAbsent(start,key -> new ArrayList<>()),"tree-node-library-common-"+start,
                 () -> Texts.component("srps.node_unlock.common"),start,common);
             library.pitch=76;
             for(var category:PathGraphNode.Category.values()) {
                 var plans=common.stream().filter(plan -> plan.kind().definition().category()==category).toList();
                 if(plans.isEmpty())continue;
                 var label=categoryLabel(category);
-                var categoryPoint=group(library.children,"tree-common-category-"+category.name().toLowerCase(Locale.ROOT),
+                var categoryPoint=group(library.children,"tree-common-category-"+start+"-"+category.name().toLowerCase(Locale.ROOT),
                     () -> Texts.component(label),start,plans);
                 var names=plans.stream().map(plan -> plan.kind().label()).toList();
                 tooltips.put(categoryPoint.button,() -> new AbilityNodeTooltip.Content(Texts.resolve(label),
                     Texts.join(" · ",names),List.of(),List.of(),List.of()));
                 for(var plan:plans)addPlan(categoryPoint.children,plan);
             }
-        }
+        });
         var exclusive=new TreeMap<Integer,List<PathNodeUnlocks.Plan>>();
         PathNodeUnlocks.plans().stream().filter(plan -> plan.owner()==path)
             .forEach(plan -> exclusive.computeIfAbsent(plan.level(),key -> new ArrayList<>()).add(plan));
@@ -98,13 +99,34 @@ public final class PathNodeBranches extends UIElement {
             relayout();
         };
         var target=PathNodeUnlocks.Selection.subtree(plans,Texts.component("srps.node_unlock.subtree_complete",label.get()));
+        var selections = new TreeMap<Long, PathNodeUnlocks.Selection>();
+        selections.put(0L, target.forLevel(0));
+        for (var branch : target.branches()) {
+            selections.computeIfAbsent((long) branch.level(), target::forLevel);
+        }
+        LongFunction<PathNodeUnlocks.Selection> atLevel = value -> selections.floorEntry(Math.max(0, value)).getValue();
         stylePoint(point,() -> {
             var purchased=owned();
-            int price=target.price(purchased),required=target.requiredLevel(purchased);
+            var current = atLevel.apply(level());
+            int price = current.price(purchased);
+            if (price == 0 && target.price(purchased) > 0) {
+                int next = target.branches().stream().filter(branch -> !branch.ownedBy(purchased))
+                    .mapToInt(PathNodeUnlocks.Branch::level).min().orElseThrow();
+                return label.get().copy().append("\n").append(Texts.component("srps.node_unlock.price", next, atLevel.apply(next).price(purchased)));
+            }
+            int required = current.requiredLevel(purchased);
             return label.get().copy().append("\n").append(price==0?Texts.component("srps.node_unlock.owned"):
                 level()<required?Texts.component("srps.node_unlock.price",required,price):Texts.component("srps.node_unlock.hold_price",price));
         },() -> level()>=level,() -> target.price(owned())==0,false);
-        if(snapshot==null)bindHold(point.button,target,toggle);
+        if(snapshot==null)bindHold(point.button, new PathTierPurchases.Target() {
+            public boolean available(Player buyer, PathType path) {
+                return atLevel.apply(PathData.getLevel(buyer, path)).available(buyer, path);
+            }
+            public void purchase(ServerPlayer buyer, PathType path) {
+                atLevel.apply(PathData.getLevel(buyer, path)).purchase(buyer, path);
+            }
+            public Component label() { return target.label(); }
+        }, toggle);
         siblings.add(point);
         return point;
     }
@@ -130,7 +152,7 @@ public final class PathNodeBranches extends UIElement {
         stylePoint(point,() -> {
             var owned=owned();
             Component status=Texts.component("srps.node_unlock.owned");
-            if(!branch.ownedBy(owned))status=leaf?Texts.component("srps.node_unlock.price",branch.level(),branch.price()):
+            if(!branch.ownedBy(owned))status=branch.level()>0?Texts.component("srps.node_unlock.price",branch.level(),target.price(owned)):
                 Texts.component("srps.node_unlock.cumulative_price",target.price(owned));
             return leaf?label.get().copy().append("\n").append(status):Texts.component("srps.node_unlock.tier_caption",label.get(),status);
         },() -> level()>=target.requiredLevel(owned()),purchased,!leaf);

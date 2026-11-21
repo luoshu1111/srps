@@ -11,6 +11,7 @@ public final class PathGameplay {
     public static void register(IEventBus bus) {
         bus.addListener(PathTasks::tick);
         bus.addListener(PathTasks::stopped);
+        bus.addListener(DailyPathRewards::tick);
         for(var path:PathType.enabledValues())path.definition().events().accept(bus);
         if(SrpsPaths.HUNT.enabled() || SrpsPaths.PRESERVATION.enabled()) {
             bus.addListener(RaidVictoryTracking::observe);

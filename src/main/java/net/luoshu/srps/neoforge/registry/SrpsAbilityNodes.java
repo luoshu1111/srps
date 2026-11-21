@@ -53,45 +53,57 @@ public final class SrpsAbilityNodes {
 
     public static final Kind AMBER_STATE=register(new AmberStateNode());
 
+    private static void common(Kind kind, int level, PathNodeUnlocks.Upgrade... upgrades) {
+        PathNodeUnlocks.registerCommon(kind, level, 5, upgrades);
+    }
+
+    private static void staged(Kind kind, int level, float middle, float maximum) {
+        common(kind, level, new PathNodeUnlocks.Upgrade(40, 10, middle), new PathNodeUnlocks.Upgrade(60, 20, maximum));
+    }
+
+    private static float increasePercent(float initial, float target) {
+        return Math.round(100 * (target / initial - 1));
+    }
+
     static {
-        PathNodeUnlocks.register(EVENT_VALUE,20);
-        PathNodeUnlocks.register(SELF,20);
-        PathNodeUnlocks.register(OTHER,20);
-        PathNodeUnlocks.register(CONSTANT,20);
-        PathNodeUnlocks.register(RATIO,20);
-        PathNodeUnlocks.register(READ,20);
-        PathNodeUnlocks.register(COUNT,20);
-        PathNodeUnlocks.register(STORE,20);
-        PathNodeUnlocks.register(RANGE,20);
-        PathNodeUnlocks.register(FILTER,20);
-        PathNodeUnlocks.register(DIRECTION,20);
-        PathNodeUnlocks.register(SNEAKING,20);
-        PathNodeUnlocks.register(SPRINTING,20);
-        PathNodeUnlocks.register(JUMPING,20);
-        PathNodeUnlocks.register(ENTITY_POSITION,20);
-        PathNodeUnlocks.register(ENTITY_TYPE_FILTER,20);
-        PathNodeUnlocks.register(ENTITY_BLOCK,20);
-        PathNodeUnlocks.register(BLOCK_RANGE,20);
-        PathNodeUnlocks.register(BOX_SELECT,20);
-        PathNodeUnlocks.register(RANDOM_DECIMAL,20);
-        PathNodeUnlocks.register(WAIT_TRIGGER,20);
-        PathNodeUnlocks.register(HARM,20,10,10,20,20,30,30,40,40,50);
-        PathNodeUnlocks.register(MOTION,20,10,10,20,20,30,30,40,40,50);
-        PathNodeUnlocks.register(SUPPORT,40,20,20,30,30,40,40,50,50,50);
-        PathNodeUnlocks.register(IGNORE_COLLISION,60);
-        PathNodeUnlocks.register(TELEPORT,80);
-        PathNodeUnlocks.register(HEAL,20,10,10,20,20,30,30,40,40,50);
-        PathNodeUnlocks.register(CURRENT_EROSION,40);
-        PathNodeUnlocks.register(EROSION_TRANSFER,60,30,30,40,40,40,50,50,50,50);
-        PathNodeUnlocks.register(CONDENSATION,80,40,50,50,50);
-        PathNodeUnlocks.register(RANDOM_INTEGER,20);
-        PathNodeUnlocks.register(TRANSFIGURE,40);
-        PathNodeUnlocks.register(EXPLOSION,60,30,40,50,50);
-        PathNodeUnlocks.register(AMBER_CREATE,20,10,10,20,20,30,30,40,40,50);
-        PathNodeUnlocks.register(AMBER_CLUSTER,20);
-        PathNodeUnlocks.register(AMBER_GROWTH,40,20,30,40,50);
-        PathNodeUnlocks.register(AMBER_STATE,60);
-        PathNodeUnlocks.register(EX_NIHILO,20);
+        common(EVENT_VALUE, 20);
+        common(SELF, 20);
+        common(OTHER, 20);
+        staged(CONSTANT, 20, 10, 20);
+        staged(RATIO, 20, increasePercent(20, 110), increasePercent(20, 200));
+        common(READ, 20);
+        staged(COUNT, 20, 9, 15);
+        staged(STORE, 20, increasePercent(2, 6), increasePercent(2, 10));
+        staged(RANGE, 20, 6, 8);
+        common(FILTER, 20);
+        common(DIRECTION, 20);
+        common(SNEAKING, 20);
+        common(SPRINTING, 20);
+        common(JUMPING, 20);
+        common(ENTITY_POSITION, 20);
+        common(ENTITY_TYPE_FILTER, 20);
+        common(ENTITY_BLOCK, 20);
+        staged(BLOCK_RANGE, 20, 5, 8);
+        common(BOX_SELECT, 20);
+        common(RANDOM_DECIMAL, 20);
+        staged(WAIT_TRIGGER, 20, 3, 5);
+        staged(HARM, 20, 5, 10);
+        PathNodeUnlocks.registerExclusive(MOTION,20,10,10,20,20,30,30,40,40,50);
+        PathNodeUnlocks.registerExclusive(SUPPORT,40,20,20,30,30,40,40,50,50,50);
+        PathNodeUnlocks.registerExclusive(IGNORE_COLLISION,60);
+        PathNodeUnlocks.registerExclusive(TELEPORT,60);
+        PathNodeUnlocks.registerExclusive(HEAL,20,10,10,20,20,30,30,40,40,50);
+        PathNodeUnlocks.registerExclusive(CURRENT_EROSION,40);
+        PathNodeUnlocks.registerExclusive(EROSION_TRANSFER,40,30,30,40,40,40,50,50,50,50);
+        PathNodeUnlocks.registerExclusive(CONDENSATION,60,40,50,50,50);
+        PathNodeUnlocks.registerExclusive(RANDOM_INTEGER,20);
+        PathNodeUnlocks.registerExclusive(TRANSFIGURE,40);
+        PathNodeUnlocks.registerExclusive(EXPLOSION,60,30,40,50,50);
+        PathNodeUnlocks.registerExclusive(AMBER_CREATE,40,10,10,20,20,30,30,40,40,50);
+        PathNodeUnlocks.registerExclusive(AMBER_CLUSTER,20);
+        PathNodeUnlocks.registerExclusive(AMBER_GROWTH,40,20,30,40,50);
+        PathNodeUnlocks.registerExclusive(AMBER_STATE,60);
+        PathNodeUnlocks.registerExclusive(EX_NIHILO,20);
 
         PathNodeAffinities.register(SrpsPaths.ERUDITION,"reasoning",node -> switch(node.kind().definition().category()) {
             case NUMBER,OPERATOR,JUDGMENT -> true;
