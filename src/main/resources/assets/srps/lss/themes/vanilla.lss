@@ -127,3 +127,7 @@
 .path-themed #ability-preset-name { background: group(rect(#58595a, 0, 2, #454647), border(-1, #848586)) !important; }
 
 .path-themed .ability-interface-budget, .path-themed .ability-tooltip .ability-tooltip-budget { text-color: #eeeeee; }
+
+.path-themed .anchor-empty-cell { background: rect(#909090, 0, 1, #777777); }
+.path-themed .anchor-cell.ability-square { base-background: rect(#babbbb, 0, 1, #696969); }
+.path-themed .anchor-cell.selected-rule { base-background: rect(#b1b2b3, 0, 1, #ffffff); hover-background: rect(#ababab, 0, 1, #ffffff); }

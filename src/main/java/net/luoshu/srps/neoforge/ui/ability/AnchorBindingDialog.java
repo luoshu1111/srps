@@ -3,7 +3,8 @@ package net.luoshu.srps.neoforge.ui.ability;
 import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
-import com.lowdragmc.lowdraglib2.gui.ui.data.*;
+import net.minecraft.network.chat.Component;
+import net.luoshu.srps.neoforge.item.TeleportAnchorItem;
 import java.util.*;
 import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.i18n.Texts;
@@ -22,6 +23,7 @@ final class AnchorBindingDialog {
     private final Player player;
     private final Map<Integer,ItemStack> offered = new HashMap<>();
     private int request;
+    private int selectedSlot;
     private Consumer<UUID> selected;
     private Dialog dialog;
     private Optional<UUID> current = Optional.empty();
@@ -91,7 +93,7 @@ final class AnchorBindingDialog {
         dialog = new Dialog().setTitle(Texts.resolve("srps.anchor.select"));
         dialog.setId("anchor-binding-dialog");
         dialog.addClass("path-confirm-dialog").addClass("path-picker-dialog");
-        dialog.overlay.layout(l -> l.width(220).maxWidthPercent(94));
+        dialog.overlay.layout(l -> l.width(190).maxWidthPercent(94));
         dialog.style(s -> s.zIndex(PathUiLayers.DROPDOWN));
         dialog.setAutoClose(false).setClickOutsideClose(false);
         dialog.setOnClose(() -> { this.selected = null; dialog = null; });
@@ -108,54 +110,91 @@ final class AnchorBindingDialog {
     private void show(ListTag entries) {
         dialog.contentContainer.clearAllChildren();
         dialog.buttonContainer.select("#anchor-bind").findFirst().ifPresent(UIElement::removeSelf);
-        var preview = new UIElement().addClass("ability-square");
-        preview.layout(l -> l.width(28).height(28));
-        dialog.addContent(preview);
-        int[] slot = {-1};
+        var stacks = new HashMap<Integer, ItemStack>();
+        for (int i = 0; i < entries.size(); i++) {
+            var entry = entries.getCompound(i);
+            stacks.put(entry.getInt("slot"), ItemStack.parseOptional(player.registryAccess(),entry.getCompound("stack")));
+        }
+        selectedSlot = -1;
+        var status = new Label();
+        status.setText(Texts.component(stacks.isEmpty() ? "srps.anchor.empty" : "srps.anchor.choose_slot"));
+        status.setId("anchor-location");
         var bind = new Button().setText(Texts.component("srps.anchor.bind"));
         bind.setId("anchor-bind");
         bind.setActive(false);
         bind.addClass("preset-primary");
         bind.setOnClick(e -> {
-            if (e.button != 0 || slot[0] < 0) return;
+            if (e.button != 0 || selectedSlot < 0) return;
             bind.setActive(false);
             var tag = message();
-            tag.putInt("slot",slot[0]);
+            tag.putInt("slot", selectedSlot);
             channel.sendMessage("anchor.bind",tag);
         });
-        if (entries.isEmpty()) dialog.addContent(new Label().setText(Texts.component("srps.anchor.empty")));
-        else {
-            var scroll = new ScrollerView();
-            scroll.scrollerStyle(s -> s.mode(ScrollerMode.VERTICAL).horizontalScrollDisplay(ScrollDisplay.NEVER));
-            scroll.layout(l -> l.widthPercent(100).height(Math.min(96, entries.size()*24)));
-            scroll.viewPort.layout(l -> l.paddingAll(0));
-            scroll.viewContainer.layout(l -> l.widthPercent(100));
-            for (int i=0; i<entries.size(); i++) {
-                var entry = entries.getCompound(i);
-                var stack = ItemStack.parseOptional(player.registryAccess(),entry.getCompound("stack"));
-                int index = entry.getInt("slot");
-                var row = new Button().setText(Texts.component("srps.anchor.slot",index+1,stack.getHoverName()));
-                row.setId("anchor-slot-"+index);
-                var icon = new UIElement();
-                icon.layout(l -> l.width(18).height(18));
-                icon.style(s -> s.background(new ItemStackTexture(stack)));
-                icon.setAllowHitTest(false);
-                row.addChild(icon);
-                row.layout(l -> l.widthPercent(100).height(24).flexShrink(0));
-                Runnable select = () -> {
-                    slot[0] = index;
-                    scroll.select(".selected-rule").forEach(button -> button.removeClass("selected-rule"));
-                    row.addClass("selected-rule");
-                    preview.style(s -> s.background(new ItemStackTexture(stack)));
-                    bind.setActive(true);
-                };
-                row.setOnClick(e -> { if (e.button == 0) select.run(); });
-                if (current.isPresent() && current.get().equals(stack.get(TeleportAnchors.ID))) select.run();
-                scroll.addScrollViewChild(row);
-            }
-            dialog.addContent(scroll);
+        var contents = new UIElement().addClass("anchor-inventory");
+        dialog.addContent(contents);
+        var inventory = section("srps.anchor.inventory");
+        for (int start = 9; start < 36; start += 9)
+            inventory.addChild(row(start, 9, stacks, status, bind));
+        contents.addChild(inventory);
+        var equipment = new UIElement().addClass("anchor-equipment");
+        var hotbar = section("srps.anchor.hotbar");
+        hotbar.addChild(row(0, 9, stacks, status, bind));
+        var offhand = section("srps.anchor.offhand");
+        offhand.addChild(row(40, 1, stacks, status, bind));
+        equipment.addChildren(hotbar, offhand);
+        contents.addChild(equipment);
+        if (stacks.keySet().stream().anyMatch(slot -> slot >= 36 && slot < 40)) {
+            var armor = section("srps.anchor.armor");
+            armor.addChild(row(36, 4, stacks, status, bind));
+            contents.addChild(armor);
         }
+        contents.addChild(status);
         dialog.addButton(bind);
         PathUiSupport.decorateButtons(dialog);
+    }
+
+    private UIElement section(String title) {
+        var section = new UIElement().addClass("anchor-section");
+        section.addChild(new Label().setText(Texts.component(title)));
+        return section;
+    }
+
+    private UIElement row(int start, int count, Map<Integer, ItemStack> stacks, Label status, Button bind) {
+        var row = new UIElement().addClass("anchor-row");
+        for (int slot = start; slot < start + count; slot++) {
+            var stack = stacks.get(slot);
+            if (stack == null) {
+                row.addChild(new UIElement().addClass("anchor-cell").addClass("anchor-empty-cell"));
+                continue;
+            }
+            int index = slot;
+            var location = location(index);
+            var cell = new Button().setText(Component.empty());
+            cell.setId("anchor-slot-" + index);
+            cell.addClass("ability-square").addClass("anchor-cell");
+            var icon = new UIElement().addClass("anchor-item");
+            icon.style(s -> s.background(new ItemStackTexture(stack)));
+            icon.setAllowHitTest(false);
+            cell.addChild(icon);
+            cell.style(s -> s.tooltips(stack.getHoverName(), location, TeleportAnchorItem.bindingStatus(stack)));
+            Runnable select = () -> {
+                if (selectedSlot >= 0) dialog.select("#anchor-slot-" + selectedSlot).forEach(old -> old.removeClass("selected-rule"));
+                selectedSlot = index;
+                cell.addClass("selected-rule");
+                status.setText(location);
+                bind.setActive(true);
+            };
+            cell.setOnClick(e -> { if (e.button == 0) select.run(); });
+            if (current.isPresent() && current.get().equals(stack.get(TeleportAnchors.ID))) select.run();
+            row.addChild(cell);
+        }
+        return row;
+    }
+
+    private static Component location(int slot) {
+        if (slot < 9) return Texts.component("srps.anchor.hotbar_slot",slot + 1);
+        if (slot < 36) return Texts.component("srps.anchor.inventory_slot",slot / 9,slot % 9 + 1);
+        if (slot == 40) return Texts.component("srps.anchor.offhand");
+        return Texts.component("srps.anchor.armor_slot",slot - 35);
     }
 }

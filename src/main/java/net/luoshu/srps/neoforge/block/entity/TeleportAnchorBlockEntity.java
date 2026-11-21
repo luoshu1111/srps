@@ -28,6 +28,9 @@ public final class TeleportAnchorBlockEntity extends BlockEntity implements GeoB
 
     @Override public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel server) TeleportAnchors.placed(server, this);
+        if (level instanceof ServerLevel server) {
+            TeleportAnchors.placed(server, this);
+            if (server.isEmptyBlock(worldPosition.above())) server.scheduleTick(worldPosition,getBlockState().getBlock(),1);
+        }
     }
 }

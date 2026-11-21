@@ -8,6 +8,7 @@ import net.luoshu.srps.neoforge.SrpsNeoForge;
 import net.luoshu.srps.neoforge.client.input.ModKeyMappings;
 import net.luoshu.srps.neoforge.render.entity.*;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -55,7 +56,11 @@ public final class PathClient {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(SrpsBlocks.TELEPORT_ANCHOR_ENTITY.get(),
             ctx -> new GeoBlockRenderer<TeleportAnchorBlockEntity>(
-                new DefaultedBlockGeoModel<>(ResourceLocation.parse("srps:teleport_anchor"))).withScale(0.32f));
+                new DefaultedBlockGeoModel<>(ResourceLocation.parse("srps:teleport_anchor"))) {
+                    @Override public AABB getRenderBoundingBox(TeleportAnchorBlockEntity anchor) {
+                        return new AABB(anchor.getBlockPos()).expandTowards(0,1,0);
+                    }
+                }.withScale(0.57f));
         event.registerEntityRenderer(SrpsEntities.IMAGINARY_ENERGY.get(),NoopRenderer::new);
         event.registerEntityRenderer(SrpsEntities.CONDENSED_ZOMBIE.get(),CondensedZombieRenderer::new);
         event.registerEntityRenderer(SrpsEntities.TRANSFIGURED_BLOCK.get(),TransfiguredBlockRenderer::new);

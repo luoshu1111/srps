@@ -33,9 +33,9 @@ import org.slf4j.Logger;
 
 @EventBusSubscriber(modid="srps", value=Dist.CLIENT)
 public final class EnergyCircleUISmokeTest {
-    private static final int SAMPLES = 64, LAPS = 8;
+    private static final int SAMPLES = 64, LAPS = 4;
     private static final int MOUSE_MOVE = 0x0200, LEFT_DOWN = 0x0201, LEFT_UP = 0x0202;
-    private static final double START_RADIUS = 0.55, GROWTH = 0.65;
+    private static final double START_RADIUS = 0.55, GROWTH = 1.4;
     private static final Logger LOG = LogUtils.getLogger();
     private static int ticks, stage, wait, sample, missed;
     private static UIElement canvas;
@@ -257,9 +257,7 @@ public final class EnergyCircleUISmokeTest {
     private static Vec3 targetNode(int index) {
         double laps = (double) index / SAMPLES, angle = 2 * Math.PI * laps;
         double radius = START_RADIUS + GROWTH * laps;
-        double horizontal = radius * Math.sin(angle), depth = 2 * (START_RADIUS - radius * Math.cos(angle));
-        return new Vec3(Math.round((horizontal + depth) / Math.sqrt(2)), 0,
-            Math.round((horizontal - depth) / Math.sqrt(2)));
+        return new Vec3(Math.round(radius * Math.sin(angle)), 0, Math.round(START_RADIUS - radius * Math.cos(angle)));
     }
 
     private static EnergyFlightPath points() { return board.draftPath(); }

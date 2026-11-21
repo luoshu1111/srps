@@ -1,6 +1,10 @@
 package net.luoshu.srps.neoforge.item;
 
+import java.util.List;
 import java.util.function.Consumer;
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.system.path.trailblaze.TeleportAnchors;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -26,6 +30,19 @@ public final class TeleportAnchorItem extends BlockItem implements GeoItem {
     }
 
     public TeleportAnchorItem(Block block, Properties properties) { super(block, properties); }
+
+    public static Component bindingStatus(ItemStack stack) {
+        var id = stack.get(TeleportAnchors.ID);
+        return id == null ? Texts.component("srps.anchor.unbound").withStyle(ChatFormatting.GRAY)
+            : Texts.component("srps.anchor.bound",id.toString().substring(0,8)).withStyle(ChatFormatting.GOLD);
+    }
+
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        super.appendHoverText(stack,context,lines,flag);
+        lines.add(bindingStatus(stack));
+        lines.add(Texts.component(stack.has(TeleportAnchors.ID) ? "srps.anchor.position_hint" : "srps.anchor.binding_hint")
+            .withStyle(ChatFormatting.GRAY));
+    }
 
     @Override public boolean onEntityItemUpdate(ItemStack stack, ItemEntity item) {
         TeleportAnchors.track(item);

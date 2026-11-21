@@ -171,3 +171,7 @@ button.__disabled__ .__button_text__ { text-color: #6d7680; }
 .inactive-path-notice .inactive-path-title { font-size: 12; text-color: #ff8585; text-shadow: false; }
 .inactive-path-notice .inactive-path-hint { font-size: 8; text-color: #edf3f8; text-shadow: false; }
 .inactive-path-filter { background: rect(#704c080e); }
+
+.anchor-empty-cell { background: rect(#101821, 0, 1, #2c3945); }
+.anchor-cell.ability-square { base-background: rect(#22303d, 0, 1, #697c8f); }
+.anchor-cell.selected-rule { base-background: rect(#353e48, 0, 1, #d5b77b); hover-background: rect(#455462, 0, 1, #d5b77b); }

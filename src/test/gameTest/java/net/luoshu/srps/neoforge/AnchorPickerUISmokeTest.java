@@ -11,6 +11,10 @@ import net.luoshu.srps.neoforge.system.path.trailblaze.TeleportAnchors;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
 import net.minecraft.client.*;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
@@ -27,6 +31,7 @@ public final class AnchorPickerUISmokeTest {
     private static volatile boolean saved;
     private static volatile int targetId = -1;
     private static volatile Vec3 anchorLanding;
+    private static volatile BlockPos placedAnchor;
     private static final String ANCHOR = "teleport-anchor-probe";
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
@@ -47,11 +52,21 @@ public final class AnchorPickerUISmokeTest {
                 TeleportGameTests.unlockNodes(player,SrpsAbilityNodes.TELEPORT);
                 player.getInventory().setItem(4,new ItemStack(SrpsBlocks.TELEPORT_ANCHOR.get()));
                 player.getInventory().setItem(7,new ItemStack(SrpsBlocks.TELEPORT_ANCHOR.get()));
+                player.getInventory().setItem(23,new ItemStack(SrpsBlocks.TELEPORT_ANCHOR.get()));
+                player.getInventory().setItem(40,new ItemStack(SrpsBlocks.TELEPORT_ANCHOR.get()));
                 var node = new PathAbilityDesign.Node("probe",SrpsAbilityNodes.TELEPORT,300,50);
                 PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(List.of(node),List.of()),
                     Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of())));
                 PathAbilityMenu.open(player,path);
             });
+        } else if (stage==20) {
+            if (placedAnchor==null || !mc.level.getBlockState(placedAnchor.above()).is(SrpsBlocks.TELEPORT_ANCHOR.get())) return;
+            if (mc.getBlockEntityRenderDispatcher().getRenderer(mc.level.getBlockEntity(placedAnchor))
+                .getRenderBoundingBox(mc.level.getBlockEntity(placedAnchor)).getYsize()!=2)
+                throw new AssertionError("anchor_render_bounds");
+            Screenshot.grab(mc.gameDirectory,"anchor-two-blocks.png",mc.getMainRenderTarget(),m -> {});
+        } else if (stage==21) {
+            mc.stop();
         } else if (stage==18 || stage==19) {
             var target = mc.level.getEntity(targetId);
             if (target==null) return;
@@ -60,7 +75,24 @@ public final class AnchorPickerUISmokeTest {
             } else {
                 if (target.position().distanceToSqr(anchorLanding)>0.04) return;
                 System.out.println("anchor_picker_hit_sent_target_to_bound_drop_client_confirmed");
-                mc.stop();
+                var bound = mc.player.getInventory().getItem(7);
+                var lines = bound.getTooltipLines(Item.TooltipContext.of(mc.level),mc.player,TooltipFlag.NORMAL);
+                if (lines.stream().noneMatch(line -> line.getString().contains(bound.get(TeleportAnchors.ID).toString().substring(0,8))))
+                    throw new AssertionError("anchor_tooltip_has_binding_id");
+                server.execute(() -> {
+                    var player = server.getPlayerList().getPlayer(playerId);
+                    var level = player.serverLevel();
+                    level.setDayTime(1000);
+                    var base = player.blockPosition().above(6);
+                    var stone = Blocks.SMOOTH_STONE.defaultBlockState();
+                    for (int x=-2; x<=2; x++)
+                        for (int z=-5; z<=1; z++) level.setBlockAndUpdate(base.offset(x,-1,z),stone);
+                    level.setBlockAndUpdate(base.east(),stone);
+                    level.setBlockAndUpdate(base.east().above(),stone);
+                    level.setBlockAndUpdate(base,SrpsBlocks.TELEPORT_ANCHOR.get().defaultBlockState());
+                    player.connection.teleport(base.getX()+0.9,base.getY(),base.getZ()-3.5,0,8);
+                    placedAnchor=base;
+                });
             }
         } else {
             if (!(mc.screen instanceof ModularUIContainerScreen screen)) return;
@@ -78,7 +110,16 @@ public final class AnchorPickerUISmokeTest {
                 case 3 -> {
                     if (ui.select("#anchor-slot-7").findAny().isEmpty()) return;
                     var row = element(screen,"anchor-slot-7");
+                    var bag = center(screen,element(screen,"anchor-slot-23"));
+                    var offhand = center(screen,element(screen,"anchor-slot-40"));
                     var point = center(screen,row);
+                    var bagStart = center(screen,element(screen,"anchor-slot-23")).x;
+                    var hotbarStart = center(screen,element(screen,"anchor-slot-4")).x;
+                    var pitch = (point.x - hotbarStart) / 3;
+                    if (Math.abs(bagStart - hotbarStart - pitch)>1
+                        || ui.select(".anchor-cell").toList().size()!=37 || row.getSizeWidth()>16
+                        || bag.y>=point.y || offhand.x<=point.x || Math.abs(offhand.y-point.y)>1)
+                        throw new AssertionError("anchor_inventory_slot_layout");
                     hover(screen,point);
                     var hit = ui.getLastHoveredElement();
                     Screenshot.grab(mc.gameDirectory,"anchor-inventory.png",mc.getMainRenderTarget(),m -> {});

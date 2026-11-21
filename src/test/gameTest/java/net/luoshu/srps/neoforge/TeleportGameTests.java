@@ -147,19 +147,27 @@ public final class TeleportGameTests {
         var pos = h.absolutePos(new BlockPos(4,3,4));
         level.setBlockAndUpdate(pos.below(),Blocks.STONE.defaultBlockState());
         var hit = new BlockHitResult(pos.getBottomCenter(),Direction.UP,pos.below(),false);
+        level.setBlockAndUpdate(pos.above(),Blocks.STONE.defaultBlockState());
+        h.assertTrue(!player.getMainHandItem().useOn(new UseOnContext(player,InteractionHand.MAIN_HAND,hit)).consumesAction()
+            && id.equals(player.getMainHandItem().get(TeleportAnchors.ID)),"anchor_requires_two_free_blocks");
+        level.removeBlock(pos.above(),false);
         h.assertTrue(player.getMainHandItem().useOn(new UseOnContext(player,InteractionHand.MAIN_HAND,hit)).consumesAction(),"anchor_places");
         var state = level.getBlockState(pos);
         var block = level.getBlockEntity(pos);
+        h.assertTrue(level.getBlockState(pos.above()).is(state.getBlock()) && level.getBlockEntity(pos.above())==null,
+            "anchor_has_two_halves_one_identity");
         h.assertTrue(block!=null && id.equals(block.components().get(TeleportAnchors.ID.get())),"placement_copies_anchor_component");
         h.assertTrue(TeleportAnchors.resolve(player,id).pos().equals(pos.getCenter()),"placed_anchor_resolves_block");
         player.attack(h.spawn(EntityType.PIG,new BlockPos(2,4,1)));
         h.assertTrue(player.position().distanceToSqr(pos.getCenter())<0.001,"hit_uses_placed_anchor_position");
         var loot = Block.getDrops(state,level,pos,block);
         h.assertTrue(loot.size()==1 && id.equals(loot.getFirst().get(TeleportAnchors.ID)),"mined_anchor_retains_component");
-        level.destroyBlock(pos,false);
-        h.assertTrue(TeleportAnchors.resolve(player,id)==null,"removed_anchor_has_no_stale_coordinates");
-        var replacement = new ItemEntity(level,pos.getX(),pos.getY(),pos.getZ(),loot.getFirst());
-        level.addFreshEntity(replacement);
+        level.destroyBlock(pos.above(),true);
+        var drops = level.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(pos).inflate(1),
+            item -> item.getItem().is(state.getBlock().asItem()));
+        h.assertTrue(level.isEmptyBlock(pos) && level.isEmptyBlock(pos.above()) && drops.size()==1
+            && id.equals(drops.getFirst().getItem().get(TeleportAnchors.ID)), "upper_break_drops_one_bound_anchor");
+        var replacement = drops.getFirst();
         h.assertTrue(TeleportAnchors.resolve(player,id).pos().equals(replacement.position()),"mined_drop_preserves_binding");
         replacement.discard();
         h.assertTrue(TeleportAnchors.resolve(player,id)==null,"destroyed_drop_stops_providing_position");

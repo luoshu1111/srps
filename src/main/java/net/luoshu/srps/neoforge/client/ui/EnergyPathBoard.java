@@ -7,10 +7,11 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Slider;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
-import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.skill.EnergyFlightPath;
+import net.luoshu.srps.neoforge.system.skill.EnergyPathGrid;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.Frame;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.minecraft.client.Minecraft;
@@ -40,7 +41,9 @@ public final class EnergyPathBoard extends UIElement {
     private final Label count = new Label();
     private final Label cost = new Label();
     private final Label guide = new Label();
-    private final ArrayList<Vec3> points = new ArrayList<>();
+    private EnergyPathGrid grid;
+    private List<Vec3> points;
+    private boolean shortened;
     private long turnCost;
     private int layer;
     private float dragX, dragY;
@@ -67,12 +70,14 @@ public final class EnergyPathBoard extends UIElement {
     }
 
     public void load(EnergyFlightPath path) {
-        points.clear();
-        points.addAll(path.points());
+        grid = new EnergyPathGrid();
+        shortened = !grid.appendPath(path);
+        points = grid.points();
         layer = points.isEmpty() ? 0 : (int) points.getLast().y;
         heightSlider.setValue((float) layer, false);
-        turnCost = path.extraCostPercent();
+        turnCost = draftPath().extraCostPercent();
         penDown = false;
+        cursor = null;
         refreshLabels();
     }
 
@@ -92,7 +97,7 @@ public final class EnergyPathBoard extends UIElement {
             button("srps.energy_path.undo", () -> {
                 if (!points.isEmpty()) {
                     turnCost -= lastTurnCost();
-                    points.removeLast();
+                    grid.removeLast();
                     refreshLabels();
                 }
             }), button("srps.energy_path.clear", () -> load(EnergyFlightPath.STRAIGHT)),
@@ -187,7 +192,7 @@ public final class EnergyPathBoard extends UIElement {
     public void refreshLabels() {
         elevation.setText(Texts.component("srps.energy_path.elevation", layer));
         count.setText(Texts.component("srps.energy_path.count", points.size()));
-        guide.setText(Texts.component("srps.energy_path.guide"));
+        guide.setText(Texts.component(shortened ? "srps.energy_path.legacy_draft" : "srps.energy_path.guide"));
         cost.setText(Texts.component("srps.energy_path.extra_cost", turnCost));
     }
 
@@ -219,7 +224,7 @@ public final class EnergyPathBoard extends UIElement {
     private void samplePen(Vector2f mouse) {
         if (!moved && press.distanceSquared(mouse) < 1) return;
         moved = true;
-        if (movingPoint >= points.size()) {
+        if (movingPoint >= 0 && movingPoint + 1 >= points.size()) {
             penDown = false;
             return;
         }
@@ -230,18 +235,13 @@ public final class EnergyPathBoard extends UIElement {
     }
 
     private void append(Vec3 point) {
-        var last = points.isEmpty() ? Vec3.ZERO : points.getLast();
-        if (point == null || point.equals(last)) return;
-        points.add(point);
+        if (point == null || !grid.append(point)) return;
         turnCost += lastTurnCost();
         refreshLabels();
     }
 
     private void movePoint(Vec3 point) {
-        if (point == null || movingPoint >= points.size() || point.equals(points.get(movingPoint))
-            || point.equals(movingPoint == 0 ? Vec3.ZERO : points.get(movingPoint - 1))
-            || (movingPoint + 1 < points.size() && point.equals(points.get(movingPoint + 1)))) return;
-        points.set(movingPoint, point);
+        if (point == null || !grid.moveInterior(movingPoint, point)) return;
         turnCost = draftPath().extraCostPercent();
         refreshLabels();
     }
@@ -291,7 +291,8 @@ public final class EnergyPathBoard extends UIElement {
     private Vec3 pick(Vector2f mouse, int plane) {
         float width = canvas.getSizeWidth(), height = canvas.getSizeHeight();
         if (mouse.x < 0 || mouse.y < 0 || mouse.x > width || mouse.y > height) return null;
-        return EnergyFlightPath.snapToGrid(camera.onPlane(mouse, width, height, plane));
+        var point = camera.onPlane(mouse, width, height, plane);
+        return EnergyPathGrid.contains(point) ? EnergyFlightPath.snapToGrid(point) : null;
     }
 
     private void draw(GuiGraphics graphics, float x, float y, float width, float height) {
