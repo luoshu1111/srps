@@ -5,8 +5,12 @@
   "colors": {
     "key_hint": "795000",
     "wire_normal": "FFFFFF",
+    "graph_wire": "AFB3B4",
+    "graph_wire_selected": "F2D698",
+    "tooltip_key_hint": "F2D698",
     "path_logo": "303030",
     "watermark": "535353",
+    "tooltip_watermark": "E7E4DA",
     "expand_normal": "626466",
     "expand_hover": "393B3D",
     "expand_selected": "555859",

@@ -83,7 +83,13 @@ public final class InactivePathNotice {
             ui=ModularUI.of(UI.of(root,PathUiSkin.stylesheets(),size -> size));ui.init(w,h);
         }
         hint.setText(Texts.component("srps.inactive_path.shortcut",PathKeyHints.key(ModKeyMappings.OPEN.getTranslatedKeyMessage())));
-        panel.transform(t -> t.translate(0,PathUiSkin.reducedMotion()?0:(float)Math.sin((System.nanoTime()-started)/1_000_000_000.0*1.8)*3));
+        float pixels=PathPopupPixels.guiScale();
+        boolean nativeFont=PathPopupPixels.nativeSize(hint);
+        float fit=Math.min(1,Math.max(1,h-panel.getPositionY()-4)/Math.max(1,panel.getSizeHeight()));
+        float scale=PathPopupPixels.fit(1,fit,pixels,nativeFont);
+        float drift=PathUiSkin.reducedMotion()?0:(float)Math.sin((System.nanoTime()-started)/1_000_000_000.0*1.8)*3;
+        float y=nativeFont?PathPopupPixels.snap(drift,panel.getPositionY()*pixels,pixels):drift;
+        panel.transform(t -> t.pivot(1,0).translate(0,y).scale(scale));
         graphics.pose().pushPose();graphics.pose().translate(0,0,2000);
         ui.getWidget().render(graphics,-10000,-10000,partialTick);
         graphics.pose().popPose();

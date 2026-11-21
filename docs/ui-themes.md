@@ -75,9 +75,11 @@ assets/example/textures/gui/steel_panel.png
 | --- | --- |
 | 连接点 | `port`、`port_hover`、`port_pressed`、`port_selected`、`port_disconnect` |
 | 普通连线 | `wire_normal`，统一技能树主干、分支与能力节点图的普通连线及连线预览，保留预算与连接状态色 |
+| 能力图连线 | `graph_wire` 可覆盖能力图的普通线色，`graph_wire_selected` 可突出当前连线源。预算告警和待断开状态优先 |
+| 快捷键文字 | `key_hint` 为通用颜色，`tooltip_key_hint` 可单独适配悬浮框的阅读底色 |
 | 滑块 | `slider_track`、`slider_fill`、`slider_handle`、`slider_hover`、`slider_pressed`、`slider_tick` |
 | 展开箭头 | `expand_normal`、`expand_hover`、`expand_selected`、`expand_disabled` |
-| 单色图案 | `path_logo` 档案/相性命途标志、`watermark` 描述框水印、`emblem` 普通徽记、`action_icon` 操作线条、`galaxy_logo` 星图标志、`galaxy_emblem` 星图徽记 |
+| 单色图案 | `path_logo` 档案/相性命途标志、`watermark` 专属节点水印、`tooltip_watermark` 悬浮框水印（默认沿用 `watermark`）、`emblem` 普通徽记、`action_icon` 操作线条、`galaxy_logo` 星图标志、`galaxy_emblem` 星图徽记 |
 
 图案先按 `inverted_patterns` 反色，再应用同名显式颜色；星图使用独立键，浅色档案的反色不会影响星图。像素节点图标、等级图形与命途专属柔光保留原色。Java 主题可使用 `PathUiTheme` 的七参数构造器依次传入名称、样式、渲染器、色板、反色列表、`solidBackground`、`animated`。原有三参数和五参数构造器仍兼容，背景与动效默认分别为 `false`、`true`。
 

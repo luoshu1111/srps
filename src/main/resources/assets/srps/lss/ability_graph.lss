@@ -69,6 +69,7 @@
 .ability-tooltip .ability-tooltip-hint { padding-top: 3; }
 .ability-tooltip-header { width: 100%; min-height: 20; padding-all: 3; align-items: center; flex-direction: row; flex-shrink: 0; gap-all: 6; }
 .ability-tooltip-header .ability-tooltip-title { width: auto; flex-grow: 1; min-width: 0; }
+.ability-tooltip-header .ability-tooltip-cost, .ability-tooltip .ability-tooltip-budget { padding-horizontal: 2; padding-top: 2; }
 .ability-tooltip-header .ability-tooltip-cost { width: 62; horizontal-align: right; vertical-align: center; }
 .ability-tooltip-footer { width: 100%; flex-direction: row; align-items: center; gap-all: 4; padding-all: 3; flex-shrink: 0; }
 .ability-tooltip-footer .ability-tooltip-incompatibility { width: auto; flex-grow: 1; flex-shrink: 1; min-width: 0; }

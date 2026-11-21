@@ -173,7 +173,8 @@ public final class PathVisuals {
             mark=new UIElement().addClass("path-exclusive-watermark");mark.setAllowHitTest(false);
             element.addChildAt(mark,0);
         }
-        var texture=logo(path,"watermark").setColor(0x24FFFFFF);
+        boolean tooltip=element.hasClass("ability-tooltip");
+        var texture=logo(path,tooltip?"tooltip_watermark":"watermark").setColor(tooltip?0x48FFFFFF:0x24FFFFFF);
         mark.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             float size=Math.max(0,Math.min(w,h)-8);
             texture.draw(g,mx,my,x+(w-size)/2,y+(h-size)/2,size,size,pt);
@@ -240,7 +241,7 @@ public final class PathVisuals {
                 float inset=energyEdge?rimDepth:0;
                 float startInset=fadeDirection>0?splitDepth:inset,endInset=fadeDirection<0?splitDepth:inset;
                 for(int light=0;light<3;light++) {
-                    if(border)lightBorder(g,span,edge,depth,stroke,palette,opacity,light,energyEdge,cycles,fadeDirection);
+                    if(border)lightBorder(g,span-2*stroke,edge-stroke,depth,stroke,palette,opacity,light,energyEdge,cycles,fadeDirection);
                     else lightField(g,-span/2,edge-depth,span,depth,startInset,endInset,palette.color(light),opacity,light,palette.lightOrder(),cycles,fadeDirection);
                 }
                 if(imaginaryEnergy)pose.mulPose(Axis.ZP.rotationDegrees(90));

@@ -509,10 +509,17 @@ public final class PathAbilityCanvas extends GraphView {
         if(x!=popup.getLayoutX() || y!=popup.getLayoutY())popup.layout(l -> l.left(x).top(y));
     }
     private float popupScale(UIElement popup) {
-        if(!player.level().isClientSide() || (popup!=editor && !"graph-parameter-popup".equals(popup.getId())))return 1;
-        return Math.min(PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f,Math.min(
-            Math.max(1,getContentWidth())/Math.max(1,popup.getSizeWidth()),
-            Math.max(1,getContentHeight())/Math.max(1,popup.getSizeHeight())));
+        if(!player.level().isClientSide())return 1;
+        boolean palette=popup.hasClass("graph-palette");
+        if(!palette && popup!=editor && !"graph-parameter-popup".equals(popup.getId()))return 1;
+        float fit=Math.min(Math.max(1,getContentWidth())/Math.max(1,popup.getSizeWidth()),
+            Math.max(1,getContentHeight())/Math.max(1,popup.getSizeHeight()));
+        boolean nativeFont=popup.select(palette?".graph-palette-title":".ability-editor-title",Label.class)
+            .findFirst().map(PathPopupPixels::nativeSize).orElse(false);
+        if(palette && !nativeFont)return 1;
+        float preferred=palette?1:PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f;
+        return PathPopupPixels.fit(preferred,palette?Math.min(1,fit):fit,
+            getWorldMouseNormal(1,0).length()*PathPopupPixels.guiScale(),nativeFont);
     }
     void dragPopup(UIElement handle,UIElement popup,String token) {
         handle.setAllowHitTest(true);if(popup==editor)handle.layout(l -> l.widthPercent(100));final float[] origin=new float[2];

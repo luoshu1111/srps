@@ -31,6 +31,7 @@ public final class ReferencePageTooltip {
     private static View shown;
     private static ModularUI ui;
     private static UIElement panel;
+    private static Label title;
     private ReferencePageTooltip() {}
 
     @SubscribeEvent public static void close(ScreenEvent.Closing event) {release();clear();}
@@ -67,7 +68,7 @@ public final class ReferencePageTooltip {
     }
     private static void clear() {
         if(ui!=null)ui.onRemoved();
-        ui=null;panel=null;shown=null;
+        ui=null;panel=null;title=null;shown=null;
     }
     @SubscribeEvent public static void render(RenderTooltipEvent.Pre event) {
         if(preview!=null || restored!=null) {event.setCanceled(true);return;}
@@ -100,7 +101,10 @@ public final class ReferencePageTooltip {
             build(view);
             shown=view;
         }
-        float scale=Math.min(1,(view.height-6)/Math.max(1,panel.getSizeHeight()));
+        float fit=Math.min(Math.max(1,view.width-4)/Math.max(1,panel.getSizeWidth()),
+            Math.max(1,view.height-6)/Math.max(1,panel.getSizeHeight()));
+        float pixelsPerUnit=PathPopupPixels.guiScale()*graphics.pose().last().pose().getScale(new org.joml.Vector3f()).x;
+        float scale=PathPopupPixels.fit(1,Math.min(1,fit),pixelsPerUnit,PathPopupPixels.nativeSize(title));
         int width=(int)Math.ceil(panel.getSizeWidth()*scale),height=(int)Math.ceil(panel.getSizeHeight()*scale);
         var pos=positioner.positionTooltip(view.width,view.height,x,y,width,height);
         graphics.pose().pushPose();
@@ -111,8 +115,8 @@ public final class ReferencePageTooltip {
             ui.getWidget().render(graphics,-10000,-10000,0);
         } finally {graphics.pose().popPose();}
     }
-    private static UIElement label(Component text,String role) {
-        var label=new Label().setText(text);
+    private static Label label(Component text,String role) {
+        var label=new Label();label.setText(text);
         label.addClass(role);
         label.textStyle(style -> style.adaptiveHeight(true));
         return label;
@@ -129,8 +133,9 @@ public final class ReferencePageTooltip {
         root.addChild(panel);
         var content=view.content;
         if(content!=null)line(Texts.component("item.srps.path_reference_page"),"ability-tooltip-hint");
-        if(content==null)line(Texts.component("item.srps.path_reference_page"),"ability-tooltip-title");
-        else line(Texts.component(content.preset().titleKey(Minecraft.getInstance().player.registryAccess())),"ability-tooltip-title");
+        title=label(Texts.component(content==null?"item.srps.path_reference_page":
+            content.preset().titleKey(Minecraft.getInstance().player.registryAccess())),"ability-tooltip-title");
+        panel.addChild(title);
         panel.addChild(new UIElement().addClass("ability-tooltip-divider"));
         if(content!=null)line(content.preset().description(Minecraft.getInstance().player.registryAccess()),"ability-tooltip-copy");
         if(view.preset==null)line(Texts.component(content==null?"srps.reference.blank":"srps.preset.incompatible"),"ability-tooltip-hint");
@@ -160,7 +165,7 @@ public final class ReferencePageTooltip {
                         panel.addChild(row);
                     } else for(var entry:missing)line(entry,"ability-tooltip-provided");
                 }
-            } else line(Texts.component("srps.reference.missing_hint",PathKeyHints.control()),"ability-tooltip-hint");
+            } else line(Texts.component("srps.reference.missing_hint",PathKeyHints.tooltipControl()),"ability-tooltip-hint");
         }
         PathVisuals.frame(panel,false);
         root.setAllowHitTest(false);

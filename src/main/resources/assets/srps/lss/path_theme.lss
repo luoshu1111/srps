@@ -73,6 +73,7 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .graph-palette-title { font-size: 7; text-color: #d7dee6; }
 .graph-palette-close .__button_text__ { font-size: 7; }
 .graph-search-clear .__button_text__ { font-size: 6; }
+.graph-search { font-size: 7; }
 .graph-finish .__button_text__ { font-size: 7; }
 .graph-finish-preview { font-size: 7; text-color: #d5b77b; }
 .graph-show-unavailable .__button_text__ { font-size: 7; }

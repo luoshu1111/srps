@@ -127,7 +127,7 @@ public final class AbilityNodeTooltip {
             if(content.path()!=null) {
                 var affinity=content.affinity();
                 var logo=PathVisuals.logo(content.path());
-                affinityIcon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) ->
+                affinityIcon.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) ->
                     logo.draw(g,mx,my,x+4,y+4,w-8,h-8,pt));
                 var status=Texts.component("srps.ability_node_tooltip.text_9", affinity.label());
                 if(affinity.color()>=0)status.withStyle(style -> style.withColor(affinity.color()));
@@ -147,7 +147,7 @@ public final class AbilityNodeTooltip {
             display(incompatibility,incompatible);
             display(footer,incompatible || !content.progress().isEmpty());
             title.setText(Texts.component(content.title()).withStyle(style -> style.withBold(pathInfo)));
-            summary.setText((pathInfo && !shift?Texts.component(content.summary(),PathKeyHints.shift(),PathKeyHints.control()):Texts.component(content.summary()))
+            summary.setText((pathInfo && !shift?Texts.component(content.summary(),PathKeyHints.shift(),PathKeyHints.tooltipControl()):Texts.component(content.summary()))
                 .withStyle(style -> style.withBold(pathInfo && !shift)));
             display(summary,!content.summary().isBlank());
             if(shown==null || !shown.provided().equals(content.provided()))parameterLines(provided,"srps.ability_node_tooltip.text_5",content.provided(),"ability-tooltip-provided");
@@ -204,9 +204,12 @@ public final class AbilityNodeTooltip {
     private void position(UIElement root,float mouseX,float mouseY) {
         if(!panel.isDisplayed())return;
         var mouse=root.worldToLocalLayoutOffset(new Vector2f(mouseX,mouseY));
-        float nextScale=Math.min(PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f,
-            Math.min(Math.max(1,root.getSizeWidth()-12)/panelWidth,
-                Math.max(1,root.getSizeHeight()-12)/Math.max(1,panel.getSizeHeight())));
+        float fitScale=Math.min(Math.max(1,root.getSizeWidth()-12)/panelWidth,
+            Math.max(1,root.getSizeHeight()-12)/Math.max(1,panel.getSizeHeight()));
+        boolean nativeFont=PathPopupPixels.nativeSize(summary);
+        float guiScale=PathPopupPixels.guiScale();
+        float pixelsPerUnit=root.getWorldMouseNormal(1,0).length()*guiScale;
+        float nextScale=PathPopupPixels.fit(PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f,fitScale,pixelsPerUnit,nativeFont);
         float width=panelWidth*nextScale,height=panel.getSizeHeight()*nextScale;
         float rightLimit=root.getSizeWidth()-width-18,bottomLimit=root.getSizeHeight()-height-18;
         if(mouse.x>rightLimit)placeLeft=true;
@@ -216,8 +219,13 @@ public final class AbilityNodeTooltip {
         float x=placeLeft?mouse.x-width-12:mouse.x+12,y=placeAbove?mouse.y-height-12:mouse.y+12;
         float nextLeft=Math.clamp(x,6,Math.max(6,root.getSizeWidth()-width-6));
         float nextTop=Math.clamp(y,6,Math.max(6,root.getSizeHeight()-height-6));
+        if(nativeFont && pixelsPerUnit>0) {
+            var origin=root.localToWorld(new Vector2f(root.getPositionX(),root.getPositionY())).mul(guiScale);
+            nextLeft=PathPopupPixels.snap(nextLeft,origin.x,pixelsPerUnit);
+            nextTop=PathPopupPixels.snap(nextTop,origin.y,pixelsPerUnit);
+        }
         if(left!=nextLeft || top!=nextTop || scale!=nextScale) {
-            left=nextLeft;top=nextTop;scale=nextScale;panel.transform(t -> t.pivot(0,0).translate(nextLeft,nextTop).scale(nextScale));
+            left=nextLeft;top=nextTop;scale=nextScale;panel.transform(t -> t.pivot(0,0).translate(left,top).scale(scale));
         }
     }
     private void parameterLines(UIElement group,String heading,List<Parameter> values,String style) {

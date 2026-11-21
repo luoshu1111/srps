@@ -192,7 +192,10 @@ public final class PathAbilityGraphEditor {
     }
     private int wireColor(String from) {
         int color=canvas.referencePreview?0xFFD5E7EF:progressColor(from);
-        return color==0xFFD5E7EF?PathUiSkin.color("wire_normal",color):color;
+        if(color!=0xFFD5E7EF)return color;
+        var theme=PathUiSkin.current();
+        int normal=theme.color("graph_wire",theme.color("wire_normal",color));
+        return from.equals(canvas.selectedSource())?theme.color("graph_wire_selected",normal):normal;
     }
     public int wireColor(String from,float px,float py) {
         for(var node:PathAbilityCircuits.graph(player,path).nodes()) {
@@ -211,7 +214,7 @@ public final class PathAbilityGraphEditor {
         var title=new Label().setText(Texts.component("srps.path_ability_graph_editor.text_36"));title.setId("graph-palette-title");title.addClass("graph-palette-title");header.addChild(title);
         canvas.dragPopup(title,palette,"node-palette");
         search.setId("graph-palette-search");search.addClass("graph-search");search.setAnyString();
-        search.textFieldStyle(st -> st.fontSize(7).placeholder(Texts.component("srps.path_ability_graph_editor.text_35")));
+        search.textFieldStyle(st -> st.placeholder(Texts.component("srps.path_ability_graph_editor.text_35")));
         search.setTextResponder(value -> {query=value.strip().toLowerCase(Locale.ROOT);choiceGraph=null;refreshChoices();});header.addChild(search);
         var clear=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_34"));clear.setId("graph-search-clear");clear.addClass("graph-search-clear");
         clear.setOnClick(e -> {if(e.button==0)search.setText("");});header.addChild(clear);
@@ -247,6 +250,7 @@ public final class PathAbilityGraphEditor {
         emptyHint.setId("graph-palette-empty");emptyHint.addClass("graph-palette-empty");paletteScroll.addScrollViewChild(emptyHint);
         palette.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);canvas.addChild(palette);
         palette.addEventListener(UIEvents.TICK,e -> refreshChoices());
+        if(player.level().isClientSide())palette.addEventListener(UIEvents.LAYOUT_CHANGED,e -> canvas.clampPopup(palette));
         if(player.level().isClientSide())PathVisuals.frame(palette,false);
     }
     private Button choiceButton(Category group,String id,String name,String hint) {

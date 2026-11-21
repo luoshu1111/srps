@@ -34,6 +34,7 @@ public record PathUiTheme(String name, ResourceLocation stylesheet, ResourceLoca
     }
     public int color(String role,int fallback) {return colors.containsKey(role)?(fallback&0xFF000000)|colors.get(role):fallback;}
     public int patternColor(String pattern,int original) {
+        if(pattern.equals("tooltip_watermark") && !colors.containsKey(pattern) && !invertedPatterns.contains(pattern))pattern="watermark";
         int value=invertedPatterns.contains(pattern)?(original&0xFF000000)|(~original&0xFFFFFF):original;
         return color(pattern,value);
     }
