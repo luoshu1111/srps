@@ -41,6 +41,7 @@ public final class PathReferencePage extends Item {
         var stack=new ItemStack(ITEM.get());
         stack.set(CONTENT,new Inscription(new Reference(id,preset),Util.NIL_UUID,preset.wear));
         stack.set(DataComponents.ITEM_NAME,Texts.component(preset.titleKey(id)));
+        preset.uses.ifPresent(uses -> stack.set(DataComponents.MAX_DAMAGE,uses*preset.wear));
         return stack;
     }
 
@@ -65,7 +66,9 @@ public final class PathReferencePage extends Item {
             if(pick>=0)continue;
             var stack=new ItemStack(ITEM.get());
             stack.set(CONTENT,new Inscription(new Reference(entry.getKey().location(),preset),UUID.randomUUID(),preset.wear));
-            stack.set(DataComponents.MAX_DAMAGE,random.nextIntBetweenInclusive(Math.max(5,3*preset.wear),64));
+            int durability=preset.uses.map(uses -> uses*preset.wear)
+                .orElseGet(() -> random.nextIntBetweenInclusive(Math.max(5,3*preset.wear),64));
+            stack.set(DataComponents.MAX_DAMAGE,durability);
             return stack;
         }
         return ItemStack.EMPTY;

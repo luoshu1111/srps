@@ -49,22 +49,25 @@ public final class PathReferencePreset {
     public static final Codec<PathReferencePreset> CODEC=RecordCodecBuilder.create(i -> i.group(
         Vector.FIELD.forGetter(p -> new Vector(p.path,p.snapshot)),
         Labels.FIELDS.forGetter(p -> p.labels),
-        Codec.intRange(0,10000).optionalFieldOf("weight",1).forGetter(p -> p.weight)
-    ).apply(i,(vector,labels,weight) -> new PathReferencePreset(vector.path,vector.snapshot,weight,labels)));
+        Codec.intRange(0,10000).optionalFieldOf("weight",1).forGetter(p -> p.weight),
+        Codec.intRange(1,64).optionalFieldOf("uses").forGetter(p -> p.uses)
+    ).apply(i,(vector,labels,weight,uses) -> new PathReferencePreset(vector.path,vector.snapshot,weight,labels,uses)));
 
     public final PathType path;
     public final PathAbilityPresets.Snapshot snapshot;
     public final List<PathAbilityDesign.Route> routes;
     public final int weight,wear;
+    public final Optional<Integer> uses;
     private final PathAbilityPresets.Stored stored;
     private final Labels labels;
 
     public PathReferencePreset(PathType path,PathAbilityPresets.Snapshot snapshot,int weight) {
-        this(path,snapshot,weight,Labels.DEFAULT);
+        this(path,snapshot,weight,Labels.DEFAULT,Optional.empty());
     }
 
-    private PathReferencePreset(PathType path,PathAbilityPresets.Snapshot snapshot,int weight,Labels labels) {
+    private PathReferencePreset(PathType path,PathAbilityPresets.Snapshot snapshot,int weight,Labels labels,Optional<Integer> uses) {
         this.labels=labels;
+        this.uses=uses;
         this.path=path;
         this.snapshot=snapshot;
         this.stored=PathAbilityPresets.Stored.of(snapshot);

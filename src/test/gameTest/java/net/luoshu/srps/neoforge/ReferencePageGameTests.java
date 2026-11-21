@@ -41,6 +41,7 @@ public final class ReferencePageGameTests {
             if(page==null)continue;
             var id=page.preset().id();
             h.assertTrue(ids.add(id) && page.preset().resolve(access)==presets.get(id),"one_page_per_preset");
+            presets.get(id).uses.ifPresent(uses -> h.assertTrue(stack.getMaxDamage()==uses*page.wear(),"creative_page_uses"));
             h.assertTrue(stack.getHoverName().getString().equals(
                 Texts.resolve(page.preset().titleKey(access))),"searchable_preset_title");
             var first=stack.copy();
@@ -84,7 +85,9 @@ public final class ReferencePageGameTests {
             var page=stack.get(PathReferencePage.CONTENT);
             h.assertTrue(page!=null && page.preset().resolve(level.registryAccess())!=null,"resolved_at_chest_generation");
             ids.add(page.preset().id());
-            h.assertTrue(stack.getMaxDamage()>=Math.max(5,page.wear()*3) && stack.getMaxDamage()<=64,"three_activations_minimum");
+            var uses=page.preset().resolve(level.registryAccess()).uses;
+            if(uses.isPresent())h.assertTrue(stack.getMaxDamage()==page.wear()*uses.get(),"chest_page_uses");
+            else h.assertTrue(stack.getMaxDamage()>=Math.max(5,page.wear()*3) && stack.getMaxDamage()<=64,"legacy_page_durability");
             var restored=ItemStack.parse(level.registryAccess(),stack.save(level.registryAccess())).orElseThrow();
             h.assertTrue(ItemStack.matches(stack,restored),"item_round_trip");
         }
