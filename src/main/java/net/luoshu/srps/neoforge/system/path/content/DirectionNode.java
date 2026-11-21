@@ -35,7 +35,7 @@ public final class DirectionNode extends PathGraphNode<Integer> {
         flow.positionalDirection=node.preset()==6 || flow.positionalDirection && transforms(node,flow);flow.direction=true;
     }
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
-        if(node.preset()==6)return input.position()==null?null:input.withMotionDirection(PathDirectionParameter.toward(input.position().pos()));
+        if(node.preset()==6)return input.position()==null || !input.position().isIn(context.player().level())?null:input.withMotionDirection(PathDirectionParameter.toward(input.position().pos()));
         if(transforms(node,input.hasDirection(),input.motionDirection().positional()))return input.withMotionDirection(node.preset()==2
             ?input.motionDirection().horizontally():input.motionDirection().reverse());
         if(node.preset()==1) {

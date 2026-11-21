@@ -10,6 +10,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
+import net.luoshu.srps.neoforge.system.path.trailblaze.TeleportAnchors;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.*;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -86,6 +94,79 @@ public final class TeleportGameTests {
         h.succeed();
     }
     @GameTest(template="empty")
+    public static void boundAnchorFollowsItemAndSuppliesDownstream(GameTestHelper h) {
+        var player = player(h,"AnchorCheck");
+        var level = h.getLevel();
+        var start = h.absolutePos(new BlockPos(1,4,1)).getBottomCenter();
+        player.setPos(start);
+        var stack = new ItemStack(SrpsBlocks.TELEPORT_ANCHOR.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND,stack);
+        var otherStack = stack.copy();
+        player.getInventory().setItem(1,otherStack);
+        h.assertTrue(stack.getMaxStackSize()==1 && TeleportAnchors.bind(player,1,stack)==null,"anchor_bind_checks_exact_inventory_item");
+        var id = TeleportAnchors.bind(player,0,stack);
+        h.assertTrue(id!=null && id.equals(stack.get(TeleportAnchors.ID)) && !id.equals(TeleportAnchors.bind(player,1,otherStack)),"distinct_physical_anchors");
+        h.assertTrue(TeleportAnchors.resolve(player,id).pos().equals(start),"carried_anchor_tracks_player");
+
+        var drop = player.drop(player.getInventory().removeItemNoUpdate(0),false);
+        h.assertTrue(drop!=null,"anchor_dropped");
+        var landing = h.absolutePos(new BlockPos(4,4,3)).getBottomCenter();
+        drop.setPos(landing);
+        h.assertTrue(TeleportAnchors.resolve(player,id).pos().equals(landing),"moving_drop_tracks_entity");
+        var path = SrpsPaths.TRAILBLAZE;
+        PathRewards.unlock(player,path);
+        PathData.setLevel(player,path,100);
+        MainPathManager.select(player,path);
+        unlockNodes(player,SrpsAbilityNodes.TELEPORT);
+        var definition = (TeleportNode)SrpsAbilityNodes.TELEPORT.definition();
+        var anchor = definition.configure(new PathAbilityDesign.Node("source",SrpsAbilityNodes.TELEPORT,0,0),TeleportNode.Destination.anchor(id));
+        var encoded = PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,anchor).getOrThrow();
+        var restored = PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow();
+        h.assertTrue(definition.parameters(restored).anchor().orElseThrow().equals(id),"anchor_node_codec_round_trip");
+        var root = new PathAbilityDesign.Edge("root.0","source");
+        var rules = Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
+        PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(List.of(restored),List.of(root)),rules);
+        var target = h.spawn(EntityType.PIG,new BlockPos(2,4,1));
+        player.attack(target);
+        h.assertTrue(target.position().distanceToSqr(landing)<0.001 && player.position().equals(start),"hit_sends_struck_target_to_dropped_anchor");
+
+        unlockNodes(player,SrpsAbilityNodes.SELF);
+        var self = new PathAbilityDesign.Node("self",SrpsAbilityNodes.SELF,0,0);
+        var selfGraph = new PathAbilityDesign.Graph(List.of(self,anchor),List.of(
+            new PathAbilityDesign.Edge("root.0","self"),new PathAbilityDesign.Edge("self","source")));
+        PathAbilityCircuits.applyPreset(player,path,selfGraph,rules);
+        var nextTarget = h.spawn(EntityType.PIG,new BlockPos(2,4,2));
+        var before = nextTarget.position();
+        player.attack(nextTarget);
+        h.assertTrue(player.position().distanceToSqr(landing)<0.001 && nextTarget.position().equals(before),"hit_with_self_sends_attacker_to_anchor");
+
+        player.setPos(start);
+        drop.setNoPickUpDelay();
+        drop.playerTouch(player);
+        h.assertTrue(drop.isRemoved() && TeleportAnchors.resolve(player,id).pos().equals(start),"picked_up_anchor_follows_player");
+        var pos = h.absolutePos(new BlockPos(4,3,4));
+        level.setBlockAndUpdate(pos.below(),Blocks.STONE.defaultBlockState());
+        var hit = new BlockHitResult(pos.getBottomCenter(),Direction.UP,pos.below(),false);
+        h.assertTrue(player.getMainHandItem().useOn(new UseOnContext(player,InteractionHand.MAIN_HAND,hit)).consumesAction(),"anchor_places");
+        var state = level.getBlockState(pos);
+        var block = level.getBlockEntity(pos);
+        h.assertTrue(block!=null && id.equals(block.components().get(TeleportAnchors.ID.get())),"placement_copies_anchor_component");
+        h.assertTrue(TeleportAnchors.resolve(player,id).pos().equals(pos.getCenter()),"placed_anchor_resolves_block");
+        player.attack(h.spawn(EntityType.PIG,new BlockPos(2,4,1)));
+        h.assertTrue(player.position().distanceToSqr(pos.getCenter())<0.001,"hit_uses_placed_anchor_position");
+        var loot = Block.getDrops(state,level,pos,block);
+        h.assertTrue(loot.size()==1 && id.equals(loot.getFirst().get(TeleportAnchors.ID)),"mined_anchor_retains_component");
+        level.destroyBlock(pos,false);
+        h.assertTrue(TeleportAnchors.resolve(player,id)==null,"removed_anchor_has_no_stale_coordinates");
+        var replacement = new ItemEntity(level,pos.getX(),pos.getY(),pos.getZ(),loot.getFirst());
+        level.addFreshEntity(replacement);
+        h.assertTrue(TeleportAnchors.resolve(player,id).pos().equals(replacement.position()),"mined_drop_preserves_binding");
+        replacement.discard();
+        h.assertTrue(TeleportAnchors.resolve(player,id)==null,"destroyed_drop_stops_providing_position");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void arrowHitTeleportsShooterToTarget(GameTestHelper h) {
         var player=player(h,"ArrowTeleport");
         player.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1,2,1))));
@@ -112,10 +193,10 @@ public final class TeleportGameTests {
     public static void parametersRoundTripAndCrossDimension(GameTestHelper h) {
         var definition=(TeleportNode)SrpsAbilityNodes.TELEPORT.definition();
         var node=new PathAbilityDesign.Node("teleport",SrpsAbilityNodes.TELEPORT,0,0);
-        var id=UUID.randomUUID();node=definition.configure(node,Optional.of(id));
+        var id=UUID.randomUUID();node=definition.configure(node,TeleportNode.Destination.waystone(id));
         var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow();
         var restored=PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow();
-        h.assertTrue(definition.parameters(restored).equals(Optional.of(id)) && restored.configuration().exclusivePath()==SrpsPaths.TRAILBLAZE,"waystone_identity_and_exclusive_path_round_trip");
+        h.assertTrue(definition.parameters(restored).waystone().equals(Optional.of(id)) && restored.configuration().exclusivePath()==SrpsPaths.TRAILBLAZE,"waystone_identity_and_exclusive_path_round_trip");
         h.assertTrue(definition.provided(restored).equals(List.of("srps.parameter.position")),"teleport_outputs_position");
         var player=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"TeleportDimension"));
         var pig=h.spawn(EntityType.PIG,new BlockPos(2,3,2));

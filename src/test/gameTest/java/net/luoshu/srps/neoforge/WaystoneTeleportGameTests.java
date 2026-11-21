@@ -47,7 +47,7 @@ public final class WaystoneTeleportGameTests {
         PathData.setLevel(player,path,100);
         MainPathManager.select(player,path);
         var definition=(TeleportNode)SrpsAbilityNodes.TELEPORT.definition();
-        var node=definition.configure(new PathAbilityDesign.Node("teleport",SrpsAbilityNodes.TELEPORT,0,0),Optional.of(stone.getWaystoneUid()));
+        var node=definition.configure(new PathAbilityDesign.Node("teleport",SrpsAbilityNodes.TELEPORT,0,0),TeleportNode.Destination.waystone(stone.getWaystoneUid()));
         var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0","teleport")));
         var trigger=SrpsTriggers.BLOCK_INTERACT;
         var rules=Collections.nCopies(5,new PathAbilityRule(trigger,List.of()));

@@ -1,5 +1,9 @@
 package net.luoshu.srps.neoforge.client;
 
+import net.luoshu.srps.neoforge.registry.SrpsBlocks;
+import net.luoshu.srps.neoforge.block.entity.TeleportAnchorBlockEntity;
+import software.bernie.geckolib.renderer.GeoBlockRenderer;
+import software.bernie.geckolib.model.DefaultedBlockGeoModel;
 import net.luoshu.srps.neoforge.SrpsNeoForge;
 import net.luoshu.srps.neoforge.client.input.ModKeyMappings;
 import net.luoshu.srps.neoforge.render.entity.*;
@@ -49,6 +53,9 @@ public final class PathClient {
     }
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(SrpsBlocks.TELEPORT_ANCHOR_ENTITY.get(),
+            ctx -> new GeoBlockRenderer<TeleportAnchorBlockEntity>(
+                new DefaultedBlockGeoModel<>(ResourceLocation.parse("srps:teleport_anchor"))).withScale(0.32f));
         event.registerEntityRenderer(SrpsEntities.IMAGINARY_ENERGY.get(),NoopRenderer::new);
         event.registerEntityRenderer(SrpsEntities.CONDENSED_ZOMBIE.get(),CondensedZombieRenderer::new);
         event.registerEntityRenderer(SrpsEntities.TRANSFIGURED_BLOCK.get(),TransfiguredBlockRenderer::new);

@@ -132,6 +132,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case OTHER -> {if(context.eventEntity()==null || !context.eventEntity().isAlive() || context.eventEntity().level()!=context.player().level())return null;targets=List.of(context.eventEntity());}
             case RANGE -> {
                 if(input.position()!=null) {
+                    if (!input.position().isIn(context.player().level())) return null;
                     targets=PathAbilityExecution.rangeTargets(context.player(),input.position().pos(),node.range().radius(),node.range().excludeSelf());
                     if(targets.isEmpty())return null;
                     break;

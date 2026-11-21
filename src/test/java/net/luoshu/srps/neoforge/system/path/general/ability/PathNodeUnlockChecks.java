@@ -21,8 +21,8 @@ public final class PathNodeUnlockChecks {
             check(!PathNodeUnlocks.canPurchase(owned,plan,base,path,base.level()-1,100000),"level_gate");
             check(!PathNodeUnlocks.canPurchase(owned,plan,base,path,100,base.price()-1),"points_gate");
             for(var control:plan.kind().definition().controls(plan.initial())) {
-                if(control instanceof PathGraphNode.Choice choice)for(var option:choice.options())
-                    check(PathNodeUnlocks.available(Set.of(base.id()),option.update().apply(plan.initial())),"base_includes_choice_"+option.id());
+                if(control instanceof PathGraphNode.Choice choice)for(var entry:choice.options())
+                    if(entry instanceof PathGraphNode.Option option) check(PathNodeUnlocks.available(Set.of(base.id()),option.update().apply(plan.initial())),"base_includes_choice_"+option.id());
             }
             for(var branch:plan.branches()) {
                 check(ids.add(branch.id()),"stable_unique_branch_ids");
@@ -53,7 +53,7 @@ public final class PathNodeUnlockChecks {
         }
         var teleport=PathNodeUnlocks.plan(SrpsAbilityNodes.TELEPORT);
         var destination=((TeleportNode)teleport.kind().definition())
-            .configure(teleport.initial(),Optional.of(new UUID(0,1)));
+            .configure(teleport.initial(),TeleportNode.Destination.waystone(new UUID(0,1)));
         check(PathNodeUnlocks.available(Set.of(teleport.branches().getFirst().id()),destination),"base_includes_waystone_mode");
         var exclusive=PathNodeUnlocks.plan(SrpsAbilityNodes.MOTION);
         var subtree=PathNodeUnlocks.Selection.subtree(List.of(exclusive),net.minecraft.network.chat.Component.empty());

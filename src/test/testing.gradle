@@ -33,7 +33,9 @@ neoForge.runs {
             gameDirectory = layout.buildDirectory.dir('runs/uiSmoke')
             def circleTest = providers.gradleProperty('energyCircleSmoke').isPresent()
             def frameTest = providers.gradleProperty('energyFrameSmoke').isPresent()
-            systemProperty 'srps.uiSmoke', (!circleTest && !frameTest).toString()
+            def anchorTest = providers.gradleProperty('anchorPickerSmoke').isPresent()
+            systemProperty 'srps.anchorPickerSmoke', anchorTest.toString()
+            systemProperty 'srps.uiSmoke', (!circleTest && !frameTest && !anchorTest).toString()
             systemProperty 'srps.energyFrameSmoke', frameTest.toString()
             systemProperty 'srps.energyCircleSmoke', circleTest.toString()
             programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'

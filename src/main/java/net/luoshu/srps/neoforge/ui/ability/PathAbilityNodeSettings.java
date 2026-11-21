@@ -17,13 +17,13 @@ import net.neoforged.fml.loading.FMLEnvironment;
 
 public final class PathAbilityNodeSettings {
     private PathAbilityNodeSettings() {}
-    record Choice(String id,Component label,BooleanSupplier selected,Runnable change,Consumer<Button> decorate) {
-        Choice(String id,String label,BooleanSupplier selected,Runnable change) {this(id,Texts.component(label),selected,change,button -> {});}
+    record Choice(String id,Component label,BooleanSupplier selected,Consumer<Runnable> change,Consumer<Button> decorate) {
+        Choice(String id,String label,BooleanSupplier selected,Runnable change) {this(id,Texts.component(label),selected,refresh -> {change.run();refresh.run();},button -> {});}
     }
     public static UIElement create(PathAbilityDesign.Node node,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,BiConsumer<UIElement,Supplier<PathAbilityDesign.Node>> tooltip) {
-        return create(node,null,nodeCost,save,tooltip);
+        return create(node,null,nodeCost,save,tooltip,null);
     }
-    public static UIElement create(PathAbilityDesign.Node node,Player player,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,BiConsumer<UIElement,Supplier<PathAbilityDesign.Node>> tooltip) {
+    public static UIElement create(PathAbilityDesign.Node node,Player player,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,BiConsumer<UIElement,Supplier<PathAbilityDesign.Node>> tooltip, AnchorBindingDialog picker) {
         var panel=new UIElement().addClass("graph-node-setting");panel.setId("graph-setting-"+node.id());
         var value=new Label();value.addClass("ability-node-note");
         var cost=new Label();cost.addClass("ability-node-note");
@@ -41,12 +41,28 @@ public final class PathAbilityNodeSettings {
         panel.addChild(value);
         for(var control:definition.controls(node,player)) {
             if(control instanceof PathGraphNode.Choice choice) {
-                var choices=choice.options().stream().map(option -> new Choice(option.id(),option.label(),
-                    () -> option.selected().test(draft[0]),() -> {var next=option.update().apply(draft[0]);if(player==null || PathNodeUnlocks.available(player,next))draft[0]=next;},button -> {
-                        button.addEventListener(UIEvents.TICK,e -> button.setActive(player==null || PathNodeUnlocks.available(player,option.update().apply(draft[0]))));
-                        button.addClass("graph-setting-state");tooltip.accept(button,() -> option.update().apply(draft[0]));
-                    })).toList();
-                if(!choices.isEmpty())panel.addChild(optionList(choices,update));
+                var choices = new ArrayList<Choice>();
+                for (var entry : choice.options()) {
+                    BooleanSupplier selected = () -> entry.selected().test(draft[0]);
+                    if (entry instanceof PathGraphNode.ItemBinding binding && picker != null) {
+                        choices.add(new Choice(entry.id(),entry.label(),selected,refresh ->
+                            picker.open(binding.current().apply(draft[0]), id -> {
+                                var next = binding.update().apply(draft[0],id);
+                                if (PathNodeUnlocks.available(player,next)) draft[0] = next;
+                                refresh.run();
+                            }),button -> {}));
+                    } else if (entry instanceof PathGraphNode.Option option) {
+                        choices.add(new Choice(entry.id(),entry.label(),selected,refresh -> {
+                            var next = option.update().apply(draft[0]);
+                            if (player==null || PathNodeUnlocks.available(player,next)) draft[0]=next;
+                            refresh.run();
+                        },button -> {
+                            button.addEventListener(UIEvents.TICK,e -> button.setActive(player==null || PathNodeUnlocks.available(player,option.update().apply(draft[0]))));
+                            button.addClass("graph-setting-state");tooltip.accept(button,() -> option.update().apply(draft[0]));
+                        }));
+                    }
+                }
+                if (!choices.isEmpty()) panel.addChild(optionList(choices,update));
             } else if(control instanceof PathGraphNode.NumberControl number) {
                 panel.addChild(slider(number.id(),number.min(),number.max(),number.step(),(float)number.value().applyAsDouble(node),v -> {
                     var next=number.update().apply(draft[0],v);
@@ -71,7 +87,7 @@ public final class PathAbilityNodeSettings {
         for(var choice:choices) {
             var button=new Button().setText(choice.label());button.setId(choice.id());button.addClass("graph-setting-choice");
             if(FMLEnvironment.dist.isClient())PathVisuals.button(button);
-            button.setOnClick(e -> {if(e.button==0) {choice.change().run();refresh.run();update.run();}});
+            button.setOnClick(e -> {if(e.button==0) choice.change().accept(() -> {refresh.run();update.run();});});
             choice.decorate().accept(button);buttons.add(button);
         }
         refresh.run();

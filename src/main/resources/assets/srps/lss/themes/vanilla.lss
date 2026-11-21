@@ -48,7 +48,7 @@
 .path-themed .ability-slider-tick-label { text-color: #525253; }
 .path-themed button .__button_text__ { text-color: #323232; }
 .path-themed .page-heading, .path-themed .tree-heading, .path-themed .center-heading, .path-themed .ability-node-heading, .path-themed .graph-node.expanded-node .graph-node-title, .path-themed .milestone-label { text-color: #272728; }
-.path-themed #path-theme-dialog label { text-color: #323232; }
+.path-themed .path-picker-dialog label { text-color: #323232; }
 .path-themed .ability-tooltip .parameter-optional { text-color: #525253; }
 .path-themed #imaginary-energy-shell, .path-themed #paths-shell, .path-themed #skill-tree-shell, .path-themed #ability-shell { background: group(rect(#f5bebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }
 .path-themed #imaginary-energy-shell.path-solid, .path-themed #paths-shell.path-solid, .path-themed #skill-tree-shell.path-solid, .path-themed #ability-shell.path-solid { background: group(rect(#ffbebfbc, 0, 2, #e0e1dc), border(-1, #494949)); }
@@ -74,7 +74,7 @@
 .path-themed .ability-tooltip .parameter-optional { text-color: #696a6b; }
 .path-themed .graph-search, .path-themed .conversion-input, .path-themed .path-selector, .path-themed #ability-preset-name, .path-themed .preset-selector { background: group(rect(#a9a9a9, 0, 2, #8a8a8a), border(-1, #707172)); text-color: #2c2d2e; }
 .path-themed #ability-preset-name, .path-themed .preset-selector { background: group(rect(#a9a9a9, 0, 2, #8a8a8a), border(-1, #707172)) !important; }
-.path-themed .path-selector-option, .path-themed #path-theme-dialog .path-selector-option { text-color: #313233; }
+.path-themed .path-selector-option, .path-themed .path-picker-dialog .path-selector-option { text-color: #313233; }
 .path-themed .path-selector-arrow { background: sprite(ldlib2:textures/gui/down.png) color(#ff434445) scale(0.7); }
 .path-themed .path-selector-popup .__selector_list-view__, .path-themed .path-selector-popup .__scroller_view_view-port__, .path-themed .graph-palette-scroll .__scroller_view_view-port__ { background: empty; }
 .path-themed .path-selector-option-overlay { base-background: empty; hover-background: rect(#70939495); pressed-background: rect(#90abacad); }
@@ -118,11 +118,11 @@
 .path-themed .ability-interface-budget, .path-themed .ability-tooltip-budget { background: rect(#575859, 0, 1, #848586); }
 .path-themed .level-label { text-color: #babbbc; }
 .path-themed .milestone-label, .path-themed .inline-branch-label { text-color: #e8e9ea; }
-.path-themed #path-theme-dialog .__dialog_overlay__, .path-themed #ability-preset-dialog .__dialog_overlay__ { background: group(rect(#c9cac7, 0, 2, #e3e4de), border(-1, #585858)) !important; }
-.path-themed #path-theme-dialog .__dialog_title__, .path-themed #ability-preset-dialog .__dialog_title__ { background: group(rect(#58595a, 0, 2, #6e6f70), border(-1, #464748)) !important; }
-.path-themed #path-theme-dialog .__dialog_content-container__, .path-themed #path-theme-dialog .__dialog_button-container__, .path-themed #ability-preset-dialog .__dialog_content-container__, .path-themed #ability-preset-dialog .__dialog_button-container__ { background: rect(#c9cac7) !important; }
+.path-themed .path-picker-dialog .__dialog_overlay__, .path-themed #ability-preset-dialog .__dialog_overlay__ { background: group(rect(#c9cac7, 0, 2, #e3e4de), border(-1, #585858)) !important; }
+.path-themed .path-picker-dialog .__dialog_title__, .path-themed #ability-preset-dialog .__dialog_title__ { background: group(rect(#58595a, 0, 2, #6e6f70), border(-1, #464748)) !important; }
+.path-themed .path-picker-dialog .__dialog_content-container__, .path-themed .path-picker-dialog .__dialog_button-container__, .path-themed #ability-preset-dialog .__dialog_content-container__, .path-themed #ability-preset-dialog .__dialog_button-container__ { background: rect(#c9cac7) !important; }
 .path-themed #ability-preset-controls .__scroller_view_view-port__ { background: empty; }
-.path-themed #path-theme-dialog .__dialog_title__ label, .path-themed #ability-preset-dialog .__dialog_title__ label { text-color: #edf0e9; }
+.path-themed .path-picker-dialog .__dialog_title__ label, .path-themed #ability-preset-dialog .__dialog_title__ label { text-color: #edf0e9; }
 .path-themed .graph-search, .path-themed .conversion-input, .path-themed #ability-preset-name { background: group(rect(#58595a, 0, 2, #454647), border(-1, #848586)); text-color: #edf2ed; focus-overlay: border(-1, #bec0c2); }
 .path-themed #ability-preset-name { background: group(rect(#58595a, 0, 2, #454647), border(-1, #848586)) !important; }
 

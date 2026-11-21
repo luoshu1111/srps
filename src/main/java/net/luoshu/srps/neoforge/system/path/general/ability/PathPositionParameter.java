@@ -13,6 +13,7 @@ public record PathPositionParameter(Vec3 pos,Optional<Entity> owner,Optional<Res
         this(pos,owner,dimension,Optional.empty());
     }
     public PathPositionParameter(Vec3 pos,Optional<Entity> owner) {this(pos,owner,owner.map(entity -> entity.level().dimension()));}
+    public boolean isIn(Level level) { return dimension.isEmpty() || dimension.get().equals(level.dimension()); }
     public PathPositionParameter {
         Objects.requireNonNull(pos);Objects.requireNonNull(owner);Objects.requireNonNull(dimension);
         impactCell=impactCell.map(BlockPos::immutable);

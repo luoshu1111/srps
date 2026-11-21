@@ -18,6 +18,9 @@ import net.minecraft.network.codec.ByteBufCodecs;
 public final class SrpsPathData {
     private static final DeferredRegister<AttachmentType<?>> TYPES =
         DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SrpsNeoForge.MOD_ID);
+    public static final Supplier<AttachmentType<java.util.Set<UUID>>> BOUND_ANCHORS = TYPES.register("bound_anchors",
+        () -> AttachmentType.builder(() -> java.util.Set.<UUID>of())
+            .serialize(net.minecraft.core.UUIDUtil.CODEC.listOf().xmap(java.util.Set::copyOf,java.util.List::copyOf)).copyOnDeath().build());
     public static final Supplier<AttachmentType<net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings>> ENERGY_RELEASE_SETTINGS =
         TYPES.register("energy_release_settings", () -> AttachmentType.builder(() -> net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.DEFAULT)
             .serialize(net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.STORAGE_CODEC).copyOnDeath().build());

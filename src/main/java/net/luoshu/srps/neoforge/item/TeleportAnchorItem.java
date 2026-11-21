@@ -1,0 +1,45 @@
+package net.luoshu.srps.neoforge.item;
+
+import java.util.function.Consumer;
+import net.luoshu.srps.neoforge.system.path.trailblaze.TeleportAnchors;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Block;
+import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
+import software.bernie.geckolib.model.DefaultedBlockGeoModel;
+import software.bernie.geckolib.renderer.GeoItemRenderer;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.*;
+import software.bernie.geckolib.util.GeckoLibUtil;
+
+public final class TeleportAnchorItem extends BlockItem implements GeoItem {
+    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+
+    @Override public AnimatableInstanceCache getAnimatableInstanceCache() { return cache; }
+
+    @Override public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, state -> state.setAndContinue(IDLE)));
+    }
+
+    public TeleportAnchorItem(Block block, Properties properties) { super(block, properties); }
+
+    @Override public boolean onEntityItemUpdate(ItemStack stack, ItemEntity item) {
+        TeleportAnchors.track(item);
+        return false;
+    }
+
+    @Override public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
+        consumer.accept(new GeoRenderProvider() {
+            private GeoItemRenderer<TeleportAnchorItem> renderer;
+
+            @Override public BlockEntityWithoutLevelRenderer getGeoItemRenderer() {
+                if (renderer == null) renderer = new GeoItemRenderer<>(new DefaultedBlockGeoModel<>(ResourceLocation.parse("srps:teleport_anchor")));
+                return renderer;
+            }
+        });
+    }
+}
