@@ -31,6 +31,44 @@ public final class PathNodeRegistrationChecks {
         ).apply(i,Allocation::new));
     }
 
+    private static void mediaChecks() {
+        for (var kind : List.of(SrpsAbilityNodes.KEY_HELD, SrpsAbilityNodes.PLAY_MUSIC, SrpsAbilityNodes.PLACE_PARTICLE)) {
+            var node = PathAbilityDesign.Node.module("media", kind, 0, 0);
+            var plan = PathNodeUnlocks.plan(kind);
+            check(plan.owner() == null && plan.branches().size() == 1, "common_media_unlock");
+            for (var control : kind.definition().controls(node)) {
+                if (control instanceof PathGraphNode.Adjustment a) {
+                    var current = node;
+                    rejects(() -> a.update().apply(current,a.max()+1));
+                    rejects(() -> a.update().apply(current,a.min()-1));
+                    node = a.update().apply(current,a.max());
+                } else if (control instanceof PathGraphNode.KeyBinding key) {
+                    node = key.update().apply(node,82);
+                    check(key.value().applyAsInt(node)==82,"key_rebound");
+                    var keyboard = node;
+                    rejects(() -> key.update().apply(keyboard,8));
+                    node = key.update().apply(node,0);
+                    check(key.value().applyAsInt(node)==0,"left_mouse_button_rebound");
+                } else if (control instanceof PathGraphNode.ResourceChoice choice) {
+                    var value = new PathGraphNode.ResourceValue(ResourceLocation.parse("custom:effect"),
+                        choice.kind() == PathGraphNode.ResourceKind.PARTICLE ? "{\"color\":1}" : "");
+                    node = choice.update().apply(node,value);
+                    check(choice.value().apply(node).equals(value),"resource_selection_persisted");
+                }
+            }
+            var graph = new PathAbilityDesign.Graph(List.of(node,node.relocated("copy",12,12)),List.of());
+            for (var path : PathType.values()) for (var copy : graph.nodes())
+                check(PathAbilityCircuits.nodeCost(graph,path,copy)==0,"media_deployment_is_free");
+            var encoded = PathAbilityDesign.Graph.CODEC.encodeStart(JsonOps.INSTANCE,graph).getOrThrow();
+            check(PathAbilityDesign.Graph.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow().equals(graph),"configured_media_roundtrip");
+            if (kind.judgment()) {
+                var condition = new PathAbilityRule.Condition(node);
+                var saved = PathAbilityRule.Condition.CODEC.encodeStart(NbtOps.INSTANCE,condition).getOrThrow();
+                check(PathAbilityRule.Condition.CODEC.parse(NbtOps.INSTANCE,saved).getOrThrow().equals(condition),"bound_key_condition_roundtrip");
+            }
+        }
+    }
+
     private static void randomChecks() {
         var random=RandomSource.create(741);
         for(var kind:List.of(SrpsAbilityNodes.RANDOM_INTEGER,SrpsAbilityNodes.RANDOM_DECIMAL)) {
@@ -312,6 +350,7 @@ public final class PathNodeRegistrationChecks {
     private PathNodeRegistrationChecks() {}
 
     public static void run() {
+        mediaChecks();
         randomChecks();
         amberChecks();
         explosionChecks();

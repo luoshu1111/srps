@@ -17,7 +17,15 @@ public abstract class PathGraphNode<P> {
     public record Tier(int current,int minimum,int baseline) {
         public Tier {if(minimum<1 || baseline<minimum || current<minimum)throw Texts.error("srps.path_graph_node.text_8");}
     }
-    public sealed interface Control permits Choice,NumberControl {}
+    public sealed interface Control permits Choice,NumberControl,KeyBinding,ResourceChoice,Adjustment {}
+    public record KeyBinding(ToIntFunction<PathAbilityDesign.Node> value,
+        BiFunction<PathAbilityDesign.Node,Integer,PathAbilityDesign.Node> update) implements Control {}
+    public enum ResourceKind { SOUND, PARTICLE }
+    public record ResourceValue(ResourceLocation id, String options) {}
+    public record ResourceChoice(ResourceKind kind, Function<PathAbilityDesign.Node,ResourceValue> value,
+        BiFunction<PathAbilityDesign.Node,ResourceValue,PathAbilityDesign.Node> update) implements Control {}
+    public record Adjustment(String label, int min, int max, ToIntFunction<PathAbilityDesign.Node> value,
+        BiFunction<PathAbilityDesign.Node,Integer,PathAbilityDesign.Node> update) implements Control {}
     public sealed interface ChoiceEntry permits Option,ItemBinding {
         String id();
         Component label();

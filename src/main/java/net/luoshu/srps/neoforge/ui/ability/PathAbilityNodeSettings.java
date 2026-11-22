@@ -24,6 +24,9 @@ public final class PathAbilityNodeSettings {
         return create(node,null,nodeCost,save,tooltip,null);
     }
     public static UIElement create(PathAbilityDesign.Node node,Player player,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,BiConsumer<UIElement,Supplier<PathAbilityDesign.Node>> tooltip, AnchorBindingDialog picker) {
+        return create(node,player,nodeCost,save,tooltip,picker,false);
+    }
+    static UIElement create(PathAbilityDesign.Node node,Player player,ToDoubleFunction<PathAbilityDesign.Node> nodeCost,Consumer<PathAbilityDesign.Node> save,BiConsumer<UIElement,Supplier<PathAbilityDesign.Node>> tooltip, AnchorBindingDialog picker,boolean captureKey) {
         var panel=new UIElement().addClass("graph-node-setting");panel.setId("graph-setting-"+node.id());
         var value=new Label();value.addClass("ability-node-note");
         var cost=new Label();cost.addClass("ability-node-note");
@@ -39,7 +42,12 @@ public final class PathAbilityNodeSettings {
         };
         panel.addEventListener(UIEvents.TICK,e -> {if(displayedCost[0]!=nodeCost.applyAsDouble(draft[0]))update.run();});
         panel.addChild(value);
-        for(var control:definition.controls(node,player)) {
+        boolean[] awaitingKey = {false};
+        var apply=new Button().setText(Texts.component("srps.path_ability_node_settings.text_1"));
+        apply.setId("graph-setting-confirm-"+node.id());apply.addClass("ability-editor-choice");
+        Runnable refreshApply = () -> apply.setActive(!awaitingKey[0] && (player==null || PathNodeUnlocks.available(player,draft[0])));
+        var controls = definition.controls(node,player);
+        for(var control:controls) {
             if(control instanceof PathGraphNode.Choice choice) {
                 var choices = new ArrayList<Choice>();
                 for (var entry : choice.options()) {
@@ -63,6 +71,26 @@ public final class PathAbilityNodeSettings {
                     }
                 }
                 if (!choices.isEmpty()) panel.addChild(optionList(choices,update));
+            } else if(control instanceof PathGraphNode.KeyBinding key) {
+                value.setDisplay(false);
+                var button = controlButton(panel);
+                if (FMLEnvironment.dist.isClient() && (player == null || player.level().isClientSide())) {
+                    awaitingKey[0] = captureKey;
+                    net.luoshu.srps.neoforge.client.ui.NodeKeyCapture.install(button, () -> key.value().applyAsInt(draft[0]),
+                        code -> { draft[0] = key.update().apply(draft[0],code); awaitingKey[0] = false; refreshApply.run(); update.run(); },captureKey);
+                }
+            } else if(control instanceof PathGraphNode.ResourceChoice choice) {
+                value.setDisplay(false);
+                var button = controlButton(panel);
+                if (FMLEnvironment.dist.isClient() && (player == null || player.level().isClientSide())) {
+                    Runnable refresh = () -> button.setText(RegistryMediaPicker.caption(choice.kind(),choice.value().apply(draft[0]).id()));
+                    refresh.run();
+                    button.setOnClick(e -> {
+                        if (e.button == 0) RegistryMediaPicker.open(button, choice.kind(), choice.value().apply(draft[0]), selected -> {
+                            draft[0] = choice.update().apply(draft[0], selected); refresh.run(); update.run();
+                        });
+                    });
+                }
             } else if(control instanceof PathGraphNode.NumberControl number) {
                 panel.addChild(slider(number.id(),number.min(),number.max(),number.step(),(float)number.value().applyAsDouble(node),v -> {
                     var next=number.update().apply(draft[0],v);
@@ -70,12 +98,56 @@ public final class PathAbilityNodeSettings {
                 },number.marks(),number.labels()));
             }
         }
-        var apply=new Button().setText(Texts.component("srps.path_ability_node_settings.text_1"));apply.setId("graph-setting-confirm-"+node.id());apply.addClass("ability-editor-choice");
+        var adjustments = controls.stream().filter(PathGraphNode.Adjustment.class::isInstance).map(PathGraphNode.Adjustment.class::cast).toList();
+        if (!adjustments.isEmpty()) adjustments(panel, adjustments, draft, update);
         if(FMLEnvironment.dist.isClient())PathVisuals.button(apply);
-        apply.addEventListener(UIEvents.TICK,e -> apply.setActive(player==null || PathNodeUnlocks.available(player,draft[0])));
-        apply.setOnClick(e -> {if(e.button==0 && (player==null || PathNodeUnlocks.available(player,draft[0])))save.accept(draft[0]);});
+        refreshApply.run();
+        panel.addEventListener(UIEvents.TICK,e -> refreshApply.run());
+        apply.setOnClick(e -> {if(e.button==0 && !awaitingKey[0] && (player==null || PathNodeUnlocks.available(player,draft[0])))save.accept(draft[0]);});
         panel.addChildren(cost,apply);panel.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);update.run();return panel;
     }
+    private static Button controlButton(UIElement panel) {
+        var button = new Button();
+        button.addClass("ability-editor-choice");
+        if (FMLEnvironment.dist.isClient()) PathVisuals.button(button);
+        panel.addChild(button);
+        return button;
+    }
+
+    private static void adjustments(UIElement panel, List<PathGraphNode.Adjustment> adjustments, PathAbilityDesign.Node[] draft, Runnable update) {
+        var row = new UIElement().addClass("media-adjustments");
+        var sliders = new UIElement();
+        panel.addChildren(row, sliders);
+        for (var adjustment : adjustments) {
+            var tab = new Button();
+            tab.addClass("graph-setting-choice");
+            Runnable label = () -> tab.setText(Texts.component(adjustment.label(), adjustment.value().applyAsInt(draft[0])));
+            label.run();
+            if (FMLEnvironment.dist.isClient()) PathVisuals.button(tab);
+            tab.setOnClick(e -> {
+                if (e.button != 0) return;
+                boolean close = tab.hasClass("selected-rule");
+                row.getChildren().forEach(child -> child.removeClass("selected-rule"));
+                sliders.clearAllChildren();
+                if (close) return;
+                tab.addClass("selected-rule");
+                var slider = new Slider.Horizontal();
+                slider.addClass("ability-slider");
+                slider.setRange(adjustment.min(), adjustment.max());
+                slider.sliderStyle(st -> st.sliderStep(1f / (adjustment.max() - adjustment.min())));
+                slider.setValue((float)adjustment.value().applyAsInt(draft[0]), false);
+                slider.setOnValueChanged(v -> {
+                    int next = Math.clamp(Math.round(v), adjustment.min(), adjustment.max());
+                    draft[0] = adjustment.update().apply(draft[0], next);
+                    slider.setValue((float) next,false);
+                    label.run(); update.run();
+                });
+                sliders.addChild(slider);
+            });
+            row.addChild(tab);
+        }
+    }
+
     static UIElement optionList(List<Choice> choices,Runnable update) {
         var buttons=new ArrayList<Button>();
         Runnable refresh=() -> {

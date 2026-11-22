@@ -8,6 +8,7 @@ public final class PathUiConfig {
     public static final ModConfigSpec.DoubleValue SCALE;
     public static final ModConfigSpec.DoubleValue SUB_UI_SCALE;
     public static final ModConfigSpec.BooleanValue GALAXY_ROTATION;
+    public static final ModConfigSpec.BooleanValue OTHER_PLAYER_PARTICLES, OTHER_PLAYER_AUDIO;
     public static final EnergyHud ENERGY_HUD;
     public static final ModConfigSpec.ConfigValue<String> THEME;
     static {
@@ -15,6 +16,8 @@ public final class PathUiConfig {
         SCALE=builder.defineInRange("pathUiScale",1.0,0.5,2.0);
         SUB_UI_SCALE=builder.defineInRange("subUiScale",1.0,0.25,2.0);
         GALAXY_ROTATION=builder.define("galaxyRotation",true);
+        OTHER_PLAYER_PARTICLES=builder.define("showOtherPlayerParticles",true);
+        OTHER_PLAYER_AUDIO=builder.define("playOtherPlayerAudio",true);
         ENERGY_HUD=new EnergyHud(builder);
         THEME=builder.define("theme","srps:astral",value -> value instanceof String id && ResourceLocation.tryParse(id)!=null);
         SPEC=builder.build();

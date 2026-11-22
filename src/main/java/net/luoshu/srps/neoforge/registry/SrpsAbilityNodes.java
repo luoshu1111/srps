@@ -53,6 +53,10 @@ public final class SrpsAbilityNodes {
 
     public static final Kind AMBER_STATE=register(new AmberStateNode());
 
+    public static final Kind KEY_HELD = register(new KeyHeldNode());
+    public static final Kind PLAY_MUSIC = register(new PlayMusicNode());
+    public static final Kind PLACE_PARTICLE = register(new PlaceParticleNode());
+
     private static void common(Kind kind, int level, PathNodeUnlocks.Upgrade... upgrades) {
         PathNodeUnlocks.registerCommon(kind, level, 5, upgrades);
     }
@@ -80,6 +84,9 @@ public final class SrpsAbilityNodes {
         common(SNEAKING, 20);
         common(SPRINTING, 20);
         common(JUMPING, 20);
+        common(KEY_HELD, 20);
+        common(PLAY_MUSIC, 20);
+        common(PLACE_PARTICLE, 20);
         common(ENTITY_POSITION, 20);
         common(ENTITY_TYPE_FILTER, 20);
         common(ENTITY_BLOCK, 20);

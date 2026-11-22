@@ -8,6 +8,7 @@ public final class ModInputHandler {
 
     public static void tick() {
         SkillInputHandler.tick();
+        AbilityKeyInput.tick();
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.getConnection() == null) return;
         while (ModKeyMappings.OPEN.consumeClick()) {

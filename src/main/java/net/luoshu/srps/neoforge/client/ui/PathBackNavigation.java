@@ -34,6 +34,8 @@ public final class PathBackNavigation {
         }
         event.setCanceled(true);
         if(PathPageTransition.active())return;
+        var media = ui.select("#media-picker-dialog",Dialog.class).filter(Dialog::isDisplayed).findFirst();
+        if (media.isPresent()) { media.get().close(); return; }
         var confirmation=ui.select("#path-switch-dialog",Dialog.class).filter(dialog -> dialog.isDisplayed()).findFirst();
         if(confirmation.isPresent()) {confirmation.get().close();return;}
         if(abilities) {

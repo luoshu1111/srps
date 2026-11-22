@@ -20,6 +20,11 @@ public final class PathConfigScreen {
                 (int)Math.round(PathUiConfig.SUB_UI_SCALE.get()*100),25,200)
                 .setDefaultValue(100).setTextGetter(value -> Texts.component(value+"%"))
                 .setSaveConsumer(value -> PathUiConfig.SUB_UI_SCALE.set(value/100.0)).build());
+        var media = builder.getOrCreateCategory(Texts.component("srps.config.media"));
+        media.addEntry(builder.entryBuilder().startBooleanToggle(Texts.component("srps.config.other_particles"),PathUiConfig.OTHER_PLAYER_PARTICLES.get())
+            .setDefaultValue(true).setSaveConsumer(PathUiConfig.OTHER_PLAYER_PARTICLES::set).build());
+        media.addEntry(builder.entryBuilder().startBooleanToggle(Texts.component("srps.config.other_audio"),PathUiConfig.OTHER_PLAYER_AUDIO.get())
+            .setDefaultValue(true).setSaveConsumer(PathUiConfig.OTHER_PLAYER_AUDIO::set).build());
         boolean editable=Minecraft.getInstance().hasSingleplayerServer() && PathAbilityConfig.SPEC.isLoaded();
         var nodeLimitEntry=builder.entryBuilder().startIntField(Component.translatable("srps.config.nodeLimit"),PathAbilityConfig.nodeLimit())
             .setDefaultValue(PathAbilityConfig.NODE_LIMIT.getDefault()).setMin(1).setMax(PathAbilityConfig.MAX_NODE_LIMIT)

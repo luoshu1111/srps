@@ -104,8 +104,9 @@ public final class PathProgressChecks {
     }
     private static void trialContentChecks() {
         check(PathAbilityRule.Trigger.availableTypes().equals(List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE,SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE,SrpsTriggers.ENTITY_DEATH,SrpsTriggers.IMAGINARY_ENERGY_HIT)),"registered_builtin_triggers_are_open");
-        check(PathAbilityRule.Condition.availableTypes().size()==3,"shared_crouch_sprint_and_jump_judgments");
-        check(PathAbilityDesign.Kind.availableTypes().size()==38,"built_in_and_registered_extension_nodes_are_available_as_graph_nodes");
+        check(Set.copyOf(PathAbilityRule.Condition.availableTypes()).equals(Set.of(SrpsAbilityNodes.SNEAKING,
+            SrpsAbilityNodes.SPRINTING,SrpsAbilityNodes.JUMPING,SrpsAbilityNodes.KEY_HELD)),"shared_judgments");
+        check(PathAbilityDesign.Kind.availableTypes().size()==41,"built_in_and_registered_extension_nodes_are_available_as_graph_nodes");
     }
     public static void main(String[] args) {
         SrpsRegistries.bootstrapContent();

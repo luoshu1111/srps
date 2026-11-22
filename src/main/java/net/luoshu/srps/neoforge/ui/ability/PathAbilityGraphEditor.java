@@ -625,7 +625,8 @@ public final class PathAbilityGraphEditor {
         var title=new Label().setText(Texts.component("srps.path_ability_graph_editor.format_2", node.label(), (interfaceCondition?"srps.path_ability_graph_editor.text_11":"srps.path_ability_graph_editor.text_10"))).addClass("ability-editor-title");parameterPopup.addChild(title);
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
         var settings=PathAbilityNodeSettings.create(node,player,value -> interfaceCondition?0:nodeCost(value,source),value -> {submit.accept(value);closeParameterPopup();},
-            (button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),source)),anchorPicker);
+            (button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),source)),anchorPicker,
+            PathAbilityCircuits.graph(player,path).nodes().stream().noneMatch(existing -> existing.id().equals(node.id())));
         settings.setId("graph-connection-setting");
         settings.select(".ability-slider").forEach(slider -> slider.setId(slider.hasClass("motion-tier-slider")?"graph-connection-tier-slider":"graph-connection-slider"));
         settings.select("#graph-setting-confirm-"+node.id()).forEach(button -> button.setId("graph-connection-confirm"));
