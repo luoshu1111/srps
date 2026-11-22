@@ -5,6 +5,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import java.util.*;
+import net.luoshu.srps.neoforge.config.PathUiConfig;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.item.PathReferencePage;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
@@ -123,7 +124,8 @@ public final class ReferencePageTooltip {
         float fit=Math.min(Math.max(1,view.width-4)/Math.max(1,panel.getSizeWidth()),
             Math.max(1,view.height-6)/Math.max(1,panel.getSizeHeight()));
         float pixelsPerUnit=PathPopupPixels.guiScale()*graphics.pose().last().pose().getScale(new org.joml.Vector3f()).x;
-        float scale=PathPopupPixels.fit(1,Math.min(1,fit),pixelsPerUnit,PathPopupPixels.nativeSize(title));
+        float preferredScale=PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f;
+        float scale=PathPopupPixels.fit(preferredScale,fit,pixelsPerUnit,PathPopupPixels.nativeSize(title));
         int width=(int)Math.ceil(panel.getSizeWidth()*scale),height=(int)Math.ceil(panel.getSizeHeight()*scale);
         var pos=positioner.positionTooltip(view.width,view.height,x,y,width,height);
         graphics.pose().pushPose();

@@ -109,6 +109,11 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 .ability-tooltip, .graph-palette, #ability-link-editor, #graph-parameter-popup,
 #ability-preset-dialog .__dialog_overlay__, #ability-preset-dialog .__dialog_title__,
 #ability-preset-dialog .__dialog_content-container__, #ability-preset-controls .__scroller_view_view-port__ { background: rect(#ff0d151f); }
+.reference-tooltip {
+    background: group(rect(#cd091720), sprite(srps:textures/ui/reference_rim_light.png, 0, 0, 128, 96) color(#a2dbef));
+}
+.reference-tooltip .ability-tooltip-divider { background: rect(#957da7b9); }
+.reference-tooltip .ability-tooltip-hint { text-color: #b3c0ca; }
 #ability-preset-dialog .__dialog_title__, #ability-preset-dialog .__dialog_content-container__ { background: rect(#ff0d151f) !important; }
 .ability-tooltip-parameter-copy, .ability-tooltip-affinities, .ability-tooltip-footer,
 .conversion-input, .graph-search, .path-selector, #ability-preset-name, .preset-selector, .ability-rule-socket { background: rect(#18222c); }
