@@ -19,6 +19,8 @@ public final class PathUiSkin {
         default void mount(UIElement decoration) {}
     }
     private static final ResourceLocation BASE=ResourceLocation.parse("srps:lss/path_theme.lss");
+    private static final ResourceLocation LAYOUT=ResourceLocation.parse("srps:lss/paths.lss");
+    private static final ResourceLocation GRAPH=ResourceLocation.parse("srps:lss/ability_graph.lss");
     private static final PathUiTheme FALLBACK=new PathUiTheme("srps.theme.astral",BASE,ResourceLocation.parse("srps:astral"));
     private static final Map<ResourceLocation,Renderer> RENDERERS=new LinkedHashMap<>();
     private static final Map<ResourceLocation,PathUiTheme> JAVA_THEMES=new LinkedHashMap<>();
@@ -97,35 +99,36 @@ public final class PathUiSkin {
         };
     }
     public static List<Stylesheet> stylesheets() {
+        return stylesheets(current());
+    }
+    private static List<Stylesheet> stylesheets(PathUiTheme theme) {
         var manager=StylesheetManager.INSTANCE;
         var sheets=new ArrayList<>(List.of(manager.getStylesheetSafe(StylesheetManager.MC),
-            manager.getStylesheetSafe(ResourceLocation.parse("srps:lss/paths.lss")),
-            manager.getStylesheetSafe(ResourceLocation.parse("srps:lss/ability_graph.lss")),manager.getStylesheetSafe(BASE)));
-        var selected=current().stylesheet();
+            manager.getStylesheetSafe(LAYOUT),manager.getStylesheetSafe(GRAPH),manager.getStylesheetSafe(BASE)));
+        var selected=theme.stylesheet();
         if(!selected.equals(BASE))sheets.add(manager.getStylesheetSafe(selected));
-        sheets.add(palette(current()));
+        sheets.add(palette(theme));
         return sheets;
     }
     public static void attach(ModularUI ui,UIElement shell) {
         ui.ui.rootElement.addClass("path-themed");
         var decoration=new UIElement().addClass("path-theme-decoration");decoration.setAllowHitTest(false);
         shell.addChildAt(decoration,0);
-        PathUiTheme[] previous={null};List<?>[] previousSheets={null};
+        PathUiTheme[] previous={null};List<?>[] previousSheets={ui.ui.stylesheets};
         Runnable refresh=() -> {
-            var theme=current();var sheets=stylesheets();
+            var theme=current();var sheets=stylesheets(theme);
             if(!sheets.equals(previousSheets[0])) {
                 var engine=ui.getStyleEngine();
-                if(previousSheets[0]!=null)for(var sheet:previousSheets[0])engine.removeStylesheet((Stylesheet)sheet);
-                else for(var sheet:List.copyOf(engine.globalSheets))engine.removeStylesheet(sheet);
+                for(var sheet:previousSheets[0])engine.removeStylesheet((Stylesheet)sheet);
                 engine.addStylesheets(sheets);previousSheets[0]=sheets;
             }
             if(!theme.equals(previous[0])) {
                 decoration.clearAllChildren();RENDERERS.get(theme.renderer()).mount(decoration);previous[0]=theme;
+                if(theme.solidBackground())shell.addClass("path-solid");else shell.removeClass("path-solid");
+                ui.select("#main-page-navigation").forEach(navigation -> {
+                    if(theme.solidBackground())navigation.addClass("path-solid");else navigation.removeClass("path-solid");
+                });
             }
-            if(theme.solidBackground())shell.addClass("path-solid");else shell.removeClass("path-solid");
-            ui.select("#main-page-navigation").forEach(navigation -> {
-                if(theme.solidBackground())navigation.addClass("path-solid");else navigation.removeClass("path-solid");
-            });
             PathPageTransition.themeReady(shell);
         };
         refresh.run();ui.ui.rootElement.addEventListener(UIEvents.TICK,event -> refresh.run());

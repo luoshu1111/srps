@@ -17,6 +17,7 @@ import net.neoforged.neoforge.client.event.*;
 import java.io.IOException;
 import net.luoshu.srps.neoforge.client.hud.ImaginaryEnergyHud;
 import net.luoshu.srps.neoforge.client.ui.PathConfigScreen;
+import net.luoshu.srps.neoforge.client.ui.PathVisuals;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -29,8 +30,10 @@ public final class PathClient {
     private PathClient() {}
     @SubscribeEvent
     public static void reloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener)manager ->
-            GradedSkinTextures.clear());
+        event.registerReloadListener((ResourceManagerReloadListener)manager -> {
+            GradedSkinTextures.clear();
+            PathVisuals.preloadLogos();
+        });
     }
     @SubscribeEvent
     public static void models(ModelEvent.RegisterAdditional event) {

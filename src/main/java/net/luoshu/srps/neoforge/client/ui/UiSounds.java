@@ -10,15 +10,15 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.*;
 import net.minecraft.sounds.*;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class UiSounds {
-    private static Screen page;
-    private static int absentTicks;
     private static Charge charge;
     private UiSounds() {}
     private static void play(SoundEvent sound) {
@@ -26,8 +26,26 @@ public final class UiSounds {
     }
     private static boolean pathScreen(Screen screen) {
         if(!(screen instanceof ModularUIContainerScreen menu))return false;
-        var ui=menu.getMenu().getModularUI();
-        return ui.select("#imaginary-energy-shell").findAny().isPresent() || ui.select("#paths-shell").findAny().isPresent() || ui.select("#skill-tree-shell").findAny().isPresent() || ui.select("#ability-shell").findAny().isPresent();
+        return menu.getMenu().getModularUI().ui.rootElement.hasClass("path-sounds-attached");
+    }
+    enum Page {
+        OUTSIDE, OVERVIEW, DOSSIER, OTHER;
+
+        boolean playsOpenFrom(Page previous) {
+            return this != OUTSIDE && this != previous
+                && (previous == OUTSIDE || this == OVERVIEW || (previous == OVERVIEW && this == DOSSIER));
+        }
+    }
+    private static Page page(Screen screen) {
+        if (!pathScreen(screen)) return Page.OUTSIDE;
+        var ui = ((ModularUIContainerScreen) screen).getMenu().getModularUI().ui;
+        if (ui.select(".overview").findAny().isPresent()) return Page.OVERVIEW;
+        if (ui.select(".path-page").findAny().isPresent()) return Page.DOSSIER;
+        return Page.OTHER;
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void opening(ScreenEvent.Opening event) {
+        if (page(event.getNewScreen()).playsOpenFrom(page(event.getCurrentScreen()))) play(SrpsSounds.OPEN.get());
     }
     public static void attach(UIElement root) {
         if(root.hasClass("path-sounds-attached"))return;
@@ -58,13 +76,7 @@ public final class UiSounds {
         if(sound!=null && sound.getLocation().equals(SoundEvents.UI_BUTTON_CLICK.value().getLocation()) && pathScreen(Minecraft.getInstance().screen))event.setSound(null);
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
-        var mc=Minecraft.getInstance();var current=mc.screen;
-        if(pathScreen(current)) {
-            absentTicks=0;
-            if(page!=current) {page=current;play(SrpsSounds.OPEN.get());}
-        } else if(page!=null && ++absentTicks>=3) {
-            page=null;
-        }
+        var mc=Minecraft.getInstance();
         if(!mc.isWindowActive())stopCharge();
         if(charge!=null)charge.tick();
     }

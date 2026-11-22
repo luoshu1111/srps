@@ -100,6 +100,10 @@ public final class PathMenu {
         var energy = new Label().setText(Texts.component("srps.path_menu.text_14")).addClass("micro");
         center.addChild(energy);
         orbit.addChild(center);
+        var cards = player.level().isClientSide() ? PathGalaxy.cardLayer() : new UIElement();
+        cards.addClass("constellation-cards");
+        cards.setAllowHitTest(false);
+        orbit.addChild(cards);
         for (var path : PathType.enabledValues()) {
             var card = PathUiSupport.action(player, "", target -> open(target, path), message);
             card.setId("path-card-"+path.elementId()); card.addClass("path-card"); card.removeChild(card.text);
@@ -109,7 +113,7 @@ public final class PathMenu {
             var state = PathUiSupport.state(player,path);
             var label = new Label().setText(path.displayName()).addClass("path-name");
             card.addChildren(marker,label,state);
-            orbit.addChild(card);
+            cards.addChild(card);
             if (player.level().isClientSide()) {
                 PathConstellationTransition.bind(card,path,false);
                 PathVisuals.emblem(marker, state::getValue);
@@ -122,7 +126,7 @@ public final class PathMenu {
         rotation.setId("galaxy-rotation");rotation.addClass("galaxy-rotation").addClass("path-icon-action").addClass("path-return-action").addClass("transition-with-text");
         overview.addChild(orbit);
         root.addChild(rotation);
-        if(player.level().isClientSide()) PathVisuals.orbit(orbit,rotation);
+        if(player.level().isClientSide()) PathVisuals.orbit(orbit,cards,rotation);
         return overview;
     }
     private static UIElement page(Player player, PathType path, Component[] message) {

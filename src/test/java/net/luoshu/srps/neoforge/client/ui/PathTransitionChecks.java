@@ -2,6 +2,10 @@ package net.luoshu.srps.neoforge.client.ui;
 
 public final class PathTransitionChecks {
     public static void run() {
+        checkOpenSound(UiSounds.Page.OUTSIDE, UiSounds.Page.OVERVIEW, UiSounds.Page.DOSSIER, UiSounds.Page.OTHER);
+        checkOpenSound(UiSounds.Page.OVERVIEW, UiSounds.Page.DOSSIER);
+        checkOpenSound(UiSounds.Page.DOSSIER, UiSounds.Page.OVERVIEW);
+        checkOpenSound(UiSounds.Page.OTHER, UiSounds.Page.OVERVIEW);
         for(float x:new float[]{-40,120,320,600})for(float y:new float[]{-30,80,240,500}) {
             float radius=PathPageTransition.radius(x,y,120,80,520,340);
             for(float cornerX:new float[]{120,520})for(float cornerY:new float[]{80,340})
@@ -50,6 +54,12 @@ public final class PathTransitionChecks {
         close(PathConstellationTransition.motion(1-.1f/.5f,false).detailTextAlpha(),0);
         close(PathConstellationTransition.motion(1-.05f/.5f,false).detailTextAlpha(),.5f);
         close(start.starTextAlpha(),1);close(end.detailTextAlpha(),1);
+    }
+    private static void checkOpenSound(UiSounds.Page from, UiSounds.Page... audible) {
+        var expected = java.util.List.of(audible);
+        for (var to : UiSounds.Page.values()) {
+            if (to.playsOpenFrom(from) != expected.contains(to)) throw new AssertionError(from + " -> " + to);
+        }
     }
     private static void close(float actual,float expected) {
         if(Math.abs(actual-expected)>.001f)throw new AssertionError(actual+" != "+expected);

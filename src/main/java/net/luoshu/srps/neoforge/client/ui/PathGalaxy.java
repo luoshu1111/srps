@@ -1,9 +1,11 @@
 package net.luoshu.srps.neoforge.client.ui;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
+import com.lowdragmc.lowdraglib2.client.shader.LDLibShaders;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.*;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
@@ -16,25 +18,47 @@ import org.joml.Vector3f;
 @OnlyIn(Dist.CLIENT)
 public final class PathGalaxy {
     private static final double TURN_SPEED = Math.PI / 120;
+    private static final long ENTRY_NANOS = 792_000_000L;
+    private static final float[] GLOW_FALLOFF = new float[5];
     private static final int SEGMENTS = 12;
     private static final float[] COS = new float[SEGMENTS + 1], SIN = new float[SEGMENTS + 1];
     private static final Particle[] STARS = particles(4800, false), CLOUDS = particles(340, true);
     private static double elapsed;
     private final UIElement canvas;
     private final List<UIElement> cards;
+    private final Vector3f[] cardPositions;
     private final Vector3f projected = new Vector3f();
+    private long firstDraw;
+    private float entry;
     private long lastFrame = System.nanoTime();
 
     static {
+        for (int i = 0; i < GLOW_FALLOFF.length; i++)
+            GLOW_FALLOFF[i] = (float)Math.pow(1 - i / 4f, 2.7);
         for (int i = 0; i <= SEGMENTS; i++) {
             COS[i] = (float)Math.cos(i * Math.PI * 2 / SEGMENTS);
             SIN[i] = (float)Math.sin(i * Math.PI * 2 / SEGMENTS);
         }
     }
 
-    PathGalaxy(UIElement canvas, Button rotation) {
+    public static UIElement cardLayer() {
+        return new UIElement() {
+            @Override public void drawContents(GUIContext context) {
+                super.drawContents(context);
+                if (!isCulled() && getStyle().opacity() < 1 && !context.visualLayers.isEmpty())
+                    LDLibShaders.getVisualLayerShader().setSampler("DiffuseSampler", context.visualLayers.top().textureId());
+            }
+        };
+    }
+
+    PathGalaxy(UIElement canvas, UIElement cardLayer, Button rotation) {
         this.canvas = canvas;
-        cards = canvas.getChildren().stream().filter(child -> child.hasClass("path-card")).toList();
+        cards = cardLayer.getChildren();
+        cardPositions = new Vector3f[cards.size()];
+        Arrays.setAll(cardPositions, i -> new Vector3f());
+        entry = PathUiSkin.reducedMotion() || PathPageTransition.active() ? 1 : 0;
+        cardLayer.getStyle().opacity(entry);
+        cardLayer.setVisible(entry > 0);
         canvas.getChildren().stream().filter(child -> child.hasClass("constellation-center")).forEach(center -> {
             center.setAllowHitTest(false);
             center.getChildren().forEach(child -> child.setAllowHitTest(false));
@@ -51,10 +75,20 @@ public final class PathGalaxy {
         });
         canvas.addEventListener(UIEvents.LAYOUT_CHANGED, event -> positionCards());
         canvas.getStyle().backgroundTexture((g, mx, my, x, y, w, h, partialTick) -> {
-            rotation.setActive(!PathUiSkin.reducedMotion());
+            if (w <= 0 || h <= 0) return;
+            boolean reducedMotion = PathUiSkin.reducedMotion();
+            if (rotation.isActive() == reducedMotion) rotation.setActive(!reducedMotion);
             long now = System.nanoTime();
-            boolean holding = PathConstellationTransition.active() || cards.stream().anyMatch(UIElement::isSelfOrChildHover);
-            elapsed += advance((now - lastFrame) / 1e9, rotating() && !holding);
+            if (firstDraw == 0) firstDraw = now;
+            boolean transitioning = PathConstellationTransition.active();
+            if (entry < 1 && (!transitioning || reducedMotion)) {
+                entry = reducedMotion ? 1 : entryProgress(now - firstDraw);
+                cardLayer.getStyle().opacity(entry);
+                cardLayer.setVisible(entry > 0);
+            }
+            boolean moving = !reducedMotion && PathUiConfig.GALAXY_ROTATION.get()
+                && !transitioning && !cardLayer.isSelfOrChildHover();
+            elapsed += advance((now - lastFrame) / 1e9, moving);
             lastFrame = now;
             positionCards();
             draw(g, (float)x, (float)y, w, h);
@@ -69,8 +103,16 @@ public final class PathGalaxy {
         return moving ? Math.clamp(seconds, 0, .1) : 0;
     }
 
+    static float entryProgress(long nanos) {
+        float remaining = 1 - Math.clamp(nanos / (float)ENTRY_NANOS, 0, 1);
+        return 1 - remaining * remaining;
+    }
+
     static void project(float width, float height, double radius, double angle, double elevation, Vector3f result) {
-        double horizontal = Math.cos(angle) * radius, depth = Math.sin(angle) * radius;
+        projectPoint(width, height, Math.cos(angle) * radius, Math.sin(angle) * radius, elevation, result);
+    }
+
+    private static void projectPoint(float width, float height, double horizontal, double depth, double elevation, Vector3f result) {
         float perspective = (float)(1 / (1 - depth * .14));
         float rx = Math.max(0, width - 76) * .42f, ry = Math.max(0, height - 64) * .40f;
         result.set(width * .5f + (float)horizontal * rx * perspective,
@@ -78,12 +120,12 @@ public final class PathGalaxy {
             perspective);
     }
 
-    static void nodePosition(float width, float height, int index, int count, double phase, Vector3f result) {
+    static void nodePosition(float width, float height, int index, int count, double phase, float entry, Vector3f result) {
         int rings = Math.max(1, (count + 7) / 8), ring = index / 8;
         int slots = Math.min(8, count - ring * 8);
         double radius = rings == 1 ? 1 : 1 - ring * .48 / Math.max(1, rings - 1);
         double angle = -.55 + (index % 8) * Math.PI * 2 / Math.max(1, slots) + ring * .4 + phase;
-        project(width, height, radius, angle, 0, result);
+        project(width, height, radius * entry, angle - (1 - entry) * Math.PI / 2, 0, result);
     }
 
     private void positionCards() {
@@ -91,12 +133,17 @@ public final class PathGalaxy {
         if (w <= 0 || h <= 0) return;
         for (int i = 0; i < cards.size(); i++) {
             var card = cards.get(i);
-            nodePosition(w, h, i, cards.size(), elapsed * TURN_SPEED, projected);
-            float scale = projected.z;
-            float left = projected.x - card.getSizeWidth() * scale / 2;
-            float top = projected.y - card.getSizeHeight() * scale / 2;
-            card.transform(transform -> transform.pivot(0, 0).translate(left, top).scale(scale));
-            card.getStyle().zIndex(projected.z > 1 ? 2 : 1);
+            var point = cardPositions[i];
+            nodePosition(w, h, i, cards.size(), elapsed * TURN_SPEED, entry, point);
+            float scale = point.z;
+            float left = point.x - card.getSizeWidth() * scale / 2;
+            float top = point.y - card.getSizeHeight() * scale / 2;
+            var transform = card.getStyle().transform2D();
+            if (transform.translate().resolveX(card.getSizeWidth()) != left
+                || transform.translate().resolveY(card.getSizeHeight()) != top || transform.scale().x != scale)
+                card.transform(t -> t.pivot(0, 0).translate(left, top).scale(scale));
+            int depth = scale > 1 ? 2 : 1;
+            if (card.getStyle().zIndex() != depth) card.getStyle().zIndex(depth);
         }
     }
 
@@ -105,20 +152,22 @@ public final class PathGalaxy {
         var buffer = graphics.bufferSource().getBuffer(RenderType.guiOverlay());
         var pose = graphics.pose().last().pose();
         double phase = elapsed * TURN_SPEED;
+        double cos = Math.cos(phase), sin = Math.sin(phase);
+        double shimmerCos = Math.cos(elapsed * .38), shimmerSin = Math.sin(elapsed * .38);
         float cx = x + width / 2, cy = y + height / 2;
         glow(buffer, pose, cx, cy, width * .42f, height * .38f, 0x496580, 20);
         for (var cloud : CLOUDS) {
-            project(width, height, cloud.radius, cloud.angle + phase, cloud.elevation, projected);
+            cloud.project(width, height, cos, sin, projected);
             float size = cloud.size * Math.min(width, height * 2) * projected.z;
             glow(buffer, pose, x + projected.x, y + projected.y, size, size * .46f, cloud.color, cloud.alpha);
         }
         glow(buffer, pose, cx, cy, width * .23f, height * .27f, 0xD5B77B, 52);
         glow(buffer, pose, cx, cy, width * .12f, height * .16f, 0xF4DFB6, 105);
         for (var star : STARS) {
-            project(width, height, star.radius, star.angle + phase, star.elevation, projected);
+            star.project(width, height, cos, sin, projected);
             float px = x + projected.x, py = y + projected.y;
             if (px < x + 4 || px > x + width - 4 || py < y + 4 || py > y + height - 4) continue;
-            float brightness = (.80f + .20f * (float)Math.sin(elapsed * .38 + star.angle * 7)) * projected.z;
+            float brightness = (.80f + .20f * (float)(shimmerSin * star.shimmerCos + shimmerCos * star.shimmerSin)) * projected.z;
             float size = star.size * projected.z;
             if (star.size > .8f) glow(buffer, pose, px, py, size * 5, size * 5, star.color, star.alpha * .35f);
             dot(buffer, pose, px, py, size, alpha(star.color, star.alpha * brightness));
@@ -126,9 +175,9 @@ public final class PathGalaxy {
         glow(buffer, pose, cx, cy, width * .035f, height * .055f, 0xFFF3D5, 165);
         glow(buffer, pose, cx, cy, width * .075f, .65f, 0xE4EFF5, 65);
         for (int i = 0; i < cards.size(); i++) {
-            nodePosition(width, height, i, cards.size(), phase, projected);
-            glow(buffer, pose, x + projected.x, y + projected.y - 4 * projected.z,
-                26 * projected.z, 23 * projected.z, 0x9DB4C5, cards.get(i).isSelfOrChildHover() ? 80 : 36);
+            var point = cardPositions[i];
+            glow(buffer, pose, x + point.x, y + point.y - 4 * point.z,
+                26 * point.z, 23 * point.z, 0x9DB4C5, entry * (cards.get(i).isSelfOrChildHover() ? 80 : 36));
         }
     }
 
@@ -149,7 +198,8 @@ public final class PathGalaxy {
             if (!clouds && i % 55 == 0) size = .9f + random.nextFloat() * .3f;
             float opacity = clouds ? 12 + random.nextFloat() * 14 : 50 + random.nextFloat() * 155;
             if (clouds && i % 5 == 0) {color = 0x080D13; opacity = 60;}
-            result[i] = new Particle(radius, angle, elevation, size, opacity, color);
+            result[i] = new Particle(radius * Math.cos(angle), radius * Math.sin(angle), elevation,
+                Math.cos(angle * 7), Math.sin(angle * 7), size, opacity, color);
         }
         return result;
     }
@@ -219,8 +269,9 @@ public final class PathGalaxy {
     private static void glow(VertexConsumer buffer, Matrix4f pose, float x, float y, float rx, float ry, int rgb, float opacity) {
         for (int ring = 0; ring < 4; ring++) {
             float inner = ring / 4f, outer = (ring + 1) / 4f;
-            int a = alpha(rgb, opacity * (float)Math.pow(1 - inner, 2.7));
-            int b = alpha(rgb, opacity * (float)Math.pow(1 - outer, 2.7));
+            int a = alpha(rgb, opacity * GLOW_FALLOFF[ring]);
+            if ((a >>> 24) == 0) break;
+            int b = alpha(rgb, opacity * GLOW_FALLOFF[ring + 1]);
             for (int i = 0; i < SEGMENTS; i++) {
                 buffer.addVertex(pose, x + COS[i] * rx * inner, y + SIN[i] * ry * inner, 0).setColor(a);
                 buffer.addVertex(pose, x + COS[i + 1] * rx * inner, y + SIN[i + 1] * ry * inner, 0).setColor(a);
@@ -230,5 +281,10 @@ public final class PathGalaxy {
         }
     }
 
-    private record Particle(double radius, double angle, double elevation, float size, float alpha, int color) {}
+    private record Particle(double x, double depth, double elevation, double shimmerCos, double shimmerSin,
+                            float size, float alpha, int color) {
+        void project(float width, float height, double cos, double sin, Vector3f result) {
+            projectPoint(width, height, x * cos - depth * sin, depth * cos + x * sin, elevation, result);
+        }
+    }
 }

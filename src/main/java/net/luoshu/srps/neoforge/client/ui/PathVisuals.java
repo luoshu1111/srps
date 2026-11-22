@@ -13,10 +13,10 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.*;
-import org.joml.Vector2f;
 import org.joml.Matrix4f;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -26,7 +26,6 @@ import net.minecraft.client.renderer.RenderType;
 
 @OnlyIn(Dist.CLIENT)
 public final class PathVisuals {
-    private static final Map<PathType, ResourceLocation> LOGOS = new LinkedHashMap<>();
     private static final int ICON_LOCKED=0xFF536B7D,ICON_NORMAL=0xFF9DB4C5,ICON_BRIGHT=0xFFE4EFF5,ICON_SELECTED=0xFFD5B77B;
     private PathVisuals() {}
     public static double time() { return PathUiSkin.reducedMotion() ? 0 : System.nanoTime() / 1e9; }
@@ -122,22 +121,38 @@ public final class PathVisuals {
         int alpha=lightForeground?(pixel>>>24)*Math.max(0,brightness-64)/191:pixel>>>24;
         return alpha<<24|0xFFFFFF;
     }
-    public static IGuiTexture logo(PathType path,String pattern) {
-        var id = LOGOS.computeIfAbsent(path, key -> {
-            var source = key.definition().icon();
-            try (var stream = Minecraft.getInstance().getResourceManager().open(source)) {
-                var pixels = NativeImage.read(stream);
-                boolean lightForeground=false;
-                for(int y=0;y<pixels.getHeight() && !lightForeground;y++)for(int x=0;x<pixels.getWidth();x++) {
-                    int pixel=pixels.getPixelRGBA(x,y);
-                    if((pixel>>>24)>128 && (pixel&255)>192 && (pixel>>8&255)>192 && (pixel>>16&255)>192) {lightForeground=true;break;}
+    public static void preloadLogos() {
+        PathType.enabledValues().forEach(PathVisuals::logoTexture);
+    }
+    private static ResourceLocation logoTexture(PathType path) {
+        var source = path.definition().icon();
+        var id = source.withPrefix("dynamic/srps_path_mask/");
+        var textures = Minecraft.getInstance().getTextureManager();
+        if (textures.getTexture(id, null) == null) {
+            textures.register(id, new SimpleTexture(source) {
+                @Override protected TextureImage getTextureImage(ResourceManager resources) {
+                    try (var stream = resources.open(location)) {
+                        var pixels = NativeImage.read(stream);
+                        boolean mask = hasLightForeground(pixels);
+                        pixels.applyToAllPixels(pixel -> logoPixel(pixel, mask));
+                        return new TextureImage(null, pixels);
+                    } catch (IOException e) {
+                        return new TextureImage(new IOException(Texts.format("srps.path_visuals.text_1", location), e));
+                    }
                 }
-                for (int y = 0; y < pixels.getHeight(); y++) for (int x = 0; x < pixels.getWidth(); x++)
-                    pixels.setPixelRGBA(x, y,logoPixel(pixels.getPixelRGBA(x,y),lightForeground));
-                return Minecraft.getInstance().getTextureManager().register("srps_path_" + key.elementId(), new DynamicTexture(pixels));
-            } catch (IOException e) { throw new IllegalStateException(Texts.format("srps.path_visuals.text_1", source), e); }
-        });
-        var texture=SpriteTexture.of(id);
+            });
+        }
+        return id;
+    }
+    private static boolean hasLightForeground(NativeImage pixels) {
+        for (int y=0;y<pixels.getHeight();y++) for (int x=0;x<pixels.getWidth();x++) {
+            int pixel=pixels.getPixelRGBA(x,y);
+            if ((pixel>>>24)>128 && (pixel&255)>192 && (pixel>>8&255)>192 && (pixel>>16&255)>192) return true;
+        }
+        return false;
+    }
+    public static IGuiTexture logo(PathType path,String pattern) {
+        var texture=SpriteTexture.of(logoTexture(path));
         return new IGuiTexture() {
             private int tint=0xFFFFFFFF;
             @Override public IGuiTexture setColor(int color) {tint=color;return this;}
@@ -387,8 +402,8 @@ public final class PathVisuals {
             }
         }));
     }
-    public static void orbit(UIElement element,Button rotation) {
-        new PathGalaxy(element,rotation);
+    public static void orbit(UIElement element,UIElement cards,Button rotation) {
+        new PathGalaxy(element,cards,rotation);
     }
     public static void galaxySpace(UIElement root) {
         PathGalaxy.addSpace(root);
@@ -425,10 +440,18 @@ public final class PathVisuals {
         if(distance>vertical && horizontal>0)line(g,x1,y2,x1+Math.signum(x2-x1)*Math.min(horizontal,distance-vertical),y2,.65f,color);
     }
     public static void arc(GuiGraphics g,float x,float y,float r,float start,float sweep,float width,int color) {
-        var points=new ArrayList<Vector2f>();
+        var buffer=g.bufferSource().getBuffer(RenderType.guiOverlay());
+        var pose=g.pose().last().pose();
+        RenderSystem.disableDepthTest();
         int segments=Math.max(2,(int)(Math.abs(sweep)*r/100));
-        for(int i=0;i<=segments;i++) { double a=Math.toRadians(start+sweep*i/segments); points.add(new Vector2f(x+(float)Math.cos(a)*r,y+(float)Math.sin(a)*r)); }
-        DrawerHelper.drawLines(g,points,color,color,width);
+        double angle=Math.toRadians(start);
+        float lastX=x+(float)Math.cos(angle)*r,lastY=y+(float)Math.sin(angle)*r;
+        for(int i=1;i<=segments;i++) {
+            angle=Math.toRadians(start+sweep*i/segments);
+            float nextX=x+(float)Math.cos(angle)*r,nextY=y+(float)Math.sin(angle)*r;
+            lineVertices(buffer,pose,lastX,lastY,nextX,nextY,width,color,color);
+            lastX=nextX;lastY=nextY;
+        }
     }
     public static void radial(GuiGraphics g,float x,float y,float inner,float outer,float angle,float width,int color) {
         double a=Math.toRadians(angle);float dx=(float)Math.cos(a),dy=(float)Math.sin(a);
