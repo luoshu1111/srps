@@ -18,7 +18,9 @@ public final class PathThemeChecks {
         var trailblaze=PathThemes.forPath(SrpsPaths.TRAILBLAZE);
         if(!trailblaze.equals(new PathDefinition.Palette(0xFEC860,0xAA672D,0x40403E)))throw new AssertionError("trailblaze_palette_changed");
         if(!PathThemes.forPath(SrpsPaths.ERUDITION).equals(new PathDefinition.Palette(0xFF0036,0x354354,0x668AA0,List.of(2,1,1,0,0,1,1,2))))throw new AssertionError("erudition_must_use_narrow_red_center_lights_with_wider_dark_blue_sides");
-        if(!PathThemes.forPath(SrpsPaths.PRESERVATION).equals(new PathDefinition.Palette(0xFFFFFF,0xFFFFFF,0xFFFFFF)))throw new AssertionError("preservation_palette_white");
+        var preservation = new PathDefinition.Palette(0xF08C49, 0xFFFF87, 0xFFFFD5);
+        if (!PathThemes.forPath(SrpsPaths.PRESERVATION).equals(preservation))
+            throw new AssertionError("preservation_palette_changed");
         for(var path:PathType.values()) {
             var icon="/assets/srps/textures/path_logo/"+path.getSerializedName()+".png";
             if(PathThemeChecks.class.getResource(icon)==null)throw new AssertionError("Missing path icon: "+icon);

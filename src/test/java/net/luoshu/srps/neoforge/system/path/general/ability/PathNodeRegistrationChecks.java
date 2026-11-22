@@ -272,7 +272,7 @@ public final class PathNodeRegistrationChecks {
             node.configuration().validateAvailable(SrpsPaths.ERUDITION);
             node.configuration().validateAvailable(SrpsPaths.TRAILBLAZE);
             kind.definition().validateParameters(node,SrpsPaths.PRESERVATION.definition().parameters());
-            rejects(() -> kind.definition().validateParameters(node,List.of()));
+            kind.definition().validateParameters(node,List.of());
             var encoded=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,node).getOrThrow();
             check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow().equals(node),"amber_codec_roundtrip");
         }

@@ -29,6 +29,9 @@ public final class ContentExtensionChecks {
                 List.of(new PathNodeType.Port("next",PathNodeType.ValueType.FLOW,false)),owner),
                 Amount.FIELDS,"srps.content_extension_checks.text_50","srps.content_extension_checks.text_49",role==PathNodeType.Role.RESULT?Category.ACTION:Category.JUDGMENT);
         }
+        @Override public List<PathDefinition.Parameter> requiredPathParameters(PathAbilityDesign.Node node) {
+            return node.configuration().exclusivePath().definition().parameters();
+        }
         @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.value=true;}
         @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.number");}
         @Override public boolean stacks(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.number");}
@@ -90,7 +93,7 @@ public final class ContentExtensionChecks {
         check(rule.matches(null,path) && !rule.matches(null,SrpsPaths.ABUNDANCE),"interface_judgments_receive_only_the_legal_source_path_parameters");
         var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0",node.id())));
         var sourceParameters=AbilityParameterFeedback.triggerParameters(graph,"root.0",baseRule,true,path);
-        check(sourceParameters.get(sourceParameters.size()-2).available() && sourceParameters.getLast().available(),"extension_nodes_require_every_registered_path_parameter_without_opting_in");
+        check(sourceParameters.get(sourceParameters.size()-2).available() && sourceParameters.getLast().available(),"extension_nodes_use_explicitly_required_path_parameters");
         var conditionParameters=AbilityParameterFeedback.triggerParameters(PathAbilityDesign.Graph.EMPTY,"root.0",rule,true,path);
         check(conditionParameters.get(conditionParameters.size()-2).available() && conditionParameters.getLast().available(),"interface_conditions_require_every_registered_path_parameter");
         check(AbilityParameterFeedback.triggerParameters(graph,"root.0",baseRule,false,path).stream()

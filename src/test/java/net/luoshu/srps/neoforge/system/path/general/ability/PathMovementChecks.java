@@ -67,10 +67,10 @@ public final class PathMovementChecks {
         check(!PathAbilitySources.eligible(active.withProgress(path,new PathProgress(625,19)),path),"primary_still_needs_level_twenty");
         var codec=PathState.CODEC;
         check(codec.parse(NbtOps.INSTANCE,codec.encodeStart(NbtOps.INSTANCE,active).getOrThrow()).getOrThrow().equals(active),"erudition_state_roundtrip");
-        var target=node(SELF);var heal=node(HEAL);
-        var graph=new PathAbilityDesign.Graph(List.of(target,heal),List.of(new PathAbilityDesign.Edge("root.0",target.id()),new PathAbilityDesign.Edge(target.id(),heal.id())));
-        var feedback=AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,heal,true,path);
-        check(feedback.required().stream().anyMatch(p -> p.label().equals("srps.parameter.erosion") && !p.available() && !p.optional()),"borrowed_heal_requires_erosion");
+        var target=node(SELF);var transfer=node(EROSION_TRANSFER);
+        var graph=new PathAbilityDesign.Graph(List.of(target,transfer),List.of(new PathAbilityDesign.Edge("root.0",target.id()),new PathAbilityDesign.Edge(target.id(),transfer.id())));
+        var feedback=AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,transfer,true,path);
+        check(feedback.required().stream().anyMatch(p -> p.label().equals("srps.parameter.erosion") && !p.available() && !p.optional()),"borrowed_transfer_requires_erosion");
         var generator=node(EX_NIHILO);
         var generatedFlow=new PathNodeFlow();generatedFlow.advance(generator);
         check(!generatedFlow.value && generatedFlow.parameters.equals(List.of(SrpsPaths.EROSION)),"ex_nihilo_provides_only_erosion");
@@ -79,13 +79,13 @@ public final class PathMovementChecks {
         check(generatedFlow.value && generatedFlow.stores==2,"ex_nihilo_preserves_upstream_number_and_accumulation_binding");
         PathAbilityDesign.Graph.validateRoute(List.of(node(CONSTANT),generator,node(RATIO),node(STORE)));
         var reader=node(CURRENT_EROSION);
-        rejects(() -> reader.kind().definition().validateParameters(reader,List.of()));
+        reader.kind().definition().validateParameters(reader,List.of());
         reader.kind().definition().validateParameters(reader,generatedFlow.parameters);
         PathAbilityDesign.Graph.validateRoute(List.of(generator,reader,node(RATIO),node(STORE)));
         check(generator.kind().definition().type().outputs().stream().noneMatch(port -> port.type()==PathNodeType.ValueType.NUMBER),"ex_nihilo_has_no_numerical_output_port");
-        graph=new PathAbilityDesign.Graph(List.of(generator,target,heal),List.of(new PathAbilityDesign.Edge("root.0",generator.id()),new PathAbilityDesign.Edge(generator.id(),target.id()),new PathAbilityDesign.Edge(target.id(),heal.id())));
-        feedback=AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,heal,true,path);
-        check(feedback.required().stream().allMatch(p -> p.available() || p.optional()),"generated_erosion_satisfies_foreign_heal");
+        graph=new PathAbilityDesign.Graph(List.of(generator,target,transfer),List.of(new PathAbilityDesign.Edge("root.0",generator.id()),new PathAbilityDesign.Edge(generator.id(),target.id()),new PathAbilityDesign.Edge(target.id(),transfer.id())));
+        feedback=AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,transfer,true,path);
+        check(feedback.required().stream().allMatch(p -> p.available() || p.optional()),"generated_erosion_satisfies_foreign_transfer");
         var generated=AbilityParameterFeedback.evaluate(graph,"root.0",SrpsTriggers.HEALTH_CHANGE,generator,true,path);
         check(generated.provided().stream().anyMatch(p -> p.label().equals("srps.parameter.erosion") && p.available()),"erosion_output_is_used_by_downstream_nodes");
         check(generated.provided().stream().noneMatch(p -> p.label().equals("srps.parameter.number")),"ex_nihilo_tooltip_has_no_number_output");
@@ -97,7 +97,7 @@ public final class PathMovementChecks {
         check(empty.pathParameters().isEmpty() && supplied.withValue(3.0).withTargets(List.of()).withFilters(1).withCharge("x").withDirection(Vec3.ZERO).withPosition(null).withBlock(null).pathParameters().equals(supplied.pathParameters()),"parameters_survive_frame_transformations_without_leaking_to_siblings");
         var totals=new ArrayList<Double>();var settlement=new PathParameterSettlement(List.of(),(parameter,amount) -> totals.add(amount));
         settlement.passed(target,List.of());settlement.passed(generator,List.of());settlement.passed(target,supplied.pathParameters());
-        settlement.passed(heal,supplied.provideParameters(supplied.pathParameters()).pathParameters());settlement.passed(target,List.of());settlement.release();
+        settlement.passed(transfer,supplied.provideParameters(supplied.pathParameters()).pathParameters());settlement.passed(target,List.of());settlement.release();
         check(totals.equals(List.of(2.0)),"only_nodes_after_generation_count_with_no_sibling_leak_or_duplicate_parameter");
     }
     public static void run() {
