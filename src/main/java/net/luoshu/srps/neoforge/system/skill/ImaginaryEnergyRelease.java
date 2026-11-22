@@ -5,6 +5,7 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.core.Direction;
 import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
+import net.luoshu.srps.neoforge.network.EnergyShortfallPayload;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
@@ -44,6 +45,7 @@ public final class ImaginaryEnergyRelease {
         if (!held) {
             state.held = false;
             state.stopped = false;
+            state.warned = false;
             return;
         }
         if (!state.held) {
@@ -77,15 +79,13 @@ public final class ImaginaryEnergyRelease {
         }
         long costPercent = state.pathCostPercent;
         double tickCost = baseUpkeep * costPercent / 100.0;
+        int speedCost = (int) Math.ceil(settings.speed() * LAUNCH_COST_PER_SPEED);
+        double firingCost = (baseUpkeep + speedCost) * costPercent / 100.0;
         double energy = PathData.getImaginaryEnergy(player);
-        if (!canAfford(energy, tickCost)) {
-            state.stopped = true;
-            return;
-        }
         double cost = tickCost;
-        if (chance >= 1 || player.getRandom().nextDouble() < chance) {
-            int speedCost = (int) Math.ceil(settings.speed() * LAUNCH_COST_PER_SPEED);
-            double firingCost = (baseUpkeep + speedCost) * costPercent / 100.0;
+        if (!canAfford(energy, tickCost)) {
+            cost = 0;
+        } else if (chance >= 1 || player.getRandom().nextDouble() < chance) {
             if (!canAfford(energy, firingCost)) state.stopped = true;
             else if (launch(player, settings, sampleCount(settings.radius()), state.scanPending)) {
                 state.scanPending = false;
@@ -95,6 +95,9 @@ public final class ImaginaryEnergyRelease {
         double remaining = Math.max(0, energy - cost);
         if (remaining != energy) PathData.setImaginaryEnergy(player, remaining);
         if (!canAfford(remaining, tickCost)) state.stopped = true;
+        boolean shortfall = !canAfford(remaining, firingCost);
+        if (shortfall && !state.warned) EnergyShortfallPayload.send(player);
+        state.warned = shortfall;
     }
 
     private static boolean canAfford(double energy, double cost) {
@@ -201,6 +204,7 @@ public final class ImaginaryEnergyRelease {
     private static final class ReleaseState {
         private boolean held, scanPending;
         private boolean stopped;
+        private boolean warned;
         private int lastInput;
         private ResourceKey<Level> dimension;
         private EnergyFlightPath costedPath;

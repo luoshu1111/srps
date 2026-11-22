@@ -19,10 +19,23 @@ public final class ImaginaryEnergyHud {
     static final int FILL = 0xFF747BBA;
     private static final ResourceLocation TRIM = ResourceLocation.parse("srps:textures/ui/energy_gauge_trim.png");
     private static final FillAnimation ANIMATION = new FillAnimation();
+    private static final int SHORTFALL_MILLIS = 300;
+    private static int shortfallPlayer;
+    private static long shortfallStarted = -SHORTFALL_MILLIS;
     private static int previousEnergy = -1, previousCapacity = -1;
     private static Component readout = Component.empty();
 
     private ImaginaryEnergyHud() {}
+
+    public static void showShortfall(int playerId) {
+        shortfallPlayer = playerId;
+        shortfallStarted = Util.getMillis();
+    }
+
+    static double shortfallLift(long elapsed) {
+        if (elapsed < 0 || elapsed >= SHORTFALL_MILLIS) return 0;
+        return (1 - Math.cos(4 * Math.PI * elapsed / SHORTFALL_MILLIS)) * 0.5;
+    }
 
     public static void installEditorButton(UIElement shell) {
         var button = new Button();
@@ -50,13 +63,23 @@ public final class ImaginaryEnergyHud {
         var state = PathData.get(mc.player);
         double energy = state.imaginaryEnergy(), capacity = state.maxImaginaryEnergy();
         double ratio = capacity > 0 ? Math.clamp(energy / capacity, 0, 1) : 0;
-        double shown = ANIMATION.sample(mc.player.getId(), ratio, Util.getMillis(), PathUiSkin.reducedMotion());
+        long now = Util.getMillis();
+        boolean reducedMotion = PathUiSkin.reducedMotion();
+        double shown = ANIMATION.sample(mc.player.getId(), ratio, now, reducedMotion);
+        long elapsed = now - shortfallStarted;
+        boolean warn = mc.player.getId() == shortfallPlayer && elapsed >= 0 && elapsed < SHORTFALL_MILLIS
+            && !(mc.screen instanceof EnergyHudEditor);
+        double lift = warn && !reducedMotion ? Math.min(3 * bounds.scale(), EnergyHudLayout.MARGIN) * shortfallLift(elapsed) : 0;
         Component amount = amount((int) energy, (int) capacity);
 
         g.pose().pushPose();
-        g.pose().translate(bounds.left(), bounds.top(), 0);
+        g.pose().translate(bounds.left(), bounds.top() - lift, 0);
         g.pose().scale(bounds.scale(), bounds.scale(), 1);
         int width = EnergyHudLayout.WIDTH, height = EnergyHudLayout.HEIGHT;
+        if (warn) {
+            g.flush();
+            g.setColor(1, 0.28f, 0.28f, 1);
+        }
         g.fillGradient(1, 1, width - 1, height - 1, 0xFF283044, 0xFF171E2D);
         if (shown > 0) {
             g.pose().pushPose();
@@ -68,7 +91,8 @@ public final class ImaginaryEnergyHud {
         }
         g.flush();
         RenderSystem.enableBlend();
-        g.setColor(0xAF / 255f, 0xEF / 255f, 0xF6 / 255f, 1);
+        if (warn) g.setColor(1, 0.38f, 0.38f, 1);
+        else g.setColor(0xAF / 255f, 0xEF / 255f, 0xF6 / 255f, 1);
         g.blit(TRIM, 0, 0, width, height, 0, 0, 384, 48, 384, 48);
         g.setColor(1, 1, 1, 1);
         RenderSystem.disableBlend();
@@ -76,7 +100,7 @@ public final class ImaginaryEnergyHud {
         float scale = Math.min(1f, (width - 12f) / Math.max(1, digits));
         g.pose().translate(Math.round((width - digits * scale) / 2), Math.round((height - 8 * scale) / 2), 0);
         g.pose().scale(scale, scale, 1);
-        g.drawString(mc.font, amount, 0, 0, 0xFFE6F1F7, true);
+        g.drawString(mc.font, amount, 0, 0, warn ? 0xFFFFADAD : 0xFFE6F1F7, true);
         g.pose().popPose();
     }
 

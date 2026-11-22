@@ -31,5 +31,9 @@ public final class EnergyHudLayoutChecks {
             || fill.sample(1, 1, 200, false) != 1 || fill.sample(1, 0, 210, true) != 0
             || fill.sample(2, .4, 220, false) != .4 || fill.sample(2, .8, 1000, false) != .8)
             throw new AssertionError("energy_hud_fill_transition");
+        if (ImaginaryEnergyHud.shortfallLift(0) != 0 || ImaginaryEnergyHud.shortfallLift(75) != 1
+            || ImaginaryEnergyHud.shortfallLift(150) != 0 || ImaginaryEnergyHud.shortfallLift(225) != 1
+            || ImaginaryEnergyHud.shortfallLift(300) != 0 || ImaginaryEnergyHud.shortfallLift(375) != 0)
+            throw new AssertionError("energy_hud_two_shortfall_bounces");
     }
 }
