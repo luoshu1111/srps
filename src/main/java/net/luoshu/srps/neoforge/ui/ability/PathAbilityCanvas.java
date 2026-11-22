@@ -232,6 +232,7 @@ public final class PathAbilityCanvas extends GraphView {
         if(player.level().isClientSide()) {PathVisuals.button(remove);PathVisuals.button(cancel);}
         actions.addChildren(remove,cancel);conditionSettings.addChild(actions);
         conditionPanel.setDisplay(false);ruleActions.setDisplay(false);conditionSettings.setDisplay(true);editorPlacementTicks=3;
+        if(player.level().isClientSide())SrpsSounds.playNodeAction(player);
     }
     private void refreshTriggerOptions() {
         triggerOptions.clearAllChildren();
@@ -534,6 +535,10 @@ public final class PathAbilityCanvas extends GraphView {
             var start=contentRoot.getLocalMouse(e.dragStartX,e.dragStartY);var mouse=contentRoot.getLocalMouse(e.x,e.y);
             card.x=Math.clamp(move.x()+mouse.x-start.x,-500,1500);card.y=Math.clamp(move.y()+mouse.y-start.y,-500,1200);card.moved=true;
             card.element.layout(l -> l.left(card.x).top(card.y));
+        });
+        handle.addEventListener(UIEvents.DRAG_END,e -> {
+            if(e.dragHandler.draggingObject instanceof Move move && move.card()==card && (move.x()!=card.x || move.y()!=card.y))
+                SrpsSounds.playNodeAction(player);
         });
     }
     @Override protected void onLayoutChanged() {

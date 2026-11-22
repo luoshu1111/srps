@@ -98,17 +98,30 @@ public final class PathAbilityGraphEditor {
             try {
                 PathAbilityEditHistory.edit(server,path,() -> {
                 switch(tag.getString("operation")) {
-                    case "add" -> PathAbilityCircuits.add(server,path,PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("node")).getOrThrow(IllegalArgumentException::new));
-                    case "place" -> PathAbilityCircuits.place(server,path,tag.getString("from"),PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("node")).getOrThrow(IllegalArgumentException::new));
+                    case "add" -> {
+                        PathAbilityCircuits.add(server,path,PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("node")).getOrThrow(IllegalArgumentException::new));
+                        SrpsSounds.playNodeAction(server);
+                    }
+                    case "place" -> {
+                        var node=PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("node")).getOrThrow(IllegalArgumentException::new);
+                        String source=tag.getString("from");
+                        PathAbilityCircuits.place(server,path,source,node);
+                        if(!node.kind().configurable() && !PathAbilityCircuits.interfaceJudgment(source,node))SrpsSounds.playNodeAction(server);
+                    }
                     case "connect" -> PathAbilityCircuits.connectConfigured(server,path,tag.getString("from"),tag.getString("to"),PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("node")).getOrThrow(IllegalArgumentException::new));
                     case "remove" -> PathAbilityCircuits.remove(server,path,tag.getString("id"));
                     case "disconnect" -> PathAbilityCircuits.disconnect(server,path,tag.getString("id"));
                     case "disconnect_output" -> PathAbilityCircuits.disconnect(server,path,tag.getString("id"),true);
                     case "disconnect_edge" -> PathAbilityCircuits.disconnect(server,path,new PathAbilityDesign.Edge(tag.getString("from"),tag.getString("to")));
-                    case "move" -> PathAbilityCircuits.move(server,path,tag.getString("id"),tag.getInt("x"),tag.getInt("y"));
+                    case "move" -> {
+                        var before=PathAbilityCircuits.graph(server,path);
+                        PathAbilityCircuits.move(server,path,tag.getString("id"),tag.getInt("x"),tag.getInt("y"));
+                        if(!before.equals(PathAbilityCircuits.graph(server,path)))SrpsSounds.playNodeAction(server);
+                    }
                     case "paste" -> {
                         var addition=PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("graph")).getOrThrow(IllegalArgumentException::new);
                         PathAbilityCircuits.paste(server,path,addition);channel.sendMessage("ability.pasted",tag);
+                        SrpsSounds.playNodeAction(server);
                     }
                     case "selection" -> {
                         var ids=new HashSet<String>();
@@ -116,8 +129,12 @@ public final class PathAbilityGraphEditor {
                         int dx=tag.getInt("dx"),dy=tag.getInt("dy");
                         if(Math.abs((long)dx)>2000 || Math.abs((long)dy)>1700)throw Texts.error("srps.path_ability_graph_editor.text_44");
                         PathAbilityCircuits.editSelection(server,path,ids,dx,dy,tag.getBoolean("remove"));
+                        if(!tag.getBoolean("remove") && (dx!=0 || dy!=0))SrpsSounds.playNodeAction(server);
                     }
-                    case "finish" -> PathAbilityCircuits.finish(server,path,tag.getString("from"),PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("expected")).getOrThrow(IllegalArgumentException::new),tag.getString("signature"));
+                    case "finish" -> {
+                        PathAbilityCircuits.finish(server,path,tag.getString("from"),PathAbilityDesign.Graph.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("expected")).getOrThrow(IllegalArgumentException::new),tag.getString("signature"));
+                        SrpsSounds.playNodeAction(server);
+                    }
                     case "setting" -> PathAbilityCircuits.configurePreset(server,path,tag.getString("id"),PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("node")).getOrThrow(IllegalArgumentException::new));
                     default -> throw Texts.error("srps.path_ability_graph_editor.text_43");
                 }
@@ -670,7 +687,10 @@ public final class PathAbilityGraphEditor {
         parameterPopup.addEventListener(UIEvents.MOUSE_DOWN,UIEvent::stopPropagation);
         var popup=parameterPopup;popup.addEventListener(UIEvents.LAYOUT_CHANGED,e -> canvas.clampPopup(popup));
         canvas.addChild(popup);canvas.positionParameterPopup(popup);
-        if(player.level().isClientSide())PathVisuals.frame(parameterPopup,false);
+        if(player.level().isClientSide()) {
+            PathVisuals.frame(parameterPopup,false);
+            SrpsSounds.playNodeAction(player);
+        }
     }
     public boolean closeParameterPopup() {
         if(parameterPopup==null)return false;parameterPopup.removeSelf();parameterPopup=null;return true;

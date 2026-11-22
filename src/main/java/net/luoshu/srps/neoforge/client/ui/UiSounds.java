@@ -32,16 +32,6 @@ public final class UiSounds {
     public static void attach(UIElement root) {
         if(root.hasClass("path-sounds-attached"))return;
         root.addClass("path-sounds-attached");
-        UIElement[] hovered={null};
-        root.addEventListener(UIEvents.MOUSE_ENTER,event -> {
-            var button=control(event.target);
-            if(button==null || button==hovered[0])return;
-            hovered[0]=button;
-            if(enabled(button) && !iconListOption(button))play(SrpsSounds.MOUSE_HOVER.get());
-        },true);
-        root.addEventListener(UIEvents.MOUSE_LEAVE,event -> {
-            if(event.target==root || event.target==hovered[0])hovered[0]=null;
-        },true);
         root.addEventListener(UIEvents.MOUSE_DOWN,event -> {
             var button=control(event.target);
             if(event.button==0 && button!=null && enabled(button))play(SrpsSounds.CLICK.get());
@@ -54,11 +44,6 @@ public final class UiSounds {
     private static boolean enabled(UIElement element) {
         for(var current=element;current!=null;current=current.getParent())if(!current.isActive() || !current.isDisplayed() || !current.isVisible())return false;
         return true;
-    }
-    private static boolean iconListOption(UIElement element) {
-        if(element.hasClass("graph-setting-choice"))return false;
-        for(var current=element;current!=null;current=current.getParent())if(current.hasClass("tooltip-icon-list"))return true;
-        return false;
     }
     public static void startCharge() {
         stopCharge();var mc=Minecraft.getInstance();if(!mc.isWindowActive() || !pathScreen(mc.screen))return;
