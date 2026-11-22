@@ -18,6 +18,9 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.*;
 import org.joml.Matrix4f;
+import org.joml.Vector2f;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
+import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -29,6 +32,55 @@ public final class PathVisuals {
     private static final int ICON_LOCKED=0xFF536B7D,ICON_NORMAL=0xFF9DB4C5,ICON_BRIGHT=0xFFE4EFF5,ICON_SELECTED=0xFFD5B77B;
     private PathVisuals() {}
     public static double time() { return PathUiSkin.reducedMotion() ? 0 : System.nanoTime() / 1e9; }
+    public static void firstWireGuide(UIElement guide,Supplier<UIElement> target) {
+        guide.style(s -> s.zIndex(PathUiLayers.PARAMETERS+1));
+        guide.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
+            var control=target.get();
+            if(w<26 || control==null || control.getSizeWidth()<=0 || guide.getModularUI().getDragHandler().isDragging())return;
+            for(var focused=guide.getModularUI().getFocusedElement();focused!=null;focused=focused.getParent())
+                if(focused instanceof Dialog && focused.isDisplayed())return;
+            var world=control.localToWorld(new Vector2f(control.getPositionX()+control.getSizeWidth()/2,control.getPositionY()));
+            var point=guide.worldToLocalLayoutOffset(world);
+            if(point.x<4 || point.x>w-4 || point.y<0 || point.y>h)return;
+            boolean below=point.y<38;
+            if(below)point=guide.worldToLocalLayoutOffset(control.localToWorld(
+                new Vector2f(control.getPositionX()+control.getSizeWidth()/2,control.getPositionY()+control.getSizeHeight())));
+            float direction=below?-1:1;
+            float lift=PathUiSkin.reducedMotion()?4:4+(float)(1-Math.cos(time()*5))*3;
+            float tipX=x+Math.clamp(point.x,13,w-13),tipY=y+point.y-direction*lift;
+            int color=PathUiSkin.color("key_hint",ICON_SELECTED);
+            guideArrow(g,tipX,tipY,direction,1.5f,0xFF17212B);
+            guideArrow(g,tipX,tipY,direction,0,color);
+            rect(g,tipX-2,tipY-direction*19-3,2,6,ICON_BRIGHT);
+        });
+    }
+    private static void guideArrow(GuiGraphics g,float x,float tip,float direction,float outline,int color) {
+        for(int step=0;step<5;step++) {
+            float halfWidth=2+step*2+outline;
+            float center=tip-direction*(step*3+1.5f);
+            rect(g,x-halfWidth,center-1.5f-outline,halfWidth*2,3+2*outline,color);
+        }
+        rect(g,x-4-outline,tip-direction*20-6-outline,8+2*outline,12+2*outline,color);
+    }
+    public static void actionIcon(Button button, int[][] strokes) {
+        var glyph = button.select(".editor-action-glyph").findFirst().orElseGet(() -> {
+            var element = new UIElement().addClass("editor-action-glyph");
+            element.setAllowHitTest(false);
+            button.addChild(element);
+            return element;
+        });
+        glyph.getStyle().backgroundTexture((g, mx, my, x, y, w, h, pt) -> {
+            float scale = Math.min(20, Math.min(w, h)) / 14f;
+            float left = x + w / 2 - 6 * scale, top = y + h / 2 - 6 * scale;
+            int color = button.text.getTextStyle().textColor();
+            for (var points : strokes) {
+                for (int i = 2; i < points.length; i += 2) {
+                    line(g, left + points[i - 2] * scale, top + points[i - 1] * scale,
+                        left + points[i] * scale, top + points[i + 1] * scale, .75f * scale, color);
+                }
+            }
+        });
+    }
     public static void actionIcon(UIElement button,String action,DoubleSupplier progress) {
         var icon=new UIElement().addClass("path-action-glyph");icon.setAllowHitTest(false);button.addChild(icon);
         if(action.equals("warning"))icon.addClass("path-warning-glyph");

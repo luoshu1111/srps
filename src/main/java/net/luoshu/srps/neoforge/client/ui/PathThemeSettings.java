@@ -12,18 +12,21 @@ import net.luoshu.srps.neoforge.registry.SrpsUiThemes;
 public final class PathThemeSettings {
     private PathThemeSettings() {}
     public static void install(UIElement shell) {
+        var toolbar=shell.select(".ability-toolbar").findFirst();
         var open=new Button() {
             @Override protected void onLayoutChanged() {
                 super.onLayoutChanged();
+                if(toolbar.isPresent())return;
                 float reserved=getSizeWidth()+4;
                 shell.select(".tree-header").forEach(header -> header.layout(l -> l.marginRight(reserved)));
             }
         };open.removeChild(open.text);open.setId("path-theme-settings");
-        open.addClass("path-theme-settings").addClass("path-icon-action").addClass("path-return-action").addClass("transition-with-text");
+        if(toolbar.isEmpty())open.addClass("path-theme-settings");
+        open.addClass("path-icon-action").addClass("path-return-action").addClass("transition-with-text");
         open.style(s -> s.tooltips(Texts.component("srps.path_theme_settings.text_5")));
         PathVisuals.actionIcon(open,"appearance",() -> 0);
         open.setOnClick(event -> {if(event.button==0)show(shell);});
-        shell.addChild(open);PathVisuals.button(open);
+        toolbar.orElse(shell).addChild(open);PathVisuals.button(open);
     }
     public static Dialog show(UIElement shell) {
         var ui=shell.getModularUI();

@@ -15,6 +15,7 @@ import java.util.*;
 import java.util.function.Supplier;
 import net.luoshu.srps.neoforge.client.ui.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,6 +37,8 @@ public final class PathAbilityCanvas extends GraphView {
     private PathAbilityRule.Trigger.Instance<?> draftSource=SrpsTriggers.NONE.instantiate();
     private final Map<PathAbilityDesign.Kind,PathAbilityRule.Condition> draftModifiers=new LinkedHashMap<>();
     private int editingSlot=-1,visibleSlots;
+    private boolean addingTrigger, savingTrigger;
+    private Button applyRule;
     private final UIElement triggerPanel=new UIElement(),conditionPanel=new UIElement(),conditionSettings=new UIElement(),ruleActions=new UIElement();
     private final UIElement triggerOptions=new UIElement();
     private final Map<PathAbilityRule.Trigger<?>,Button> triggerChoices=new LinkedHashMap<>();
@@ -90,10 +93,31 @@ public final class PathAbilityCanvas extends GraphView {
         }
         if(snapshot==null && !referencePreview)onMessage("ability.rule",tag -> {
             if(!(player instanceof ServerPlayer server))return;
+            boolean applied=false;
             try {
                 var rule=PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("rule")).getOrThrow(IllegalArgumentException::new);
                 PathAbilityEditHistory.edit(server,path,() -> PathAbilitySources.configureRule(server,path,tag.getInt("slot"),rule));message[0]=Texts.component("srps.path_ability_canvas.text_23");
+                applied=true;
             } catch(IllegalArgumentException exception) {message[0]=Texts.component(Texts.message(exception));}
+            if(tag.getBoolean("from_add")) {
+                var result=new CompoundTag();
+                result.putInt("slot",tag.getInt("slot"));result.putBoolean("applied",applied);
+                if(!applied)result.putString("error",Component.Serializer.toJson(message[0],player.registryAccess()));
+                sendMessage("ability.rule.result",result);
+            }
+        });
+        if(snapshot==null && !referencePreview)onMessage("ability.rule.result",tag -> {
+            if(!player.level().isClientSide() || !savingTrigger)return;
+            savingTrigger=false;refreshApplyButton();
+            if(!addingTrigger || editingSlot!=tag.getInt("slot"))return;
+            if(tag.getBoolean("applied")) {
+                selectedSource=PathAbilityDesign.rootId(editingSlot);
+                closeEditor();
+                placementHint("srps.editor.add_first_node");
+            } else {
+                editorHint.setText(Component.Serializer.fromJson(tag.getString("error"),player.registryAccess()));
+                editorHint.setDisplay(true);
+            }
         });
         var wires=new UIElement() {
             @Override protected boolean isInsideTheScissorView(GUIContext context) {return true;}
@@ -193,14 +217,19 @@ public final class PathAbilityCanvas extends GraphView {
         if(player.level().isClientSide())PathVisuals.frame(editor,false);
         editorHint.addClass("ability-editor-hint");editorHint.setDisplay(false);editor.addChild(editorHint);
         var actions=ruleActions.addClass("ability-editor-row");
-        var confirm=new Button().setText(Texts.component("srps.path_ability_canvas.text_20"));confirm.setId("ability-link-confirm");confirm.addClass("ability-editor-choice");
-        confirm.setOnClick(e -> {if(e.button==0)submitConnection();});fixedText(confirm);
+        applyRule=new Button().setText(Texts.component("srps.path_ability_canvas.text_20"));
+        applyRule.setId("ability-link-confirm");applyRule.addClass("ability-editor-choice");
+        applyRule.setOnClick(e -> {if(e.button==0)submitConnection();});fixedText(applyRule);
         var cancel=new Button().setText(Texts.component("srps.path_ability_canvas.text_18"));cancel.setId("ability-link-cancel");cancel.addClass("ability-editor-choice");
         cancel.setOnClick(e -> {if(e.button==0)closeEditor();});fixedText(cancel);
-        actions.addChildren(confirm,cancel);editor.addChild(actions);addChild(editor);
+        actions.addChildren(applyRule,cancel);editor.addChild(actions);addChild(editor);
+    }
+    private void refreshApplyButton() {
+        applyRule.setActive(!savingTrigger && (!addingTrigger || draftTrigger!=SrpsTriggers.NONE));
     }
     private void refreshRuleChoices() {
         if(editingSlot<0)return;
+        refreshApplyButton();
         var modifiers=List.copyOf(draftModifiers.values());
         for(var entry:triggerChoices.entrySet()) {
             var choice=entry.getValue();
@@ -265,6 +294,7 @@ public final class PathAbilityCanvas extends GraphView {
     private void toggleRuleEditor(int slot,UIElement anchor,boolean trigger) {
         if(editor.isDisplayed() && editingSlot==slot && editorAnchor==anchor) {closeEditor();return;}
         if(!editor.isDisplayed() || editingSlot!=slot)openEditor(slot);
+        addingTrigger=false;refreshApplyButton();
         editorAnchor=anchor;
         closeConditionSettings();
         triggerPanel.setDisplay(trigger);conditionPanel.setDisplay(!trigger);
@@ -331,14 +361,19 @@ public final class PathAbilityCanvas extends GraphView {
             modifier.kind().definition().details(modifier.node()),"srps.path_ability_canvas.text_11","",0xFFD5E7EF);
     }
     private void submitConnection() {
-        if(editingSlot<0)return;
+        if(editingSlot<0 || savingTrigger || addingTrigger && draftTrigger==SrpsTriggers.NONE)return;
         try {
             var tag=new CompoundTag();tag.putInt("slot",editingSlot);
             tag.put("rule",PathAbilityRule.CODEC.encodeStart(NbtOps.INSTANCE,new PathAbilityRule(draftSource,List.copyOf(draftModifiers.values()))).getOrThrow());
-            sendMessage("ability.rule",tag);closeEditor();
-        } catch(IllegalArgumentException exception) {editorHint.setText(Texts.message(exception));editorHint.setDisplay(true);}
+            if(addingTrigger) {tag.putBoolean("from_add",true);savingTrigger=true;refreshApplyButton();}
+            sendMessage("ability.rule",tag);
+            if(!addingTrigger)closeEditor();
+        } catch(IllegalArgumentException exception) {
+            savingTrigger=false;refreshApplyButton();
+            editorHint.setText(Texts.message(exception));editorHint.setDisplay(true);
+        }
     }
-    private void closeEditor() {editor.setDisplay(false);closeConditionSettings();editingSlot=-1;localHint.setDisplay(true);}
+    private void closeEditor() {addingTrigger=false;editor.setDisplay(false);closeConditionSettings();editingSlot=-1;localHint.setDisplay(true);}
     private void buildReferenceDetector(List<PathAbilityRule> rules) {
         var box=detector.element;
         box.setId("detector-card");box.addClass("ability-detector-card").addClass("reference-detector");
@@ -479,8 +514,49 @@ public final class PathAbilityCanvas extends GraphView {
     private void selectOutput(String id) {closeEditor();selectedSource=id;pendingNode=id;graphEditor.showPalette();localHint.setText(Texts.component("srps.path_ability_canvas.text_3"));}
     void nodeAddedHint() {localHint.setText(Texts.component("srps.path_ability_canvas.text_2"));}
     public void openNodePalette() {
-        if(graphEditor==null)return;
-        if(selectedSource==null && visibleSlots>0)selectOutput(PathAbilityDesign.rootId(0));else graphEditor.togglePalette();
+        if(!canAddNode() || savingTrigger)return;
+        if(selectedSource!=null && !selectedSource.startsWith("root.")) {
+            if(graphEditor.closePalette())return;
+            selectOutput(selectedSource);
+            return;
+        }
+        int slot=0;
+        if(selectedSource!=null && Integer.parseInt(selectedSource.substring(5))<visibleSlots)
+            slot=Integer.parseInt(selectedSource.substring(5));
+        else {
+            for(int i=0;i<visibleSlots;i++)if(installedRule(i).trigger()!=SrpsTriggers.NONE) {slot=i;break;}
+        }
+        String source=PathAbilityDesign.rootId(slot);
+        if(installedRule(slot).trigger()==SrpsTriggers.NONE) {
+            if(addingTrigger && editingSlot==slot)return;
+            graphEditor.closePalette();graphEditor.closeParameterPopup();graphEditor.cancelPlacement();clearNodeWire();closeEditor();
+            toggleRuleEditor(slot,socketRows.get(slot),true);
+            addingTrigger=true;refreshApplyButton();
+            return;
+        }
+        if(graphEditor.closePalette())return;
+        closeEditor();graphEditor.cancelPlacement();
+        selectedSource=source;pendingNode=source;
+        var port=portPosition(source,true);
+        pointerX=port.x;pointerY=port.y;
+        boolean first=PathAbilityCircuits.graph(player,path).edges().stream().noneMatch(edge -> edge.from().equals(source));
+        graphEditor.showPalette(first);
+        placementHint("srps.path_ability_canvas.text_3");
+    }
+    boolean canAddNode() {
+        return graphEditor!=null && visibleSlots>0 && player.isAlive() && !player.isSpectator()
+            && PathData.get(player).selection().unlocked().contains(path);
+    }
+
+    UIElement firstWireTarget(Button add) {
+        if(!canAddNode() || savingTrigger || PathNodeUnlocks.owned(player).isEmpty())return null;
+        if(editor.isDisplayed()) {
+            if(!triggerPanel.isDisplayed())return null;
+            if(draftTrigger==SrpsTriggers.NONE)
+                return triggerChoices.values().stream().filter(Button::isDisplayed).findFirst().orElse(null);
+            return applyRule;
+        }
+        return graphEditor.firstWireTarget(add);
     }
     void placementHint(String text) {localHint.setText(text);localHint.setDisplay(true);}
     public void attachNodeTooltips(UIElement root) {if(graphEditor!=null)graphEditor.attachTooltips(root);}

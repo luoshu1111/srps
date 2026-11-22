@@ -42,7 +42,7 @@ public final class PathAbilityPresetUI {
         dialog.overlay.layout(l -> l.width(216));dialog.buttonContainer.setDisplay(false);dialog.setDisplay(false);
         var close=new Button().setText("×");close.addClass("preset-control");close.setId("ability-preset-close");close.layout(l -> l.width(16).height(16));
         close.setOnClick(e -> {if(e.button==0)dialog.close();});dialog.titleBar.addChild(close);
-        var more=new Button().setText(Texts.component("srps.path_ability_preset_u_i.text_22"));more.setId("ability-preset-more");
+        var more=EditorIcon.FOLDER.button("srps.path_ability_preset_u_i.text_22");more.setId("ability-preset-more");
         var controls=new ScrollerView();controls.setId("ability-preset-controls");
         controls.scrollerStyle(s -> s.mode(ScrollerMode.VERTICAL).horizontalScrollDisplay(ScrollDisplay.NEVER).scrollerViewStyle(3));
         controls.viewPort.layout(l -> l.paddingAll(0));controls.viewContainer.layout(l -> l.widthPercent(100).gapAll(7));

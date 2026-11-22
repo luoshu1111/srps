@@ -1,5 +1,6 @@
-#ability-presets { width: auto; min-width: 32; height: 15; flex-shrink: 0; }
-#ability-shell #ability-preset-more { width: auto; min-width: 32; height: 15; padding-all: 0; }
+#ability-presets { width: 22; height: 22; flex-shrink: 0; }
+.editor-icon-action { width: 18; height: 18; padding-all: 0; }
+.editor-action-glyph { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 #ability-preset-dialog .__dialog_overlay__ { padding-all: 8; gap-all: 5; }
 #ability-preset-dialog .__dialog_title__ { width: 100%; padding-all: 0 !important; padding-bottom: 5 !important; }
 #ability-preset-dialog .__dialog_title__ label { flex-grow: 1; }
@@ -31,8 +32,8 @@
 .graph-palette-title { width: 38; height: 14; flex-shrink: 0; }
 .graph-palette-close { width: 13; height: 14; flex-shrink: 0; padding-all: 0; }
 .graph-search { height: 16; flex-grow: 1; flex-basis: 0; min-width: 0; }
-.graph-search-clear { width: auto; min-width: 21; height: 14; padding-all: 0; }
-.graph-finish { width: auto; min-width: 24; height: 14; padding-all: 0; flex-shrink: 0; }
+.graph-search-clear { width: 18; height: 14; padding-all: 0; flex-shrink: 0; }
+.graph-finish { width: 18; height: 14; padding-all: 0; flex-shrink: 0; }
 .graph-finish-preview { width: 100%; height: 22; text-wrap: wrap; flex-shrink: 0; }
 .graph-show-unavailable { width: auto; height: 14; padding-vertical: 0; padding-horizontal: 4; flex-shrink: 0; }
 .path-selector-display { padding-all: 0; padding-left: 4; padding-right: 4; }

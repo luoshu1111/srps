@@ -68,7 +68,8 @@ public final class PathAbilityGraphEditor {
     private PathAbilityDesign.Graph choiceGraph;
     private List<PathAbilityRule> choiceRules;
     private float paletteCanvasHeight=-1;
-    private boolean paletteOpen;
+    private boolean paletteOpen,firstNodePalette;
+    private Button firstConnectable;
     private final UIElement channel=new UIElement();
     private PathAbilityDesign.Graph rendered;
     private long budgetLevel;
@@ -226,23 +227,22 @@ public final class PathAbilityGraphEditor {
     }
     private void buildPalette() {
         paletteScroll=new ScrollerView();
-        finishButton=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_20"));
+        finishButton=EditorIcon.COMPLETE.button("srps.path_ability_graph_editor.text_33");
         search=new TextField();
         palette.setId("ability-node-palette");palette.addClass("graph-palette");palette.setDisplay(false);
         palette.style(s -> s.zIndex(PathUiLayers.PALETTE));
         palette.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(244));
-        var header=new UIElement().addClass("graph-palette-header");
+        var header=new UIElement().addClass("graph-palette-header").addClass("tooltip-icon-list");
         var title=new Label().setText(Texts.component("srps.path_ability_graph_editor.text_36"));title.setId("graph-palette-title");title.addClass("graph-palette-title");header.addChild(title);
         canvas.dragPopup(title,palette,"node-palette");
         search.setId("graph-palette-search");search.addClass("graph-search");search.setAnyString();
         search.textFieldStyle(st -> st.placeholder(Texts.component("srps.path_ability_graph_editor.text_35")));
         search.setTextResponder(value -> {query=value.strip().toLowerCase(Locale.ROOT);choiceGraph=null;refreshChoices();});header.addChild(search);
-        var clear=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_34"));clear.setId("graph-search-clear");clear.addClass("graph-search-clear");
+        var clear=EditorIcon.CLEAR.button("srps.path_ability_graph_editor.text_34");clear.setId("graph-search-clear");clear.addClass("graph-search-clear");
         clear.setOnClick(e -> {if(e.button==0)search.setText("");});header.addChild(clear);
         finishButton.setId("graph-finish");finishButton.addClass("graph-finish");
-        finishButton.style(s -> s.tooltips(Texts.component("srps.path_ability_graph_editor.text_33")));
         finishButton.setOnClick(e -> {if(e.button==0)finish();});header.addChild(finishButton);
-        var close=new Button().setText(Texts.component("srps.symbol.close"));close.setId("graph-palette-close");close.addClass("graph-palette-close");
+        var close=EditorIcon.CLOSE.button("srps.editor.close");close.setId("graph-palette-close");close.addClass("graph-palette-close");
         close.setOnClick(e -> {if(e.button==0)closePalette();});header.addChild(close);palette.addChild(header);
         var tabs=categoryBar;tabs.setId("graph-categories");tabs.addClass("graph-categories");
         for(var value:Category.values()) {
@@ -312,7 +312,8 @@ public final class PathAbilityGraphEditor {
         for(var entry:choices.entrySet()) {
             var button=entry.getKey();
             var node=entry.getValue();
-            boolean shown=PathNodeUnlocks.available(unlocks,node)
+            boolean shown=(!firstNodePalette || !PathAbilityCircuits.interfaceJudgment(source,node))
+                && PathNodeUnlocks.available(unlocks,node)
                 && (category==Category.ALL || category==choiceCategories.get(button))
                 && (query.isBlank() || Texts.format("srps.path_ability_graph_editor.format_3",node.kind().label(),description(node.kind())).toLowerCase(Locale.ROOT).contains(query));
             boolean available=false;
@@ -324,7 +325,7 @@ public final class PathAbilityGraphEditor {
                         break;
                     }
                 }
-                shown=(available || showUnavailable) && (!compatibleOnly || node.affinity(path)==PathNodeAffinities.Status.GOOD);
+                shown=(available || showUnavailable && !firstNodePalette) && (!compatibleOnly || node.affinity(path)==PathNodeAffinities.Status.GOOD);
             }
             button.setDisplay(shown);
             button.setActive(available);
@@ -345,6 +346,7 @@ public final class PathAbilityGraphEditor {
             .thenComparing(PaletteChoice::affinity)
             .thenComparingLong(PaletteChoice::missingParameters));
         var order=new ArrayList<UIElement>();
+        firstConnectable=visible.stream().filter(PaletteChoice::connectable).map(PaletteChoice::button).findFirst().orElse(null);
         visible.forEach(choice -> order.add(choice.button()));
         order.addAll(hidden);
         order.add(emptyHint);
@@ -352,7 +354,10 @@ public final class PathAbilityGraphEditor {
         int count=visible.size();
         paletteTitleText(count);
         for(var entry:categoryButtons.entrySet()) {if(entry.getKey()==category)entry.getValue().addClass("selected-category");else entry.getValue().removeClass("selected-category");}
-        emptyHint.setText(compatibleOnly?"srps.path_ability_graph_editor.text_29":source==null?"srps.path_ability_graph_editor.text_28":"srps.path_ability_graph_editor.text_27");emptyHint.setDisplay(count==0);
+        if(firstNodePalette && query.isBlank() && category==Category.ALL && !compatibleOnly)
+            emptyHint.setText(Texts.component("srps.editor.first_node_empty"));
+        else emptyHint.setText(compatibleOnly?"srps.path_ability_graph_editor.text_29":source==null?"srps.path_ability_graph_editor.text_28":"srps.path_ability_graph_editor.text_27");
+        emptyHint.setDisplay(count==0);
         paletteScroll.verticalScroller.setValue(0f);
     }
     private void refresh() {
@@ -591,8 +596,17 @@ public final class PathAbilityGraphEditor {
         }
         return budget;
     }
-    public void togglePalette() {if(paletteOpen)closePalette();else showPalette();}
-    public void showPalette() {
+    UIElement firstWireTarget(Button add) {
+        if(parameterPopup!=null)return parameterPopup.select("#graph-connection-confirm").findFirst().filter(UIElement::isActive).orElse(null);
+        if(placing!=null)return preview;
+        return paletteOpen?firstConnectable:add;
+    }
+    public void showPalette() {showPalette(false);}
+    void showPalette(boolean firstNode) {
+        firstNodePalette=firstNode;
+        categoryButtons.get(Category.JUDGMENT).setDisplay(!firstNode);
+        palette.select("#graph-show-unavailable").forEach(filter -> filter.setDisplay(!firstNode));
+        if(firstNode)search.setText("");
         clearSelection();
         closeParameterPopup();
         paletteOpen=true;
@@ -603,12 +617,12 @@ public final class PathAbilityGraphEditor {
     }
     public boolean paletteHovered() {return paletteOpen && palette.isSelfOrChildHover();}
     public boolean closePalette() {boolean was=paletteOpen;paletteOpen=false;palette.setDisplay(false);resetFinish();return was;}
-    private void resetFinish() {finishExpected=null;finishSource=null;finishSignature="";finishPreview.setDisplay(false);finishButton.setText(Texts.component("srps.path_ability_graph_editor.text_20"));}
+    private void resetFinish() {finishExpected=null;finishSource=null;finishSignature="";finishPreview.setDisplay(false);EditorIcon.COMPLETE.apply(finishButton,Texts.component("srps.path_ability_graph_editor.text_33"));}
     private void previewFinish() {
         var source=canvas.selectedSource();var additions=PathAbilityCircuits.completion(player,path,source).filter(nodes -> !nodes.isEmpty());if(additions.isEmpty())return;
         finishSource=source;finishExpected=PathAbilityCircuits.graph(player,path);finishSignature=PathAbilityCircuits.completionSignature(additions.get());
         finishPreview.setText(Texts.component("srps.path_ability_graph_editor.text_19", Texts.join(" → ",additions.get().stream().map(n -> n.kind().label()).toList())));
-        finishPreview.setDisplay(true);finishButton.setText(Texts.component("srps.path_ability_graph_editor.text_18"));finishButton.setActive(true);
+        finishPreview.setDisplay(true);EditorIcon.CONFIRM.apply(finishButton,Texts.component("srps.path_ability_graph_editor.text_18"));finishButton.setActive(true);
     }
     private void finish() {
         if(finishExpected==null) {

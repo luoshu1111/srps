@@ -26,6 +26,9 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.*;
 import com.lowdragmc.lowdraglib2.gui.sync.SyncValue;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEventListener;
 import net.luoshu.srps.neoforge.ui.energy.ImaginaryEnergyMenu;
 
 @GameTestHolder("srps_ui")
@@ -103,6 +106,63 @@ public final class LocalizationMenuGameTests {
             });
         }
     }
+    @GameTest(template="empty")
+    public static void firstWireShortcut(GameTestHelper helper) throws ReflectiveOperationException {
+        var player=new FakePlayer(helper.getLevel(),new GameProfile(UUID.randomUUID(),"FirstWire"));
+        var path=net.luoshu.srps.neoforge.registry.SrpsPaths.TRAILBLAZE;
+        PathData.set(player,PathData.get(player).withSelection(PathData.get(player).selection().unlock(path)));
+        var locked=PathAbilityMenu.create(player,path).ui.rootElement;
+        helper.assertTrue(!locked.select("#ability-add-node").findFirst().orElseThrow().isActive(),"add_requires_interface");
+
+        PathData.setLevel(player,path,20);
+        var menu=PathAbilityMenu.create(player,path).ui.rootElement;
+        var canvas=(net.luoshu.srps.neoforge.ui.ability.PathAbilityCanvas)menu.select("#ability-canvas").findFirst().orElseThrow();
+        var guide=menu.select("#first-wire-guide").findFirst().orElseThrow();
+        var field=UIElement.class.getDeclaredField("syncValues");
+        field.setAccessible(true);
+        var guideVisibility=((SyncValue<?>)((List<?>)field.get(guide)).getFirst()).valueProvider;
+        helper.assertTrue(Boolean.FALSE.equals(guideVisibility.get()),"no_guide_before_first_node_unlock");
+        helper.assertTrue(menu.select("#ability-add-node").findFirst().orElseThrow().isActive(),"unlocked_add_active");
+        canvas.openNodePalette();
+        helper.assertTrue(displayed(menu.select("#ability-link-editor").findFirst().orElseThrow()),"add_opens_trigger_first");
+        helper.assertTrue(!displayed(menu.select("#ability-node-palette").findFirst().orElseThrow()),"palette_waits_for_trigger");
+
+        var trigger=net.luoshu.srps.neoforge.registry.SrpsTriggers.HIT;
+        var apply=menu.select("#ability-link-confirm").findFirst().orElseThrow();
+        helper.assertTrue(!apply.isActive(),"apply_waits_for_trigger");
+        var click=UIEvent.create(UIEvents.MOUSE_DOWN);
+        click.target=menu.select("#ability-trigger-"+trigger.elementId()).findFirst().orElseThrow();
+        var onClick=Button.class.getDeclaredField("onClick");
+        onClick.setAccessible(true);
+        ((UIEventListener)onClick.get(click.target)).handleEvent(click);
+        helper.assertTrue(apply.isActive(),"selecting_trigger_enables_apply");
+        PathAbilitySources.configureRule(player,path,0,new PathAbilityRule(trigger,List.of()));
+        canvas.openNodePalette();
+        var kind=net.luoshu.srps.neoforge.registry.SrpsAbilityNodes.CONSTANT;
+        var node=menu.select("#graph-add-"+kind.elementId()).findFirst().orElseThrow();
+        helper.assertTrue(displayed(menu.select("#ability-node-palette").findFirst().orElseThrow())
+            && !displayed(menu.select("#ability-link-editor").findFirst().orElseThrow())
+            && !displayed(menu.select("#graph-category-judgment").findFirst().orElseThrow())
+            && !displayed(node),"configured_trigger_skips_conditions_and_respects_unlocks");
+
+        var plan=PathNodeUnlocks.plan(kind);
+        player.setData(net.luoshu.srps.neoforge.registry.SrpsPathData.NODE_UNLOCKS,Set.of(plan.branches().getFirst().id()));
+        canvas.openNodePalette();
+        canvas.openNodePalette();
+        helper.assertTrue(Boolean.TRUE.equals(guideVisibility.get()),"guide_after_first_node_unlock");
+        helper.assertTrue(displayed(node) && node.isActive(),"unlocked_first_node_available");
+        PathAbilityCircuits.place(player,path,PathAbilityDesign.rootId(0),plan.initial().relocated("first",270,35));
+        helper.assertTrue(PathAbilityCircuits.graph(player,path).edges().contains(new PathAbilityDesign.Edge("root.0","first")),
+            "first_node_connected_to_configured_interface");
+        helper.assertTrue(Boolean.FALSE.equals(guideVisibility.get()),"first_wire_completes_guide");
+        helper.succeed();
+    }
+
+    private static boolean displayed(UIElement element) {
+        return element.getStyleBag().computeCandidate(com.lowdragmc.lowdraglib2.gui.ui.layout.LayoutProperties.DISPLAY)
+            !=dev.vfyjxf.taffy.style.TaffyDisplay.NONE;
+    }
+
     @GameTest(template = "empty")
     public static void commandAndMenus(GameTestHelper helper) throws Exception {
         var player=new FakePlayer(helper.getLevel(),new GameProfile(UUID.randomUUID(),"LocalizationTest")) {
