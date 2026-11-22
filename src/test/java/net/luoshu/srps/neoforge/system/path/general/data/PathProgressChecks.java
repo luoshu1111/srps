@@ -13,6 +13,7 @@ import net.luoshu.srps.neoforge.system.path.nihility.NihilityConversion;
 import net.minecraft.nbt.*;
 import java.util.*;
 import net.luoshu.srps.neoforge.client.ui.PathGalaxyChecks;
+import net.luoshu.srps.neoforge.client.hud.EnergyHudLayoutChecks;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.render.entity.ErosionCrackChecks;
 import net.luoshu.srps.neoforge.system.path.abundance.ErosionChecks;
@@ -112,6 +113,7 @@ public final class PathProgressChecks {
         AbilityGraphBudgetChecks.run();
         PathThemeChecks.run();
         PathGalaxyChecks.run();
+        EnergyHudLayoutChecks.run();
         EnergyPathGridChecks.run();
         PathDetailChecks.run();
         trialContentChecks();

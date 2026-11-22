@@ -70,6 +70,13 @@ public final class PathVisuals {
                     line(g,cx-r*.45f,cy-r*.75f,cx-r*.45f,cy+r*.75f,1.2f,color);
                     line(g,cx+r*.45f,cy-r*.75f,cx+r*.45f,cy+r*.75f,1.2f,color);
                 }
+            } else if(action.equals("energy_hud")) {
+                line(g,cx-r,cy-r*.65f,cx+r,cy-r*.65f,.7f,color);
+                line(g,cx-r,cy-r*.65f,cx-r,cy+r*.65f,.7f,color);
+                line(g,cx-r,cy+r*.65f,cx+r*.3f,cy+r*.65f,.7f,color);
+                line(g,cx+r,cy-r*.65f,cx+r,cy,.7f,color);
+                line(g,cx-r*.55f,cy,cx+r*.25f,cy,.8f,color);
+                rect(g,cx+r*.6f,cy+r*.3f,r*.65f,r*.65f,color);
             } else if(action.equals("appearance")) {
                 for(int row=-1;row<=1;row++) {
                     float sy=cy+row*r*.75f,sx=cx+(row==0?r*.4f:-r*.4f);

@@ -26,6 +26,7 @@ Java 根包为 `net.luoshu.srps.neoforge`。当前节点、游戏进度、界面
 | `ui/common/MainPageNavigation` | 命途主界面与虚数能配置页的左侧页签；默认入口仍为命途主界面 |
 | `client/ui/MainPageTransition` | 主页面页签切换的 0.42 秒牵引展开：页签先伸出，旧内容右移淡出，新内容从所选页签高度向右及上下展开，标题先于主体淡入；外框固定，减少动效时直接切换 |
 | `client` | 客户端显示与输入，client/ui 为公共视觉组件 |
+| `client/hud` | `ImaginaryEnergyHud` 提供虚数能条绘制与主界面按钮入口；包内的 `EnergyHudEditor` 管理编辑草稿，`EnergyHudLayout` 处理拖动和缩放。位置与比例由 `PathUiConfig.ENERGY_HUD` 统一读写 |
 | `entity/misc`、`registry/SrpsEntities` | 幻化实体的同步、碰撞、存档及实体类型注册 |
 | `render/entity` | 实体渲染器，由客户端事件入口 PathClient 注册；幻化的生命周期和还原逻辑仍在 system/path/content |
 

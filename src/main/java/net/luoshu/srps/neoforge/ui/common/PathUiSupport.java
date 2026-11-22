@@ -9,6 +9,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.function.*;
 import net.luoshu.srps.neoforge.client.ui.*;
+import net.luoshu.srps.neoforge.client.hud.ImaginaryEnergyHud;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.resources.ResourceLocation;
@@ -96,7 +97,10 @@ public final class PathUiSupport {
                 viewport.viewContainer.layout(l -> l.width(width).height(height));
                 return Size.of(Math.round(Math.min(availableWidth,width)),Math.round(Math.min(availableHeight,height)));
             }), player);
-        if(player.level().isClientSide())PathUiSkin.attach(ui,root);
+        if(player.level().isClientSide()) {
+            PathUiSkin.attach(ui,root);
+            if(navigation!=null)ImaginaryEnergyHud.installEditorButton(root);
+        }
         return ui;
     }
     public static BindableValue<Integer> state(Player player, PathType path) {
