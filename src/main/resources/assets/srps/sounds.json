@@ -3,14 +3,7 @@
     "sounds": [
       {
         "name": "srps:open",
-        "stream": false
-      }
-    ]
-  },
-  "close": {
-    "sounds": [
-      {
-        "name": "srps:close",
+        "volume": 0.5,
         "stream": false
       }
     ]
@@ -19,6 +12,7 @@
     "sounds": [
       {
         "name": "srps:click",
+        "volume": 0.5,
         "stream": false
       }
     ]
@@ -27,10 +21,11 @@
     "sounds": [
       {
         "name": "srps:mouse_hover",
+        "volume": 0.5,
         "stream": false
       }
     ]
   },
-  "charging": {"sounds": ["srps:charging"]},
-  "charging_end": {"sounds": ["srps:charging_end"]}
+  "charging": {"sounds": [{"name": "srps:charging", "volume": 0.5}]},
+  "charging_end": {"sounds": [{"name": "srps:click", "volume": 0.5}]}
 }

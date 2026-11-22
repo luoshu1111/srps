@@ -77,8 +77,8 @@ public final class UiSounds {
         if(pathScreen(current)) {
             absentTicks=0;
             if(page!=current) {page=current;play(SrpsSounds.OPEN.get());}
-        } else {
-            if(page!=null && ++absentTicks>=3) {page=null;absentTicks=0;play(SrpsSounds.CLOSE.get());}
+        } else if(page!=null && ++absentTicks>=3) {
+            page=null;
         }
         if(!mc.isWindowActive())stopCharge();
         if(charge!=null)charge.tick();
