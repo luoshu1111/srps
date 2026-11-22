@@ -12,6 +12,10 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.luoshu.srps.neoforge.system.path.trailblaze.TeleportAnchors;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ForcedChunksSavedData;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.InteractionHand;
@@ -172,6 +176,63 @@ public final class TeleportGameTests {
         replacement.discard();
         h.assertTrue(TeleportAnchors.resolve(player,id)==null,"destroyed_drop_stops_providing_position");
         h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void anchorCraftsAndSurvivesExplosion(GameTestHelper h) {
+        var level = h.getLevel();
+        var bricks = new ItemStack(Items.STONE_BRICKS);
+        var pearl = new ItemStack(Items.ENDER_PEARL);
+        var input = CraftingInput.of(3,3,List.of(bricks,bricks,bricks,pearl,new ItemStack(Items.DIAMOND),pearl,bricks,bricks,bricks));
+        var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,input,level).orElseThrow();
+        var result = recipe.value().assemble(input,level.registryAccess());
+        var block = SrpsBlocks.TELEPORT_ANCHOR.get();
+        h.assertTrue(result.is(block.asItem()) && result.getCount() == 1,"crafts_one_anchor");
+        var pos = h.absolutePos(new BlockPos(3,3,3));
+        level.setBlockAndUpdate(pos,block.defaultBlockState());
+        block.setPlacedBy(level,pos,block.defaultBlockState(),null,result);
+        level.explode(null,pos.getX()+0.5,pos.getY()+1,pos.getZ()+0.5,2,Level.ExplosionInteraction.TNT);
+        h.assertTrue(level.getBlockState(pos).is(block) && level.getBlockState(pos.above()).is(block),"both_halves_survive_explosion");
+        h.succeed();
+    }
+
+    private static boolean hasTickingTicket(ServerLevel level, ChunkPos chunk) {
+        var data = level.getDataStorage().get(ForcedChunksSavedData.factory(),"chunks");
+        return data != null && data.getEntityForcedChunks().getTickingChunks().values().stream()
+            .anyMatch(chunks -> chunks.contains(chunk.toLong()));
+    }
+
+    @GameTest(template="empty")
+    public static void droppedAnchorsKeepTheirOwnChunksLoaded(GameTestHelper h) {
+        var level = h.getLevel();
+        var pos = h.absolutePos(new BlockPos(256,6,256));
+        level.getChunkAt(pos);
+        var first = new ItemEntity(level,pos.getX(),pos.getY(),pos.getZ(),new ItemStack(SrpsBlocks.TELEPORT_ANCHOR));
+        var second = new ItemEntity(level,pos.getX(),pos.getY(),pos.getZ(),first.getItem().copy());
+        for (var drop : List.of(first,second)) {
+            drop.setDeltaMovement(Vec3.ZERO);
+            drop.setNoGravity(true);
+            drop.lifespan = 1;
+            level.addFreshEntity(drop);
+        }
+        var origin = first.chunkPosition();
+        var destination = new ChunkPos(pos.offset(64,0,0));
+        h.startSequence().thenWaitUntil(() -> {
+            h.assertTrue(hasTickingTicket(level,origin),"unbound_anchor_holds_chunk");
+            h.assertTrue(first.tickCount > 1 && first.isAlive(),"unbound_anchor_ticks_past_expiry");
+        }).thenExecute(() -> {
+            var damage = level.damageSources();
+            for (var source : List.of(damage.lava(),damage.inFire(),damage.explosion(null,null),damage.cactus()))
+                h.assertTrue(!first.hurt(source,100) && first.isAlive(),"anchor_drop_immune_to_damage");
+            first.setPos(pos.offset(64,0,0).getCenter());
+            h.assertTrue(hasTickingTicket(level,origin) && hasTickingTicket(level,destination),"each_anchor_holds_its_chunk");
+            second.discard();
+            h.assertTrue(!hasTickingTicket(level,origin),"last_anchor_releases_old_chunk");
+        }).thenWaitUntil(() -> h.assertTrue(level.getEntity(first.getUUID()) == first,"anchor_loaded_at_destination")).thenExecute(() -> {
+            first.setNoPickUpDelay();
+            first.playerTouch(player(h,"AnchorPickup"));
+            h.assertTrue(first.isRemoved() && !hasTickingTicket(level,destination),"pickup_releases_destination");
+        }).thenSucceed();
     }
 
     @GameTest(template="empty")

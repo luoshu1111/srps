@@ -156,7 +156,7 @@ public final class PathAbilityExecution {
         }
         var inventory=player.getInventory();
         for(int i=0;i<inventory.getContainerSize();i++) {
-            var page=inventory.getItem(i).get(PathReferencePage.CONTENT);
+            var page=PathReferencePage.chargedContent(inventory.getItem(i));
             if(page==null)continue;
             var preset=page.preset().resolve(player.registryAccess());
             if(preset!=null)previewBoxes(player,preset.path,preset.routes,preset.snapshot.rules(),
@@ -191,8 +191,7 @@ public final class PathAbilityExecution {
         var inventory=player.getInventory();
         for(int i=0;i<inventory.getContainerSize();i++) {
             var stack=inventory.getItem(i);
-            if(!stack.is(PathReferencePage.ITEM))continue;
-            var inscription=stack.get(PathReferencePage.CONTENT);
+            var inscription=PathReferencePage.chargedContent(stack);
             if(inscription==null)continue;
             var preset=inscription.preset().resolve(player.registryAccess());
             if(preset!=null && preset.snapshot.rules().stream().anyMatch(rule -> rule.trigger()==trigger))
@@ -223,9 +222,7 @@ public final class PathAbilityExecution {
             }
             if(roots.isEmpty())return;
             if(inscription!=null) {
-                int damage=stack.getDamageValue()+inscription.wear();
-                if(damage>=stack.getMaxDamage())stack.shrink(1);
-                else stack.setDamageValue(damage);
+                if(!PathReferencePage.spendUse(stack,inscription,PathRewards.time(player)))return;
                 player.getInventory().setChanged();
             }
             var execution=new PathAbilityExecution(player,other,value,movement,path,trigger,state,graph,editorSources);

@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.system.path.trailblaze.TeleportAnchors;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.Block;
@@ -31,6 +32,8 @@ public final class TeleportAnchorItem extends BlockItem implements GeoItem {
     }
 
     public TeleportAnchorItem(Block block, Properties properties) { super(block, properties); }
+
+    @Override public boolean canBeHurtBy(ItemStack stack, DamageSource source) { return false; }
 
     public static Component bindingStatus(ItemStack stack) {
         var id = stack.get(TeleportAnchors.ID);

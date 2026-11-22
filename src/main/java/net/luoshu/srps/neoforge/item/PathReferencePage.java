@@ -33,7 +33,22 @@ public final class PathReferencePage extends Item {
     public static final DeferredRegister.DataComponents COMPONENTS=DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE,"srps");
     public static final DeferredHolder<DataComponentType<?>,DataComponentType<Inscription>> CONTENT=COMPONENTS.registerComponentType(
         "reference_page",builder -> builder.persistent(Inscription.CODEC).cacheEncoding());
+    private static final DeferredHolder<DataComponentType<?>,DataComponentType<Long>> LAST_ACTIVATION=COMPONENTS.registerComponentType(
+        "reference_last_activation",builder -> builder.persistent(Codec.LONG));
+    private static final int COOLDOWN_TICKS=10;
     public PathReferencePage(Properties properties) {super(properties);}
+
+    public static Inscription chargedContent(ItemStack stack) {
+        return stack.is(ITEM) && stack.getDamageValue()<stack.getMaxDamage()?stack.get(CONTENT):null;
+    }
+
+    public static boolean spendUse(ItemStack stack,Inscription page,long now) {
+        var last=stack.get(LAST_ACTIVATION);
+        if(last!=null && now>=last && now-last<COOLDOWN_TICKS)return false;
+        stack.set(LAST_ACTIVATION,now);
+        stack.setDamageValue(Math.clamp((long)stack.getDamageValue()+page.wear(),0,stack.getMaxDamage()));
+        return true;
+    }
 
     public static ItemStack creativeStack(Holder.Reference<PathReferencePreset> entry) {
         var preset=entry.value();
@@ -98,9 +113,7 @@ public final class PathReferencePage extends Item {
     public static boolean listens(Player player,PathAbilityRule.Trigger<?> trigger) {
         var inventory=player.getInventory();
         for(int i=0;i<inventory.getContainerSize();i++) {
-            var stack=inventory.getItem(i);
-            if(!stack.is(ITEM))continue;
-            var content=stack.get(CONTENT);
+            var content=chargedContent(inventory.getItem(i));
             if(content==null)continue;
             var preset=content.preset().resolve(player.registryAccess());
             if(preset!=null && preset.routes.stream().anyMatch(r -> preset.snapshot.rules().get(r.root()).trigger()==trigger))return true;

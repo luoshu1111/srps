@@ -34,7 +34,7 @@ public final class SrpsBlocks {
     public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<TeleportAnchorBlockEntity>> TELEPORT_ANCHOR_ENTITY=
         BLOCK_ENTITIES.register("teleport_anchor",() -> BlockEntityType.Builder.of(TeleportAnchorBlockEntity::new,TELEPORT_ANCHOR.get()).build(null));
     static {
-        ITEMS.registerItem("teleport_anchor", p -> new TeleportAnchorItem(TELEPORT_ANCHOR.get(), p), new Item.Properties().stacksTo(1));
+        ITEMS.registerItem("teleport_anchor", p -> new TeleportAnchorItem(TELEPORT_ANCHOR.get(), p), new Item.Properties().stacksTo(1).fireResistant());
         ITEMS.registerSimpleBlockItem(AMBER_CRYSTAL_BLOCK);
         ITEMS.registerSimpleBlockItem(AMBER_CRYSTAL_FACETED);
         ITEMS.registerSimpleBlockItem(AMBER_CRYSTAL_BRICKS);

@@ -229,13 +229,13 @@ public final class ReferencePageGameTests {
         player.getInventory().setItem(17,stack);
         player.setHealth(8);
         PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
-        h.assertTrue(stack.isEmpty() && player.getHealth()==8,"last_charge_starts_wait");
+        h.assertTrue(stack.getCount()==1 && stack.getDamageValue()==stack.getMaxDamage() && player.getHealth()==8,"last_charge_starts_wait");
         var state=player.getData(SrpsPathData.REFERENCE_STATES).get(page.copy());
         h.assertTrue(state!=null && state.hasPending(),"isolated_deferred_state");
         player.setData(SrpsPathData.ABILITY_SOURCES,PathAbilitySourceConfig.EMPTY.with(path,4,new PathAbilityRule(SrpsTriggers.HURT,List.of())));
         PathAbilitySources.clearRuntime(player,path);
         state.resume(net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards.time(player)+20);
-        h.assertTrue(!state.hasPending() && player.getHealth()==9,"paid_effect_survives_breakage_and_editor_changes");
+        h.assertTrue(!state.hasPending() && player.getHealth()==9,"paid_effect_survives_depletion_and_editor_changes");
         h.succeed();
     }
 
@@ -279,8 +279,22 @@ public final class ReferencePageGameTests {
         player.getInventory().setItem(12,stack);
         stack.setDamageValue(stack.getMaxDamage()-1);
         player.getData(SrpsPathData.REFERENCE_STATES).clear();
-        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
-        h.assertTrue(stack.isEmpty() && player.getHealth()==12 && PathAbilityPresets.names(player,path).contains(key),"final_activation_from_inventory_preserves_collection");
-        h.succeed();
+        h.runAfterDelay(9,() -> {
+            PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+            var carried=player.getInventory().getItem(12);
+            h.assertTrue(carried.getDamageValue()==carried.getMaxDamage()-1 && player.getHealth()==11,"page_still_cooling_after_nine_ticks");
+        });
+        h.runAfterDelay(10,() -> {
+            PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+            var carried=player.getInventory().getItem(12);
+            h.assertTrue(carried.getDamageValue()==carried.getMaxDamage() && player.getHealth()==12,"final_activation_at_ten_ticks");
+        });
+        h.runAfterDelay(30,() -> {
+            PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+            var saved=ItemStack.parse(level.registryAccess(),player.getInventory().getItem(12).save(level.registryAccess())).orElseThrow();
+            h.assertTrue(player.getHealth()==12 && saved.getCount()==1 && saved.getDamageValue()==saved.getMaxDamage()
+                && page.equals(saved.get(PathReferencePage.CONTENT)) && PathAbilityPresets.names(player,path).contains(key),"spent_page_remains_readable_and_inactive");
+            h.succeed();
+        });
     }
 }

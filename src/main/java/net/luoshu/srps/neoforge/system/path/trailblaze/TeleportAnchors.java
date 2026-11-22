@@ -9,15 +9,19 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.*;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
+import net.neoforged.neoforge.common.world.chunk.TicketController;
 import net.neoforged.neoforge.event.entity.*;
 import net.neoforged.neoforge.registries.*;
 
@@ -27,8 +31,14 @@ public final class TeleportAnchors extends SavedData {
     public static final DeferredHolder<DataComponentType<?>,DataComponentType<UUID>> ID =
         COMPONENTS.registerComponentType("anchor_id", builder -> builder.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
     private static final Factory<TeleportAnchors> FACTORY = new Factory<>(TeleportAnchors::new, TeleportAnchors::load, null);
+    private static final TicketController DROP_TICKETS = new TicketController(ResourceLocation.parse("srps:teleport_anchor"));
+    private static final String TICKET_CHUNK = "srps_anchor_chunk";
     private final Map<UUID, Location> locations = new HashMap<>();
     private record Location(ResourceKey<Level> level, Vec3 pos, UUID entity) {}
+
+    public static void registerTickets(RegisterTicketControllersEvent event) {
+        event.register(DROP_TICKETS);
+    }
 
     private static TeleportAnchors index(ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(FACTORY,"srps_teleport_anchors");
@@ -79,16 +89,45 @@ public final class TeleportAnchors extends SavedData {
     }
 
     @SubscribeEvent public static void joined(EntityJoinLevelEvent event) {
-        if (event.getEntity() instanceof ItemEntity item && item.getItem().is(SrpsBlocks.TELEPORT_ANCHOR.get().asItem())) track(item);
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ItemEntity item)
+            || !item.getItem().is(SrpsBlocks.TELEPORT_ANCHOR.asItem())) return;
+        item.setUnlimitedLifetime();
+        track(item);
+        var server = level.getServer();
+        server.tell(new TickTask(server.getTickCount(), () -> {
+            if (item.isAddedToLevel() && item.isAlive()) keepDropLoaded(level,item);
+        }));
+    }
+
+    @SubscribeEvent public static void moved(EntityEvent.EnteringSection event) {
+        if (event.didChunkChange() && event.getEntity() instanceof ItemEntity item && item.level() instanceof ServerLevel level
+            && item.getItem().is(SrpsBlocks.TELEPORT_ANCHOR.asItem())) keepDropLoaded(level,item);
+    }
+
+    private static void keepDropLoaded(ServerLevel level, ItemEntity item) {
+        var current = item.chunkPosition();
+        var data = item.getPersistentData();
+        DROP_TICKETS.forceChunk(level,item,current.x,current.z,true,true);
+        if (data.contains(TICKET_CHUNK) && data.getLong(TICKET_CHUNK) != current.toLong()) releaseDrop(level,item);
+        data.putLong(TICKET_CHUNK,current.toLong());
+    }
+
+    private static void releaseDrop(ServerLevel level, ItemEntity item) {
+        var data = item.getPersistentData();
+        var chunk = new ChunkPos(data.getLong(TICKET_CHUNK));
+        DROP_TICKETS.forceChunk(level,item,chunk.x,chunk.z,false,true);
+        data.remove(TICKET_CHUNK);
     }
 
     @SubscribeEvent public static void left(EntityLeaveLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ItemEntity item)
-            || !item.getPersistentData().hasUUID("srps_anchor")) return;
+            || item.getRemovalReason() == null) return;
         if (item.getRemovalReason() == Entity.RemovalReason.UNLOADED_TO_CHUNK) {
-            track(item);
+            if (item.getPersistentData().hasUUID("srps_anchor")) track(item);
             return;
         }
+        if (item.getPersistentData().contains(TICKET_CHUNK)) releaseDrop(level,item);
+        if (!item.getPersistentData().hasUUID("srps_anchor")) return;
         var data = index(level);
         var id = item.getPersistentData().getUUID("srps_anchor");
         var location = data.locations.get(id);

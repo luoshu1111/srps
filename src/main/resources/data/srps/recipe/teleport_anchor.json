@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["SSS", "PDP", "SSS"],
+  "key": {
+    "S": { "item": "minecraft:stone_bricks" },
+    "P": { "item": "minecraft:ender_pearl" },
+    "D": { "item": "minecraft:diamond" }
+  },
+  "result": { "id": "srps:teleport_anchor", "count": 1 }
+}

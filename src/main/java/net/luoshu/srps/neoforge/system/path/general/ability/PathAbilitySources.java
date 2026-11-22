@@ -69,7 +69,7 @@ public final class PathAbilitySources {
                 var carried=new HashSet<UUID>();
                 var inventory=player.getInventory();
                 for(int i=0;i<inventory.getContainerSize();i++) {
-                    var page=inventory.getItem(i).get(PathReferencePage.CONTENT);
+                    var page=PathReferencePage.chargedContent(inventory.getItem(i));
                     if(page!=null)carried.add(page.copy());
                 }
                 for(var entry:List.copyOf(states.entrySet())) {

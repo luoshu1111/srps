@@ -46,6 +46,7 @@ public final class SrpsRegistries {
         registerCreativeTab(bus);
         PathReferencePage.COMPONENTS.register(bus);
         TeleportAnchors.COMPONENTS.register(bus);
+        bus.addListener(TeleportAnchors::registerTickets);
         bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS) event.accept(SrpsBlocks.TELEPORT_ANCHOR);
         });
