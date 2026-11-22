@@ -34,6 +34,8 @@ public final class PathAbilityGraphEditor {
     private static final class Card {
         PathAbilityDesign.Node configuration;UIElement element;float x,y;int width;boolean expanded;
     }
+    private record PaletteChoice(Button button, boolean connectable, boolean exclusive,
+                                 PathNodeAffinities.Status affinity, long missingParameters) {}
     private final PathAbilityCanvas canvas;
     private final Player player;
     private final PathType path;
@@ -48,12 +50,11 @@ public final class PathAbilityGraphEditor {
     private String finishSource;
     private String finishSignature="";
     private final Map<UIElement,String> choiceIssues=new WeakHashMap<>();
-    private boolean showUnavailable,compatibleOnly;
+    private boolean showUnavailable=true,compatibleOnly;
     private final Map<Button,PathAbilityDesign.Node> choices=new LinkedHashMap<>();
     private final Map<UIElement,Supplier<AbilityNodeTooltip.Content>> settingTooltips=new WeakHashMap<>();
     private final Map<UIElement,PathAbilityDesign.Node> tooltipNodes=new WeakHashMap<>();
     private final Map<Button,Category> choiceCategories=new HashMap<>();
-    private final Map<Button,String> choiceNames=new HashMap<>();
     private final Map<Category,Button> categoryButtons=new EnumMap<>(Category.class);
     private TextField search;
     private final UIElement categoryBar=new UIElement();
@@ -232,7 +233,7 @@ public final class PathAbilityGraphEditor {
             button.setOnClick(e -> {if(e.button==0) {category=value;choiceGraph=null;refreshChoices();}});categoryButtons.put(value,button);tabs.addChild(button);
         }
         palette.addChild(tabs);
-        var blocked=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_31"));blocked.setId("graph-show-unavailable");blocked.addClass("graph-show-unavailable");
+        var blocked=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_32"));blocked.setId("graph-show-unavailable");blocked.addClass("graph-show-unavailable");
         blocked.setOnClick(e -> {if(e.button==0) {showUnavailable=!showUnavailable;blocked.setText(showUnavailable?"srps.path_ability_graph_editor.text_32":"srps.path_ability_graph_editor.text_31");choiceGraph=null;refreshChoices();}});
         var compatible=new Button().setText(Texts.component("srps.path_ability_graph_editor.text_30"));compatible.setId("graph-show-compatible");compatible.addClass("graph-show-compatible");
         compatible.setOnClick(e -> {if(e.button==0) {
@@ -261,7 +262,7 @@ public final class PathAbilityGraphEditor {
         var icon=new Button().setText("");icon.addClass("ability-square");icon.addClass("graph-choice-icon");icon.setAllowHitTest(false);button.addChild(icon);
         button.style(st -> st.tooltips(Texts.component(name),Texts.component(hint)));
         if(player.level().isClientSide())button.style(st -> st.overlayTexture(PathUiSkin.texture(PathUiSkin.Surface.PANEL_FRAME,button,new ColorBorderTexture(1,0xFF3A4D5D))));
-        paletteScroll.addScrollViewChild(button);choiceCategories.put(button,group);choiceNames.put(button,name+" "+hint);return button;
+        paletteScroll.addScrollViewChild(button);choiceCategories.put(button,group);return button;
     }
     private void addChoice(Category row,PathAbilityDesign.Kind kind) {
         var button=choiceButton(row,"graph-add-"+(kind.elementId()),kind.label(),description(kind));
@@ -269,7 +270,7 @@ public final class PathAbilityGraphEditor {
         choices.put(button,PathNodeUnlocks.plan(kind)==null?PathAbilityDesign.Node.module("preview",kind,0,0):PathNodeUnlocks.plan(kind).initial().relocated("preview",0,0));
         tooltipNodes.put(button,choices.get(button));
         if(player.level().isClientSide())AbilityGraphVisuals.exclusive(button,choices.get(button));
-        button.setOnClick(e -> {if(e.button==0)beginPlacement(choices.get(button),e);});
+        button.setOnClick(e -> {if(e.button==0)beginPlacement(tooltipNodes.get(button),e);});
         if(player.level().isClientSide())AbilityGraphVisuals.icon((Button)button.getChildren().stream().filter(c -> c.hasClass("graph-choice-icon")).findFirst().orElseThrow(),kind);
     }
     private Set<String> choiceUnlocks=Set.of();
@@ -282,24 +283,56 @@ public final class PathAbilityGraphEditor {
         }
         var source=canvas.selectedSource();var graph=PathAbilityCircuits.graph(player,path);var rules=IntStream.range(0,5).mapToObj(i -> PathAbilitySources.rule(player,path,i)).toList();
         if(finishExpected!=null && (!finishExpected.equals(graph) || !Objects.equals(finishSource,source)))resetFinish();
-        if(Objects.equals(source,paletteSource) && graph.equals(choiceGraph) && rules.equals(choiceRules) && PathNodeUnlocks.owned(player).equals(choiceUnlocks))return;
-        choiceUnlocks=PathNodeUnlocks.owned(player);
-        paletteSource=source;choiceGraph=graph;choiceRules=rules;int count=0;
+        var unlocks=PathNodeUnlocks.owned(player);
+        if(Objects.equals(source,paletteSource) && graph.equals(choiceGraph) && rules.equals(choiceRules) && unlocks.equals(choiceUnlocks))return;
+        choiceUnlocks=unlocks;
+        paletteSource=source;choiceGraph=graph;choiceRules=rules;
+        int root=PathAbilityCircuits.rootOf(graph,source);
+        var trigger=root<0?SrpsTriggers.NONE:rules.get(root).trigger();
+        var visible=new ArrayList<PaletteChoice>();
+        var hidden=new ArrayList<UIElement>();
         finishButton.setActive(PathAbilityCircuits.completion(player,path,source).filter(nodes -> !nodes.isEmpty()).isPresent());
         for(var entry:choices.entrySet()) {
+            var button=entry.getKey();
             var node=entry.getValue();
-            for(var candidate:node.kind().definition().paletteVariants(node)) {
-                if(PathAbilityCircuits.canConnect(player,path,source,candidate)) {node=candidate;entry.setValue(node);tooltipNodes.put(entry.getKey(),node);break;}
+            boolean shown=PathNodeUnlocks.available(unlocks,node)
+                && (category==Category.ALL || category==choiceCategories.get(button))
+                && (query.isBlank() || Texts.format("srps.path_ability_graph_editor.format_3",node.kind().label(),description(node.kind())).toLowerCase(Locale.ROOT).contains(query));
+            boolean available=false;
+            if(shown) {
+                for(var candidate:node.kind().definition().paletteVariants(node)) {
+                    if(PathAbilityCircuits.canConnect(player,path,source,candidate)) {
+                        node=candidate;
+                        available=true;
+                        break;
+                    }
+                }
+                shown=(available || showUnavailable) && (!compatibleOnly || node.affinity(path)==PathNodeAffinities.Status.GOOD);
             }
-            if(player.level().isClientSide())AbilityGraphVisuals.exclusive(entry.getKey(),node);
-            boolean available=PathAbilityCircuits.canConnect(player,path,source,node);
-            boolean shown=compatibleOnly?node.affinity(path)==PathNodeAffinities.Status.GOOD:available || showUnavailable;
-            var group=choiceCategories.get(entry.getKey());
-            shown&=(category==Category.ALL || category==group) && (query.isBlank() || (Texts.format("srps.path_ability_graph_editor.format_3", choiceNames.get(entry.getKey()), description(node.kind()))).toLowerCase(Locale.ROOT).contains(query));
-            entry.getKey().setDisplay(shown);entry.getKey().setActive(available);
-            choiceIssues.put(entry.getKey(),available || !shown?"":PathAbilityCircuits.unavailable(player,path,source,node));
-            if(shown)count++;
+            button.setDisplay(shown);
+            button.setActive(available);
+            if(!shown) {
+                hidden.add(button);
+                continue;
+            }
+            tooltipNodes.put(button,node);
+            choiceIssues.put(button,available?"":PathAbilityCircuits.unavailable(player,path,source,node));
+            if(player.level().isClientSide())AbilityGraphVisuals.exclusive(button,node);
+            boolean exclusive=node.configuration().exclusivePath()!=null || node.kind().definition().imaginaryEnergyExclusive();
+            long missing=AbilityParameterFeedback.evaluate(graph,source,trigger,node,true,path).required().stream()
+                .filter(parameter -> !parameter.available() && !parameter.optional()).count();
+            visible.add(new PaletteChoice(button,available,exclusive,node.affinity(path),missing));
         }
+        visible.sort(Comparator.comparing(PaletteChoice::connectable,Comparator.reverseOrder())
+            .thenComparing(PaletteChoice::exclusive,Comparator.reverseOrder())
+            .thenComparing(PaletteChoice::affinity)
+            .thenComparingLong(PaletteChoice::missingParameters));
+        var order=new ArrayList<UIElement>();
+        visible.forEach(choice -> order.add(choice.button()));
+        order.addAll(hidden);
+        order.add(emptyHint);
+        paletteScroll.viewContainer.reorderChildren(order);
+        int count=visible.size();
         paletteTitleText(count);
         for(var entry:categoryButtons.entrySet()) {if(entry.getKey()==category)entry.getValue().addClass("selected-category");else entry.getValue().removeClass("selected-category");}
         emptyHint.setText(compatibleOnly?"srps.path_ability_graph_editor.text_29":source==null?"srps.path_ability_graph_editor.text_28":"srps.path_ability_graph_editor.text_27");emptyHint.setDisplay(count==0);
