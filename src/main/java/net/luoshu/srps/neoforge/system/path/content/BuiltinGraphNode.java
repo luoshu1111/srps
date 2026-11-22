@@ -133,12 +133,14 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case RANGE -> {
                 if(input.position()!=null) {
                     if (!input.position().isIn(context.player().level())) return null;
+                    input=input.withArea(new PathAbilityExecution.Area(input.position().pos(),node.range().radius()));
                     targets=PathAbilityExecution.rangeTargets(context.player(),input.position().pos(),node.range().radius(),node.range().excludeSelf());
                     if(targets.isEmpty())return null;
                     break;
                 }
                 Entity center=node.range().eventCenter()?context.eventEntity():context.player();
                 if(center==null || center.level()!=context.player().level())return null;
+                input=input.withArea(new PathAbilityExecution.Area(center.position(),node.range().radius()));
                 targets=PathAbilityExecution.rangeTargets(context.player(),center,node.range().radius(),node.range().excludeSelf());
                 if(targets.isEmpty())return null;
             }
@@ -168,6 +170,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             default -> throw Texts.error("srps.builtin_graph_node.text_54");
         }
         if(builtin==BuiltinNode.EVENT_VALUE || builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT)charge=null;
+        if(builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER)input=input.withArea(null);
         if(builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE)filters=0;
         if(builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE || builtin==BuiltinNode.FILTER)
             input=input.withTargets(targets);

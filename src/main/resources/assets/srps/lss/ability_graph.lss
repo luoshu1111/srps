@@ -75,6 +75,10 @@
 .ability-tooltip-footer .ability-tooltip-incompatibility { width: auto; flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .ability-tooltip-footer .ability-tooltip-budget { width: auto; flex-grow: 1; horizontal-align: right; }
 .graph-node-setting { width: 100%; gap-all: 3; flex-shrink: 0; }
+.media-sound-row { width: 100%; flex-direction: row; gap-all: 2; }
+.graph-node-setting .media-sound-row .ability-editor-choice, #graph-parameter-popup .media-sound-row .ability-editor-choice { width: auto; min-width: 0; flex-grow: 1; flex-shrink: 1; flex-basis: 0; overflow: hidden; }
+.media-sound-row .media-preview { width: 18; height: 18; padding-all: 1; flex-shrink: 0; }
+.media-preview .path-action-glyph { width: 14; height: 14; }
 .media-adjustments { width: 100%; flex-direction: row; flex-wrap: wrap; gap-all: 2; }
 .media-adjustments .graph-setting-choice { min-width: 0; min-height: 16; padding-horizontal: 3; flex-grow: 1; }
 .media-result { width: 100%; height: 23; flex-shrink: 0; padding-vertical: 1; padding-horizontal: 4; overflow: hidden; }

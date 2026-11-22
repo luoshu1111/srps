@@ -44,6 +44,12 @@ public final class PathVisuals {
                 line(g,cx-r*.65f,cy-r*.25f,cx,cy-r,.9f,color);
                 line(g,cx+r*.65f,cy-r*.25f,cx,cy-r,.9f,color);
                 line(g,cx-r*.65f,cy+r,cx+r*.65f,cy+r,.9f,color);
+            } else if(action.equals("speaker")) {
+                rect(g,cx-r,cy-r*.3f,r*.5f,r*.6f,color);
+                line(g,cx-r*.5f,cy-r*.3f,cx,cy-r*.8f,1,color);
+                line(g,cx,cy-r*.8f,cx,cy+r*.8f,1,color);
+                line(g,cx,cy+r*.8f,cx-r*.5f,cy+r*.3f,1,color);
+                arc(g,cx,cy,r*.8f,-55,110,1,color);
             } else if(action.equals("trajectory")) {
                 line(g,cx-r,cy+r*.7f,cx-r*.35f,cy-r*.6f,1,color);
                 line(g,cx-r*.35f,cy-r*.6f,cx+r*.3f,cy+r*.15f,1,color);

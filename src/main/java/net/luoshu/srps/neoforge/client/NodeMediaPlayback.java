@@ -10,7 +10,9 @@ import net.minecraft.tags.FluidTags;
 import com.mojang.serialization.JsonOps;
 import net.luoshu.srps.neoforge.system.path.content.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathGraphNode.ResourceValue;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.resources.sounds.*;
 import net.minecraft.core.BlockPos;
@@ -26,6 +28,9 @@ public final class NodeMediaPlayback {
     private record Active(Particle particle, long until, boolean remote) {}
     private static final List<Active> active = new ArrayList<>();
     private static final Map<Integer,SoundInstance> tracks = new HashMap<>();
+    private static SoundInstance preview;
+    private static Screen previewScreen;
+    private static long previewEnd;
     private static ClientLevel world;
     private static long window;
     private static int remoteParticles,remoteSounds;
@@ -34,6 +39,12 @@ public final class NodeMediaPlayback {
     public static void tick() {
         var mc = Minecraft.getInstance();
         var sounds = mc.getSoundManager();
+        if (preview != null && (mc.level != world || mc.screen != previewScreen
+            || Util.getMillis() >= previewEnd || !sounds.isActive(preview))) {
+            sounds.stop(preview);
+            preview = null;
+            previewScreen = null;
+        }
         if (mc.level != world) {
             active.clear();
             tracks.values().forEach(sounds::stop);
@@ -73,11 +84,28 @@ public final class NodeMediaPlayback {
         var previous = tracks.remove(source);
         if (previous != null) manager.stop(previous);
         if (settings.volume() == 0) return;
-        var sound = new SimpleSoundInstance(settings.sound(), SoundSource.RECORDS, settings.volume() / 100f, settings.pitch() / 100f,
-            SoundInstance.createUnseededRandom(), false, 0, remote ? SoundInstance.Attenuation.LINEAR : SoundInstance.Attenuation.NONE,
-            remote ? point.x : 0, remote ? point.y : 0, remote ? point.z : 0, !remote);
+        var sound = sound(settings, remote ? point : Vec3.ZERO, !remote);
         manager.play(sound);
         tracks.put(source,sound);
+    }
+
+    public static void preview(PlayMusicNode.Settings settings) {
+        var mc = Minecraft.getInstance();
+        var sounds = mc.getSoundManager();
+        if (preview != null) sounds.stop(preview);
+        preview = null;
+        previewScreen = null;
+        if (mc.screen == null || settings.volume() == 0 || sounds.getSoundEvent(settings.sound()) == null) return;
+        preview = sound(settings, Vec3.ZERO, true);
+        previewScreen = mc.screen;
+        previewEnd = Util.getMillis() + 5000;
+        sounds.play(preview);
+    }
+
+    private static SoundInstance sound(PlayMusicNode.Settings settings, Vec3 point, boolean relative) {
+        return new SimpleSoundInstance(settings.sound(), SoundSource.RECORDS, settings.volume() / 100f, settings.pitch() / 100f,
+            SoundInstance.createUnseededRandom(), false, 0, relative ? SoundInstance.Attenuation.NONE : SoundInstance.Attenuation.LINEAR,
+            point.x, point.y, point.z, relative);
     }
 
     public static ParticleOptions options(ResourceValue resource, BlockPos origin) {
@@ -105,24 +133,21 @@ public final class NodeMediaPlayback {
         }
     }
 
-    public static void particles(int source, PlaceParticleNode.Settings settings, Vec3 position) {
+    public static void particles(int source, PlaceParticleNode.Settings settings, List<Vec3> positions) {
         var mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || !(position.distanceToSqr(mc.player.position()) <= 64 * 64)) return;
+        if (mc.level == null || mc.player == null || positions.isEmpty() || positions.size() > settings.count()) return;
         boolean remote = source != mc.player.getId();
         if (remote && !PathUiConfig.OTHER_PLAYER_PARTICLES.get()) return;
         tick();
-        if (remote && remoteParticles + settings.count() > 40) return;
+        var nearby = positions.stream().filter(pos -> pos.distanceToSqr(mc.player.position()) <= 64 * 64).toList();
+        if (nearby.isEmpty() || remote && remoteParticles + nearby.size() > 40) return;
         long occupied = active.stream().filter(entry -> entry.remote == remote).count();
-        if (occupied + settings.count() > 200) return;
-        if (remote) remoteParticles += settings.count();
-        var data = options(settings.particle(), BlockPos.containing(position));
+        if (occupied + nearby.size() > 200) return;
+        if (remote) remoteParticles += nearby.size();
+        var data = options(settings.particle(), BlockPos.containing(nearby.getFirst()));
         if (data == null) return;
-        var random = mc.level.random;
-        for (int i = 0; i < settings.count(); i++) {
-            double spread = settings.count() == 1 ? 0 : .4;
-            double x = position.x + (random.nextDouble() - .5) * spread;
-            double y = position.y + (random.nextDouble() - .5) * spread;
-            double z = position.z + (random.nextDouble() - .5) * spread;
+        for (var point : nearby) {
+            double x = point.x, y = point.y, z = point.z;
             Particle particle;
             if ((data == ParticleTypes.BUBBLE_COLUMN_UP || data == ParticleTypes.BUBBLE || data == ParticleTypes.CURRENT_DOWN)
                 && !mc.level.getFluidState(BlockPos.containing(x,y,z)).is(FluidTags.WATER)) {

@@ -351,6 +351,7 @@ public final class PathNodeRegistrationChecks {
 
     public static void run() {
         mediaChecks();
+        ParticlePlacementChecks.run();
         randomChecks();
         amberChecks();
         explosionChecks();

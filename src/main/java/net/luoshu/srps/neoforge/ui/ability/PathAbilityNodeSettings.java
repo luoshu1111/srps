@@ -11,6 +11,8 @@ import java.util.function.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import it.unimi.dsi.fastutil.floats.FloatConsumer;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
+import net.luoshu.srps.neoforge.client.NodeMediaPlayback;
+import net.luoshu.srps.neoforge.system.path.content.PlayMusicNode;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -81,7 +83,21 @@ public final class PathAbilityNodeSettings {
                 }
             } else if(control instanceof PathGraphNode.ResourceChoice choice) {
                 value.setDisplay(false);
-                var button = controlButton(panel);
+                Button button;
+                if (definition instanceof PlayMusicNode music) {
+                    var row = new UIElement().addClass("media-sound-row");
+                    panel.addChild(row);
+                    button = controlButton(row);
+                    var preview = new Button().noText();
+                    preview.addClasses("path-icon-action","media-preview");
+                    preview.style(s -> s.tooltips(Texts.component("srps.media.preview")));
+                    row.addChild(preview);
+                    if (FMLEnvironment.dist.isClient() && (player == null || player.level().isClientSide())) {
+                        PathVisuals.button(preview);
+                        PathVisuals.actionIcon(preview,"speaker",() -> 0);
+                        preview.setOnClick(e -> { if (e.button == 0) NodeMediaPlayback.preview(music.parameters(draft[0])); });
+                    }
+                } else button = controlButton(panel);
                 if (FMLEnvironment.dist.isClient() && (player == null || player.level().isClientSide())) {
                     Runnable refresh = () -> button.setText(RegistryMediaPicker.caption(choice.kind(),choice.value().apply(draft[0]).id()));
                     refresh.run();

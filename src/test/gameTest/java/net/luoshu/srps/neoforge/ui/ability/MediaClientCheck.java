@@ -74,6 +74,7 @@ public final class MediaClientCheck {
             });
             advance();
         } else if (stage == 2 && mc.screen instanceof ModularUIContainerScreen screen && ticks >= 6) {
+            checkPreview(screen);
             checkBinding(screen,82);
             checkBinding(screen,1);
             openPicker(screen,ResourceKind.SOUND,SONG);
@@ -113,6 +114,20 @@ public final class MediaClientCheck {
         } else if (stage == 5 && ticks >= 8) {
             var tracks = (Map<?,?>) playback("tracks");
             if (tracks.size() < 2 || ((List<?>)playback("active")).size() < 2) return;
+            require(playback("preview") == null,"preview_stops_when_editor_closes");
+            var effects = (List<?>)playback("active");
+            require(effects.size() == 11,"single_local_plus_ten_remote_particles");
+            var centers = new ArrayList<net.minecraft.world.phys.Vec3>();
+            for (var effect : effects) {
+                var isRemote = effect.getClass().getDeclaredMethod("remote");
+                isRemote.setAccessible(true);
+                if (!(boolean)isRemote.invoke(effect)) continue;
+                var getter = effect.getClass().getDeclaredMethod("particle");
+                getter.setAccessible(true);
+                var particle = (net.minecraft.client.particle.Particle)getter.invoke(effect);
+                centers.add(particle.getBoundingBox().getCenter());
+            }
+            require(centers.stream().anyMatch(a -> centers.stream().anyMatch(b -> a.distanceToSqr(b) > 4)),"range_spans_multiple_blocks");
             var remote = (SoundInstance)tracks.get(other);
             var local = (SoundInstance)tracks.get(mc.player.getId());
             require(remote != null && !remote.isRelative() && remote.getSource() == SoundSource.RECORDS
@@ -140,15 +155,35 @@ public final class MediaClientCheck {
         var owned = new HashSet<String>();
         for (var type : List.of(SrpsAbilityNodes.KEY_HELD,SrpsAbilityNodes.PLAY_MUSIC,SrpsAbilityNodes.PLACE_PARTICLE))
             owned.add(PathNodeUnlocks.plan(type).branches().getFirst().id());
+        if (player instanceof FakePlayer) PathNodeUnlocks.plan(SrpsAbilityNodes.RANGE).branches().forEach(branch -> owned.add(branch.id()));
         player.setData(SrpsPathData.NODE_UNLOCKS,Set.copyOf(owned));
         var music = new PathAbilityDesign.Node("music",SrpsAbilityNodes.PLAY_MUSIC,0,0);
         var particle = new PathAbilityDesign.Node("particle",SrpsAbilityNodes.PLACE_PARTICLE,0,0);
         var def = (PlaceParticleNode)particle.kind().definition();
-        particle = def.configure(particle,new PlaceParticleNode.Settings(new ResourceValue(BUBBLE,""),1,300,100));
+        particle = def.configure(particle,new PlaceParticleNode.Settings(new ResourceValue(BUBBLE,""),player instanceof FakePlayer ? 10 : 1,300,100));
         var rules = new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
         rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
-        PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(List.of(music,particle),
-            List.of(new PathAbilityDesign.Edge("root.0","music"),new PathAbilityDesign.Edge("music","particle"))),rules);
+        var nodes = new ArrayList<>(List.of(music,particle));
+        var edges = new ArrayList<>(List.of(new PathAbilityDesign.Edge("music","particle")));
+        if (player instanceof FakePlayer) {
+            nodes.add(new PathAbilityDesign.Node("area",SrpsAbilityNodes.RANGE,0,0,0,new PathAbilityDesign.RangeSettings(6,false,false)));
+            edges.add(new PathAbilityDesign.Edge("root.0","area"));
+            edges.add(new PathAbilityDesign.Edge("area","music"));
+        } else edges.add(new PathAbilityDesign.Edge("root.0","music"));
+        PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,edges),rules);
+    }
+    private static void checkPreview(ModularUIContainerScreen screen) throws ReflectiveOperationException {
+        var ui = screen.getMenu().getModularUI();
+        var node = new PathAbilityDesign.Node("preview_test",SrpsAbilityNodes.PLAY_MUSIC,0,0);
+        var music = (PlayMusicNode)node.kind().definition();
+        var panel = PathAbilityNodeSettings.create(music.configure(node,new PlayMusicNode.Settings(SONG,35,150)),
+            Minecraft.getInstance().player,n -> 0,n -> {},(a,b) -> {},null);
+        ui.getElementById("ability-shell").addChild(panel);
+        click(ui.select("#graph-setting-preview_test .media-preview",Button.class).findFirst().orElseThrow());
+        var preview = (SoundInstance)playback("preview");
+        require(preview != null && preview.isRelative() && preview.getLocation().equals(SONG)
+            && preview.getVolume() == .35f && preview.getPitch() == 1.5f && ((Map<?,?>)playback("tracks")).isEmpty(),"local_preview_settings");
+        panel.getParent().removeChild(panel);
     }
     private static void checkBinding(ModularUIContainerScreen screen,int code) {
         var ui = screen.getMenu().getModularUI();

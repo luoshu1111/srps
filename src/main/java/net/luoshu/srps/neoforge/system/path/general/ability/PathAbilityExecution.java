@@ -32,8 +32,10 @@ import net.minecraft.world.level.Level;
 
 public final class PathAbilityExecution {
     private static final ResourceKey<DamageType> DAMAGE=ResourceKey.create(Registries.DAMAGE_TYPE,ResourceLocation.parse("srps:ability_result"));
+    public record Area(Vec3 center, double radius) {}
     public static final class Frame {
         private final List<UUID> crystals,growth;
+        private final Area area;
         private final Double value;
         private final long deadline;
         private final List<Entity> targets;
@@ -44,26 +46,32 @@ public final class PathAbilityExecution {
         private final PathPositionParameter position;
         private final List<PathDefinition.Parameter> pathParameters;
 
-        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters,List<UUID> crystals,List<UUID> growth,long deadline) {
+        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters,List<UUID> crystals,List<UUID> growth,long deadline,Area area) {
+            this.area=area;
             this.deadline=deadline;
             this.crystals=List.copyOf(crystals);this.growth=List.copyOf(growth);
             this.value=value;this.targets=targets==null?null:List.copyOf(targets);this.direction=direction;
             this.charge=charge;this.filters=filters;this.block=block;this.position=position;
             this.pathParameters=List.copyOf(pathParameters);
         }
-        public static Frame empty() {return new Frame(null,null,null,null,0,null,null,List.of(),List.of(),List.of(),Long.MAX_VALUE);}
+        public static Frame empty() {return new Frame(null,null,null,null,0,null,null,List.of(),List.of(),List.of(),Long.MAX_VALUE,null);}
         public List<PathDefinition.Parameter> pathParameters() {return pathParameters;}
         public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
         public Frame provideParameters(List<PathDefinition.Parameter> parameters) {
             if(parameters.isEmpty())return this;
-            return new Frame(value,targets,direction,charge,filters,block,position,Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList(),crystals,growth,deadline);
+            return new Frame(value,targets,direction,charge,filters,block,position,Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList(),crystals,growth,deadline,area);
+        }
+        public Area area() {return area;}
+        public Frame withArea(Area area) {
+            if (this.area == area) return this;
+            return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);
         }
         public List<UUID> crystals() {return crystals;}
         public List<UUID> growth() {return growth;}
-        public Frame withCrystals(List<UUID> crystals) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
-        public Frame withGrowth(List<UUID> growth) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withCrystals(List<UUID> crystals) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
+        public Frame withGrowth(List<UUID> growth) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
         public long deadline() {return deadline;}
-        public Frame withDeadline(long deadline) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,Math.min(this.deadline,deadline));}
+        public Frame withDeadline(long deadline) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,Math.min(this.deadline,deadline),area);}
         public Double value() {return value;}
         public boolean hasTargets() {return targets!=null;}
         public List<Entity> targets() {return targets==null?List.of():targets;}
@@ -73,20 +81,23 @@ public final class PathAbilityExecution {
         public String charge() {return charge;}
         public int filters() {return filters;}
         public PathBlockParameter block() {return block;}
-        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
-        public Frame withTargets(List<Entity> targets) {return new Frame(value,Objects.requireNonNull(targets),direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
+        public Frame withTargets(List<Entity> targets) {return new Frame(value,Objects.requireNonNull(targets),direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
         public Frame withDirection(Vec3 direction) {return withMotionDirection(PathDirectionParameter.fixed(direction));}
-        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,crystals,growth,deadline);}
-        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
-        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
+        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
+        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
         public Frame withBlock(PathBlockParameter block) {
             return withBlockAt(block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()));
         }
         public Frame withBlockAt(PathBlockParameter block,PathPositionParameter position) {
-            return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);
+            return withBlockAt(block,position,null);
+        }
+        public Frame withBlockAt(PathBlockParameter block,PathPositionParameter position,Area area) {
+            return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);
         }
         public PathPositionParameter position() {return position;}
-        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline);}
+        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,null);}
     }
     private final ServerPlayer player;
     private ImaginaryEnergyImpact particleImpact;

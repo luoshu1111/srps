@@ -25,15 +25,20 @@ abstract class MediaResultNode<P> extends PathGraphNode<P> {
     @Override public List<String> details(PathAbilityDesign.Node node) {
         return List.of("srps.node." + name + ".usage", "srps.node." + name + ".example");
     }
-    boolean reserve(PathAbilityExecution context, PathAbilityDesign.Node node, int count, int perSecond) {
+    boolean canReserve(PathAbilityExecution context, PathAbilityDesign.Node node, int count, int perSecond) {
+        if (!context.state().ready(node.id(),context.time())) return false;
         var player = context.player();
-        if (!context.state().ready(node.id(), context.time())) return false;
+        var window = windows.get(player);
+        return window == null || player.tickCount - window.start >= 20 || window.used + count <= perSecond;
+    }
+    boolean reserve(PathAbilityExecution context, PathAbilityDesign.Node node, int count, int perSecond) {
+        if (!canReserve(context,node,count,perSecond)) return false;
+        var player = context.player();
         var window = windows.computeIfAbsent(player, ignored -> new Window());
         if (player.tickCount - window.start >= 20) {
             window.start = player.tickCount;
             window.used = 0;
         }
-        if (window.used + count > perSecond) return false;
         window.used += count;
         context.state().cooldown(node.id(), context.time());
         return true;
