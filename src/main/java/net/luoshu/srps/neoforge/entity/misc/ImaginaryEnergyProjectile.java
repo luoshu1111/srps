@@ -3,6 +3,7 @@ package net.luoshu.srps.neoforge.entity.misc;
 import net.luoshu.srps.neoforge.system.skill.BoxScan;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
+import net.luoshu.srps.neoforge.tools.PhotonExecuter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -10,7 +11,7 @@ import java.util.function.Consumer;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +26,7 @@ import net.minecraft.world.phys.*;
 
 public final class ImaginaryEnergyProjectile extends ThrowableProjectile implements IEntityWithComplexSpawn {
     private static final byte END_PATH = 61;
+    private static final ResourceLocation ENERGY_FX = ResourceLocation.parse("eff_energy_w_1:eff_energy_w");
     private final ArrayDeque<Vec3> waypoints = new ArrayDeque<>();
     private boolean pathDeflected;
     private double initialEnergy = EnergyReleaseSettings.DEFAULT.energy();
@@ -175,14 +177,8 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     }
 
     private void trail(Vec3 start) {
-        if (!level().isClientSide() || isRemoved()) return;
-        Vec3 camera = net.luoshu.srps.neoforge.client.BoxLandingGrid.firstPersonScanCamera(getOwner());
-        Vec3 step = position().subtract(start);
-        int count = Math.max(1, (int) Math.ceil(step.length() / 0.2));
-        for (int i = 0; i < count; i++) {
-            Vec3 point = start.add(step.scale((double) i / count));
-            if (camera != null && (i > 0 || point.distanceToSqr(camera) < 9)) continue;
-            level().addParticle(ParticleTypes.END_ROD, point.x, point.y, point.z, 0, 0, 0);
+        if (level() instanceof ServerLevel server && !isRemoved()) {
+            PhotonExecuter.WorldFx.execute(server, ENERGY_FX, start);
         }
     }
 
@@ -204,7 +200,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
         } finally {
             if (boxScan != null) boxScan.finish();
             discard();
-            server.sendParticles(ParticleTypes.END_ROD, position.x, position.y, position.z, 6, 0.08, 0.08, 0.08, 0.02);
+            PhotonExecuter.WorldFx.execute(server, ENERGY_FX, position);
         }
     }
 }
