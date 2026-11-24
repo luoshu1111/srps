@@ -55,9 +55,9 @@ public final class DirectionGameTests {
                 .map(PathNodeUnlocks.Branch::id).collect(java.util.stream.Collectors.toUnmodifiableSet()));
             PathAbilityCircuits.applyPreset(player,SrpsPaths.TRAILBLAZE,new PathAbilityDesign.Graph(nodes,edges),rules);
             PathAbilityExecution.trigger(player,SrpsTriggers.HIT,west,1);
-            var expected=(mode==0?player.getLookAngle():west.getLookAngle()).normalize();
+            var expected=(mode==0?player.getLookAngle():west.getLookAngle()).normalize().scale(.5);
             h.assertTrue(west.getDeltaMovement().distanceTo(expected)<1e-8,"look_direction_defaults_to_player_only_without_input_entities_"+mode+"_"+west.getDeltaMovement()+"_"+expected);
-            h.assertTrue(east.getDeltaMovement().distanceTo(mode==2?east.getLookAngle().normalize():Vec3.ZERO)<1e-8,"range_targets_receive_their_own_look_direction");
+            h.assertTrue(east.getDeltaMovement().distanceTo(mode==2?east.getLookAngle().normalize().scale(.5):Vec3.ZERO)<1e-8,"range_targets_receive_their_own_look_direction");
             west.discard();east.discard();PathAbilityMovement.clear(player);
         }
         h.succeed();
@@ -99,7 +99,7 @@ public final class DirectionGameTests {
             for(var target:List.of(west,east)) {
                 var direction=center.subtract(target.position());
                 if(horizontal)direction=direction.multiply(1,0,1);
-                var expected=direction.normalize().scale(repel?-1:1);
+                var expected=direction.normalize().scale(repel?-.5:.5);
                 h.assertTrue(target.getDeltaMovement().distanceTo(expected)<1e-8,"both_legacy_presets_replace_each_targets_radial_velocity");
             }
             for(var target:List.of(coincident,outside,protectedTarget))h.assertTrue(target.getDeltaMovement().distanceTo(before)<1e-8,"coincident_outside_and_protected_targets_remain_unchanged");

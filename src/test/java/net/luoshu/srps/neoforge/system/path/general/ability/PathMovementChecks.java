@@ -146,7 +146,7 @@ public final class PathMovementChecks {
                 configured.configuration().validateAvailable(candidatePath);
                 node(SUPPORT).withActionTier(tier).configuration().validateAvailable(candidatePath);
             }
-            check(configured.setting()==tier/5.0 && configured.cost()>=2 && configured.cost()<=11.9,"movement_tiers_retain_refunds_and_an_affordable_maximum");
+            check(configured.setting()==tier/10.0 && configured.cost()>=2 && configured.cost()<=11.9,"movement_tiers_retain_refunds_and_an_affordable_maximum");
             var nodes=List.of(node(READ),node(RATIO),node(DIRECTION),node(SELF),configured);
             var edges=new ArrayList<PathAbilityDesign.Edge>();
             for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));

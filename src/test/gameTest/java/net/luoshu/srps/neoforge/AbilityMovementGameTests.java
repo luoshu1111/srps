@@ -189,7 +189,7 @@ public final class AbilityMovementGameTests {
             graph(player,nodes.toArray(PathAbilityDesign.Node[]::new));sent.clear();player.setKnownMovement(new Vec3(.1,0,0));flush(player);
             var impulse=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
                 && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
-            near(h,impulse.y(),override?2:.2,"Motion uses the move trigger speed or the explicit number");PathAbilityMovement.clear(player);
+            near(h,impulse.y(),override?1:.1,"Motion uses the move trigger speed or the explicit number");PathAbilityMovement.clear(player);
             var supported=player(h);var packets=connection(h,supported);
             if(override)graph(supported,node(CONSTANT,0),node(SUPPORT,0).withActionTier(10));
             else graph(supported,node(SUPPORT,0).withActionTier(10));
@@ -245,7 +245,7 @@ public final class AbilityMovementGameTests {
         player.stopRiding();PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,Entity.RemovalReason.DISCARDED);h.succeed();
     }
     @GameTest(template="empty") public static void movementWithoutEnergyHasNoSpeedCap(GameTestHelper h) {
-        var player=player(h);graph(player,node(CONSTANT,2),node(RATIO,3),node(DIRECTION,3),node(SELF,0),node(MOTION,0));
+        var player=player(h);graph(player,node(CONSTANT,2),node(RATIO,3),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withActionTier(10));
         var sent=connection(h,player);
         PathData.setImaginaryEnergy(player,0);player.setDeltaMovement(Vec3.ZERO);
         player.setKnownMovement(new Vec3(0,1.99,0));flush(player);
@@ -273,11 +273,11 @@ public final class AbilityMovementGameTests {
         h.assertTrue(impulses.size()==1,"branches_send_exactly_one_movement_impulse");
         h.assertTrue(sent.stream().noneMatch(packet -> packet instanceof ClientboundSetEntityMotionPacket),
             "no_duplicate_vanilla_velocity_packet");
-        var impulse=impulses.getFirst();near(h,impulse.y(),.2,"Repeated motion sets the same speed");
+        var impulse=impulses.getFirst();near(h,impulse.y(),.1,"Repeated motion sets the same speed");
         near(h,PathData.getImaginaryEnergy(player),100,"Combined impulse consumes no energy");
         h.assertTrue(player.getDeltaMovement().equals(original) && !player.hurtMarked,"do_not_schedule_a_second_vanilla_velocity_overwrite");
         var current=new Vec3(-.12,-.0784,.07);var after=impulse.apply(current);
-        h.assertTrue(after.distanceTo(new Vec3(0,.2,0))<1e-8,"motion_replaces_the_clients_current_velocity");
+        h.assertTrue(after.distanceTo(new Vec3(0,.1,0))<1e-8,"motion_replaces_the_clients_current_velocity");
         PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void airSupportChangesCollisionAndEditingReleasesIt(GameTestHelper h) {
@@ -298,7 +298,7 @@ public final class AbilityMovementGameTests {
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         var impulse=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
-        near(h,impulse.y(),.4,"Highest tier scales input to 200 percent");PathAbilityMovement.clear(player);h.succeed();
+        near(h,impulse.y(),.2,"Highest tier applies 100 percent of input");PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void waterSupportAndCrouchAreComposed(GameTestHelper h) {
         var player=player(h);var water=BlockPos.containing(player.getX(),player.getY()-1,player.getZ());
@@ -326,7 +326,7 @@ public final class AbilityMovementGameTests {
         graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         double total=first.getDeltaMovement().length()+second.getDeltaMovement().length();
-        near(h,total,2,"All targets receive full motion");
+        near(h,total,1,"All targets receive full motion");
         h.assertTrue(first.getDeltaMovement().y>0 && second.getDeltaMovement().y>0,"both_group_members_must_move");
         graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
@@ -349,7 +349,7 @@ public final class AbilityMovementGameTests {
         center.setPos(player.getX()+1,player.getY(),player.getZ());
         graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(RANGE,2),node(MOTION,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
-        for(var item:items)near(h,item.getDeltaMovement().y,1,"Crowded nonliving targets must receive full motion");
+        for(var item:items)near(h,item.getDeltaMovement().y,.5,"Crowded nonliving targets must receive full motion");
         for(var item:items)item.discard();
         PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,Entity.RemovalReason.DISCARDED);h.succeed();
     }

@@ -95,7 +95,7 @@ public final class SrpsAbilityNodes {
         common(RANDOM_DECIMAL, 20);
         staged(WAIT_TRIGGER, 20, 3, 5);
         staged(HARM, 20, 5, 10);
-        PathNodeUnlocks.registerExclusive(MOTION,20,10,10,20,20,30,30,40,40,50);
+        PathNodeUnlocks.registerExclusive(MOTION,20,27,37,49,67,90,122,164,222,300);
         PathNodeUnlocks.registerExclusive(SUPPORT,40,20,20,30,30,40,40,50,50,50);
         PathNodeUnlocks.registerExclusive(IGNORE_COLLISION,60);
         PathNodeUnlocks.registerExclusive(TELEPORT,60);

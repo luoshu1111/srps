@@ -50,14 +50,15 @@ public final class AbilityBalanceChecks {
         for(var kind:PathAbilityDesign.Kind.availableTypes())if(kind.terminal()) {
             var initial=PathAbilityDesign.Node.module("action",kind,0,0);
             if (!(kind.definition() instanceof BuiltinGraphNode)) continue;
-            check(initial.actionTier()==5 && initial.setting()==1,"action_starts_at_100_percent");
+            double step=kind==SrpsAbilityNodes.MOTION?.1:.2;
+            check(initial.actionTier()==5 && initial.setting()==5*step,"action_starts_at_tier_five");
             check(initial.initialTarget()==(kind==SrpsAbilityNodes.HARM?SrpsAbilityNodes.OTHER:SrpsAbilityNodes.SELF),"action_initial_target");
-            near(kind==SrpsAbilityNodes.SUPPORT?2:1,initial.actionValue(null),"Missing input uses initial number");
+            near((kind==SrpsAbilityNodes.SUPPORT?2:1)*5*step,initial.actionValue(null),"Missing input uses initial number");
             near(0,initial.actionValue(0.0),"Explicit zero overrides initial number");
             for(int tier=1;tier<=10;tier++) {
                 var node=initial.withActionTier(tier);
-                near(tier/5.0,node.setting(),"Ten tiers reach 200 percent");
-                near(3*tier/5.0,node.actionValue(3.0),"Input overrides initial number before scaling");
+                near(tier*step,node.setting(),"Strength scales linearly by action type");
+                near(3*tier*step,node.actionValue(3.0),"Input overrides initial number before scaling");
                 near(initial.defaultCost()*Math.clamp(tier/5.0,.5,1)+actionExtra[tier-1],node.cost(),"Shared exponential action surcharge keeps low tiers unchanged");
                 for(var status:PathNodeAffinities.Status.values())try(var ignored=PathNodeAffinities.register(path,"action-check",status,n -> n.kind()==kind)) {
                     double difference=node.cost(path)-initial.cost(path);

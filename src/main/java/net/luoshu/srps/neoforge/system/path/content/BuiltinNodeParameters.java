@@ -27,6 +27,7 @@ final class BuiltinNodeParameters {
     public double setting() {
         if(kind==BuiltinNode.CONSTANT)return preset+1;
         if(kind==BuiltinNode.RANGE)return range.radius();
+        if(kind==BuiltinNode.MOTION)return actionTier()/10.0;
         if(kind.terminal())return actionTier()/5.0;
         if(kind.discrete())return preset+1;
         if(preset>=1000) {
@@ -43,7 +44,7 @@ final class BuiltinNodeParameters {
     public double cost() {
         double base=defaultCost();
         if(kind==BuiltinNode.CONSTANT)return base+parameterExtraCost();
-        if(kind.terminal())return Math.round((base*Math.clamp(setting(),.5,1)+parameterExtraCost())*100)/100.0;
+        if(kind.terminal())return Math.round((base*Math.clamp(actionTier()/(double)DEFAULT_ACTION_TIER,.5,1)+parameterExtraCost())*100)/100.0;
         return (kind.presets().isEmpty() || kind.discrete())?base:Math.round((base*Math.max(.5,setting()/(kind==BuiltinNode.RANGE?3:withPreset(0).setting()))+parameterExtraCost())*100)/100.0;
     }
     public int defaultCost() {
