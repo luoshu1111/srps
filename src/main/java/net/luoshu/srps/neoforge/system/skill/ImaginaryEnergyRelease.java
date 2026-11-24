@@ -39,6 +39,13 @@ public final class ImaginaryEnergyRelease {
         bus.addListener(ImaginaryEnergyRelease::logout);
     }
 
+    public static boolean setParticleRgb(ServerPlayer player, int red, int green, int blue) {
+        if (!EnergyParticleColors.validChannel(red) || !EnergyParticleColors.validChannel(green)
+                || !EnergyParticleColors.validChannel(blue)) return false;
+        player.setData(SrpsPathData.ENERGY_PARTICLE_COLORS, new EnergyParticleColors(red, green, blue));
+        return true;
+    }
+
     public static void setHeld(ServerPlayer player, boolean held) {
         ReleaseState state = STATES.computeIfAbsent(player, ignored -> new ReleaseState());
         state.lastInput = player.tickCount;
@@ -115,6 +122,7 @@ public final class ImaginaryEnergyRelease {
     private static boolean launch(ServerPlayer player, EnergyReleaseSettings settings, int count, boolean scan) {
         var level = player.serverLevel();
         var aim = aim(player, settings);
+        var colors = player.getData(SrpsPathData.ENERGY_PARTICLE_COLORS);
         Vec3 origin = aim.origin(), direction = aim.direction(), right = aim.right(), up = aim.up();
         var spawned = new ArrayList<ImaginaryEnergyProjectile>(count);
 
@@ -127,7 +135,7 @@ public final class ImaginaryEnergyRelease {
                 if (level.clip(new ClipContext(origin, start, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
                     .getType() != HitResult.Type.MISS) continue;
             }
-            var projectile = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), level);
+            var projectile = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), level, colors);
             projectile.setOwner(player);
             projectile.setPos(start);
             projectile.shoot(direction.x, direction.y, direction.z, (float) settings.speed(), 0.0F);
