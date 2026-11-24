@@ -3,6 +3,7 @@ package net.luoshu.srps.neoforge.entity.misc;
 import net.luoshu.srps.neoforge.system.skill.BoxScan;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
+import net.luoshu.srps.neoforge.system.skill.EnergyParticleColors;
 import net.luoshu.srps.neoforge.tools.PhotonExecuter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -26,7 +27,8 @@ import net.minecraft.world.phys.*;
 
 public final class ImaginaryEnergyProjectile extends ThrowableProjectile implements IEntityWithComplexSpawn {
     private static final byte END_PATH = 61;
-    private static final ResourceLocation ENERGY_FX = ResourceLocation.parse("eff_energy_w_1:eff_energy_w");
+    private static final Vec3 ENERGY_FX_SCALE = new Vec3(0.5, 0.5, 0.5);
+    private final ResourceLocation energyFx;
     private final ArrayDeque<Vec3> waypoints = new ArrayDeque<>();
     private boolean pathDeflected;
     private double initialEnergy = EnergyReleaseSettings.DEFAULT.energy();
@@ -79,7 +81,13 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     }
 
     public ImaginaryEnergyProjectile(EntityType<? extends ImaginaryEnergyProjectile> type, Level level) {
+        this(type, level, EnergyParticleColors.DEFAULT);
+    }
+
+    public ImaginaryEnergyProjectile(EntityType<? extends ImaginaryEnergyProjectile> type, Level level,
+                                     EnergyParticleColors colors) {
         super(type, level);
+        energyFx = colors.chooseEffect(random);
     }
 
     @Override
@@ -178,8 +186,13 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
 
     private void trail(Vec3 start) {
         if (level() instanceof ServerLevel server && !isRemoved()) {
-            PhotonExecuter.WorldFx.execute(server, ENERGY_FX, start);
+            playEnergyFx(server, start);
         }
+    }
+
+    private void playEnergyFx(ServerLevel server, Vec3 position) {
+        PhotonExecuter.WorldFx.execute(server, energyFx, position, Vec3.ZERO, ENERGY_FX_SCALE,
+                0, false, true, false);
     }
 
     @Override
@@ -200,7 +213,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
         } finally {
             if (boxScan != null) boxScan.finish();
             discard();
-            PhotonExecuter.WorldFx.execute(server, ENERGY_FX, position);
+            playEnergyFx(server, position);
         }
     }
 }
