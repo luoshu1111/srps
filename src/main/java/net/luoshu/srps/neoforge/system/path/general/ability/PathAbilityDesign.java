@@ -85,10 +85,8 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         public Node withRange(RangeSettings range) {return new Node(id,kind,x,y,preset(),range);}
         public int preset() {return kind.definition().preset(this);}
         public RangeSettings range() {return kind.definition().range(this);}
-        public int motionMode() {return kind.definition().motionMode(this);}
         public int actionTier() {return kind.definition().actionTier(this);}
         public Node withActionTier(int tier) {return kind.definition().withActionTier(this,tier);}
-        public Node withMotion(int mode,int tier) {return kind.definition().withMotion(this,mode,tier);}
         public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityExecution.Frame input) {return kind.definition().execute(context,this,input);}
         public double parameterExtraCost() {return kind.definition().parameterExtraCost(this);}
         public double initialValue() {return kind.definition().initialValue();}

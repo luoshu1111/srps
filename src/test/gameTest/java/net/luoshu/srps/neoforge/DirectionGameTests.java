@@ -51,6 +51,8 @@ public final class DirectionGameTests {
             for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
             var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
             rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
+            player.setData(SrpsPathData.NODE_UNLOCKS,nodes.stream().flatMap(node -> PathNodeUnlocks.plan(node.kind()).branches().stream())
+                .map(PathNodeUnlocks.Branch::id).collect(java.util.stream.Collectors.toUnmodifiableSet()));
             PathAbilityCircuits.applyPreset(player,SrpsPaths.TRAILBLAZE,new PathAbilityDesign.Graph(nodes,edges),rules);
             PathAbilityExecution.trigger(player,SrpsTriggers.HIT,west,1);
             var expected=(mode==0?player.getLookAngle():west.getLookAngle()).normalize();
@@ -61,23 +63,26 @@ public final class DirectionGameTests {
         h.succeed();
     }
     @GameTest(template="empty") public static void radialMotion(GameTestHelper h) {
-        for(boolean repel:List.of(false,true))for(boolean horizontal:List.of(false,true))for(int mode=0;mode<2;mode++) {
+        for(boolean repel:List.of(false,true))for(boolean horizontal:List.of(false,true))for(int legacyPreset=0;legacyPreset<2;legacyPreset++) {
             var player=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"DirectionCheck"));
             var center=Vec3.atCenterOf(h.absolutePos(new BlockPos(4,4,4)));
             player.setPos(center.x,center.y,center.z);
             PathRewards.unlock(player,SrpsPaths.TRAILBLAZE);PathData.setLevel(player,SrpsPaths.TRAILBLAZE,100);
             MainPathManager.select(player,SrpsPaths.TRAILBLAZE);
             var nodes=new ArrayList<PathAbilityDesign.Node>();
+            nodes.add(new PathAbilityDesign.Node("self",SELF,0,0));
             nodes.add(new PathAbilityDesign.Node("position",ENTITY_POSITION,0,0));
             nodes.add(new PathAbilityDesign.Node("range",RANGE,0,0).withRange(new PathAbilityDesign.RangeSettings(3,false,true)));
             nodes.add(new PathAbilityDesign.Node("toward",DIRECTION,0,0,6));
             if(horizontal)nodes.add(new PathAbilityDesign.Node("horizontal",DIRECTION,0,0,2));
             if(repel)nodes.add(new PathAbilityDesign.Node("reverse",DIRECTION,0,0,5));
-            nodes.add(new PathAbilityDesign.Node("motion",MOTION,0,0,mode));
+            nodes.add(new PathAbilityDesign.Node("motion",MOTION,0,0,legacyPreset));
             var edges=new ArrayList<PathAbilityDesign.Edge>();
             for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
             var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
             rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
+            player.setData(SrpsPathData.NODE_UNLOCKS,nodes.stream().flatMap(node -> PathNodeUnlocks.plan(node.kind()).branches().stream())
+                .map(PathNodeUnlocks.Branch::id).collect(java.util.stream.Collectors.toUnmodifiableSet()));
             PathAbilityCircuits.applyPreset(player,SrpsPaths.TRAILBLAZE,new PathAbilityDesign.Graph(nodes,edges),rules);
             var west=h.spawn(EntityType.ZOMBIE,new BlockPos(2,3,4));
             var east=h.spawn(EntityType.ZOMBIE,new BlockPos(6,3,4));
@@ -95,8 +100,7 @@ public final class DirectionGameTests {
                 var direction=center.subtract(target.position());
                 if(horizontal)direction=direction.multiply(1,0,1);
                 var expected=direction.normalize().scale(repel?-1:1);
-                if(mode==0)expected=before.add(expected);
-                h.assertTrue(target.getDeltaMovement().distanceTo(expected)<1e-8,"each_target_receives_its_own_radial_direction_and_motion_mode");
+                h.assertTrue(target.getDeltaMovement().distanceTo(expected)<1e-8,"both_legacy_presets_replace_each_targets_radial_velocity");
             }
             for(var target:List.of(coincident,outside,protectedTarget))h.assertTrue(target.getDeltaMovement().distanceTo(before)<1e-8,"coincident_outside_and_protected_targets_remain_unchanged");
             var first=west.getDeltaMovement();

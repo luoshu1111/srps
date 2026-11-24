@@ -86,9 +86,7 @@ public abstract class PathGraphNode<P> {
     public boolean configurable() {return true;}
     public PathNodeType.Instance<P> numericConfiguration(int preset,PathAbilityDesign.RangeSettings range) {throw Texts.error("srps.path_graph_node.text_4");}
     public PathAbilityDesign.Node withPreset(PathAbilityDesign.Node node,int preset) {return new PathAbilityDesign.Node(node.id(),node.kind(),node.x(),node.y(),numericConfiguration(preset,null));}
-    public int motionMode(PathAbilityDesign.Node node) {return 0;}
     public PathAbilityDesign.Node withActionTier(PathAbilityDesign.Node node,int tier) {throw Texts.error("srps.path_graph_node.text_3");}
-    public PathAbilityDesign.Node withMotion(PathAbilityDesign.Node node,int mode,int tier) {throw Texts.error("srps.path_graph_node.text_2");}
     public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return List.of(node);}
     public List<List<PathAbilityDesign.Kind>> completionPrefixes() {return List.of(List.of());}
     public int preset(PathAbilityDesign.Node node) {return 0;}

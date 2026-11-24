@@ -321,7 +321,7 @@ public final class TransfigurePerformanceCheck {
         var nodes=List.of(new PathAbilityDesign.Node("other",SrpsAbilityNodes.OTHER,0,0),new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0),range,
             new PathAbilityDesign.Node("seconds",SrpsAbilityNodes.CONSTANT,0,0,4),new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0),
             new PathAbilityDesign.Node("direction",SrpsAbilityNodes.DIRECTION,0,0,6),new PathAbilityDesign.Node("speed",SrpsAbilityNodes.CONSTANT,0,0,0),
-            new PathAbilityDesign.Node("motion",SrpsAbilityNodes.MOTION,0,0).withMotion(1,5));
+            new PathAbilityDesign.Node("motion",SrpsAbilityNodes.MOTION,0,0));
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
@@ -342,7 +342,7 @@ public final class TransfigurePerformanceCheck {
             new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0),
             new PathAbilityDesign.Node("direction",SrpsAbilityNodes.DIRECTION,0,0,3),
             new PathAbilityDesign.Node("speed",SrpsAbilityNodes.CONSTANT,0,0,0),
-            new PathAbilityDesign.Node("motion",SrpsAbilityNodes.MOTION,0,0).withMotion(1,5));
+            new PathAbilityDesign.Node("motion",SrpsAbilityNodes.MOTION,0,0));
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
@@ -379,7 +379,7 @@ public final class TransfigurePerformanceCheck {
             new PathAbilityDesign.Node("phase",SrpsAbilityNodes.IGNORE_COLLISION,0,0),
             new PathAbilityDesign.Node("toward",SrpsAbilityNodes.DIRECTION,0,0,6),
             new PathAbilityDesign.Node("reverse",SrpsAbilityNodes.DIRECTION,0,0,5),
-            new PathAbilityDesign.Node("motion",SrpsAbilityNodes.MOTION,0,0).withMotion(1,5));
+            new PathAbilityDesign.Node("motion",SrpsAbilityNodes.MOTION,0,0));
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));

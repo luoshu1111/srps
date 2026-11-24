@@ -103,7 +103,6 @@ public final class AbilityBalanceChecks {
             var second=first.relocated("second",100,0);
             boolean standardTiers = kind.definition() instanceof BuiltinGraphNode;
             if(standardTiers)second=second.withActionTier(10);
-            if(kind==SrpsAbilityNodes.MOTION)second=second.withMotion(1,10);
             var third=first.relocated("third",200,0);
             if(standardTiers)third=third.withActionTier(1);
             var nodes=List.of(first,second,third);

@@ -54,7 +54,7 @@ final class BuiltinNodeParameters {
     public String presetLabel() {
         if(kind==BuiltinNode.CONSTANT)return number(setting());
         if(kind==BuiltinNode.RANGE)return Texts.format("srps.builtin_node_parameters.text_13", number(range.radius()), (range.eventCenter()?"srps.builtin_node_parameters.text_10":"srps.builtin_node_parameters.text_9"), (range.excludeSelf()?"srps.builtin_node_parameters.text_12":"srps.builtin_node_parameters.text_11"));
-        if(kind.terminal())return Texts.format("srps.builtin_node_parameters.text_8", (kind==BuiltinNode.MOTION?Texts.resolve(kind.presets().get(node.motionMode()))+" · ":""), number(setting()*100), actionTier());
+        if(kind.terminal())return Texts.format("srps.builtin_node_parameters.text_8", number(setting()*100), actionTier());
         if(kind.presets().isEmpty())return "";
         if(preset<1000)return kind.presets().get(preset);
         return switch(kind) {

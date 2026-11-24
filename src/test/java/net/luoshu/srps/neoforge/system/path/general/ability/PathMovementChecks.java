@@ -130,11 +130,15 @@ public final class PathMovementChecks {
         PathAbilityDesign.Graph.validateRoute(List.of(node(CONSTANT),node(READ)));
         rejects(() -> node(RANGE).withPreset(1201));
         var motion=node(MOTION);
-        check(motion.setting()==1 && motion.withPreset(1).setting()==1,"existing_movement_modes_retain_default_strength");
-        for(int mode=0;mode<2;mode++)for(int tier=1;tier<=PathAbilityDesign.Node.MAX_ACTION_TIER;tier++) {
-            var configured=motion.withMotion(mode,tier);
-            check(configured.configuration().exclusivePath()==SrpsPaths.TRAILBLAZE,"all_motion_modes_and_tiers_share_trailblaze_ownership");
-            check(configured.motionMode()==mode && configured.actionTier()==tier,"mode_and_tier_are_independent");
+        var controls=MOTION.definition().controls(motion);
+        check(controls.size()==1 && controls.getFirst() instanceof PathGraphNode.NumberControl,"motion_only_has_strength_control");
+        check(MOTION.definition().paletteVariants(motion).equals(List.of(motion)),"motion_has_one_palette_entry");
+        for(int tier=1;tier<=PathAbilityDesign.Node.MAX_ACTION_TIER;tier++) {
+            var configured=motion.withActionTier(tier);
+            int legacyIndex=tier==5?0:tier<5?tier:tier-1;
+            check(motion.withPreset(2*legacyIndex).actionTier()==tier && motion.withPreset(2*legacyIndex+1).actionTier()==tier,"legacy_motion_presets_keep_strength");
+            check(configured.configuration().exclusivePath()==SrpsPaths.TRAILBLAZE,"all_motion_tiers_share_trailblaze_ownership");
+            check(configured.actionTier()==tier,"motion_tier_matches_selection");
             for(var candidatePath:PathType.values()) {
                 var heal=node(HEAL).withActionTier(tier);
                 check(heal.configuration().exclusivePath()==SrpsPaths.ABUNDANCE,"healing_belongs_to_abundance_at_every_tier");
@@ -143,7 +147,6 @@ public final class PathMovementChecks {
                 node(SUPPORT).withActionTier(tier).configuration().validateAvailable(candidatePath);
             }
             check(configured.setting()==tier/5.0 && configured.cost()>=2 && configured.cost()<=11.9,"movement_tiers_retain_refunds_and_an_affordable_maximum");
-            check(configured.withMotion(1-mode,tier).actionTier()==tier,"changing_mode_preserves_strength_tier");
             var nodes=List.of(node(READ),node(RATIO),node(DIRECTION),node(SELF),configured);
             var edges=new ArrayList<PathAbilityDesign.Edge>();
             for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
@@ -151,12 +154,12 @@ public final class PathMovementChecks {
             var path=SrpsPaths.TRAILBLAZE;
             check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"movement_tier_survives_share_roundtrip");
         }
-        rejects(() -> motion.withMotion(2,5));rejects(() -> motion.withMotion(0,0));rejects(() -> motion.withMotion(0,11));rejects(() -> motion.withPreset(20));
+        rejects(() -> motion.withActionTier(0));rejects(() -> motion.withActionTier(11));rejects(() -> motion.withPreset(20));
         var path=SrpsPaths.TRAILBLAZE;
         check(PathNodeAffinities.Status.POOR.extraPercent()==30,"poor_affinity_adds_thirty_percent");
         check(PathNodeAffinities.Status.CONFLICT.extraPercent()==80,"conflict_affinity_adds_eighty_percent");
         try(var affinity=PathNodeAffinities.register(path,"tier-check",PathNodeAffinities.Status.CONFLICT,n -> n.kind()==MOTION)) {
-            check(Math.abs(motion.withMotion(1,9).cost(path)-11.83)<1e-8,"tier_fee_is_not_multiplied_by_affinity_penalty");
+            check(Math.abs(motion.withActionTier(9).cost(path)-11.83)<1e-8,"tier_fee_is_not_multiplied_by_affinity_penalty");
         } catch(Exception error) {throw new AssertionError(error);}
         check(node(RATIO).withPreset(2000).setting()==2,"amplification_reaches_200_percent");
         check(node(RANGE).withRange(new PathAbilityDesign.RangeSettings(8,true,false)).setting()==8,"range_reaches_eight_blocks");
@@ -248,7 +251,7 @@ public final class PathMovementChecks {
             var random=(net.luoshu.srps.neoforge.system.path.content.RandomNode)kind.definition();
             for(boolean direction:List.of(false,true))check(random.configure(node(kind),direction).affinity(SrpsPaths.ELATION)==PathNodeAffinities.Status.GOOD,"elation_accepts_random_numbers_and_directions");
         }
-        check(node(MOTION).withPreset(1).affinity(abundance)==PathNodeAffinities.Status.CONFLICT,"motion_setting_mode_retains_exclusive_ownership");
+        check(node(MOTION).withPreset(1).affinity(abundance)==PathNodeAffinities.Status.CONFLICT,"legacy_motion_preset_retains_exclusive_ownership");
         for(var kind:List.of(MOTION,SUPPORT))
             check(node(kind).affinity(abundance)==PathNodeAffinities.Status.CONFLICT,"exclusive_movement_overrides_poor_affinity");
         check(node(HEAL).affinity(trailblaze)==PathNodeAffinities.Status.CONFLICT,"foreign_exclusive_node_cannot_show_good_affinity");

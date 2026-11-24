@@ -21,7 +21,7 @@ public enum BuiltinNode implements StringRepresentable {
         public boolean terminal() {return this==HEAL || this==HARM || this==MOTION || this==SUPPORT;}
         public boolean configurable() {return this==CONSTANT || terminal() || !presets().isEmpty();}
         public boolean judgment() {return this==SNEAKING || this==SPRINTING || this==JUMPING;}
-        public boolean discrete() {return judgment() || this==READ || this==FILTER || this==MOTION;}
+        public boolean discrete() {return judgment() || this==READ || this==FILTER;}
         public int maximumPreset() {return this==RATIO?2000:this==RANGE?1200:1500;}
         public List<String> presets() {
             return switch(this) {
@@ -31,7 +31,7 @@ public enum BuiltinNode implements StringRepresentable {
                 case READ -> List.of("srps.srps_triggers.text_10","srps.builtin_node.text_10","srps.builtin_node.text_9");
                 case RANGE -> List.of(Texts.format("srps.unit.blocks", 3),Texts.format("srps.unit.blocks", 1),Texts.format("srps.unit.blocks", 6));
                 case FILTER -> List.of("srps.builtin_node.text_7","srps.builtin_node.text_6","srps.builtin_node.text_5","srps.builtin_node.text_4","srps.builtin_node.text_3");
-                case MOTION -> List.of("srps.builtin_node.text_2","srps.builtin_node.text_1");default -> List.of();
+                default -> List.of();
             };
         }
         public static final Codec<BuiltinNode> CODEC=StringRepresentable.fromEnum(BuiltinNode::values);

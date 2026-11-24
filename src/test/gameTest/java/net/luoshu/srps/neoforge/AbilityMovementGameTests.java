@@ -37,6 +37,8 @@ public final class AbilityMovementGameTests {
         var pos=h.absolutePos(new BlockPos(1,3,1));player.setPos(pos.getX()+.5,pos.getY(),pos.getZ()+.5);
         PathRewards.unlock(player,SrpsPaths.TRAILBLAZE);PathData.setLevel(player,SrpsPaths.TRAILBLAZE,100);
         MainPathManager.select(player,SrpsPaths.TRAILBLAZE);PathData.setImaginaryEnergy(player,100);
+        player.setData(SrpsPathData.NODE_UNLOCKS,PathNodeUnlocks.plans().stream().flatMap(plan -> plan.branches().stream())
+            .map(PathNodeUnlocks.Branch::id).collect(java.util.stream.Collectors.toUnmodifiableSet()));
         player.setHealth(player.getMaxHealth()-4);return player;
     }
     private static PathAbilityDesign.Node node(PathAbilityDesign.Kind kind,int preset) {
@@ -182,19 +184,19 @@ public final class AbilityMovementGameTests {
     @GameTest(template="empty") public static void motionAndSupportDefaultInputs(GameTestHelper h) {
         for(boolean override:List.of(false,true)) {
             var player=player(h);var sent=connection(h,player);var nodes=new ArrayList<PathAbilityDesign.Node>();
-            if(override)nodes.add(node(READ,0));
+            if(override)nodes.add(node(CONSTANT,0));
             nodes.add(node(DIRECTION,3));nodes.add(node(MOTION,0).withActionTier(10));
             graph(player,nodes.toArray(PathAbilityDesign.Node[]::new));sent.clear();player.setKnownMovement(new Vec3(.1,0,0));flush(player);
             var impulse=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
                 && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
-            near(h,impulse.y(),override?.2:2,"Motion uses initial one or explicit number and defaults to self");PathAbilityMovement.clear(player);
+            near(h,impulse.y(),override?2:.2,"Motion uses the move trigger speed or the explicit number");PathAbilityMovement.clear(player);
             var supported=player(h);var packets=connection(h,supported);
             if(override)graph(supported,node(CONSTANT,0),node(SUPPORT,0).withActionTier(10));
             else graph(supported,node(SUPPORT,0).withActionTier(10));
             packets.clear();supported.setKnownMovement(new Vec3(.1,0,0));flush(supported);
             var support=packets.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
                 && custom.payload() instanceof PathMovementSync).map(packet -> (PathMovementSync)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
-            near(h,support.ticks(),override?40:80,"Support scales initial duration or explicit seconds");PathAbilityMovement.clear(supported);
+            near(h,support.ticks(),override?40:4,"Support scales the trigger value or explicit seconds");PathAbilityMovement.clear(supported);
         }
         h.succeed();
     }
@@ -243,18 +245,18 @@ public final class AbilityMovementGameTests {
         player.stopRiding();PathAbilityMovement.clear(player);h.getLevel().removePlayerImmediately(player,Entity.RemovalReason.DISCARDED);h.succeed();
     }
     @GameTest(template="empty") public static void movementWithoutEnergyHasNoSpeedCap(GameTestHelper h) {
-        var player=player(h);graph(player,node(CONSTANT,0),node(RATIO,3),node(DIRECTION,3),node(SELF,0),node(MOTION,0));
+        var player=player(h);graph(player,node(CONSTANT,2),node(RATIO,3),node(DIRECTION,3),node(SELF,0),node(MOTION,0));
         var sent=connection(h,player);
         PathData.setImaginaryEnergy(player,0);player.setDeltaMovement(Vec3.ZERO);
         player.setKnownMovement(new Vec3(0,1.99,0));flush(player);
         var impulses=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).toList();
         h.assertTrue(impulses.size()==1,"motion_sends_an_impulse_with_zero_energy");
-        near(h,impulses.getFirst().apply(new Vec3(0,1.99,0)).length(),2.99,"Acceleration has no custom speed limit");
-        near(h,PathData.getImaginaryEnergy(player),0,"Capped motion consumes no energy");
+        near(h,impulses.getFirst().apply(new Vec3(0,1.99,0)).length(),3,"Assigned speed has no custom limit");
+        near(h,PathData.getImaginaryEnergy(player),0,"Motion consumes no energy");
         PathAbilityMovement.clear(player);h.succeed();
     }
-    @GameTest(template="empty") public static void playerMotionIsOneRelativeImpulseAcrossBranches(GameTestHelper h) {
+    @GameTest(template="empty") public static void playerMotionDoesNotStackAcrossBranches(GameTestHelper h) {
         var player=player(h);var sent=connection(h,player);
         var nodes=List.of(node(CONSTANT,0),node(RATIO,0),node(DIRECTION,3),
             new PathAbilityDesign.Node("self_a",SELF,0,0,0),new PathAbilityDesign.Node("motion_a",MOTION,0,0,0),
@@ -270,14 +272,12 @@ public final class AbilityMovementGameTests {
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).toList();
         h.assertTrue(impulses.size()==1,"branches_send_exactly_one_movement_impulse");
         h.assertTrue(sent.stream().noneMatch(packet -> packet instanceof ClientboundSetEntityMotionPacket),
-            "do_not_send_absolute_velocity_alongside_relative_movement");
-        var impulse=impulses.getFirst();near(h,impulse.y(),.4,"Both branches retain full effect");
+            "no_duplicate_vanilla_velocity_packet");
+        var impulse=impulses.getFirst();near(h,impulse.y(),.2,"Repeated motion sets the same speed");
         near(h,PathData.getImaginaryEnergy(player),100,"Combined impulse consumes no energy");
         h.assertTrue(player.getDeltaMovement().equals(original) && !player.hurtMarked,"do_not_schedule_a_second_vanilla_velocity_overwrite");
         var current=new Vec3(-.12,-.0784,.07);var after=impulse.apply(current);
-        near(h,after.x,current.x,"Retain the client's newer strafe direction");
-        near(h,after.y,current.y+.4,"Retain gravity while adding the impulse");
-        near(h,after.z,current.z,"Retain the client's newer lateral movement");
+        h.assertTrue(after.distanceTo(new Vec3(0,.2,0))<1e-8,"motion_replaces_the_clients_current_velocity");
         PathAbilityMovement.clear(player);h.succeed();
     }
     @GameTest(template="empty") public static void airSupportChangesCollisionAndEditingReleasesIt(GameTestHelper h) {
@@ -292,20 +292,9 @@ public final class AbilityMovementGameTests {
         player.move(MoverType.SELF,new Vec3(0,-.5,0));near(h,player.getY(),height-.5,"Editing removes physical support");
         PathAbilityMovement.clear(player);h.succeed();
     }
-    @GameTest(template="empty") public static void motionTiersScaleBothModes(GameTestHelper h) {
-        for(int mode=0;mode<2;mode++) {
-            var player=player(h);var sent=connection(h,player);
-            graph(player,node(CONSTANT,0),node(RATIO,2),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(mode,10));sent.clear();
-            player.setKnownMovement(new Vec3(0,.03,0));flush(player);
-            var impulse=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
-                && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
-            double expected=mode==0?.1:.07;
-            near(h,impulse.y(),expected,"Tier ten doubles strength and preserves the chosen mode");
-            near(h,PathData.getImaginaryEnergy(player),100,"Tier consumes no energy");
-            PathAbilityMovement.clear(player);
-        }
+    @GameTest(template="empty") public static void motionTierScalesAssignedSpeed(GameTestHelper h) {
         var player=player(h);var sent=connection(h,player);
-        graph(player,node(CONSTANT,0),node(RATIO,0),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withMotion(0,10));sent.clear();
+        graph(player,node(CONSTANT,0),node(RATIO,0),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withActionTier(10));sent.clear();
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);
         var impulse=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();

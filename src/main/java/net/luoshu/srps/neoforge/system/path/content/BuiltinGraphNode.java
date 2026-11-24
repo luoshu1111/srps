@@ -157,7 +157,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 double amount=node.actionValue(context.optionalNumber(input,node.initialValue()));
                 if(!Double.isFinite(amount) || amount<=0)return null;
                 double actual=0;
-                if(node.kind()==SrpsAbilityNodes.MOTION)actual=context.applyMotion(amount,targets,direction,node.motionMode()==1);
+                if(node.kind()==SrpsAbilityNodes.MOTION)actual=context.applyMotion(amount,targets,direction);
                 else if(node.kind()==SrpsAbilityNodes.SUPPORT) {
                     actual=PathAbilityMovement.support(context.player(),targets.stream().filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList(),amount,filters,context.editorEffectOwner());context.recordMotion(actual*2);
                 } else for(var target:targets)actual+=context.applyHealth(amount,target,builtin==BuiltinNode.HEAL);
@@ -308,8 +308,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         if(discrete())for(int i=0;i<presets().size();i++) {
             int preset=i;
             choices.add(new Option("graph-choice-"+node.id()+"-"+i,presets().get(i),
-                n -> (builtin==BuiltinNode.MOTION?n.motionMode():n.preset())==preset,
-                n -> builtin==BuiltinNode.MOTION?n.withMotion(preset,n.actionTier()):n.withPreset(preset)));
+                n -> n.preset()==preset,n -> n.withPreset(preset)));
         }
         if(builtin==BuiltinNode.RANGE) {
             choices.add(new Option("graph-range-center","srps.builtin_graph_node.text_4",n -> n.range().eventCenter(),n ->
@@ -336,15 +335,10 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         return List.copyOf(result);
     }
 
-    @Override public int motionMode(PathAbilityDesign.Node node) {return builtin==BuiltinNode.MOTION?node.preset()%2:0;}
     @Override public PathAbilityDesign.Node withActionTier(PathAbilityDesign.Node node,int tier) {
         if(!terminal() || tier<1 || tier>PathAbilityDesign.Node.MAX_ACTION_TIER)throw Texts.error("srps.builtin_graph_node.text_2");
         int index=tier==5?0:tier<5?tier:tier-1;
-        return node.withPreset(builtin==BuiltinNode.MOTION?index*2+node.motionMode():index);
-    }
-    @Override public PathAbilityDesign.Node withMotion(PathAbilityDesign.Node node,int mode,int tier) {
-        if(builtin!=BuiltinNode.MOTION || mode<0 || mode>1)throw Texts.error("srps.builtin_graph_node.text_1");
-        return node.withPreset(mode).withActionTier(tier);
+        return node.withPreset(builtin==BuiltinNode.MOTION?index*2:index);
     }
     @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {
         return discrete()?IntStream.range(0,presets().size()).mapToObj(node::withPreset).toList():List.of(node);
