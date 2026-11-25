@@ -14,6 +14,6 @@ public final class TrailblazeEnergyTrail {
     public static void start(ImaginaryEnergyProjectile projectile, double radius) {
         double size = Math.clamp(radius, 0.2, 1.0);
         PhotonExecuter.EntityFx.execute(projectile, EFFECT, Vec3.ZERO, Vec3.ZERO, new Vec3(size, size, size),
-            0, false, false, EntityEffectExecutor.AutoRotate.NONE);
+            0, false, true, EntityEffectExecutor.AutoRotate.NONE);
     }
 }
