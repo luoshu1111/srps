@@ -34,7 +34,7 @@ public final class ImaginaryEnergyRenderer {
     private static final RenderType SURFACE = RenderType.beaconBeam(WHITE, true);
     private ImaginaryEnergyRenderer() {}
 
-    private record Burst(int owner, int number, float width, float radius, boolean curved) {}
+    private record Burst(int owner, int number, float width, float radius, boolean curved, int argb) {}
     private record Hit(Vec3 position, long tick) {}
     private static final Map<Level, Hit> HITS = new WeakHashMap<>();
 
@@ -42,10 +42,10 @@ public final class ImaginaryEnergyRenderer {
         HITS.put(level, new Hit(position, level.getGameTime()));
     }
 
-    private record Ray(Vec3 origin, Vec3 offset, float width, float radius, int yaw, int pitch) {
+    private record Ray(Vec3 origin, Vec3 offset, float width, float radius, int argb, int yaw, int pitch) {
         static Ray of(ImaginaryEnergyProjectile shot) {
             Vec3 direction = shot.getDeltaMovement();
-            return new Ray(shot.beamTurns().getFirst(), shot.muzzleOffset(), shot.cubeWidth(), shot.beamRadius(),
+            return new Ray(shot.beamTurns().getFirst(), shot.muzzleOffset(), shot.cubeWidth(), shot.beamRadius(), shot.beamArgb(),
                 (int) Math.round(Math.atan2(direction.x, direction.z) * 10000),
                 (int) Math.round(Math.atan2(direction.y, direction.horizontalDistance()) * 10000));
         }
@@ -66,8 +66,9 @@ public final class ImaginaryEnergyRenderer {
         int latestLocalBurst = 0;
         for (var entity : level.entitiesForRendering()) {
             if (!(entity instanceof ImaginaryEnergyProjectile shot) || shot.cubeWidth() == 0 || shot.beamBounds() == null) continue;
+            if ((shot.beamArgb() >>> 24) == 0) continue;
             if (shot.beamBurst() != 0 && shot.beamTurns().size() == 1 && shot.getOwner() instanceof Player owner) {
-                var burst = new Burst(owner.getId(), shot.beamBurst(), shot.cubeWidth(), shot.beamRadius(), shot.curvedBeam());
+                var burst = new Burst(owner.getId(), shot.beamBurst(), shot.cubeWidth(), shot.beamRadius(), shot.curvedBeam(), shot.beamArgb());
                 bursts.computeIfAbsent(burst, unused -> new BurstBeam()).include(shot, partialTick);
                 if (owner == camera.getEntity()) latestLocalBurst = Math.max(latestLocalBurst, burst.number());
                 continue;
@@ -197,7 +198,7 @@ public final class ImaginaryEnergyRenderer {
         Vec3 local = muzzle.subtract(camera.getPosition());
         pose.translate(local.x, local.y, local.z);
         boolean firstPerson = !camera.isDetached() && camera.getEntity() == shot.getOwner();
-        return new Beam(pose, buffers.getBuffer(SURFACE), muzzle, shot.cubeWidth(), shot.beamRadius(), firstPerson);
+        return new Beam(pose, buffers.getBuffer(SURFACE), muzzle, shot.cubeWidth(), shot.beamRadius(), shot.beamArgb(), firstPerson);
     }
 
     private static void render(ImaginaryEnergyProjectile shot, float partialTick, Camera camera, PoseStack pose,
@@ -254,14 +255,16 @@ public final class ImaginaryEnergyRenderer {
         private final Vec3 muzzle;
         private final float width;
         private final float opacity;
+        private final int rgb;
         private final boolean firstPerson;
 
-        Beam(PoseStack pose, VertexConsumer surface, Vec3 muzzle, float width, float radius, boolean firstPerson) {
+        Beam(PoseStack pose, VertexConsumer surface, Vec3 muzzle, float width, float radius, int argb, boolean firstPerson) {
             this.pose = pose;
             this.surface = surface;
             this.muzzle = muzzle;
             this.width = width;
-            this.opacity = 1F - 0.65F * (float) (radius / EnergyReleaseSettings.Axis.RADIUS.max);
+            this.rgb = argb & 0xFFFFFF;
+            this.opacity = (argb >>> 24) / 255F * (1F - 0.65F * (float) (radius / EnergyReleaseSettings.Axis.RADIUS.max));
             this.firstPerson = firstPerson;
             path.add(Vec3.ZERO);
         }
@@ -327,7 +330,7 @@ public final class ImaginaryEnergyRenderer {
         }
 
         private void shell(Ring start, Ring end, float scale, int alpha, boolean startCap, boolean endCap) {
-            int color = (Math.round(alpha * opacity * (firstPerson ? 0.55F : 1F)) << 24) | 0xFFFFFF;
+            int color = (Math.round(alpha * opacity * (firstPerson ? 0.55F : 1F)) << 24) | rgb;
             for (int i = 0; i < 4; i++) {
                 int next = (i + 1) % 4;
                 vertex(start, i, scale, color);

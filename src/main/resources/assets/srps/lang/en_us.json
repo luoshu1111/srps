@@ -100,6 +100,8 @@
   "srps.energy_path.preview": "Custom path",
   "srps.energy_config.invalid_path": "The path contains invalid points, points outside the grid, or overlapping segments",
   "srps.energy_config.preview": "Release Preview",
+  "srps.energy_config.beam.color": "Beam Color",
+  "srps.energy_config.beam.color_help": "Hue on the right. Opacity below.",
   "srps.energy_config.launch_speed": "Speed %s blocks/tick",
   "srps.energy_config.gravity_guide": "Dashed: with gravity",
   "srps.energy_config.diameter": "Diameter",

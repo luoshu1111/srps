@@ -325,9 +325,12 @@ public final class ImaginaryEnergyGameTests {
         h.assertTrue(shots.size() == 1 && shots.getFirst().remainingEnergy() == 40, "point_launch_keeps_full_projectile_energy");
         h.assertTrue(shots.getFirst().cubeWidth() > 0, "zero_radius_cube_visible");
         var full = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), h.getLevel());
-        var curved = new EnergyReleaseSettings(40, 10, 5, 5, 3, EnergyFlightPath.STRAIGHT, EnergyReleaseSettings.Frame.VIEW, true);
+        var curved = new EnergyReleaseSettings(40, 10, 5, 5, 3, EnergyFlightPath.STRAIGHT, EnergyReleaseSettings.Frame.VIEW, true, 0x702AD4BE);
         h.assertTrue(EnergyReleaseSettings.decode(curved.encode()).getOrThrow().curvedBeam(), "curved_beam_saved");
+        h.assertTrue(EnergyReleaseSettings.decode(curved.encode()).getOrThrow().beamArgb() == 0x702AD4BE, "beam_color_and_alpha_saved");
         var legacy = curved.encode();
+        legacy.remove("beam_argb");
+        h.assertTrue(EnergyReleaseSettings.decode(legacy).getOrThrow().beamArgb() == 0xFFFFFFFF, "legacy_beam_is_white");
         legacy.remove("curved_beam");
         h.assertTrue(!EnergyReleaseSettings.decode(legacy).getOrThrow().curvedBeam(), "legacy_beam_is_straight");
         full.showReleaseCube(curved, 7);
@@ -341,6 +344,7 @@ public final class ImaginaryEnergyGameTests {
         }
         h.assertTrue(full.cubeWidth() == 5 && tracked.beamRadius() == 5 && tracked.beamBurst() == 7 && tracked.curvedBeam(),
             "full_width_beam_preserves_radius_and_burst_on_tracking");
+        h.assertTrue(tracked.beamArgb() == curved.beamArgb(), "tracking_keeps_launch_color_and_alpha");
         h.assertTrue(PathData.getImaginaryEnergy(player) == 9, "high_energy_upkeep_is_thirty_plus_speed_fee");
         ImaginaryEnergyRelease.setHeld(player, false);
         h.succeed();

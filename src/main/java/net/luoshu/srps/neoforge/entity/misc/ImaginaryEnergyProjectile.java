@@ -42,6 +42,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     private Vec3 viewOffset = Vec3.ZERO;
     private boolean curvedBeam;
     private float beamRadius;
+    private int beamArgb = EnergyReleaseSettings.DEFAULT_BEAM_ARGB;
     private int beamBurst;
     private int previousTurnCount;
     private boolean pathDeflected;
@@ -96,6 +97,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
             buffer.writeVec3(viewOffset);
             buffer.writeBoolean(curvedBeam);
             buffer.writeFloat(beamRadius);
+            buffer.writeInt(beamArgb);
             buffer.writeVarInt(beamBurst);
         }
     }
@@ -114,6 +116,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
             viewOffset = buffer.readVec3();
             curvedBeam = buffer.readBoolean();
             beamRadius = buffer.readFloat();
+            beamArgb = buffer.readInt();
             beamBurst = buffer.readVarInt();
         }
         previousTurnCount = beamTurns.size();
@@ -131,6 +134,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     public void showReleaseCube(EnergyReleaseSettings settings, int burst) {
         float coreWidth = getBbWidth() + (float) (0.01 * settings.energy() + 0.02 * settings.strength());
         beamRadius = (float) settings.radius();
+        beamArgb = settings.beamArgb();
         curvedBeam = settings.curvedBeam();
         float width = Math.min(MAX_BEAM_WIDTH, coreWidth + beamRadius);
         entityData.set(CUBE_WIDTH, width);
@@ -151,6 +155,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     public Vec3 viewOffset() { return viewOffset; }
     public boolean curvedBeam() { return curvedBeam; }
     public float beamRadius() { return beamRadius; }
+    public int beamArgb() { return beamArgb; }
     public int beamBurst() { return beamBurst; }
     public AABB beamBounds() { return beamBounds; }
 

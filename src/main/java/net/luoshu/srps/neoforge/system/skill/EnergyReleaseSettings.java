@@ -7,7 +7,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.util.StringRepresentable;
 
-public record EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed, EnergyFlightPath path, Frame frame, boolean curvedBeam) {
+public record EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed, EnergyFlightPath path, Frame frame, boolean curvedBeam, int beamArgb) {
+    public static final int DEFAULT_BEAM_ARGB = 0xFFFFFFFF;
     public static final EnergyReleaseSettings DEFAULT = new EnergyReleaseSettings(2, 1, 1, 1, 1);
 
     public EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed) {
@@ -20,6 +21,10 @@ public record EnergyReleaseSettings(double energy, double strength, double frequ
 
     public EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed, EnergyFlightPath path, Frame frame) {
         this(energy, strength, frequency, radius, speed, path, frame, false);
+    }
+
+    public EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed, EnergyFlightPath path, Frame frame, boolean curvedBeam) {
+        this(energy, strength, frequency, radius, speed, path, frame, curvedBeam, DEFAULT_BEAM_ARGB);
     }
 
     public enum Frame implements StringRepresentable {
@@ -71,7 +76,8 @@ public record EnergyReleaseSettings(double energy, double strength, double frequ
             Axis.SPEED.codec().fieldOf("initial_speed").forGetter(EnergyReleaseSettings::speed),
             EnergyFlightPath.CODEC.optionalFieldOf("flight_path", EnergyFlightPath.STRAIGHT).forGetter(EnergyReleaseSettings::path),
             Frame.CODEC.optionalFieldOf("launch_frame", Frame.VIEW).forGetter(EnergyReleaseSettings::frame),
-            Codec.BOOL.optionalFieldOf("curved_beam", false).forGetter(EnergyReleaseSettings::curvedBeam)
+            Codec.BOOL.optionalFieldOf("curved_beam", false).forGetter(EnergyReleaseSettings::curvedBeam),
+            Codec.INT.optionalFieldOf("beam_argb", DEFAULT_BEAM_ARGB).forGetter(EnergyReleaseSettings::beamArgb)
         ).apply(instance, EnergyReleaseSettings::new)).validate(settings -> settings.valid()
             ? DataResult.success(settings) : DataResult.error(() -> "srps.energy_config.invalid"));
     }

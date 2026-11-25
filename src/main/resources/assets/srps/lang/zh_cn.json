@@ -78,6 +78,8 @@
   "srps.energy_hud.edit_guide": "拖动能量条移动，拖动四角缩放。点击空白处或按回车保存，Esc 取消。",
   "srps.energy_config.title": "虚数能配置",
   "srps.energy_config.preview": "外放预览",
+  "srps.energy_config.beam.color": "光束颜色",
+  "srps.energy_config.beam.color_help": "右侧调色相，下方调不透明度。",
   "srps.energy_path.title": "三维轨迹画板",
   "srps.energy_path.legacy_draft": "旧轨迹含越界或重叠线段。草稿保留了该段之前的轨迹，保存后生效。",
   "srps.energy_path.guide": "拖动圆环续画 · Shift＋左拖从末点接线 · 左拖空白旋转 · 右拖平移 · 滚轮缩放",

@@ -2,11 +2,13 @@ package net.luoshu.srps.neoforge.ui.energy;
 
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.BindableValue;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ColorSelector;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Slider;
@@ -42,6 +44,9 @@ final class EnergyReleaseEditor {
     final Button relativePosition = new Button();
     final Button beamMode = new Button();
     private boolean curvedBeam;
+    private int beamArgb = EnergyReleaseSettings.DEFAULT_BEAM_ARGB;
+    private ColorSelector colorPicker;
+    private final UIElement colorSwatch = new UIElement();
     private Frame frame = Frame.VIEW;
     private Runnable refreshTrajectory = () -> {};
     private EnergyFlightPath path = EnergyFlightPath.STRAIGHT;
@@ -54,7 +59,16 @@ final class EnergyReleaseEditor {
         var panel = new UIElement().setId("imaginary-energy-content").addClass("energy-config-content");
         var preview = new UIElement().addClass("path-preview").addClass("energy-release-preview");
         var chart = new UIElement().setId("energy-release-chart").addClass("path-preview-view");
-        preview.addChildren(heading("srps.energy_config.preview"), chart);
+        var previewTitle = new Label().setText(Texts.component("srps.energy_config.preview"));
+        previewTitle.addClass("path-preview-heading");
+        var colors = new UIElement().addClass("energy-color-panel");
+        colors.setDisplay(false);
+        var colorToggle = new Button().setText(Texts.component("srps.energy_config.beam.color"));
+        colorToggle.setId("energy-color-toggle");
+        colorToggle.setActive(false);
+        colorSwatch.addClass("energy-color-swatch").setAllowHitTest(false);
+        var colorActions = new UIElement().addClass("energy-color-actions").addChildren(colorSwatch, colorToggle);
+        preview.addChildren(previewTitle, chart, colors, colorActions);
         var flight = new UIElement().addClass("path-preview").addClass("energy-flight-preview");
         var trajectory = new UIElement().setId("energy-release-trajectory").addClass("path-preview-view");
         var legend = new Label();
@@ -127,6 +141,7 @@ final class EnergyReleaseEditor {
                     controls.values().forEach(control -> control.slider().setActive(true));
                     save.setActive(true);
                     beamMode.setActive(true);
+                    colorToggle.setActive(true);
                     sketch.setActive(true);
                 });
             }).build());
@@ -149,6 +164,23 @@ final class EnergyReleaseEditor {
             message[0] = Texts.component("srps.energy_config.saved");
         });
         if (player.level().isClientSide()) {
+            colorToggle.setOnClick(event -> {
+                if (!ready || event.button != 0) return;
+                if (colorPicker == null) {
+                    colorPicker = new ColorSelector();
+                    colorPicker.setId("energy-beam-color").addClass("energy-color-picker");
+                    colorPicker.removeChild(colorPicker.textContainer);
+                    colorPicker.hsbButton.setDisplay(false);
+                    colorPicker.pickerContainer.layout(layout -> layout.heightPercent(100));
+                    colorPicker.setColor(beamArgb, false).setOnColorChangeListener(this::updateColor);
+                    colors.addChildren(colorPicker, new Label().setText(Texts.component("srps.energy_config.beam.color_help")).addClass("micro"));
+                }
+                boolean open = chart.isDisplayed();
+                chart.setDisplay(!open);
+                colors.setDisplay(open);
+                previewTitle.setText(Texts.component(open ? "srps.energy_config.beam.color" : "srps.energy_config.preview"));
+                colorToggle.setText(Texts.component(open ? "srps.energy_config.preview" : "srps.energy_config.beam.color"));
+            });
             rows.viewPort.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
             PathVisuals.frame(preview, false);
             PathVisuals.frame(flight, false);
@@ -237,13 +269,20 @@ final class EnergyReleaseEditor {
     private EnergyReleaseSettings settings() {
         return new EnergyReleaseSettings(draft.get(Axis.ENERGY), draft.get(Axis.STRENGTH),
             draft.get(Axis.FREQUENCY), draft.get(Axis.RADIUS), draft.get(Axis.SPEED), activeBoard == null ? path : activeBoard.draftPath(),
-            frame, curvedBeam);
+            frame, curvedBeam, beamArgb);
+    }
+
+    private void updateColor(int argb) {
+        beamArgb = argb;
+        colorSwatch.style(style -> style.backgroundTexture(new ColorRectTexture(argb)));
     }
 
     private void load(EnergyReleaseSettings settings) {
         path = settings.path();
         frame = settings.frame();
         curvedBeam = settings.curvedBeam();
+        updateColor(settings.beamArgb());
+        if (colorPicker != null) colorPicker.setColor(beamArgb, false);
         for (var axis : Axis.values()) setValue(axis, settings.value(axis));
         if (activeBoard != null) activeBoard.load(path);
         else refreshTrajectory.run();

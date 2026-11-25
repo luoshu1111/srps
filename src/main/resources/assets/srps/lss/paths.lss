@@ -194,6 +194,11 @@ button { height: 20; flex-shrink: 0; }
 .main-navigation-tab .__button_text__ { width: 100%; horizontal-align: center; }
 .energy-config-content { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-width: 0; min-height: 0; gap-all: 6; }
 .energy-release-preview, .energy-release-sidebar { width: 50%; flex-shrink: 1; min-width: 0; min-height: 0; }
+.energy-color-panel, .energy-color-picker { flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 0; }
+.energy-color-panel { gap-all: 2; }
+.energy-color-actions { flex-direction: row; justify-content: center; align-items: center; height: 16; gap-all: 4; flex-shrink: 0; }
+.energy-color-actions button { height: 16; min-width: 74; }
+.energy-color-swatch { width: 12; height: 12; }
 .energy-release-sidebar { gap-all: 6; }
 .energy-flight-preview { flex-grow: 1; flex-basis: 76; gap-all: 2; }
 .energy-flight-heading, .energy-flight-metrics { flex-direction: row; flex-shrink: 0; }
