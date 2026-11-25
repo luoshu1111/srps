@@ -6,6 +6,7 @@ import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
 import net.luoshu.srps.neoforge.network.EnergyShortfallPayload;
 import net.luoshu.srps.neoforge.network.EnergyHitPayload;
+import net.luoshu.srps.neoforge.network.EnergyBeamEndPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
@@ -213,9 +214,10 @@ public final class ImaginaryEnergyRelease {
     public static void onProjectileFinished(ImaginaryEnergyProjectile projectile, Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
         if (!(projectile.getOwner() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
             || player.hasDisconnected() || player.level() != projectile.level()) return;
-        if ((blockHit != null || target != null) && player.connection != null) {
+        if (player.connection != null) {
             Vec3 contact = target != null && position.equals(target.position()) ? beamContact(projectile, target) : position;
-            HITS.put(player, new EnergyHitPayload(player.level().dimension(), contact));
+            if (blockHit != null || target != null) HITS.put(player, new EnergyHitPayload(player.level().dimension(), contact));
+            EnergyBeamEndPayload.send(player, projectile, contact);
         }
         var cell = blockHit == null ? BlockPos.containing(position) : blockHit.getBlockPos();
         var eventPosition = new PathPositionParameter(position, Optional.empty(), Optional.of(projectile.level().dimension()), Optional.of(cell));

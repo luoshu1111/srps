@@ -11,6 +11,8 @@ import java.io.IOException;
 public final class AbilityBalanceChecks {
     private AbilityBalanceChecks() {}
     public static void run() {
+        for(var trigger:PathAbilityRule.Trigger.availableTypes())
+            check(SrpsAbilityNodes.HARM.definition().usesResultCooldown(trigger),"damage_node_requires_cooldown_for_every_trigger");
         var simulations=new ArrayList<Map<String,Object>>();
         for(double hit:List.of(1.0,5.0,10000.0))for(int interfaces:List.of(1,5)) {
             var state=new PathAbilityCircuitState();double[] output=new double[1200];

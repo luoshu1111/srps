@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.WeakHashMap;
 import net.luoshu.srps.neoforge.client.input.ModKeyMappings;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
+import net.luoshu.srps.neoforge.network.EnergyBeamEndPayload;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -37,6 +38,12 @@ public final class ImaginaryEnergyRenderer {
     private record Burst(int owner, int number, float width, float radius, boolean curved, int argb) {}
     private record Hit(Vec3 position, long tick) {}
     private static final Map<Level, Hit> HITS = new WeakHashMap<>();
+    private record BeamEnd(EnergyBeamEndPayload beam, long tick) {}
+    private static final Map<Level, Map<Integer, BeamEnd>> ENDS = new WeakHashMap<>();
+
+    public static void showBeamEnd(Level level, EnergyBeamEndPayload beam) {
+        ENDS.computeIfAbsent(level, ignored -> new HashMap<>()).put(beam.owner(), new BeamEnd(beam, level.getGameTime()));
+    }
 
     public static void showHit(Level level, Vec3 position) {
         HITS.put(level, new Hit(position, level.getGameTime()));
@@ -85,6 +92,12 @@ public final class ImaginaryEnergyRenderer {
         }
         for (var shot : straight.values()) render(shot, partialTick, camera, pose, buffers);
         for (var burst : bursts.values()) burst.render(camera, pose, buffers, latestLocalBurst, partialTick);
+        var ends = ENDS.get(level);
+        if (ends != null) {
+            long now = level.getGameTime();
+            ends.values().removeIf(end -> now < end.tick() || now - end.tick() >= 3);
+            for (var end : ends.values()) drawBeamEnd(end.beam(), camera, pose, buffers);
+        }
         buffers.endBatch(SURFACE);
         Hit hit = HITS.get(level);
         if (hit != null && camera.getEntity() == mc.player && !camera.isDetached()) {
@@ -112,6 +125,19 @@ public final class ImaginaryEnergyRenderer {
             hitQuad(pose, surface, 0.73F, 1.25F, 0.11F, 0, (alpha << 24) | 0x17212B);
             hitQuad(pose, surface, 0.86F, 1.12F, 0.17F, 0.02F, (alpha << 24) | 0xFFF1BE);
         }
+        pose.popPose();
+    }
+
+    private static void drawBeamEnd(EnergyBeamEndPayload end, Camera camera, PoseStack pose, MultiBufferSource buffers) {
+        boolean firstPerson = !camera.isDetached() && camera.getEntity().getId() == end.owner();
+        Vec3 origin = end.turns().getFirst();
+        Vec3 offset = firstPerson ? end.view() : end.muzzle().scale(0.45).add(0, -0.25, 0);
+        Vec3 firstEnd = end.turns().size() > 1 ? end.turns().get(1) : end.end();
+        Vec3 muzzle = origin.add(offset.scale(Math.min(1, origin.distanceTo(firstEnd) / Math.max(0.01, 2 * offset.length()))));
+        var beam = begin(muzzle, camera, pose, buffers, end.width(), end.radius(), end.argb(), firstPerson);
+        for (int i = 1; i < end.turns().size(); i++) beam.extend(end.turns().get(i));
+        beam.extend(end.end());
+        beam.draw();
         pose.popPose();
     }
 
@@ -194,11 +220,16 @@ public final class ImaginaryEnergyRenderer {
     }
 
     private static Beam begin(ImaginaryEnergyProjectile shot, Vec3 muzzle, Camera camera, PoseStack pose, MultiBufferSource buffers) {
+        boolean firstPerson = !camera.isDetached() && camera.getEntity() == shot.getOwner();
+        return begin(muzzle, camera, pose, buffers, shot.cubeWidth(), shot.beamRadius(), shot.beamArgb(), firstPerson);
+    }
+
+    private static Beam begin(Vec3 muzzle, Camera camera, PoseStack pose, MultiBufferSource buffers,
+                              float width, float radius, int argb, boolean firstPerson) {
         pose.pushPose();
         Vec3 local = muzzle.subtract(camera.getPosition());
         pose.translate(local.x, local.y, local.z);
-        boolean firstPerson = !camera.isDetached() && camera.getEntity() == shot.getOwner();
-        return new Beam(pose, buffers.getBuffer(SURFACE), muzzle, shot.cubeWidth(), shot.beamRadius(), shot.beamArgb(), firstPerson);
+        return new Beam(pose, buffers.getBuffer(SURFACE), muzzle, width, radius, argb, firstPerson);
     }
 
     private static void render(ImaginaryEnergyProjectile shot, float partialTick, Camera camera, PoseStack pose,
@@ -337,6 +368,12 @@ public final class ImaginaryEnergyRenderer {
                 vertex(start, next, scale, color);
                 vertex(end, next, scale, color);
                 vertex(end, i, scale, color);
+                if (firstPerson) {
+                    vertex(end, i, scale, color);
+                    vertex(end, next, scale, color);
+                    vertex(start, next, scale, color);
+                    vertex(start, i, scale, color);
+                }
             }
             if (endCap && !firstPerson) for (int i = 0; i < 4; i++) vertex(end, i, scale, color);
             if (startCap && !firstPerson) for (int i = 3; i >= 0; i--) vertex(start, i, scale, color);

@@ -25,6 +25,7 @@ public final class SrpsNeoForge {
         modBus.addListener(PathMovementSync::register);
         modBus.addListener(BoxPreviewSync::register);
         modBus.addListener(EnergyHitPayload::register);
+        modBus.addListener(EnergyBeamEndPayload::register);
         modBus.addListener(SkillActivationPayload::register);
         modBus.addListener(EnergyShortfallPayload::register);
         modBus.addListener(HeldKeysPayload::register);
