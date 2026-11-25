@@ -6,6 +6,9 @@ import net.minecraft.core.Direction;
 import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
 import net.luoshu.srps.neoforge.network.EnergyShortfallPayload;
+import net.luoshu.srps.neoforge.network.EnergyHitPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
@@ -31,12 +34,22 @@ public final class ImaginaryEnergyRelease {
     private static final double GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
     private static final int INPUT_TIMEOUT_TICKS = 30;
     private static final Map<ServerPlayer, ReleaseState> STATES = new WeakHashMap<>();
+    private static final Map<ServerPlayer, EnergyHitPayload> HITS = new HashMap<>();
 
     private ImaginaryEnergyRelease() {}
 
     public static void register(IEventBus bus) {
         bus.addListener(ImaginaryEnergyRelease::tick);
         bus.addListener(ImaginaryEnergyRelease::logout);
+        bus.addListener(ImaginaryEnergyRelease::flushHits);
+    }
+
+    private static void flushHits(ServerTickEvent.Post event) {
+        HITS.forEach((player, hit) -> {
+            if (!player.hasDisconnected() && player.level().dimension().equals(hit.dimension()))
+                PacketDistributor.sendToPlayer(player, hit);
+        });
+        HITS.clear();
     }
 
     public static boolean setParticleRgb(ServerPlayer player, int red, int green, int blue) {
@@ -56,6 +69,7 @@ public final class ImaginaryEnergyRelease {
             return;
         }
         if (!state.held) {
+            state.beamBurst++;
             state.dimension = player.level().dimension();
             state.scanPending = true;
         }
@@ -94,7 +108,7 @@ public final class ImaginaryEnergyRelease {
             cost = 0;
         } else if (chance >= 1 || player.getRandom().nextDouble() < chance) {
             if (!canAfford(energy, firingCost)) state.stopped = true;
-            else if (launch(player, settings, sampleCount(settings.radius()), state.scanPending)) {
+            else if (launch(player, settings, sampleCount(settings.radius()), state.scanPending, state.beamBurst)) {
                 state.scanPending = false;
                 cost = firingCost;
             }
@@ -119,10 +133,9 @@ public final class ImaginaryEnergyRelease {
         return samples + (int) Math.ceil(outerArea * 0.8);
     }
 
-    private static boolean launch(ServerPlayer player, EnergyReleaseSettings settings, int count, boolean scan) {
+    private static boolean launch(ServerPlayer player, EnergyReleaseSettings settings, int count, boolean scan, int beamBurst) {
         var level = player.serverLevel();
         var aim = aim(player, settings);
-        var colors = player.getData(SrpsPathData.ENERGY_PARTICLE_COLORS);
         Vec3 origin = aim.origin(), direction = aim.direction(), right = aim.right(), up = aim.up();
         var spawned = new ArrayList<ImaginaryEnergyProjectile>(count);
 
@@ -135,11 +148,12 @@ public final class ImaginaryEnergyRelease {
                 if (level.clip(new ClipContext(origin, start, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
                     .getType() != HitResult.Type.MISS) continue;
             }
-            var projectile = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), level, colors);
+            var projectile = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), level);
             projectile.setOwner(player);
             projectile.setPos(start);
             projectile.shoot(direction.x, direction.y, direction.z, (float) settings.speed(), 0.0F);
             if (!settings.path().points().isEmpty()) projectile.follow(settings.path().worldPoints(start, right, up, direction));
+            if (i == 0) projectile.showReleaseCube(settings, beamBurst);
             projectile.setEnergy(settings.energy(), settings.strength());
             if (!level.addFreshEntity(projectile)) {
                 spawned.forEach(ImaginaryEnergyProjectile::discard);
@@ -203,10 +217,26 @@ public final class ImaginaryEnergyRelease {
     public static void onProjectileFinished(ImaginaryEnergyProjectile projectile, Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
         if (!(projectile.getOwner() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
             || player.hasDisconnected() || player.level() != projectile.level()) return;
+        if ((blockHit != null || target != null) && player.connection != null
+            && (projectile.cubeWidth() > 0 || !HITS.containsKey(player))) {
+            Vec3 contact = target == null ? position : beamContact(projectile, target);
+            HITS.put(player, new EnergyHitPayload(player.level().dimension(), contact));
+        }
         var cell = blockHit == null ? BlockPos.containing(position) : blockHit.getBlockPos();
         var eventPosition = new PathPositionParameter(position, Optional.empty(), Optional.of(projectile.level().dimension()), Optional.of(cell));
         var impact = ImaginaryEnergyImpact.capture(player, position, target, blockHit, projectile.boxScan());
         PathAbilityExecution.triggerParticle(player, target, energy, eventPosition, impact);
+    }
+
+    private static Vec3 beamContact(ImaginaryEnergyProjectile shot, Entity target) {
+        Vec3 start = shot.position(), end = start.add(shot.getDeltaMovement());
+        AABB box = target.getBoundingBox();
+        if (box.contains(start)) return start;
+        return box.clip(start, end).orElseGet(() -> {
+            Vec3 near = box.inflate(0.3).clip(start, end).orElse(start);
+            return new Vec3(Math.clamp(near.x, box.minX, box.maxX), Math.clamp(near.y, box.minY, box.maxY),
+                Math.clamp(near.z, box.minZ, box.maxZ));
+        });
     }
 
     private static final class ReleaseState {
@@ -214,6 +244,7 @@ public final class ImaginaryEnergyRelease {
         private boolean stopped;
         private boolean warned;
         private int lastInput;
+        private int beamBurst;
         private ResourceKey<Level> dimension;
         private EnergyFlightPath costedPath;
         private long pathCostPercent;

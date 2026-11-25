@@ -40,6 +40,8 @@ final class EnergyReleaseEditor {
     private final EnumMap<Axis, Control> controls = new EnumMap<>(Axis.class);
     private final EnumMap<Axis, Double> draft = new EnumMap<>(Axis.class);
     final Button relativePosition = new Button();
+    final Button beamMode = new Button();
+    private boolean curvedBeam;
     private Frame frame = Frame.VIEW;
     private Runnable refreshTrajectory = () -> {};
     private EnergyFlightPath path = EnergyFlightPath.STRAIGHT;
@@ -100,6 +102,9 @@ final class EnergyReleaseEditor {
         save.setText(Texts.component("srps.energy_config.save"));
         save.addClass("primary-action");
         save.setActive(false);
+        beamMode.setId("energy-beam-mode").addClass("path-icon-action");
+        beamMode.removeChild(beamMode.text);
+        beamMode.setActive(false);
         relativePosition.setId("energy-frame-relative").addClass("path-icon-action");
         relativePosition.removeChild(relativePosition.text);
         relativePosition.setDisplay(false);
@@ -121,6 +126,7 @@ final class EnergyReleaseEditor {
                     load(settings);
                     controls.values().forEach(control -> control.slider().setActive(true));
                     save.setActive(true);
+                    beamMode.setActive(true);
                     sketch.setActive(true);
                 });
             }).build());
@@ -148,6 +154,9 @@ final class EnergyReleaseEditor {
             PathVisuals.frame(flight, false);
             PathVisuals.frame(parameters, false);
             AbilityNodeTooltip.install(root, element -> {
+                if (element == beamMode) return new AbilityNodeTooltip.Content(
+                    curvedBeam ? "srps.energy_config.beam.curved" : "srps.energy_config.beam.straight",
+                    "srps.energy_config.beam.description", List.of(), List.of(), List.of());
                 if (element == relativePosition) return new AbilityNodeTooltip.Content(frame.label(),
                     "srps.energy_config.frame.description", List.of(), List.of(), List.of());
                 var axis = axesByRow.get(element);
@@ -160,6 +169,10 @@ final class EnergyReleaseEditor {
                 if (settings.valid()) panel.sendMessage("energy_release.save", settings.encode());
             });
             PathVisuals.actionIcon(relativePosition, "launch_frame", () -> frame == Frame.RELATIVE ? 1 : 0);
+            PathVisuals.actionIcon(beamMode, "beam_mode", () -> curvedBeam ? 1 : 0);
+            beamMode.setOnClick(event -> {
+                if (event.button == 0 && ready) curvedBeam = !curvedBeam;
+            });
             relativePosition.setOnClick(event -> {
                 if (event.button == 0) frame = frame == Frame.VIEW ? Frame.RELATIVE : Frame.VIEW;
             });
@@ -171,6 +184,7 @@ final class EnergyReleaseEditor {
                 preview.setDisplay(false);
                 sidebar.setDisplay(false);
                 sketch.setDisplay(false);
+                beamMode.setDisplay(false);
                 relativePosition.setDisplay(true);
                 title.setText(Texts.component("srps.energy_path.title"));
                 var board = new EnergyPathBoard(path, () -> frame);
@@ -182,6 +196,7 @@ final class EnergyReleaseEditor {
                     preview.setDisplay(true);
                     sidebar.setDisplay(true);
                     sketch.setDisplay(true);
+                    beamMode.setDisplay(true);
                     relativePosition.setDisplay(false);
                     title.setText(Texts.component("srps.energy_config.title"));
                     refreshTrajectory.run();
@@ -222,12 +237,13 @@ final class EnergyReleaseEditor {
     private EnergyReleaseSettings settings() {
         return new EnergyReleaseSettings(draft.get(Axis.ENERGY), draft.get(Axis.STRENGTH),
             draft.get(Axis.FREQUENCY), draft.get(Axis.RADIUS), draft.get(Axis.SPEED), activeBoard == null ? path : activeBoard.draftPath(),
-            frame);
+            frame, curvedBeam);
     }
 
     private void load(EnergyReleaseSettings settings) {
         path = settings.path();
         frame = settings.frame();
+        curvedBeam = settings.curvedBeam();
         for (var axis : Axis.values()) setValue(axis, settings.value(axis));
         if (activeBoard != null) activeBoard.load(path);
         else refreshTrajectory.run();

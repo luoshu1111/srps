@@ -213,7 +213,7 @@ button { height: 20; flex-shrink: 0; }
 .energy-config-footer { height: 22; flex-shrink: 0; flex-direction: row; align-items: center; padding-right: 28; gap-all: 6; }
 .energy-config-footer .menu-status { flex-grow: 1; flex-basis: 0; min-width: 0; height: 100%; vertical-align: center; }
 #energy-release-save { width: 86; height: 20; }
-#energy-frame-relative, #energy-path-open { width: 22; height: 20; padding-all: 2; flex-shrink: 0; }
+#energy-frame-relative, #energy-path-open, #energy-beam-mode { width: 22; height: 20; padding-all: 2; flex-shrink: 0; }
 .energy-path-board { flex-direction: row; flex-grow: 1; min-width: 0; min-height: 0; gap-all: 8; }
 .energy-path-drawing, .energy-path-canvas { flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 0; }
 .energy-path-canvas { overflow: hidden; }

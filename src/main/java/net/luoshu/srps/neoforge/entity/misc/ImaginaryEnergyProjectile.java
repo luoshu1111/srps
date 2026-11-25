@@ -3,16 +3,17 @@ package net.luoshu.srps.neoforge.entity.misc;
 import net.luoshu.srps.neoforge.system.skill.BoxScan;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
-import net.luoshu.srps.neoforge.system.skill.EnergyParticleColors;
-import net.luoshu.srps.neoforge.tools.PhotonExecuter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
+import java.util.Collections;
 import java.util.function.Consumer;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,10 +27,20 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
 
 public final class ImaginaryEnergyProjectile extends ThrowableProjectile implements IEntityWithComplexSpawn {
+    private static final float MAX_BEAM_WIDTH = 5F;
     private static final byte END_PATH = 61;
-    private static final Vec3 ENERGY_FX_SCALE = new Vec3(0.5, 0.5, 0.5);
-    private final ResourceLocation energyFx;
+    private static final EntityDataAccessor<Float> CUBE_WIDTH =
+        SynchedEntityData.defineId(ImaginaryEnergyProjectile.class, EntityDataSerializers.FLOAT);
     private final ArrayDeque<Vec3> waypoints = new ArrayDeque<>();
+    private final List<Vec3> beamTurns = new ArrayList<>();
+    private final List<Vec3> beamView = Collections.unmodifiableList(beamTurns);
+    private AABB beamBounds;
+    private Vec3 muzzleOffset = Vec3.ZERO;
+    private Vec3 viewOffset = Vec3.ZERO;
+    private boolean curvedBeam;
+    private float beamRadius;
+    private int beamBurst;
+    private int previousTurnCount;
     private boolean pathDeflected;
     private double initialEnergy = EnergyReleaseSettings.DEFAULT.energy();
     private double strength = EnergyReleaseSettings.DEFAULT.strength();
@@ -64,13 +75,21 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
 
     @Override
     public void sendPairingData(ServerPlayer player, Consumer<CustomPacketPayload> packets) {
-        if (!waypoints.isEmpty()) super.sendPairingData(player, packets);
+        if (!waypoints.isEmpty() || !beamTurns.isEmpty()) super.sendPairingData(player, packets);
     }
 
     @Override
     public void writeSpawnData(RegistryFriendlyByteBuf buffer) {
         buffer.writeCollection(waypoints, FriendlyByteBuf::writeVec3);
         if (!waypoints.isEmpty()) buffer.writeVec3(getDeltaMovement());
+        buffer.writeCollection(beamTurns, FriendlyByteBuf::writeVec3);
+        if (!beamTurns.isEmpty()) {
+            buffer.writeVec3(muzzleOffset);
+            buffer.writeVec3(viewOffset);
+            buffer.writeBoolean(curvedBeam);
+            buffer.writeFloat(beamRadius);
+            buffer.writeVarInt(beamBurst);
+        }
     }
 
     @Override
@@ -78,20 +97,64 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
         waypoints.clear();
         waypoints.addAll(buffer.readCollection(FriendlyByteBuf.limitValue(ArrayList::new, buffer.readableBytes() / (3 * Double.BYTES)), FriendlyByteBuf::readVec3));
         if (!waypoints.isEmpty()) setDeltaMovement(buffer.readVec3());
+        beamTurns.clear();
+        beamBounds = null;
+        buffer.readCollection(FriendlyByteBuf.limitValue(ArrayList::new, buffer.readableBytes() / (3 * Double.BYTES)),
+            FriendlyByteBuf::readVec3).forEach(this::addBeamTurn);
+        if (!beamTurns.isEmpty()) {
+            muzzleOffset = buffer.readVec3();
+            viewOffset = buffer.readVec3();
+            curvedBeam = buffer.readBoolean();
+            beamRadius = buffer.readFloat();
+            beamBurst = buffer.readVarInt();
+        }
+        previousTurnCount = beamTurns.size();
     }
 
     public ImaginaryEnergyProjectile(EntityType<? extends ImaginaryEnergyProjectile> type, Level level) {
-        this(type, level, EnergyParticleColors.DEFAULT);
-    }
-
-    public ImaginaryEnergyProjectile(EntityType<? extends ImaginaryEnergyProjectile> type, Level level,
-                                     EnergyParticleColors colors) {
         super(type, level);
-        energyFx = colors.chooseEffect(random);
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {}
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(CUBE_WIDTH, 0F);
+    }
+
+    public void showReleaseCube(EnergyReleaseSettings settings, int burst) {
+        float coreWidth = getBbWidth() + (float) (0.01 * settings.energy() + 0.02 * settings.strength());
+        beamRadius = (float) settings.radius();
+        curvedBeam = settings.curvedBeam();
+        float width = Math.min(MAX_BEAM_WIDTH, coreWidth + beamRadius);
+        entityData.set(CUBE_WIDTH, width);
+        addBeamTurn(position());
+        previousTurnCount = 1;
+        if (settings.path().points().isEmpty() && settings.frame() == EnergyReleaseSettings.Frame.VIEW) beamBurst = burst;
+        if (getOwner() instanceof ServerPlayer player) {
+            double side = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
+            muzzleOffset = Vec3.directionFromRotation(0, player.getYRot() + 90).scale(side * 0.65)
+                .add(player.getLookAngle().scale(0.65)).add(0, -0.40, 0);
+            viewOffset = position().vectorTo(player.getEyePosition()).add(player.getLookAngle().scale(0.45));
+        }
+    }
+
+    public List<Vec3> beamTurns() { return beamView; }
+    public int previousTurnCount() { return previousTurnCount; }
+    public Vec3 muzzleOffset() { return muzzleOffset; }
+    public Vec3 viewOffset() { return viewOffset; }
+    public boolean curvedBeam() { return curvedBeam; }
+    public float beamRadius() { return beamRadius; }
+    public int beamBurst() { return beamBurst; }
+    public AABB beamBounds() { return beamBounds; }
+
+    private void addBeamTurn(Vec3 pos) {
+        if (!beamTurns.isEmpty() && beamTurns.getLast().distanceToSqr(pos) < 1e-12) return;
+        beamTurns.add(pos);
+        beamBounds = beamBounds == null ? new AABB(pos, pos) : beamBounds.minmax(new AABB(pos, pos));
+    }
+
+    public float cubeWidth() {
+        return entityData.get(CUBE_WIDTH);
+    }
 
     @Override
     protected double getDefaultGravity() { return 0.0; }
@@ -106,10 +169,9 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
 
     @Override
     public void tick() {
+        previousTurnCount = beamTurns.size();
         if (waypoints.isEmpty()) {
-            Vec3 start = position();
             super.tick();
-            trail(start);
         } else {
             tickPath();
         }
@@ -123,11 +185,12 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     private void tickPath() {
         double speed = getDeltaMovement().length();
         Vec3 start = position();
+        int pending = waypoints.size();
         Vec3 step = nextStep(waypoints, start, speed, getDeltaMovement().normalize());
         setDeltaMovement(step);
         super.tick();
         if (isRemoved() || pathDeflected) return;
-        trail(start);
+        if (!beamTurns.isEmpty() && pending != waypoints.size()) addBeamTurn(position());
         double length = step.length();
         if (length < 1e-8) return;
         double nextSpeed = speed * getDeltaMovement().length() / length;
@@ -136,6 +199,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
         double remaining = speed - length;
         while (remaining > 1e-7) {
             start = position();
+            pending = waypoints.size();
             step = nextStep(waypoints, start, remaining, direction);
             double stepLength = step.length();
             if (stepLength < 1e-8) break;
@@ -147,8 +211,8 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
             }
             checkInsideBlocks();
             setPos(start.add(getDeltaMovement()));
-            trail(start);
             if (pathDeflected) return;
+            if (!beamTurns.isEmpty() && pending != waypoints.size()) addBeamTurn(position());
             direction = step.scale(1 / stepLength);
             remaining -= stepLength;
         }
@@ -169,30 +233,24 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     @Override
     protected void onDeflection(Entity deflector, boolean deflectedByPlayer) {
         super.onDeflection(deflector, deflectedByPlayer);
+        beamBurst = 0;
+        if (!beamTurns.isEmpty()) addBeamTurn(position());
         if (boxScan != null && !boxScan.belongsTo(getOwner())) {
             boxScan.finish();
             boxScan = null;
         }
-        if (!waypoints.isEmpty()) level().broadcastEntityEvent(this, END_PATH);
+        if (!waypoints.isEmpty() || !beamTurns.isEmpty()) level().broadcastEntityEvent(this, END_PATH);
         pathDeflected = true;
         waypoints.clear();
     }
 
     @Override
     public void handleEntityEvent(byte event) {
-        if (event == END_PATH) waypoints.clear();
-        else super.handleEntityEvent(event);
-    }
-
-    private void trail(Vec3 start) {
-        if (level() instanceof ServerLevel server && !isRemoved()) {
-            playEnergyFx(server, start);
-        }
-    }
-
-    private void playEnergyFx(ServerLevel server, Vec3 position) {
-        PhotonExecuter.WorldFx.execute(server, energyFx, position, Vec3.ZERO, ENERGY_FX_SCALE,
-                0, false, true, false);
+        if (event == END_PATH) {
+            beamBurst = 0;
+            if (!beamTurns.isEmpty()) addBeamTurn(position());
+            waypoints.clear();
+        } else super.handleEntityEvent(event);
     }
 
     @Override
@@ -206,14 +264,13 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     }
 
     private void finish(Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
-        if (!(level() instanceof ServerLevel server) || finished || isRemoved()) return;
+        if (!(level() instanceof ServerLevel) || finished || isRemoved()) return;
         finished = true;
         try {
             ImaginaryEnergyRelease.onProjectileFinished(this, position, target, energy, blockHit);
         } finally {
             if (boxScan != null) boxScan.finish();
             discard();
-            playEnergyFx(server, position);
         }
     }
 }

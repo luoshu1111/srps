@@ -95,6 +95,7 @@ public final class ImaginaryEnergyGameTests {
         var shots = h.getLevel().getEntitiesOfClass(ImaginaryEnergyProjectile.class, bounds,
             shot -> shot.getOwner() == player);
         h.assertTrue(shots.size() == 6, "saved_radius_creates_a_batch");
+        h.assertTrue(shots.stream().filter(shot -> shot.cubeWidth() > 0).count() == 1, "one_visible_cube_per_release");
         for (var shot : shots) {
             h.assertTrue(shot.remainingEnergy() == 2, "saved_initial_energy");
             h.assertTrue(Math.abs(shot.getDeltaMovement().length() - 1) < 1e-6, "saved_initial_speed");
@@ -107,6 +108,10 @@ public final class ImaginaryEnergyGameTests {
         player.tickCount = 4;
         NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
         h.assertTrue(PathData.getImaginaryEnergy(player) == 0, "second_shot_exhausts_energy");
+        long bursts = h.getLevel().getEntitiesOfClass(ImaginaryEnergyProjectile.class, bounds,
+            shot -> shot.getOwner() == player && shot.cubeWidth() > 0).stream()
+            .map(ImaginaryEnergyProjectile::beamBurst).distinct().count();
+        h.assertTrue(bursts == 2, "rearming_starts_a_separate_beam");
         PathData.setImaginaryEnergy(player, 8);
         player.tickCount = 11;
         ImaginaryEnergyRelease.setHeld(player, true);
@@ -211,6 +216,8 @@ public final class ImaginaryEnergyGameTests {
         shot.tick();
         h.assertTrue(shot.position().distanceToSqr(origin.add(-2, 0, 1)) < 1e-6, "shot_keeps_launch_frame_and_full_tick_distance");
         h.assertTrue(Math.abs(shot.remainingEnergy() - 7.9) < 1e-6, "corners_consume_one_tick");
+        h.assertTrue(shot.beamTurns().size() >= 2 && shot.beamTurns().getFirst().equals(origin)
+            && shot.beamTurns().get(1).distanceToSqr(origin.add(0, 0, 1)) < 1e-6, "beam_keeps_launch_and_first_turn");
         var tracked = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), h.getLevel());
         tracked.setPos(shot.position());
         var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), player.registryAccess());
@@ -220,6 +227,10 @@ public final class ImaginaryEnergyGameTests {
         } finally {
             buffer.release();
         }
+        h.assertTrue(tracked.beamTurns().equals(shot.beamTurns()) && tracked.muzzleOffset().equals(shot.muzzleOffset())
+            && tracked.viewOffset().equals(shot.viewOffset())
+            && origin.add(tracked.viewOffset()).distanceToSqr(player.getEyePosition().add(0, 0, 0.45)) < 1e-6,
+            "tracking_mid_flight_keeps_beam");
         tracked.tick();
         h.assertTrue(tracked.position().distanceToSqr(origin.add(-2, 2.97, 1)) < 1e-6, "tracking_mid_flight_resumes_remaining_path");
         h.getLevel().setBlockAndUpdate(BlockPos.containing(origin.add(-2, 2, 1)), Blocks.STONE.defaultBlockState());
@@ -319,6 +330,24 @@ public final class ImaginaryEnergyGameTests {
         var shots = h.getLevel().getEntitiesOfClass(ImaginaryEnergyProjectile.class, new AABB(position).inflate(5),
             shot -> shot.getOwner() == player);
         h.assertTrue(shots.size() == 1 && shots.getFirst().remainingEnergy() == 40, "point_launch_keeps_full_projectile_energy");
+        h.assertTrue(shots.getFirst().cubeWidth() > 0, "zero_radius_cube_visible");
+        var full = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), h.getLevel());
+        var curved = new EnergyReleaseSettings(40, 10, 5, 5, 3, EnergyFlightPath.STRAIGHT, EnergyReleaseSettings.Frame.VIEW, true);
+        h.assertTrue(EnergyReleaseSettings.decode(curved.encode()).getOrThrow().curvedBeam(), "curved_beam_saved");
+        var legacy = curved.encode();
+        legacy.remove("curved_beam");
+        h.assertTrue(!EnergyReleaseSettings.decode(legacy).getOrThrow().curvedBeam(), "legacy_beam_is_straight");
+        full.showReleaseCube(curved, 7);
+        var tracked = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), h.getLevel());
+        var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), player.registryAccess());
+        try {
+            full.writeSpawnData(buffer);
+            tracked.readSpawnData(buffer);
+        } finally {
+            buffer.release();
+        }
+        h.assertTrue(full.cubeWidth() == 5 && tracked.beamRadius() == 5 && tracked.beamBurst() == 7 && tracked.curvedBeam(),
+            "full_width_beam_preserves_radius_and_burst_on_tracking");
         h.assertTrue(PathData.getImaginaryEnergy(player) == 9, "high_energy_upkeep_is_thirty_plus_speed_fee");
         ImaginaryEnergyRelease.setHeld(player, false);
         h.succeed();

@@ -7,7 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.util.StringRepresentable;
 
-public record EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed, EnergyFlightPath path, Frame frame) {
+public record EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed, EnergyFlightPath path, Frame frame, boolean curvedBeam) {
     public static final EnergyReleaseSettings DEFAULT = new EnergyReleaseSettings(2, 1, 1, 1, 1);
 
     public EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed) {
@@ -16,6 +16,10 @@ public record EnergyReleaseSettings(double energy, double strength, double frequ
 
     public EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed, EnergyFlightPath path) {
         this(energy, strength, frequency, radius, speed, path, Frame.VIEW);
+    }
+
+    public EnergyReleaseSettings(double energy, double strength, double frequency, double radius, double speed, EnergyFlightPath path, Frame frame) {
+        this(energy, strength, frequency, radius, speed, path, frame, false);
     }
 
     public enum Frame implements StringRepresentable {
@@ -66,7 +70,8 @@ public record EnergyReleaseSettings(double energy, double strength, double frequ
             Axis.RADIUS.codec().fieldOf("radius").forGetter(EnergyReleaseSettings::radius),
             Axis.SPEED.codec().fieldOf("initial_speed").forGetter(EnergyReleaseSettings::speed),
             EnergyFlightPath.CODEC.optionalFieldOf("flight_path", EnergyFlightPath.STRAIGHT).forGetter(EnergyReleaseSettings::path),
-            Frame.CODEC.optionalFieldOf("launch_frame", Frame.VIEW).forGetter(EnergyReleaseSettings::frame)
+            Frame.CODEC.optionalFieldOf("launch_frame", Frame.VIEW).forGetter(EnergyReleaseSettings::frame),
+            Codec.BOOL.optionalFieldOf("curved_beam", false).forGetter(EnergyReleaseSettings::curvedBeam)
         ).apply(instance, EnergyReleaseSettings::new)).validate(settings -> settings.valid()
             ? DataResult.success(settings) : DataResult.error(() -> "srps.energy_config.invalid"));
     }

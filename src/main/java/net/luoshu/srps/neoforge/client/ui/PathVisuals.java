@@ -101,6 +101,14 @@ public final class PathVisuals {
                 line(g,cx,cy-r*.8f,cx,cy+r*.8f,1,color);
                 line(g,cx,cy+r*.8f,cx-r*.5f,cy+r*.3f,1,color);
                 arc(g,cx,cy,r*.8f,-55,110,1,color);
+            } else if(action.equals("beam_mode")) {
+                if(progress.getAsDouble()>0) {
+                    arc(g,cx-r,cy-r*.65f,r*1.55f,0,90,1.2f,color);
+                    rect(g,cx+r*.55f-1,cy-r*.65f-1,2,2,color);
+                } else {
+                    line(g,cx-r,cy+r*.85f,cx+r*.6f,cy-r*.65f,1.2f,color);
+                    rect(g,cx+r*.6f-1,cy-r*.65f-1,2,2,color);
+                }
             } else if(action.equals("trajectory")) {
                 line(g,cx-r,cy+r*.7f,cx-r*.35f,cy-r*.6f,1,color);
                 line(g,cx-r*.35f,cy-r*.6f,cx+r*.3f,cy+r*.15f,1,color);
