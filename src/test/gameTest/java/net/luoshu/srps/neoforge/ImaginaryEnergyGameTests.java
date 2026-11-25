@@ -94,12 +94,10 @@ public final class ImaginaryEnergyGameTests {
         h.assertTrue(PathData.getImaginaryEnergy(player) == 4, "first_batch_spends_energy_and_speed_fee");
         var shots = h.getLevel().getEntitiesOfClass(ImaginaryEnergyProjectile.class, bounds,
             shot -> shot.getOwner() == player);
-        h.assertTrue(shots.size() == 6, "saved_radius_creates_a_batch");
-        h.assertTrue(shots.stream().filter(shot -> shot.cubeWidth() > 0).count() == 1, "one_visible_cube_per_release");
-        for (var shot : shots) {
-            h.assertTrue(shot.remainingEnergy() == 2, "saved_initial_energy");
-            h.assertTrue(Math.abs(shot.getDeltaMovement().length() - 1) < 1e-6, "saved_initial_speed");
-        }
+        h.assertTrue(shots.size() == 1 && shots.getFirst().remainingCollisions() == 6, "one_beam_with_six_contacts");
+        h.assertTrue(shots.getFirst().cubeWidth() > 0, "one_visible_cube_per_release");
+        h.assertTrue(shots.getFirst().remainingEnergy() == 2, "saved_initial_energy");
+        h.assertTrue(Math.abs(shots.getFirst().getDeltaMovement().length() - 1) < 1e-6, "saved_initial_speed");
         ImaginaryEnergyRelease.setHeld(player, false);
         player.tickCount = 3;
         NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
@@ -272,19 +270,14 @@ public final class ImaginaryEnergyGameTests {
                     var direction = path == bend ? right.add(right.cross(forward)).add(forward.scale(2)).normalize() : forward;
                     var shots = h.getLevel().getEntitiesOfClass(ImaginaryEnergyProjectile.class, player.getBoundingBox().inflate(3),
                         shot -> shot.getOwner() == player);
-                    h.assertTrue(shots.size() == 6 && shots.stream().anyMatch(shot -> shot.position().distanceToSqr(origin) < 1e-9),
+                    h.assertTrue(shots.size() == 1 && shots.getFirst().position().distanceToSqr(origin) < 1e-9,
                         "launch_origin_follows_player");
-                    for (var shot : shots) {
-                        h.assertTrue(Math.abs(shot.position().subtract(origin).dot(forward)) < 1e-5, "spread_uses_launch_frame");
-                        h.assertTrue(shot.getDeltaMovement().distanceToSqr(direction) < 1e-8, "flight_uses_launch_frame");
-                        if(shot.position().distanceToSqr(origin)<1e-9) {
-                            var expected=ImaginaryEnergyRelease.predictFlight(player).orElseThrow().impact();
-                            for(int i=0;i<12 && !shot.isRemoved();i++)shot.tick();
-                            h.assertTrue(shot.isRemoved() && shot.position().distanceToSqr(expected.getLocation())<1e-8,
-                                "predicted_air_endpoint_matches_central_shot_in_both_frames");
-                        }
-                        shot.discard();
-                    }
+                    var shot = shots.getFirst();
+                    h.assertTrue(shot.getDeltaMovement().distanceToSqr(direction) < 1e-8, "flight_uses_launch_frame");
+                    var expected = ImaginaryEnergyRelease.predictFlight(player).orElseThrow().impact();
+                    for (int i = 0; i < 12 && !shot.isRemoved(); i++) shot.tick();
+                    h.assertTrue(shot.isRemoved() && shot.position().distanceToSqr(expected.getLocation()) < 1e-8,
+                        "predicted_air_endpoint_matches_central_shot_in_both_frames");
                 }
             }
         }
@@ -370,6 +363,43 @@ public final class ImaginaryEnergyGameTests {
             projectile.tick();
             h.assertTrue(projectile.isRemoved() && projectile.remainingEnergy() == 1.7, "threshold_ends_flight_at_either_speed");
         }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void wideBeamSpendsContactsAcrossItsWidth(GameTestHelper h) {
+        var player = TeleportGameTests.player(h, "EnergyWidth");
+        var level = h.getLevel();
+        var start = h.absolutePos(new BlockPos(1, 52, 1));
+        player.setPos(start.getCenter());
+        player.setYRot(0);
+        player.setXRot(0);
+        player.setData(SrpsPathData.ENERGY_RELEASE_SETTINGS, new EnergyReleaseSettings(8, 1, 5, 5, 3));
+        PathData.setMaxImaginaryEnergy(player, 100);
+        PathData.setImaginaryEnergy(player, 100);
+        ImaginaryEnergyRelease.setHeld(player, true);
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        ImaginaryEnergyRelease.setHeld(player, false);
+        var shots = level.getEntitiesOfClass(ImaginaryEnergyProjectile.class, new AABB(start).inflate(7),
+            shot -> shot.getOwner() == player);
+        h.assertTrue(shots.size() == 1, "max_radius_spawns_one_entity");
+        var shot = shots.getFirst();
+        h.assertTrue(shot.remainingCollisions() == 30 && shot.cubeWidth() == 5, "full_width_and_contact_budget");
+        var center = shot.blockPosition();
+        var edge = EntityType.COW.create(level);
+        edge.setPos(shot.position().add(3, -0.6, 2));
+        level.addFreshEntity(edge);
+        shot.tick();
+        int afterEdge = shot.remainingCollisions();
+        h.assertTrue(!shot.isRemoved() && afterEdge > 0 && afterEdge < 30, "off_axis_entity_spends_partial_budget");
+        level.setBlockAndUpdate(center.south(5), Blocks.STONE.defaultBlockState());
+        shot.tick();
+        h.assertTrue(!shot.isRemoved() && shot.remainingCollisions() < afterEdge, "survives_partial_block_cover");
+        for (var pos : BlockPos.betweenClosed(center.offset(-6, -6, 8), center.offset(6, 6, 8)))
+            level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        shot.tick();
+        h.assertTrue(shot.isRemoved() && shot.remainingCollisions() == 0, "solid_wall_exhausts_remaining_contacts");
+        edge.discard();
         h.succeed();
     }
 

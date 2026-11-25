@@ -110,7 +110,7 @@
   "srps.energy_config.initial_energy.description": "每个投射物出发时携带的能量。数值越高，每刻维持费越高，投射物也飞得越久。",
   "srps.energy_config.particle_strength.description": "剩余能量降到这个值时触发事件。数值越高，触发越早。",
   "srps.energy_config.frequency.description": "可选 1 至 5 档，每档增加 20%% 的发射概率。按住释放键时，每刻按相同比例收取维持费并四舍五入。",
-  "srps.energy_config.radius.description": "圆形发射截面的半径，单位为格。设为 0 时只发射中心点。半径越大，覆盖越广，维持费也越高。",
+  "srps.energy_config.radius.description": "光束的覆盖半径，单位为格。半径越大，光束越宽，可命中的次数和维持费也越高。设为 0 时只能命中一次。",
   "srps.energy_config.initial_speed.description": "投射物出发时的速度，单位为格每游戏刻。加速费只在发射时结算。",
   "srps.energy_config.initial_energy": "初始能量",
   "srps.energy_config.particle_strength": "粒子强度",

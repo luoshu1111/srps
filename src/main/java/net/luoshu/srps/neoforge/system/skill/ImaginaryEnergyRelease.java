@@ -108,7 +108,7 @@ public final class ImaginaryEnergyRelease {
             cost = 0;
         } else if (chance >= 1 || player.getRandom().nextDouble() < chance) {
             if (!canAfford(energy, firingCost)) state.stopped = true;
-            else if (launch(player, settings, sampleCount(settings.radius()), state.scanPending, state.beamBurst)) {
+            else if (launch(player, settings, state.scanPending, state.beamBurst)) {
                 state.scanPending = false;
                 cost = firingCost;
             }
@@ -133,36 +133,27 @@ public final class ImaginaryEnergyRelease {
         return samples + (int) Math.ceil(outerArea * 0.8);
     }
 
-    private static boolean launch(ServerPlayer player, EnergyReleaseSettings settings, int count, boolean scan, int beamBurst) {
+    private static boolean launch(ServerPlayer player, EnergyReleaseSettings settings, boolean scan, int beamBurst) {
         var level = player.serverLevel();
         var aim = aim(player, settings);
         Vec3 origin = aim.origin(), direction = aim.direction(), right = aim.right(), up = aim.up();
-        var spawned = new ArrayList<ImaginaryEnergyProjectile>(count);
-
-        for (int i = 0; i < count; i++) {
-            Vec3 start = origin;
-            if (i > 0) {
-                double distance = settings.radius() * Math.sqrt((double) i / (count - 1));
-                double angle = i * GOLDEN_ANGLE;
-                start = origin.add(right.scale(distance * Math.cos(angle))).add(up.scale(distance * Math.sin(angle)));
-                if (level.clip(new ClipContext(origin, start, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
-                    .getType() != HitResult.Type.MISS) continue;
-            }
-            var projectile = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), level);
-            projectile.setOwner(player);
-            projectile.setPos(start);
-            projectile.shoot(direction.x, direction.y, direction.z, (float) settings.speed(), 0.0F);
-            if (!settings.path().points().isEmpty()) projectile.follow(settings.path().worldPoints(start, right, up, direction));
-            if (i == 0) projectile.showReleaseCube(settings, beamBurst);
-            projectile.setEnergy(settings.energy(), settings.strength());
-            if (!level.addFreshEntity(projectile)) {
-                spawned.forEach(ImaginaryEnergyProjectile::discard);
-                return false;
-            }
-            spawned.add(projectile);
+        var projectile = new ImaginaryEnergyProjectile(SrpsEntities.IMAGINARY_ENERGY.get(), level);
+        projectile.setOwner(player);
+        projectile.setPos(origin);
+        projectile.shoot(direction.x, direction.y, direction.z, (float) settings.speed(), 0.0F);
+        if (!settings.path().points().isEmpty()) projectile.follow(settings.path().worldPoints(origin, right, up, direction));
+        projectile.showReleaseCube(settings, beamBurst);
+        projectile.setEnergy(settings.energy(), settings.strength());
+        int count = sampleCount(settings.radius());
+        for (int i = 1; i < count; i++) {
+            double distance = settings.radius() * Math.sqrt((double) i / (count - 1));
+            double angle = i * GOLDEN_ANGLE;
+            Vec3 offset = right.scale(distance * Math.cos(angle)).add(up.scale(distance * Math.sin(angle)));
+            if (level.clip(new ClipContext(origin, origin.add(offset), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
+                .getType() == HitResult.Type.MISS) projectile.addCollisionSample(offset);
         }
-        if (spawned.isEmpty()) return false;
-        if (scan) spawned.getFirst().setBoxScan(PathAbilityExecution.previewBoxes(player, spawned.getFirst().getId()));
+        if (!level.addFreshEntity(projectile)) return false;
+        if (scan) projectile.setBoxScan(PathAbilityExecution.previewBoxes(player, projectile.getId()));
         return true;
     }
 
@@ -214,22 +205,22 @@ public final class ImaginaryEnergyRelease {
         if (event.getEntity() instanceof ServerPlayer player) STATES.remove(player);
     }
 
-    public static void onProjectileFinished(ImaginaryEnergyProjectile projectile, Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
+    public static void onSampleFinished(ImaginaryEnergyProjectile projectile, Vec3 offset, Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
         if (!(projectile.getOwner() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
             || player.hasDisconnected() || player.level() != projectile.level()) return;
         if ((blockHit != null || target != null) && player.connection != null
-            && (projectile.cubeWidth() > 0 || !HITS.containsKey(player))) {
-            Vec3 contact = target == null ? position : beamContact(projectile, target);
+            && (offset.equals(Vec3.ZERO) || !HITS.containsKey(player))) {
+            Vec3 contact = target == null ? position : beamContact(projectile, offset, target);
             HITS.put(player, new EnergyHitPayload(player.level().dimension(), contact));
         }
         var cell = blockHit == null ? BlockPos.containing(position) : blockHit.getBlockPos();
         var eventPosition = new PathPositionParameter(position, Optional.empty(), Optional.of(projectile.level().dimension()), Optional.of(cell));
-        var impact = ImaginaryEnergyImpact.capture(player, position, target, blockHit, projectile.boxScan());
+        var impact = ImaginaryEnergyImpact.capture(player, position, target, blockHit, offset.equals(Vec3.ZERO) ? projectile.boxScan() : null);
         PathAbilityExecution.triggerParticle(player, target, energy, eventPosition, impact);
     }
 
-    private static Vec3 beamContact(ImaginaryEnergyProjectile shot, Entity target) {
-        Vec3 start = shot.position(), end = start.add(shot.getDeltaMovement());
+    private static Vec3 beamContact(ImaginaryEnergyProjectile shot, Vec3 offset, Entity target) {
+        Vec3 start = shot.position().add(offset), end = start.add(shot.getDeltaMovement());
         AABB box = target.getBoundingBox();
         if (box.contains(start)) return start;
         return box.clip(start, end).orElseGet(() -> {
