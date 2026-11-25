@@ -112,7 +112,7 @@
   "srps.energy_config.initial_energy.description": "Energy carried by each projectile at launch. Higher values increase the upkeep per tick and extend flight.",
   "srps.energy_config.particle_strength.description": "Triggers the event when remaining energy reaches this value. Higher values trigger it sooner.",
   "srps.energy_config.frequency.description": "Choose a whole-number tier from 1 to 5. Each tier adds 20%% fire chance per tick. While held, upkeep is charged at the same percentage and rounded.",
-  "srps.energy_config.radius.description": "Beam radius in blocks. A larger radius widens the beam, allows more hits, and costs more to sustain. At radius 0 the beam can hit only once.",
+  "srps.energy_config.radius.description": "Beam radius in blocks. Wider beams cover more area and cost more to sustain. Each beam hits only the first block or entity it touches.",
   "srps.energy_config.initial_speed.description": "Launch speed in blocks per tick. The speed fee is paid once at launch.",
   "srps.energy_config.initial_energy": "Initial Energy",
   "srps.energy_config.particle_strength": "Particle Strength",

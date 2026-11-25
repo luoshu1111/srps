@@ -94,7 +94,7 @@ public final class ImaginaryEnergyGameTests {
         h.assertTrue(PathData.getImaginaryEnergy(player) == 4, "first_batch_spends_energy_and_speed_fee");
         var shots = h.getLevel().getEntitiesOfClass(ImaginaryEnergyProjectile.class, bounds,
             shot -> shot.getOwner() == player);
-        h.assertTrue(shots.size() == 1 && shots.getFirst().remainingCollisions() == 6, "one_beam_with_six_contacts");
+        h.assertTrue(shots.size() == 1 && shots.getFirst().beamRadius() == 1, "one_beam_with_configured_radius");
         h.assertTrue(shots.getFirst().cubeWidth() > 0, "one_visible_cube_per_release");
         h.assertTrue(shots.getFirst().remainingEnergy() == 2, "saved_initial_energy");
         h.assertTrue(Math.abs(shots.getFirst().getDeltaMovement().length() - 1) < 1e-6, "saved_initial_speed");
@@ -371,7 +371,7 @@ public final class ImaginaryEnergyGameTests {
     }
 
     @GameTest(template="empty")
-    public static void wideBeamSpendsContactsAcrossItsWidth(GameTestHelper h) {
+    public static void wideBeamHitsFirstContactAcrossItsWidth(GameTestHelper h) {
         var player = TeleportGameTests.player(h, "EnergyWidth");
         var level = h.getLevel();
         var start = h.absolutePos(new BlockPos(1, 52, 1));
@@ -388,22 +388,42 @@ public final class ImaginaryEnergyGameTests {
             shot -> shot.getOwner() == player);
         h.assertTrue(shots.size() == 1, "max_radius_spawns_one_entity");
         var shot = shots.getFirst();
-        h.assertTrue(shot.remainingCollisions() == 30 && shot.cubeWidth() == 5, "full_width_and_contact_budget");
+        h.assertTrue(shot.cubeWidth() == 5, "full_beam_width");
         var center = shot.blockPosition();
         var edge = EntityType.COW.create(level);
         edge.setPos(shot.position().add(3, -0.6, 2));
         level.addFreshEntity(edge);
-        shot.tick();
-        int afterEdge = shot.remainingCollisions();
-        h.assertTrue(!shot.isRemoved() && afterEdge > 0 && afterEdge < 30, "off_axis_entity_spends_partial_budget");
-        level.setBlockAndUpdate(center.south(5), Blocks.STONE.defaultBlockState());
-        shot.tick();
-        h.assertTrue(!shot.isRemoved() && shot.remainingCollisions() < afterEdge, "survives_partial_block_cover");
-        for (var pos : BlockPos.betweenClosed(center.offset(-6, -6, 8), center.offset(6, 6, 8)))
-            level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
-        shot.tick();
-        h.assertTrue(shot.isRemoved() && shot.remainingCollisions() == 0, "solid_wall_exhausts_remaining_contacts");
-        edge.discard();
+        var block = center.south(1);
+        level.setBlockAndUpdate(block, Blocks.STONE.defaultBlockState());
+        var hits = new ArrayList<net.minecraft.world.phys.HitResult>();
+        Consumer<net.neoforged.neoforge.event.entity.ProjectileImpactEvent> listen = event -> {
+            if (event.getProjectile().getOwner() == player) hits.add(event.getRayTraceResult());
+        };
+        NeoForge.EVENT_BUS.addListener(listen);
+        try {
+            shot.tick();
+            shot.tick();
+            h.assertTrue(shot.isRemoved() && hits.size() == 1 && hits.getFirst() instanceof net.minecraft.world.phys.BlockHitResult wall
+                && wall.getBlockPos().equals(block), "near_block_consumes_entire_beam_once");
+            level.removeBlock(block, false);
+            level.setBlockAndUpdate(center.south(3), Blocks.STONE.defaultBlockState());
+            var forecast = ImaginaryEnergyRelease.predictFlight(player).orElseThrow().impact();
+            h.assertTrue(forecast instanceof net.minecraft.world.phys.EntityHitResult predicted && predicted.getEntity() == edge,
+                "forecast_sees_nearer_off_axis_target");
+            ImaginaryEnergyRelease.setHeld(player, true);
+            NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+            ImaginaryEnergyRelease.setHeld(player, false);
+            var next = level.getEntitiesOfClass(ImaginaryEnergyProjectile.class, new AABB(start).inflate(7),
+                entity -> !entity.isRemoved() && entity.getOwner() == player).getFirst();
+            next.tick();
+            next.tick();
+            h.assertTrue(next.isRemoved() && hits.size() == 2 && hits.getLast() instanceof net.minecraft.world.phys.EntityHitResult actual
+                && actual.getEntity() == edge && actual.getLocation().distanceToSqr(forecast.getLocation()) < 1e-8,
+                "edge_hit_consumes_entire_beam_once");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(listen);
+            edge.discard();
+        }
         h.succeed();
     }
 

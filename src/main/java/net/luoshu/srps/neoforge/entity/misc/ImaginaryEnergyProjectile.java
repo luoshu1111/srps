@@ -20,16 +20,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.projectile.ThrowableProjectile;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.entity.projectile.ProjectileDeflection;
+import java.util.function.Predicate;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import net.neoforged.neoforge.event.EventHooks;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
 
-public final class ImaginaryEnergyProjectile extends ThrowableProjectile implements IEntityWithComplexSpawn {
+public final class ImaginaryEnergyProjectile extends Projectile implements IEntityWithComplexSpawn {
     private static final float MAX_BEAM_WIDTH = 5F;
     private static final byte END_PATH = 61;
     private static final EntityDataAccessor<Float> CUBE_WIDTH =
@@ -45,13 +45,11 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     private int beamArgb = EnergyReleaseSettings.DEFAULT_BEAM_ARGB;
     private int beamBurst;
     private int previousTurnCount;
-    private boolean pathDeflected;
     private double initialEnergy = EnergyReleaseSettings.DEFAULT.energy();
     private double strength = EnergyReleaseSettings.DEFAULT.strength();
     private int flightTicks;
-    private final List<Vec3> outerSamples = new ArrayList<>();
-    private Vec3 activeOffset = Vec3.ZERO;
-    private boolean centerSpent;
+    private List<Vec3> collisionOffsets = List.of(Vec3.ZERO);
+    private boolean finished;
     private BoxScan boxScan;
 
     public BoxScan boxScan() {return boxScan;}
@@ -68,15 +66,13 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
         this.strength = strength;
     }
 
-    public void addCollisionSample(Vec3 offset) { outerSamples.add(offset); }
-    public int remainingCollisions() { return outerSamples.size() + (centerSpent ? 0 : 1); }
+    public void setCollisionOffsets(List<Vec3> offsets) { collisionOffsets = offsets; }
 
     public double remainingEnergy() {
         return EnergyReleaseSettings.remainingEnergy(initialEnergy, strength, flightTicks);
     }
 
     public void follow(Collection<Vec3> points) {
-        pathDeflected = false;
         waypoints.clear();
         waypoints.addAll(points);
         if (!waypoints.isEmpty()) setDeltaMovement(waypoints.element().subtract(position()).normalize().scale(getDeltaMovement().length()));
@@ -182,116 +178,102 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
 
     @Override
     public void tick() {
+        if (finished || isRemoved()) return;
+        super.tick();
         previousTurnCount = beamTurns.size();
-        if (waypoints.isEmpty()) {
-            if (sweepOuterSamples()) super.tick();
-        } else {
-            tickPath();
+        double speed = getDeltaMovement().length();
+        double remaining = speed;
+        Vec3 direction = getDeltaMovement().normalize();
+        boolean water = isInWater();
+        do {
+            int pending = waypoints.size();
+            Vec3 step = nextStep(waypoints, position(), remaining, direction);
+            setDeltaMovement(step);
+            var hit = firstContact(level(), this, position(), position().add(step), collisionOffsets, beamRadius, this::canHitEntity);
+            if (hit != null && !EventHooks.onProjectileImpact(this, hit))
+                hitTargetOrDeflectSelf(hit);
+            if (isRemoved()) return;
+            checkInsideBlocks();
+            Vec3 movement = getDeltaMovement();
+            updateRotation();
+            setPos(position().add(movement));
+            if (!beamTurns.isEmpty() && pending != waypoints.size()) addBeamTurn(position());
+            if (!movement.equals(step)) {
+                speed = movement.length();
+                direction = movement.normalize();
+                break;
+            }
+            double length = step.length();
+            if (length < 1e-8) break;
+            direction = step.scale(1 / length);
+            remaining -= length;
+        } while (remaining > 1e-7);
+        Vec3 velocity = direction.scale(speed);
+        if (water) {
+            Vec3 tail = position().subtract(velocity.scale(0.25));
+            for (int i = 0; i < 4; i++) level().addParticle(net.minecraft.core.particles.ParticleTypes.BUBBLE,
+                tail.x, tail.y, tail.z, velocity.x, velocity.y, velocity.z);
         }
-        if (isRemoved()) return;
+        setDeltaMovement(velocity.scale(water ? 0.8F : 0.99F));
+        applyGravity();
         if (!level().isClientSide()) {
             flightTicks++;
-            if (remainingEnergy() <= strength) {
-                try {
-                    if (!centerSpent) ImaginaryEnergyRelease.onSampleFinished(this, Vec3.ZERO, position(), null, strength, null);
-                    for (Vec3 offset : outerSamples)
-                        ImaginaryEnergyRelease.onSampleFinished(this, offset, position().add(offset), null, strength, null);
-                } finally {
-                    discard();
+            if (remainingEnergy() <= strength) finish(position(), null, strength, null);
+        }
+    }
+
+    public static HitResult firstContact(Level level, Entity source, Vec3 start, Vec3 end, List<Vec3> offsets,
+                                         double radius, Predicate<Entity> canHit) {
+        if (offsets.size() == 1) {
+            var block = level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source));
+            var entity = ProjectileUtil.getEntityHitResult(level, source, start, block.getLocation(),
+                new AABB(start, end).inflate(1), canHit);
+            if (entity != null) return entity;
+            return block.getType() == HitResult.Type.MISS ? null : block;
+        }
+        var bounds = new AABB(start, end).inflate(radius + 1);
+        var candidates = level.getEntities(source, bounds, canHit);
+        if (candidates.isEmpty() && airSections(level, bounds)) return null;
+        HitResult closest = null;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (Vec3 offset : offsets) {
+            Vec3 from = start.add(offset), to = end.add(offset);
+            var block = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source));
+            if (block.getType() != HitResult.Type.MISS) {
+                double distance = from.distanceToSqr(block.getLocation());
+                if (distance < nearest || (distance == nearest && closest instanceof EntityHitResult)) {
+                    nearest = distance;
+                    closest = block;
                 }
             }
-        }
-    }
-
-    private void tickPath() {
-        double speed = getDeltaMovement().length();
-        Vec3 start = position();
-        int pending = waypoints.size();
-        Vec3 step = nextStep(waypoints, start, speed, getDeltaMovement().normalize());
-        setDeltaMovement(step);
-        if (!sweepOuterSamples()) return;
-        super.tick();
-        if (isRemoved() || pathDeflected) return;
-        if (!beamTurns.isEmpty() && pending != waypoints.size()) addBeamTurn(position());
-        double length = step.length();
-        if (length < 1e-8) return;
-        double nextSpeed = speed * getDeltaMovement().length() / length;
-        Vec3 direction = step.scale(1 / length);
-        if (nextSpeed < 1e-8) return;
-        double remaining = speed - length;
-        while (remaining > 1e-7) {
-            start = position();
-            pending = waypoints.size();
-            step = nextStep(waypoints, start, remaining, direction);
-            double stepLength = step.length();
-            if (stepLength < 1e-8) break;
-            setDeltaMovement(step);
-            if (!sweepOuterSamples() || pathDeflected) return;
-            var hit = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
-            if (hit.getType() != HitResult.Type.MISS && !EventHooks.onProjectileImpact(this, hit)) {
-                hitTargetOrDeflectSelf(hit);
-                if (isRemoved()) return;
+            for (var entity : candidates) {
+                var box = entity.getBoundingBox();
+                var padded = box.inflate(0.3);
+                Vec3 contact = padded.contains(from) ? from : padded.clip(from, block.getLocation()).orElse(null);
+                if (contact == null) continue;
+                double distance = from.distanceToSqr(contact);
+                if (distance >= nearest) continue;
+                nearest = distance;
+                Vec3 point = box.contains(from) ? from : box.clip(from, block.getLocation()).orElseGet(() ->
+                    new Vec3(Math.clamp(contact.x, box.minX, box.maxX), Math.clamp(contact.y, box.minY, box.maxY),
+                        Math.clamp(contact.z, box.minZ, box.maxZ)));
+                closest = new EntityHitResult(entity, point);
             }
-            checkInsideBlocks();
-            setPos(start.add(getDeltaMovement()));
-            if (pathDeflected) return;
-            if (!beamTurns.isEmpty() && pending != waypoints.size()) addBeamTurn(position());
-            direction = step.scale(1 / stepLength);
-            remaining -= stepLength;
         }
-        setDeltaMovement(direction.scale(nextSpeed));
+        return closest;
     }
 
-    private boolean sweepOuterSamples() {
-        if (outerSamples.isEmpty()) return true;
-        Vec3 start = position(), movement = getDeltaMovement();
-        var bounds = new AABB(start, start.add(movement)).inflate(beamRadius + 1);
-        var candidates = level().getEntities(this, bounds, this::canHitEntity);
-        if (candidates.isEmpty() && airSections(bounds)) return true;
-        try {
-            for (int i = outerSamples.size() - 1; i >= 0; i--) {
-                activeOffset = outerSamples.get(i);
-                Vec3 from = start.add(activeOffset);
-                var block = level().clip(new ClipContext(from, from.add(movement), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-                HitResult closest = block;
-                double nearest = from.distanceToSqr(block.getLocation());
-                for (var entity : candidates) {
-                    if (entity.isRemoved()) continue;
-                    var box = entity.getBoundingBox().inflate(0.3);
-                    Vec3 contact = box.contains(from) ? from : box.clip(from, block.getLocation()).orElse(null);
-                    if (contact == null) continue;
-                    double distance = from.distanceToSqr(contact);
-                    if (distance <= nearest) {
-                        closest = new EntityHitResult(entity, contact);
-                        nearest = distance;
-                    }
-                }
-                if (closest.getType() == HitResult.Type.MISS || EventHooks.onProjectileImpact(this, closest)) continue;
-                if (hitTargetOrDeflectSelf(closest) != ProjectileDeflection.NONE || isRemoved()) break;
-            }
-        } finally {
-            activeOffset = Vec3.ZERO;
-        }
-        return !isRemoved();
-    }
-
-    private boolean airSections(AABB bounds) {
+    private static boolean airSections(Level level, AABB bounds) {
         int bottom = Mth.floor(bounds.minY) & ~15;
         int top = Mth.floor(bounds.maxY);
         int lastX = Mth.floor(bounds.maxX) >> 4, lastZ = Mth.floor(bounds.maxZ) >> 4;
         for (int x = Mth.floor(bounds.minX) >> 4; x <= lastX; x++) {
             for (int z = Mth.floor(bounds.minZ) >> 4; z <= lastZ; z++) {
-                var chunk = level().getChunkSource().getChunkNow(x, z);
+                var chunk = level.getChunkSource().getChunkNow(x, z);
                 if (chunk == null || !chunk.isYSpaceEmpty(bottom, top)) return false;
             }
         }
         return true;
-    }
-
-    @Override
-    protected ProjectileDeflection hitTargetOrDeflectSelf(HitResult hit) {
-        if (centerSpent && activeOffset == Vec3.ZERO) return ProjectileDeflection.NONE;
-        return super.hitTargetOrDeflectSelf(hit);
     }
 
     public static Vec3 nextStep(ArrayDeque<Vec3> waypoints, Vec3 position, double distance, Vec3 direction) {
@@ -315,7 +297,6 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
             boxScan = null;
         }
         if (!waypoints.isEmpty() || !beamTurns.isEmpty()) level().broadcastEntityEvent(this, END_PATH);
-        pathDeflected = true;
         waypoints.clear();
     }
 
@@ -339,15 +320,13 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     }
 
     private void finish(Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
-        if (!(level() instanceof ServerLevel) || isRemoved()) return;
-        boolean center = activeOffset == Vec3.ZERO;
-        if (center) centerSpent = true;
-        else outerSamples.remove(activeOffset);
+        if (!(level() instanceof ServerLevel) || finished || isRemoved()) return;
+        finished = true;
         try {
-            ImaginaryEnergyRelease.onSampleFinished(this, activeOffset, position, target, energy, blockHit);
+            ImaginaryEnergyRelease.onProjectileFinished(this, position, target, energy, blockHit);
         } finally {
-            if (center && boxScan != null) boxScan.finish();
-            if (remainingCollisions() == 0) discard();
+            if (boxScan != null) boxScan.finish();
+            discard();
         }
     }
 }
