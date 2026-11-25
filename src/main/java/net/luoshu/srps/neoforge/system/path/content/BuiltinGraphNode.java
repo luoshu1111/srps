@@ -21,7 +21,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
     @Override public boolean usesResultCooldown(PathAbilityRule.Trigger<?> trigger) {
         return switch(builtin) {
-            case HEAL,HARM,MOTION -> trigger!=SrpsTriggers.IMAGINARY_ENERGY_HIT;
+            case HEAL,MOTION -> trigger!=SrpsTriggers.IMAGINARY_ENERGY_HIT;
             default -> true;
         };
     }

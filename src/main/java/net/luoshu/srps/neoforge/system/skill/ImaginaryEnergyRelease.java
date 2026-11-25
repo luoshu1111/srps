@@ -1,12 +1,12 @@
 package net.luoshu.srps.neoforge.system.skill;
 
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.core.Direction;
 import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.ImaginaryEnergyProjectile;
 import net.luoshu.srps.neoforge.network.EnergyShortfallPayload;
 import net.luoshu.srps.neoforge.network.EnergyHitPayload;
+import net.luoshu.srps.neoforge.network.EnergyBeamEndPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
@@ -127,7 +127,6 @@ public final class ImaginaryEnergyRelease {
     }
 
     private static int sampleCount(double radius) {
-        if (radius == 0) return 1;
         double innerRadius = Math.min(radius, STANDARD_RADIUS_LIMIT);
         int samples = 1 + Math.max(4, (int) Math.ceil(1 + 4 * innerRadius * innerRadius));
         double outerArea = radius * radius - innerRadius * innerRadius;
@@ -145,20 +144,28 @@ public final class ImaginaryEnergyRelease {
         if (!settings.path().points().isEmpty()) projectile.follow(settings.path().worldPoints(origin, right, up, direction));
         projectile.showReleaseCube(settings, beamBurst);
         projectile.setEnergy(settings.energy(), settings.strength());
-        int count = sampleCount(settings.radius());
-        for (int i = 1; i < count; i++) {
-            double distance = settings.radius() * Math.sqrt((double) i / (count - 1));
-            double angle = i * GOLDEN_ANGLE;
-            Vec3 offset = right.scale(distance * Math.cos(angle)).add(up.scale(distance * Math.sin(angle)));
-            if (level.clip(new ClipContext(origin, origin.add(offset), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
-                .getType() == HitResult.Type.MISS) projectile.addCollisionSample(offset);
-        }
+        projectile.setCollisionOffsets(collisionOffsets(player, aim, settings.radius()));
         if (!level.addFreshEntity(projectile)) return false;
         if (PathData.get(player).selection().primary().orElse(null) == SrpsPaths.TRAILBLAZE) {
             projectile.startTrailblazeEffect(level, settings.radius());
         }
         if (scan) projectile.setBoxScan(PathAbilityExecution.previewBoxes(player, projectile.getId()));
         return true;
+    }
+
+    private static List<Vec3> collisionOffsets(ServerPlayer player, Aim aim, double radius) {
+        if (radius == 0) return List.of(Vec3.ZERO);
+        int count = sampleCount(radius);
+        var offsets = new ArrayList<Vec3>(count);
+        offsets.add(Vec3.ZERO);
+        for (int i = 1; i < count; i++) {
+            double distance = radius * Math.sqrt((double) i / (count - 1));
+            double angle = i * GOLDEN_ANGLE;
+            Vec3 offset = aim.right().scale(distance * Math.cos(angle)).add(aim.up().scale(distance * Math.sin(angle)));
+            if (player.level().clip(new ClipContext(aim.origin(), aim.origin().add(offset), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
+                .getType() == HitResult.Type.MISS) offsets.add(offset);
+        }
+        return offsets;
     }
 
     private record Aim(Vec3 origin, Vec3 direction, Vec3 right, Vec3 up) {}
@@ -179,6 +186,7 @@ public final class ImaginaryEnergyRelease {
         var level = player.serverLevel();
         Vec3 pos = aim.origin(), direction = aim.direction();
         var points = new ArrayDeque<>(settings.path().worldPoints(pos, aim.right(), aim.up(), direction));
+        var offsets = collisionOffsets(player, aim, settings.radius());
         double speed = (float) settings.speed();
         int ticks = 0;
         do {
@@ -188,12 +196,10 @@ public final class ImaginaryEnergyRelease {
                 var step = ImaginaryEnergyProjectile.nextStep(points, pos, distance, direction);
                 var end = pos.add(step);
                 if (!level.hasChunkAt(BlockPos.containing(end))) return Optional.empty();
-                var hit = level.clip(new ClipContext(pos, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-                var entity = ProjectileUtil.getEntityHitResult(level, player, pos,
-                    hit.getLocation(), new AABB(pos, end).inflate(1), candidate -> candidate.canBeHitByProjectile()
-                        && !(candidate instanceof ImaginaryEnergyProjectile) && !player.isPassengerOfSameVehicle(candidate));
-                if (entity != null) return Optional.of(new Forecast(entity, ticks + 1));
-                if (hit.getType() != HitResult.Type.MISS) return Optional.of(new Forecast(hit, ticks + 1));
+                var hit = ImaginaryEnergyProjectile.firstContact(level, player, pos, end, offsets, settings.radius(),
+                    candidate -> candidate.canBeHitByProjectile() && !(candidate instanceof ImaginaryEnergyProjectile)
+                        && !player.isPassengerOfSameVehicle(candidate));
+                if (hit != null) return Optional.of(new Forecast(hit, ticks + 1));
                 pos = end;
                 double length = step.length();
                 if (length < 1e-8) break;
@@ -209,22 +215,22 @@ public final class ImaginaryEnergyRelease {
         if (event.getEntity() instanceof ServerPlayer player) STATES.remove(player);
     }
 
-    public static void onSampleFinished(ImaginaryEnergyProjectile projectile, Vec3 offset, Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
+    public static void onProjectileFinished(ImaginaryEnergyProjectile projectile, Vec3 position, Entity target, double energy, BlockHitResult blockHit) {
         if (!(projectile.getOwner() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
             || player.hasDisconnected() || player.level() != projectile.level()) return;
-        if ((blockHit != null || target != null) && player.connection != null
-            && (offset.equals(Vec3.ZERO) || !HITS.containsKey(player))) {
-            Vec3 contact = target == null ? position : beamContact(projectile, offset, target);
-            HITS.put(player, new EnergyHitPayload(player.level().dimension(), contact));
+        if (player.connection != null) {
+            Vec3 contact = target != null && position.equals(target.position()) ? beamContact(projectile, target) : position;
+            if (blockHit != null || target != null) HITS.put(player, new EnergyHitPayload(player.level().dimension(), contact));
+            EnergyBeamEndPayload.send(player, projectile, contact);
         }
         var cell = blockHit == null ? BlockPos.containing(position) : blockHit.getBlockPos();
         var eventPosition = new PathPositionParameter(position, Optional.empty(), Optional.of(projectile.level().dimension()), Optional.of(cell));
-        var impact = ImaginaryEnergyImpact.capture(player, position, target, blockHit, offset.equals(Vec3.ZERO) ? projectile.boxScan() : null);
+        var impact = ImaginaryEnergyImpact.capture(player, position, target, blockHit, projectile.boxScan());
         PathAbilityExecution.triggerParticle(player, target, energy, eventPosition, impact);
     }
 
-    private static Vec3 beamContact(ImaginaryEnergyProjectile shot, Vec3 offset, Entity target) {
-        Vec3 start = shot.position().add(offset), end = start.add(shot.getDeltaMovement());
+    private static Vec3 beamContact(ImaginaryEnergyProjectile shot, Entity target) {
+        Vec3 start = shot.position(), end = start.add(shot.getDeltaMovement());
         AABB box = target.getBoundingBox();
         if (box.contains(start)) return start;
         return box.clip(start, end).orElseGet(() -> {
