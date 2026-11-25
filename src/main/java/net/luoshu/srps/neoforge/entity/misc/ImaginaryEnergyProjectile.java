@@ -52,10 +52,10 @@ public final class ImaginaryEnergyProjectile extends Projectile implements IEnti
     private List<Vec3> collisionOffsets = List.of(Vec3.ZERO);
     private boolean finished;
     private BoxScan boxScan;
-    private TrailblazeEnergyTrail trail;
+    private double pendingTrailRadius = -1;
 
-    public void startTrailblazeEffect(ServerLevel level, double radius) {
-        trail = new TrailblazeEnergyTrail(level, position(), radius);
+    public void startTrailblazeEffect(double radius) {
+        pendingTrailRadius = radius;
     }
 
     public BoxScan boxScan() {return boxScan;}
@@ -185,6 +185,10 @@ public final class ImaginaryEnergyProjectile extends Projectile implements IEnti
     @Override
     public void tick() {
         if (finished || isRemoved()) return;
+        if (pendingTrailRadius >= 0) {
+            TrailblazeEnergyTrail.start(this, pendingTrailRadius);
+            pendingTrailRadius = -1;
+        }
         super.tick();
         previousTurnCount = beamTurns.size();
         double speed = getDeltaMovement().length();
@@ -203,7 +207,6 @@ public final class ImaginaryEnergyProjectile extends Projectile implements IEnti
             Vec3 movement = getDeltaMovement();
             updateRotation();
             setPos(position().add(movement));
-            if (trail != null) trail.advance(position());
             if (!beamTurns.isEmpty() && pending != waypoints.size()) addBeamTurn(position());
             if (!movement.equals(step)) {
                 speed = movement.length();
@@ -330,7 +333,6 @@ public final class ImaginaryEnergyProjectile extends Projectile implements IEnti
         if (!(level() instanceof ServerLevel) || finished || isRemoved()) return;
         finished = true;
         try {
-            if (trail != null) trail.advance(position);
             ImaginaryEnergyRelease.onProjectileFinished(this, position, target, energy, blockHit);
         } finally {
             if (boxScan != null) boxScan.finish();
