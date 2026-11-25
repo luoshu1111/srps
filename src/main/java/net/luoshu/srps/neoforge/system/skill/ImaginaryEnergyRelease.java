@@ -10,6 +10,7 @@ import net.luoshu.srps.neoforge.network.EnergyHitPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathPositionParameter;
@@ -153,6 +154,9 @@ public final class ImaginaryEnergyRelease {
                 .getType() == HitResult.Type.MISS) projectile.addCollisionSample(offset);
         }
         if (!level.addFreshEntity(projectile)) return false;
+        if (PathData.get(player).selection().primary().orElse(null) == SrpsPaths.TRAILBLAZE) {
+            projectile.startTrailblazeEffect(level, settings.radius());
+        }
         if (scan) projectile.setBoxScan(PathAbilityExecution.previewBoxes(player, projectile.getId()));
         return true;
     }

@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.entity.misc;
 
 import net.luoshu.srps.neoforge.system.skill.BoxScan;
+import net.luoshu.srps.neoforge.system.path.trailblaze.TrailblazeEnergyTrail;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
 import java.util.ArrayDeque;
@@ -53,6 +54,15 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     private Vec3 activeOffset = Vec3.ZERO;
     private boolean centerSpent;
     private BoxScan boxScan;
+    private TrailblazeEnergyTrail trail;
+
+    public void startTrailblazeEffect(ServerLevel level, double radius) {
+        trail = new TrailblazeEnergyTrail(level, position(), radius);
+    }
+
+    private void advanceTrail() {
+        if (trail != null && !isRemoved()) trail.advance(position());
+    }
 
     public BoxScan boxScan() {return boxScan;}
     public void setBoxScan(BoxScan scan) {boxScan=scan;}
@@ -184,7 +194,10 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
     public void tick() {
         previousTurnCount = beamTurns.size();
         if (waypoints.isEmpty()) {
-            if (sweepOuterSamples()) super.tick();
+            if (sweepOuterSamples()) {
+                super.tick();
+                advanceTrail();
+            }
         } else {
             tickPath();
         }
@@ -211,6 +224,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
         setDeltaMovement(step);
         if (!sweepOuterSamples()) return;
         super.tick();
+        advanceTrail();
         if (isRemoved() || pathDeflected) return;
         if (!beamTurns.isEmpty() && pending != waypoints.size()) addBeamTurn(position());
         double length = step.length();
@@ -234,6 +248,7 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
             }
             checkInsideBlocks();
             setPos(start.add(getDeltaMovement()));
+            advanceTrail();
             if (pathDeflected) return;
             if (!beamTurns.isEmpty() && pending != waypoints.size()) addBeamTurn(position());
             direction = step.scale(1 / stepLength);
@@ -347,7 +362,10 @@ public final class ImaginaryEnergyProjectile extends ThrowableProjectile impleme
             ImaginaryEnergyRelease.onSampleFinished(this, activeOffset, position, target, energy, blockHit);
         } finally {
             if (center && boxScan != null) boxScan.finish();
-            if (remainingCollisions() == 0) discard();
+            if (remainingCollisions() == 0) {
+                if (trail != null) trail.advance(position.subtract(activeOffset));
+                discard();
+            }
         }
     }
 }
