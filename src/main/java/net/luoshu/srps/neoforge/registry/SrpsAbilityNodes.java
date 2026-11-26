@@ -8,7 +8,6 @@ import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import static net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Kind.register;
 
 public final class SrpsAbilityNodes {
-    public static final PathNodeRegistry REGISTRY=Kind.TYPES;
     private SrpsAbilityNodes() {}
     public static void bootstrap() {}
     public static final Kind EVENT_VALUE=builtin(BuiltinNode.EVENT_VALUE);

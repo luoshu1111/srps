@@ -37,8 +37,7 @@ public final class SrpsRegistries {
         bootstrapContent();
         PathType.REGISTRY.freeze();
         PathAbilityRule.Trigger.REGISTRY.freeze();
-        PathAbilityDesign.Kind.REGISTRY.freeze();
-        SrpsAbilityNodes.REGISTRY.freeze();
+        PathAbilityDesign.Kind.freeze();
         bus.addListener(SrpsUiThemes::register);
         bus.addListener((DataPackRegistryEvent.NewRegistry event) ->
             event.dataPackRegistry(PathReferencePreset.REGISTRY,PathReferencePreset.CODEC,PathReferencePreset.CODEC));

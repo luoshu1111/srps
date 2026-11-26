@@ -8,6 +8,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import java.util.*;
 import net.minecraft.network.codec.*;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 import com.mojang.datafixers.util.Pair;
 import java.math.*;
@@ -15,9 +16,10 @@ import net.luoshu.srps.neoforge.system.path.content.CrystalShapeMigration;
 
 public record PathAbilityDesign(Map<PathType,Graph> paths) {
     public static final class Kind implements StringRepresentable {
-        public static final ContentRegistry<Kind> REGISTRY=new ContentRegistry<>(Kind::getSerializedName);
-        public static final PathNodeRegistry TYPES=new PathNodeRegistry();
+        private static final ContentRegistry<Kind> REGISTRY=new ContentRegistry<>(Kind::getSerializedName);
+        private static final PathNodeRegistry TYPES=new PathNodeRegistry();
         public static final Codec<Kind> CODEC=REGISTRY.codec();
+        public static final Codec<PathNodeType.Instance<?>> INSTANCE_CODEC=TYPES.codec();
         private final PathGraphNode<?> definition;
         private final String id;
         private Kind(String id,PathGraphNode<?> definition) {this.id=id;this.definition=definition;}
@@ -25,13 +27,21 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
             var id=definition.type().id();
             return register(id.getNamespace().equals("srps")?id.getPath():id.toString(),definition);
         }
-        public static Kind register(String id,PathGraphNode<?> definition) {
+        public static synchronized Kind register(String id,PathGraphNode<?> definition) {
             var kind=new Kind(id,Objects.requireNonNull(definition));
-            REGISTRY.checkRegistration(kind);TYPES.checkRegistration(definition.type());
+            var type=definition.type();
+            REGISTRY.checkRegistration(kind);
+            TYPES.checkRegistration(type);
             REGISTRY.register(kind);
-            TYPES.register(definition.type());
+            TYPES.register(type);
             return kind;
         }
+        public static synchronized void freeze() {
+            REGISTRY.freeze();
+            TYPES.freeze();
+        }
+        public static PathNodeType<?> typeById(ResourceLocation id) {return TYPES.require(id);}
+        public static List<PathNodeType<?>> nodeTypes() {return TYPES.types();}
         public PathGraphNode<?> definition() {return definition;}
         @Override public String getSerializedName() {return id;}
         public String elementId() {return ContentRegistry.elementId(id);}

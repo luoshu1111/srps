@@ -637,8 +637,9 @@ public final class PathNodeRegistrationChecks {
     }
 
     private static void graphChecks() {
-        var codec=SrpsAbilityNodes.REGISTRY.codec();
-        check(SrpsAbilityNodes.REGISTRY.types().size()==PathAbilityDesign.Kind.availableTypes().size(),"only_enabled_kinds_registered");
+        var codec=PathAbilityDesign.Kind.INSTANCE_CODEC;
+        check(PathAbilityDesign.Kind.nodeTypes().equals(PathAbilityDesign.Kind.availableTypes().stream()
+            .map(kind -> kind.definition().type()).toList()),"registered_kinds_and_types_match_in_order");
         for(var kind:PathAbilityDesign.Kind.values()) {
             if(!(kind.definition() instanceof BuiltinGraphNode)) {
                 var node=new PathAbilityDesign.Node("roundtrip",kind,53,-19);
