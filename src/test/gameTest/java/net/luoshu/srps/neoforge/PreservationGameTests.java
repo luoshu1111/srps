@@ -300,7 +300,7 @@ public final class PreservationGameTests {
     public static void shapeAndWholeBlockBatchReachExistingTransfigure(GameTestHelper h) {
         var level=h.getLevel();var center=h.absolutePos(new BlockPos(6,12,6));var player=player(h,"AmberBatch",center);
         var nodes=List.of(new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0).withActionTier(1),
-            new PathAbilityDesign.Node("duration",SrpsAbilityNodes.CONSTANT,0,0,10),
+            new PathAbilityDesign.Node("duration",SrpsAbilityNodes.CONSTANT,0,0,4),
             new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0));
         var graph=new PathAbilityDesign.Graph(nodes,List.of(new PathAbilityDesign.Edge("root.0","create"),new PathAbilityDesign.Edge("create","duration"),new PathAbilityDesign.Edge("duration","transfigure")));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
@@ -341,7 +341,7 @@ public final class PreservationGameTests {
     public static void inlineShapeDurationAndWholeWallReplacement(GameTestHelper h) {
         var level=h.getLevel();var center=h.absolutePos(new BlockPos(10,14,10));var player=player(h,"AmberInlineGraph",center);
         PathData.setLevel(player,SrpsPaths.PRESERVATION,20);
-        var nodes=List.of(new PathAbilityDesign.Node("duration",SrpsAbilityNodes.CONSTANT,0,0,5),
+        var nodes=List.of(new PathAbilityDesign.Node("duration",SrpsAbilityNodes.CONSTANT,0,0,4),
             new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0).withActionTier(1),
             new PathAbilityDesign.Node("unused_number",SrpsAbilityNodes.CONSTANT,0,0,1),
             new PathAbilityDesign.Node("growth",SrpsAbilityNodes.AMBER_GROWTH,0,0).withActionTier(2));
@@ -349,9 +349,9 @@ public final class PreservationGameTests {
         for(var node:nodes) {edges.add(new PathAbilityDesign.Edge(previous,node.id()));previous=node.id();}
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
         PathAbilityCircuits.applyPreset(player,SrpsPaths.PRESERVATION,new PathAbilityDesign.Graph(nodes,edges),rules);
-        long expires=level.getGameTime()+120;PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+        long expires=level.getGameTime()+100;PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
         var originals=crystals(h,center,player.getUUID());
-        h.assertTrue(originals.size()==1 && originals.getFirst().expires==expires,"inline_shape_needs_no_shape_node_and_duration_is_six_seconds");
+        h.assertTrue(originals.size()==1 && originals.getFirst().expires==expires,"inline_shape_needs_no_shape_node_and_duration_is_five_seconds");
         var origin=originals.getFirst().getBlockPos();
         h.runAfterDelay(20,() -> {
             var all=crystals(h,center,player.getUUID());
@@ -363,7 +363,7 @@ public final class PreservationGameTests {
             h.assertTrue(all.stream().noneMatch(c -> c.id.equals(originals.getFirst().id)),"old_identity_not_retained");
         });
         h.runAfterDelay(65,() -> h.assertTrue(crystals(h,center,player.getUUID()).size()==25,"custom_lifetime_survives_shape_replacement"));
-        h.runAfterDelay(122,() -> {h.assertTrue(crystals(h,center,player.getUUID()).isEmpty(),"replacement_does_not_reset_crystal_expiry");player.discard();h.succeed();});
+        h.runAfterDelay(102,() -> {h.assertTrue(crystals(h,center,player.getUUID()).isEmpty(),"replacement_does_not_reset_crystal_expiry");player.discard();h.succeed();});
     }
     @GameTest(template="growth",timeoutTicks=130)
     public static void movingShapesInheritAlgorithmStateAndReplaceOldEntities(GameTestHelper h) {

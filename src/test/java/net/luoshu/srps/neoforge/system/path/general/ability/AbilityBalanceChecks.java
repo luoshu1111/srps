@@ -30,7 +30,7 @@ public final class AbilityBalanceChecks {
         var path=SrpsPaths.TRAILBLAZE;
         var constant=PathAbilityDesign.Node.module("constant",SrpsAbilityNodes.CONSTANT,0,0);
         check(constant.kind().configurable() && !constant.kind().discrete(),"constant_has_its_own_numeric_slider");
-        for(int value=1;value<=20;value++) {
+        for(int value=1;value<=5;value++) {
             var node=constant.withPreset(value-1);
             near(value,node.setting(),"Constant output");
             near(2+(value-1)*.5,node.cost(),"Constant charges half a point per increment");

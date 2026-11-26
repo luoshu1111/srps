@@ -29,7 +29,7 @@ public final class RandomNode extends PathGraphNode<Boolean> {
         return sample(context.player().getRandom(),node,input);
     }
     public PathAbilityExecution.Frame sample(RandomSource random,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
-        if(!parameters(node))return input.withValue(integer?(double)(random.nextInt(20)+1):random.nextDouble()).withCharge(null);
+        if(!parameters(node))return input.withValue(integer?(double)(random.nextInt(5)+1):random.nextDouble()).withCharge(null);
         double y=random.nextDouble()*2-1,angle=random.nextDouble()*Math.PI*2,radius=Math.sqrt(1-y*y);
         return input.withDirection(new Vec3(radius*Math.cos(angle),y,radius*Math.sin(angle)));
     }

@@ -137,7 +137,7 @@ public final class ErosionChecks {
         var energyHit=new PathParameterSettlement(List.of(SrpsPaths.EROSION),100,SrpsTriggers.IMAGINARY_ENERGY_HIT,(parameter,points) -> grown.add(points));
         energyHit.passed(heal.withActionTier(3));energyHit.release();near(grown.getFirst(),0.05);
         for(int tier=1;tier<=10;tier++)near(AbundanceErosion.contribution(heal.withActionTier(tier)),tier<5?(tier-1)/4.0:tier-4);
-        near(AbundanceErosion.contribution(new PathAbilityDesign.Node("constant",SrpsAbilityNodes.CONSTANT,0,0,19)),1);
+        near(AbundanceErosion.contribution(new PathAbilityDesign.Node("constant",SrpsAbilityNodes.CONSTANT,0,0,4)),1);
         var totals=new ArrayList<Double>();
         var settlement=new PathParameterSettlement(List.of(SrpsPaths.EROSION),(parameter,points) -> totals.add(points));
         settlement.passed(heal.withActionTier(8));settlement.retain();settlement.retain();settlement.release();

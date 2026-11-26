@@ -69,7 +69,7 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
         }
     }
     public record Node(String id,Kind kind,int x,int y,PathNodeType.Instance<?> configuration) {
-        public static final int MAX_ACTION_TIER=10,DEFAULT_ACTION_TIER=5,MAX_CONSTANT=20;
+        public static final int MAX_ACTION_TIER=10,DEFAULT_ACTION_TIER=5,MAX_CONSTANT=5;
         public static final Codec<Node> CODEC=Kind.CODEC.dispatch("kind",Node::kind,Kind::nodeCodec);
         public Node {
             Objects.requireNonNull(kind);Objects.requireNonNull(configuration);

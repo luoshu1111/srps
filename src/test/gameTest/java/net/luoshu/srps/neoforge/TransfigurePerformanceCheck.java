@@ -190,7 +190,7 @@ public final class TransfigurePerformanceCheck {
                     var level=casters.getFirst().serverLevel();long begin=System.nanoTime();triggerStartNanos=begin;startTime=level.getGameTime();
                     for(int i=0;i<casters.size();i++) {
                         var target=new ArmorStand(level,amber()?origin.getX()+12:origin.getX()+4+i*16,origin.getY()+4,amber()?origin.getZ()+i*3:origin.getZ()+4);
-                        PathAbilityExecution.trigger(casters.get(i),SrpsTriggers.HIT,target,1);
+                        PathAbilityExecution.trigger(casters.get(i),SrpsTriggers.HIT,target,amber()?20:1);
                     }
                     triggerMillis=(System.nanoTime()-begin)/1e6;
                     var entities=level.getEntitiesOfClass(TransfiguredBlockEntity.class,area());
@@ -334,7 +334,7 @@ public final class TransfigurePerformanceCheck {
         var path=SrpsPaths.PRESERVATION;PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
         var nodes=List.of(new PathAbilityDesign.Node("other",SrpsAbilityNodes.OTHER,0,0),
             new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0),
-            new PathAbilityDesign.Node("seconds",SrpsAbilityNodes.CONSTANT,0,0,19),
+            new PathAbilityDesign.Node("seconds",SrpsAbilityNodes.EVENT_VALUE,0,0),
             new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0).withActionTier(10),
             new PathAbilityDesign.Node("growth1",SrpsAbilityNodes.AMBER_GROWTH,0,0).withActionTier(5),
             new PathAbilityDesign.Node("growth2",SrpsAbilityNodes.AMBER_GROWTH,0,0).withActionTier(5),

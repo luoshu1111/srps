@@ -89,8 +89,8 @@ public final class PathNodeRegistrationChecks {
             for(int i=0;i<4096;i++) {
                 var sampled=definition.sample(random,number,input);
                 double value=sampled.value();
-                check(kind==SrpsAbilityNodes.RANDOM_INTEGER?value>=1 && value<=20 && value==Math.rint(value):value>=0 && value<1,"random_number_bounds");
-                minimum|=value==1;maximum|=value==20;
+                check(kind==SrpsAbilityNodes.RANDOM_INTEGER?value>=1 && value<=5 && value==Math.rint(value):value>=0 && value<1,"random_number_bounds");
+                minimum|=value==1;maximum|=value==5;
                 check(sampled.charge()==null && sampled.motionDirection().equals(input.motionDirection()),"random_number_preserves_direction");
                 var oriented=definition.sample(random,direction,input);
                 check(Math.abs(oriented.direction().lengthSqr()-1)<1e-12 && !oriented.motionDirection().positional(),"random_unit_direction");
@@ -667,6 +667,8 @@ public final class PathNodeRegistrationChecks {
         check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:read\",\"parameters\":{\"preset\":3}}")).error().isPresent(),"constant_is_no_longer_a_read_option");
         check(codec.parse(JsonOps.INSTANCE,JsonParser.parseString("{\"type\":\"srps:affix\"}")).error().isPresent(),"removed_type_rejected");
         check(PathAbilityDesign.Kind.CODEC.parse(JsonOps.INSTANCE,JsonParser.parseString("\"base_value\"")).error().isPresent(),"removed_kind_rejected");
+        var legacyConstant=JsonParser.parseString("{\"id\":\"old\",\"kind\":\"constant\",\"x\":0,\"y\":0,\"preset\":19}");
+        check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,legacyConstant).getOrThrow().setting()==5,"legacy_constant_capped_at_five");
         var customRange=new PathAbilityDesign.Node("range_custom",SrpsAbilityNodes.RANGE,0,0,0).withRange(new PathAbilityDesign.RangeSettings(7.5,true,false));
         var customJson=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,customRange).getOrThrow();
         check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,customJson).getOrThrow().equals(customRange),"range_settings_roundtrip");

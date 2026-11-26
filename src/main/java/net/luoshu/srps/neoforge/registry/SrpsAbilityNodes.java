@@ -73,7 +73,8 @@ public final class SrpsAbilityNodes {
         common(EVENT_VALUE, 20);
         common(SELF, 20);
         common(OTHER, 20);
-        staged(CONSTANT, 20, 10, 20);
+        common(CONSTANT, 20, new PathNodeUnlocks.Upgrade(40, 10, 3, "10"),
+            new PathNodeUnlocks.Upgrade(60, 20, PathAbilityDesign.Node.MAX_CONSTANT, "20"));
         staged(RATIO, 20, increasePercent(20, 110), increasePercent(20, 200));
         common(READ, 20);
         staged(COUNT, 20, 9, 15);

@@ -126,7 +126,7 @@ public final class PathMovementChecks {
         }
         rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(READ),node(RATIO),node(SELF),node(MOTION))));
         rejects(() -> node(FILTER).withPreset(1000));
-        rejects(() -> node(CONSTANT).withPreset(-1));rejects(() -> node(CONSTANT).withPreset(20));rejects(() -> node(CONSTANT).withPreset(1100));
+        rejects(() -> node(CONSTANT).withPreset(-1));rejects(() -> node(CONSTANT).withPreset(5));rejects(() -> node(CONSTANT).withPreset(1100));
         PathAbilityDesign.Graph.validateRoute(List.of(node(CONSTANT),node(READ)));
         rejects(() -> node(RANGE).withPreset(1201));
         var motion=node(MOTION);
@@ -346,7 +346,7 @@ public final class PathMovementChecks {
         PathAbilityDesign.Graph.validateRoute(List.of(node(SELF),node(OTHER),node(HARM)));
         rejects(() -> EVENT_VALUE.definition().validateSource(node(EVENT_VALUE),new PathNodeFlow(),SrpsTriggers.MOVE));
         rejects(() -> OTHER.definition().validateSource(node(OTHER),new PathNodeFlow(),SrpsTriggers.BLOCK_PLACE));
-        var nodes=List.of(node(CONSTANT).withPreset(19),node(TRANSFIGURE),node(IGNORE_COLLISION),node(DIRECTION).withPreset(1),
+        var nodes=List.of(node(CONSTANT).withPreset(4),node(TRANSFIGURE),node(IGNORE_COLLISION),node(DIRECTION).withPreset(1),
             node(CONSTANT).withPreset(2).relocated("replacement",0,0),node(RATIO),node(MOTION));
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         var flow=new PathNodeFlow();
@@ -361,9 +361,9 @@ public final class PathMovementChecks {
         check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"replacement_graph_survives_sharing");
         var block=new PathBlockParameter(new BlockPos(3,4,5));
         var input=PathAbilityExecution.Frame.empty().withBlock(block).withDirection(new Vec3(0,1,0)).withFilters(2).withCharge("old_charge");
-        var earlier=node(CONSTANT).withPreset(19).execute(null,input).withCharge("old_charge");
+        var earlier=node(CONSTANT).withPreset(4).execute(null,input).withCharge("old_charge");
         var later=node(CONSTANT).withPreset(2).execute(null,earlier);
-        check(earlier.value()==20 && earlier.charge().equals("old_charge"),"replacement_does_not_mutate_upstream_or_sibling_frames");
+        check(earlier.value()==5 && earlier.charge().equals("old_charge"),"replacement_does_not_mutate_upstream_or_sibling_frames");
         check(later.value()==3 && later.charge()==null,"new_number_replaces_value_without_consuming_an_unrelated_old_accumulator");
         check(later.block().equals(block) && later.position().equals(input.position()) && later.motionDirection().equals(input.motionDirection()) && later.filters()==2,
             "number_replacement_preserves_other_parameters");
