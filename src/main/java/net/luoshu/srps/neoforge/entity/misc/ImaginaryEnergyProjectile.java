@@ -1,6 +1,6 @@
 package net.luoshu.srps.neoforge.entity.misc;
 
-import net.luoshu.srps.neoforge.system.path.trailblaze.TrailblazeEnergyTrail;
+import net.luoshu.srps.neoforge.system.skill.EnergyProjectileEffect;
 import net.luoshu.srps.neoforge.system.skill.BoxScan;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
 import net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings;
@@ -52,9 +52,11 @@ public final class ImaginaryEnergyProjectile extends Projectile implements IEnti
     private List<Vec3> collisionOffsets = List.of(Vec3.ZERO);
     private boolean finished;
     private BoxScan boxScan;
-    private double pendingTrailRadius = -1;
+    private EnergyProjectileEffect pendingEffect;
+    private double pendingTrailRadius;
 
-    public void startTrailblazeEffect(double radius) {
+    public void startEnergyEffect(EnergyProjectileEffect effect, double radius) {
+        pendingEffect = effect;
         pendingTrailRadius = radius;
     }
 
@@ -185,9 +187,9 @@ public final class ImaginaryEnergyProjectile extends Projectile implements IEnti
     @Override
     public void tick() {
         if (finished || isRemoved()) return;
-        if (pendingTrailRadius >= 0) {
-            TrailblazeEnergyTrail.start(this, pendingTrailRadius);
-            pendingTrailRadius = -1;
+        if (pendingEffect != null) {
+            pendingEffect.start(this, pendingTrailRadius);
+            pendingEffect = null;
         }
         super.tick();
         previousTurnCount = beamTurns.size();
