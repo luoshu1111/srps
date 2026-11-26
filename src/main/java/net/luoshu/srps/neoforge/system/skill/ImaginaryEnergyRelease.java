@@ -146,8 +146,11 @@ public final class ImaginaryEnergyRelease {
         projectile.setEnergy(settings.energy(), settings.strength());
         projectile.setCollisionOffsets(collisionOffsets(player, aim, settings.radius()));
         if (!level.addFreshEntity(projectile)) return false;
-        if (PathData.get(player).selection().primary().orElse(null) == SrpsPaths.TRAILBLAZE) {
-            projectile.startTrailblazeEffect(settings.radius());
+        var primary = PathData.get(player).selection().primary().orElse(null);
+        if (primary == SrpsPaths.TRAILBLAZE) {
+            projectile.startEnergyEffect(EnergyProjectileEffect.TRAILBLAZE, settings.radius());
+        } else if (primary == SrpsPaths.PRESERVATION) {
+            projectile.startEnergyEffect(EnergyProjectileEffect.PRESERVATION, settings.radius());
         }
         if (scan) projectile.setBoxScan(PathAbilityExecution.previewBoxes(player, projectile.getId()));
         return true;
