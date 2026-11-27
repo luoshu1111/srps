@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge;
 
 import net.luoshu.srps.neoforge.network.PathMovementSync;
+import net.luoshu.srps.neoforge.item.PathAccessory;
 import net.luoshu.srps.neoforge.registry.*;
 import com.mojang.authlib.GameProfile;
 import java.util.*;
@@ -299,6 +300,36 @@ public final class AbilityMovementGameTests {
         var impulse=sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
             && custom.payload() instanceof PathMovementSync.Impulse).map(packet -> (PathMovementSync.Impulse)((ClientboundCustomPayloadPacket)packet).payload()).findFirst().orElseThrow();
         near(h,impulse.y(),.2,"Highest tier applies 100 percent of input");PathAbilityMovement.clear(player);h.succeed();
+    }
+    @GameTest(template="empty") public static void starRailPassBoostsMotion(GameTestHelper h) {
+        var pass = PathAccessory.STAR_RAIL_PASS.get();
+        for (int strength = 0; strength <= 3; strength++) {
+            var player = player(h);
+            var sent = connection(h,player);
+            PathData.setPathExp(player,pass.path,8);
+            pass.purchase(player,0);
+            h.assertTrue(pass.progress(player).tier() == 0,"pass_requires_item");
+            var ticket = pass.getDefaultInstance();
+            player.getInventory().setItem(0,ticket);
+            player.getInventory().tick();
+            h.assertTrue(ticket.isEmpty() && pass.progress(player).tier() == 1,"ticket_unlocks_first_tier");
+            pass.purchaseTo(player,3);
+            pass.purchaseTo(player,4);
+            h.assertTrue(pass.progress(player).tier() == 3,"pass_has_three_tiers");
+            pass.equip(player,0);
+            if (strength == 0) PathAccessory.choose(player,0,pass.path,PathAccessory.EMPTY);
+            else pass.setStrength(player,strength);
+            graph(player,node(CONSTANT,0),node(RATIO,0),node(DIRECTION,3),node(SELF,0),node(MOTION,0).withActionTier(10));
+            sent.clear();
+            player.setKnownMovement(new Vec3(.1,0,0));
+            flush(player);
+            var impulse = sent.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket)
+                .map(packet -> ((ClientboundCustomPayloadPacket)packet).payload()).filter(PathMovementSync.Impulse.class::isInstance)
+                .map(PathMovementSync.Impulse.class::cast).findFirst().orElseThrow();
+            near(h,impulse.y(),.2 + strength * .02,"motion_speed_for_pass_tier_" + strength);
+            PathAbilityMovement.clear(player);
+        }
+        h.succeed();
     }
     @GameTest(template="empty") public static void waterSupportAndCrouchAreComposed(GameTestHelper h) {
         var player=player(h);var water=BlockPos.containing(player.getX(),player.getY()-1,player.getZ());

@@ -1,6 +1,8 @@
 {
   "curios.identifier.srps_path": "命途",
   "item.srps.wind_plume": "星轨专票",
+  "item.srps.star_rail_pass": "星轨通票",
+  "srps.accessory.motion_speed": "「施加运动」赋予目标的速度提高 %s%%",
   "srps.accessory.speed": "移动速度提高 %s%%",
   "srps.accessory.unlocked": "已解锁%s",
   "srps.accessory.node": "%1$s · %2$s 级节点",

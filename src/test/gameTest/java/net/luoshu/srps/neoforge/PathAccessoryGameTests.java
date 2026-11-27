@@ -10,6 +10,7 @@ import net.minecraft.core.registries.*;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -51,12 +52,13 @@ public final class PathAccessoryGameTests {
         item.purchase(player, 0);
         item.equip(player, 0);
         helper.assertTrue(!item.equipped(player, 0) && item.progress(player).tier() == 0, "external_accessory_requires_item");
-        for (int i = 0; i < 2; i++) {
-            var token = item.getDefaultInstance();
-            player.getInventory().setItem(0, token);
-            player.getInventory().tick();
-            helper.assertTrue(token.isEmpty(), "accessory_consumed");
-        }
+        var token = item.getDefaultInstance();
+        var duplicate = item.getDefaultInstance();
+        player.getInventory().setItem(0, token);
+        player.getInventory().setItem(1, duplicate);
+        player.getInventory().tick();
+        player.getInventory().tick();
+        helper.assertTrue(token.isEmpty() && player.getInventory().getItem(1).is(item), "consume_only_first_accessory");
         helper.assertTrue(notifications.size() == 1 && notifications.getFirst().getString().contains(item.getDescription().getString()),
             "one_named_unlock_message");
         PathData.setLevel(player, path, item.nodeLevel - 1);
@@ -79,6 +81,19 @@ public final class PathAccessoryGameTests {
         }
         item.purchase(player, 10);
         helper.assertTrue(item.progress(player).tier() == 10 && PathData.getPathExp(player, path) == 3, "nine_paid_upgrades");
+        var inventorySlots = player.getInventory();
+        player.containerMenu.setCarried(inventorySlots.removeItemNoUpdate(1));
+        var heldTick = new PlayerTickEvent.Post(player);
+        PathAccessory.checkCarried(heldTick);
+        helper.assertTrue(player.containerMenu.getCarried() == duplicate && duplicate.getCount() == 1
+            && item.progress(player).tier() == 10 && notifications.size() == 1, "upgraded_accessory_keeps_cursor_duplicate");
+        var pass = PathAccessory.STAR_RAIL_PASS.get();
+        var stacked = pass.getDefaultInstance().copyWithCount(2);
+        player.containerMenu.setCarried(stacked);
+        PathAccessory.checkCarried(heldTick);
+        PathAccessory.checkCarried(heldTick);
+        helper.assertTrue(stacked.getCount() == 1 && pass.progress(player).tier() == 1 && notifications.size() == 2
+            && notifications.getLast().getString().contains(pass.getDescription().getString()), "cursor_unlock_consumes_one_pass");
         for (int strength : new int[]{10, 4, 1}) {
             item.setStrength(player, strength);
             tick.run();
@@ -86,9 +101,15 @@ public final class PathAccessoryGameTests {
                 "speed_tracks_selected_tier");
         }
         var other = (PathAccessory) BuiltInRegistries.ITEM.get(POINT_ITEM);
+        var pointItem = other.getDefaultInstance();
+        player.containerMenu.setCarried(pointItem);
+        PathAccessory.checkCarried(heldTick);
+        helper.assertTrue(pointItem.getCount() == 1 && other.progress(player).tier() == 0, "point_item_requires_purchase");
         other.purchase(player, 0);
         other.purchase(player, 0);
-        helper.assertTrue(other.progress(player).tier() == 1 && PathData.getPathExp(player, path) == 2,
+        PathAccessory.checkCarried(heldTick);
+        helper.assertTrue(other.progress(player).tier() == 1 && PathData.getPathExp(player, path) == 2
+            && pointItem.getCount() == 1 && notifications.size() == 3,
             "point_unlock_charged_once");
         var inventory = new top.theillusivec4.curios.common.inventory.container.CuriosContainer(7, player.getInventory());
         player.containerMenu = inventory;

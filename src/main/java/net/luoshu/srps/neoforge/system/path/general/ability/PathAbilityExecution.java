@@ -11,6 +11,7 @@ import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.network.PathMovementSync;
 import java.util.*;
 import net.luoshu.srps.neoforge.item.PathReferencePage;
+import net.luoshu.srps.neoforge.item.PathAccessory;
 import net.minecraft.world.item.ItemStack;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.system.path.general.*;
@@ -484,12 +485,13 @@ public final class PathAbilityExecution {
 
     public double applyMotion(double amount,List<Entity> targets,PathDirectionParameter direction) {
         if(targets.isEmpty())return 0;
+        double speed = amount * (1 + PathAccessory.STAR_RAIL_PASS.get().equippedStrength(player) / 10.0);
         var changes=new ArrayList<MotionChange>();double total=0;
         for(var target:targets) {
             if(target.isPassenger() || !canMove(player,target))continue;
             var vector=direction.resolve(target.position());
             if(!PathAbilityMovement.finite(vector) || vector.lengthSqr()<1e-10)continue;
-            Vec3 requested=vector.normalize().scale(amount);
+            Vec3 requested=vector.normalize().scale(speed);
             Vec3 before=appliedMotion.getOrDefault(target,target.getKnownMovement());
             double actual=requested.distanceTo(before);
             if(actual<=1e-8)continue;

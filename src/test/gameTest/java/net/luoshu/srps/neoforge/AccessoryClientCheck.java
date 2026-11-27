@@ -137,10 +137,10 @@ public final class AccessoryClientCheck {
                         var player = server.getPlayerList().getPlayer(uuid);
                         PathAccessoryGameTests.expandSlots(player);
                         var all = new java.util.HashMap<>(player.getData(SrpsPathData.ACCESSORIES));
-                        for (var fixture : PathAccessory.registered()) if (fixture.id().getNamespace().equals("srps_ui")
-                            && !fixture.id().getPath().equals("silver_charm"))
+                        for (var fixture : PathAccessory.registered()) if (fixture.id().toString().equals("srps_ui:amber_charm"))
                             all.put(fixture.id(),new PathAccessory.Progress(1,1));
                         player.setData(SrpsPathData.ACCESSORIES,Map.copyOf(all));
+                        player.getInventory().add(PathAccessory.STAR_RAIL_PASS.get().getDefaultInstance());
                     }).join();
                 }
                 case 18 -> server.execute(() -> server.getPlayerList().getPlayer(uuid).openMenu(new CuriosContainerProvider()));
@@ -238,7 +238,11 @@ public final class AccessoryClientCheck {
             case 20 -> {
                 var choices = choices(item.path);
                 if (choices.size() != 1 || choices.contains(item)) throw new AssertionError("trailblaze_unlock_count");
-                secondChoice = choices.stream().filter(i -> i != item).findFirst().orElseThrow();
+                secondChoice = choices.getFirst();
+                var model = mc.getItemRenderer().getModel(secondChoice.getDefaultInstance(),mc.level,mc.player,0);
+                if (secondChoice != PathAccessory.STAR_RAIL_PASS.get()
+                    || !model.getParticleIcon().contents().name().equals(secondChoice.id().withPrefix("item/")))
+                    throw new AssertionError("missing_silver_pass_sprite");
                 clickChoice(screen,choices.indexOf(secondChoice));
                 mouseX = 0; mouseY = 0;
             }

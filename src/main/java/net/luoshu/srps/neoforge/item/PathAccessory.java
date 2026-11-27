@@ -54,6 +54,13 @@ public class PathAccessory extends Item implements ICurioItem {
             }
         });
 
+    public static final DeferredItem<PathAccessory> STAR_RAIL_PASS = ITEMS.register("star_rail_pass", () ->
+        new PathAccessory(SrpsPaths.TRAILBLAZE, 10, false, 3) {
+            @Override public Component effect(int strength) {
+                return Texts.component("srps.accessory.motion_speed", strength * 10);
+            }
+        });
+
     public record Progress(int tier, int strength) {
         public static final Progress LOCKED = new Progress(0, 0);
         public static final Codec<Progress> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -93,25 +100,28 @@ public class PathAccessory extends Item implements ICurioItem {
     }
     private void store(ServerPlayer player, Progress progress) {
         var updated = new HashMap<>(player.getData(SrpsPathData.ACCESSORIES));
-        updated.put(id(), progress);
+        var previous = updated.put(id(), progress);
         player.setData(SrpsPathData.ACCESSORIES, Map.copyOf(updated));
-    }
-    private void unlock(ServerPlayer player) {
-        store(player, new Progress(1, 1));
-        player.sendSystemMessage(Texts.component("srps.accessory.unlocked", getDescription()));
+        if (previous == null || previous.tier == 0)
+            player.sendSystemMessage(Texts.component("srps.accessory.unlocked", getDescription()));
     }
     @Override public void inventoryTick(ItemStack stack, Level level, Entity owner, int slot, boolean selected) {
-        if (slot >= 0 && owner instanceof ServerPlayer player) acquire(player, stack);
+        if (slot >= 0 && owner instanceof ServerPlayer player) handleHeldStack(player, stack);
     }
-    private void acquire(ServerPlayer player, ItemStack stack) {
-        if (!pointUnlock && progress(player).tier == 0) unlock(player);
-        if (!pointUnlock || stack.has(INTENSITY)) stack.setCount(0);
+    private void handleHeldStack(ServerPlayer player, ItemStack stack) {
+        if (stack.has(INTENSITY)) {
+            stack.setCount(0);
+            return;
+        }
+        if (pointUnlock || stack.isEmpty() || progress(player).tier > 0) return;
+        store(player, new Progress(1, 1));
+        stack.shrink(1);
     }
     public static void checkCarried(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             refreshEquipment(player);
             var carried = player.containerMenu.getCarried();
-            if (carried.getItem() instanceof PathAccessory item) item.acquire(player, carried);
+            if (carried.getItem() instanceof PathAccessory item) item.handleHeldStack(player, carried);
         }
     }
     public boolean canPurchaseTo(Player player, int target) {
@@ -128,7 +138,6 @@ public class PathAccessory extends Item implements ICurioItem {
         if (!canPurchaseTo(player, target)) return;
         PathData.addPathExp(player, path, -(target - current.tier) * TIER_COST);
         store(player, new Progress(target, Math.max(1, current.strength)));
-        if (current.tier == 0) player.sendSystemMessage(Texts.component("srps.accessory.unlocked", getDescription()));
     }
     public static Optional<IDynamicStackHandler> slot(Player player, int index) {
         return stacks(player).filter(h -> index >= 0 && index < h.getSlots()
@@ -139,6 +148,11 @@ public class PathAccessory extends Item implements ICurioItem {
     }
     public boolean equipped(Player player, int index) {
         return slot(player, index).map(h -> h.getStackInSlot(index).is(this)).orElse(false);
+    }
+    public int equippedStrength(Player player) {
+        if (primary(player) != path) return 0;
+        int index = selections(player,path).indexOf(id());
+        return index >= 0 && equipped(player,index) ? progress(player).strength() : 0;
     }
     public static PathType primary(Player player) {
         return PathData.get(player).selection().primary().filter(PathType::enabled).orElse(null);
