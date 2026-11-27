@@ -18,6 +18,8 @@
 
 `ContentRegistry` 统一维护注册、冻结、查找与身份校验。`PathNodeRegistry` 复用这个目录，只增加节点实例分派编码，并保留 ResourceLocation 的默认命名空间规则。网络载荷位于 `network`，由主类显式注册。
 
+全局图节点通过 `Kind.register` 一次登记图身份与参数类型，通过 `Kind.freeze()` 一起冻结。按类型 ID 查询用 `Kind.typeById`，按注册顺序列举参数类型用 `Kind.nodeTypes()`，独立节点参数实例的编解码用 `Kind.INSTANCE_CODEC`。
+
 ## 命途与专属配置
 
 `PathDefinition` 保存显示名、图标资源、开放状态、能力开放状态、五项成长权重、解锁说明、点数来源、技能树说明、事件装配函数、可选三色主题和默认相性。节点主题通过实例归属找到命途定义。

@@ -1,0 +1,8 @@
+{
+  "item.srps_ui.amber_charm": "琥珀坠饰",
+  "item.srps_ui.amber_charm.effect": "强度 %s",
+  "item.srps_ui.silver_charm": "银坠饰",
+  "item.srps_ui.silver_charm.effect": "强度 %s",
+  "item.srps_ui.point_accessory": "测试饰品",
+  "item.srps_ui.point_accessory.effect": "强度 %s"
+}

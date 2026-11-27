@@ -1,0 +1,11 @@
+{
+  "size": 1,
+  "order": 10,
+  "icon": "srps:slot/empty_path_slot",
+  "validators": [
+    "srps:path_accessory"
+  ],
+  "drop_rule": "ALWAYS_KEEP",
+  "render_toggle": false,
+  "add_cosmetic": false
+}

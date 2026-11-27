@@ -86,11 +86,12 @@
 .media-result .__button_text__ { width: 100%; height: 100%; margin-all: 0; }
 .media-result-list { width: 100%; min-height: 87; gap-all: 1; }
 .ability-condition-settings { width: 100%; gap-all: 5; flex-shrink: 0; }
-.graph-node-setting .ability-slider { width: 100%; height: 8; margin-all: 0; margin-left: 0; margin-right: 0; flex-shrink: 0; }
+.graph-node-setting .ability-slider, .reference-tooltip .ability-slider { width: 100%; height: 8; margin-all: 0; margin-left: 0; margin-right: 0; flex-shrink: 0; }
+.reference-tooltip .ability-slider .__slider_handle__ { height: 8; padding-all: 0; }
 .ability-slider-control { width: 100%; padding-left: 3; padding-right: 3; flex-shrink: 0; }
 .ability-slider-scale { width: 100%; height: 11; flex-shrink: 0; }
 .ability-slider-tick { width: 1; height: 3; }
-.ability-slider-tick-label { width: 24; height: 8; horizontal-align: center; }
+.ability-slider-tick-label, .reference-tooltip .ability-slider-tick-label { width: 24; height: 8; horizontal-align: center; }
 .ability-slider-tick-label.first-tick { horizontal-align: left; }
 .ability-slider-tick-label.last-tick { horizontal-align: right; }
 .graph-node-setting .ability-node-note { width: 100%; height: auto; min-height: 10; text-wrap: wrap; flex-shrink: 0; }

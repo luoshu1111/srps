@@ -134,13 +134,19 @@ public final class ContentExtensionChecks {
         int count=PathAbilityDesign.Kind.values().length;
         rejects(() -> PathAbilityDesign.Kind.register("extension:alias",definition));
         check(PathAbilityDesign.Kind.values().length==count,"duplicate_type_failure_is_atomic");
+        var typeCount=PathAbilityDesign.Kind.nodeTypes().size();
+        var conflicting=new ExampleNode("extension:unused_type",path,PathNodeType.Role.RESULT);
+        rejects(() -> PathAbilityDesign.Kind.register(kind.getSerializedName(),conflicting));
+        rejects(() -> PathAbilityDesign.Kind.typeById(conflicting.type().id()));
+        check(PathAbilityDesign.Kind.nodeTypes().size()==typeCount,"duplicate_kind_leaves_type_catalog_unchanged");
         rejects(() -> PathType.register("extension:example",path.definition()));
         rejects(() -> PathType.register("srps:trailblaze",path.definition()));
         rejects(() -> PathAbilityRule.Trigger.register(trigger));
         rejects(() -> PathType.byId("extension:missing"));
-        PathType.REGISTRY.freeze();PathAbilityRule.Trigger.REGISTRY.freeze();PathAbilityDesign.Kind.REGISTRY.freeze();PathAbilityDesign.Kind.TYPES.freeze();
+        PathType.REGISTRY.freeze();PathAbilityRule.Trigger.REGISTRY.freeze();PathAbilityDesign.Kind.freeze();
         rejects(() -> PathType.register("extension:late",path.definition()));
         rejects(() -> PathAbilityDesign.Kind.register(new ExampleNode("extension:late",path,PathNodeType.Role.RESULT)));
+        check(PathAbilityDesign.Kind.typeById(definition.type().id())==definition.type(),"frozen_catalog_preserves_type_identity");
         check(new PathAbilityRule(SrpsTriggers.HEALTH_CHANGE,List.of()).source().accepts(1),"existing_source_survives_registry_freeze");
         System.out.println("extension_checks_passed_new_path_typed_trigger_judgment_and_node_without_consumer_edits_compile_controls_dispatch_save_network_and_sharing");
     }

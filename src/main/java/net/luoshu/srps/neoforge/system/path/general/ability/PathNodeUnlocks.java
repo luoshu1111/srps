@@ -32,7 +32,11 @@ public final class PathNodeUnlocks {
     }
     private static final Map<PathAbilityDesign.Kind,Plan> PLANS=new LinkedHashMap<>();
     private PathNodeUnlocks() {}
-    public record Upgrade(int level, int price, float upperBound) {}
+    public record Upgrade(int level, int price, float upperBound, String idSuffix) {
+        public Upgrade(int level, int price, float upperBound) {
+            this(level, price, upperBound, PathAbilityDesign.Node.number(upperBound));
+        }
+    }
 
     public static void registerCommon(PathAbilityDesign.Kind kind, int level, int price, Upgrade... upgrades) {
         if (kind.definition().type().exclusivePath() != null) throw Texts.error("srps.node_unlock.invalid_plan");
@@ -80,7 +84,7 @@ public final class PathNodeUnlocks {
                 float upper = step.upperBound();
                 if (!(upper > lower && upper <= number.max()) || step.price() <= 0 || step.level() < lastLevel || step.level() > 100)
                     throw Texts.error("srps.node_unlock.invalid_plan");
-                String id = prefix + PathAbilityDesign.Node.number(upper);
+                String id = prefix + step.idSuffix();
                 var variant = number.update().apply(initial, upper);
                 branches.add(new Branch(BranchType.TIER, id, step.level(), step.price(), previous,
                     rank ? Texts.component("srps.node_unlock.tier", definition.tier(variant).current()) : null, variant,

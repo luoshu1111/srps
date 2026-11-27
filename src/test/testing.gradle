@@ -41,6 +41,13 @@ neoForge.runs {
             programArguments.addAll '--quickPlaySingleplayer', 'srps-ui-test', '--width', '1280', '--height', '720'
             ideName = 'srps UI Smoke Test'
         }
+        accessoryClientCheck {
+            client()
+            sourceSet = sourceSets.gameTest
+            gameDirectory = layout.buildDirectory.dir('runs/accessoryClientCheck')
+            systemProperty 'srps.accessoryClientCheck', 'true'
+            programArguments.addAll '--width', '1280', '--height', '720'
+        }
         mediaClientCheck {
             client()
             sourceSet = sourceSets.gameTest

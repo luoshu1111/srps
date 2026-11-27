@@ -1,0 +1,8 @@
+{
+  "item.srps_ui.amber_charm": "Amber Charm",
+  "item.srps_ui.amber_charm.effect": "Strength %s",
+  "item.srps_ui.silver_charm": "Silver Charm",
+  "item.srps_ui.silver_charm.effect": "Strength %s",
+  "item.srps_ui.point_accessory": "Test Accessory",
+  "item.srps_ui.point_accessory.effect": "Strength %s"
+}

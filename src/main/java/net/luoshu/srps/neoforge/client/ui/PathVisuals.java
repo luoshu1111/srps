@@ -401,7 +401,20 @@ public final class PathVisuals {
         }
     }
     public static void frame(UIElement element, boolean scan) {
+        frame(element, scan, false);
+    }
+    static void frame(UIElement element, boolean scan, boolean compact) {
         element.getStyle().overlayTexture(PathUiSkin.texture(scan?PathUiSkin.Surface.PAGE_FRAME:PathUiSkin.Surface.PANEL_FRAME,element,(g, mx, my, x, y, w, h, pt) -> {
+            float density = compact ? Math.min(1, Math.min(w,h) / 44f) : 1;
+            if (density <= 0) return;
+            if (density < 1) {
+                g.pose().pushPose();
+                g.pose().translate(x,y,0);
+                g.pose().scale(density,density,1);
+                x = y = 0;
+                w /= density;
+                h /= density;
+            }
             boolean dossier = element.hasClass("dossier"), actions = element.hasClass("path-actions");
             boolean canvas = element.hasClass("skill-tree");
             float joinTop=Float.POSITIVE_INFINITY,joinBottom=Float.POSITIVE_INFINITY;
@@ -410,7 +423,7 @@ public final class PathVisuals {
             for (int side=0;side<2;side++) {
                 float py=y+side*h;
                 float gap=Math.min(side==0?8:6,w*.06f), split=w*(side==0?topBreak:bottomBreak);
-                rail(g,x+10,py,Math.max(0,split-10),scan,time()/2.4+side*.5);
+                rail(g,x+10,py,Math.max(0,split-10),scan,scan ? time()/2.4+side*.5 : 0);
                 rail(g,x+split+gap,py,Math.max(0,w-split-gap-10),false,0);
                 float insetStart=side==0?x+14:x+w-22, direction=side==0?1:-1;
                 float insetLength=Math.min(Math.max(0,w-36),side==0?32:21);
@@ -429,6 +442,7 @@ public final class PathVisuals {
                 joinedVertical(g,px,y+12,y+12+Math.max(0,h-24),.45f,0xFF394550,side==0?joinTop:Float.POSITIVE_INFINITY,joinBottom);
                 joinedVertical(g,px,y+h*mark,y+h*mark+(side==0?8:5),.9f,0xFF8797A4,side==0?joinTop:Float.POSITIVE_INFINITY,joinBottom);
             }
+            if (density < 1) g.pose().popPose();
         }));
     }
     private static void joinedVertical(GuiGraphics g,float x,float from,float to,float width,int color,float gapTop,float gapBottom) {

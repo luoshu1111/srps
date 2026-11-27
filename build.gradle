@@ -12,6 +12,10 @@ base.archivesName = "${mod_id}-neoforge-1.21.1"
 
 repositories {
     exclusiveContent {
+        forRepository { maven { name = 'Curios'; url = 'https://maven.theillusivec4.top/' } }
+        filter { includeGroup 'top.theillusivec4.curios' }
+    }
+    exclusiveContent {
         forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
         filter { includeGroup 'maven.modrinth' }
     }
@@ -55,6 +59,7 @@ configurations {
 }
 
 dependencies {
+    implementation "top.theillusivec4.curios:curios-neoforge:${curios_version}"
     compileOnly("maven.modrinth:waystones:${waystones_version}") { transitive = false }
     localRuntime("maven.modrinth:waystones:${waystones_version}") { transitive = false }
     localRuntime("maven.modrinth:balm:${balm_version}") { transitive = false }

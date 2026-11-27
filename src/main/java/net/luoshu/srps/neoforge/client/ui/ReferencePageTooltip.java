@@ -121,36 +121,47 @@ public final class ReferencePageTooltip {
             build(view);
             shown=view;
         }
-        float fit=Math.min(Math.max(1,view.width-4)/Math.max(1,panel.getSizeWidth()),
-            Math.max(1,view.height-6)/Math.max(1,panel.getSizeHeight()));
+        var bounds = position(graphics, panel, title, x, y, positioner);
+        graphics.pose().pushPose();
+        try {
+            graphics.pose().translate(bounds.x(), bounds.y(), 500);
+            graphics.pose().scale(bounds.scale(),bounds.scale(),1);
+            ui.getWidget().render(graphics,-10000,-10000,0);
+        } finally {graphics.pose().popPose();}
+    }
+    record Bounds(int x, int y, float scale) {}
+    static Bounds position(GuiGraphics graphics, UIElement panel, Label title, int x, int y, ClientTooltipPositioner positioner) {
+        int screenWidth = graphics.guiWidth(), screenHeight = graphics.guiHeight();
+        float fit=Math.min(Math.max(1,screenWidth-4)/Math.max(1,panel.getSizeWidth()),
+            Math.max(1,screenHeight-6)/Math.max(1,panel.getSizeHeight()));
         float pixelsPerUnit=PathPopupPixels.guiScale()*graphics.pose().last().pose().getScale(new org.joml.Vector3f()).x;
         float preferredScale=PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f;
         float scale=PathPopupPixels.fit(preferredScale,fit,pixelsPerUnit,PathPopupPixels.nativeSize(title));
         int width=(int)Math.ceil(panel.getSizeWidth()*scale),height=(int)Math.ceil(panel.getSizeHeight()*scale);
-        var pos=positioner.positionTooltip(view.width,view.height,x,y,width,height);
-        graphics.pose().pushPose();
-        try {
-            graphics.pose().translate(Math.clamp(pos.x(),2,Math.max(2,view.width-width-2)),
-                Math.clamp(pos.y(),2,Math.max(2,view.height-height-2)),500);
-            graphics.pose().scale(scale,scale,1);
-            ui.getWidget().render(graphics,-10000,-10000,0);
-        } finally {graphics.pose().popPose();}
+        var pos=positioner.positionTooltip(screenWidth,screenHeight,x,y,width,height);
+        return new Bounds(Math.clamp(pos.x(),2,Math.max(2,screenWidth-width-2)),
+            Math.clamp(pos.y(),2,Math.max(2,screenHeight-height-2)),scale);
     }
-    private static Label label(Component text,String role) {
+    static Label label(Component text,String role) {
         var label=new Label();label.setText(text);
         label.addClass(role);
         label.textStyle(style -> style.adaptiveHeight(true));
         return label;
     }
     private static void line(Component text,String role) {panel.addChild(label(text,role));}
+    static UIElement panel(int width) {
+        var panel = new UIElement().addClass("ability-tooltip").addClass("reference-tooltip");
+        panel.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(width).gapAll(3));
+        PathVisuals.frame(panel,false);
+        return panel;
+    }
     private static void build(View view) {
         var missing=view.showUnlocks && view.preset!=null?view.preset.missing(view.owned):List.<Component>of();
         int desired=214;
         if(view.showUnlocks)desired=Math.max(desired,missing.size()>5?Math.max(280,view.width*3/4):280);
         int width=Math.min(desired,Math.max(32,view.width-8));
         var root=new UIElement().addClass("path-themed");
-        panel=new UIElement().addClass("ability-tooltip").addClass("reference-tooltip");
-        panel.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(width).gapAll(3));
+        panel=panel(width);
         root.addChild(panel);
         var content=view.content;
         if(content!=null)line(Texts.component("item.srps.path_reference_page"),"ability-tooltip-hint");
@@ -188,7 +199,6 @@ public final class ReferencePageTooltip {
             } else line(Texts.component("srps.reference.missing_hint",PathKeyHints.shift()),"ability-tooltip-hint");
             line(Texts.component("srps.reference.layout_hint",PathKeyHints.tooltipControl()),"ability-tooltip-hint");
         }
-        PathVisuals.frame(panel,false);
         root.setAllowHitTest(false);
         ui=ModularUI.of(UI.of(root,PathUiSkin.stylesheets(),size -> size));
         ui.setDrawTooltips(false);

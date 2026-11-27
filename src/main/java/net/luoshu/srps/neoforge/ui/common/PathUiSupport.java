@@ -120,4 +120,17 @@ public final class PathUiSupport {
             catch(IllegalArgumentException | ArithmeticException exception) {message[0]=Texts.component(Texts.message(exception));}
         });
     }
+    public static UIElement markedSlider(Slider.Horizontal slider, float min, float max, float[] marks, String[] labels) {
+        var scale=new UIElement().addClass("ability-slider-scale");scale.setAllowHitTest(false);
+        for(int i=0;i<marks.length;i++) {
+            float percent=(marks[i]-min)/(max-min)*100;
+            var tick=new UIElement().addClass("ability-slider-tick");tick.setAllowHitTest(false);
+            tick.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).leftPercent(percent).top(0));scale.addChild(tick);
+            var label=new Label().setText(labels[i]);label.addClass("ability-slider-tick-label");label.setAllowHitTest(false);
+            if(i==0)label.addClass("first-tick");else if(i==marks.length-1)label.addClass("last-tick");
+            float pivot=i==0?0:i==marks.length-1?1:.5f;
+            label.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).leftPercent(percent).top(3).marginLeft(-24*pivot));scale.addChild(label);
+        }
+        return new UIElement().addClass("ability-slider-control").addChildren(slider,scale);
+    }
 }

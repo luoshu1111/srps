@@ -12,12 +12,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 import java.util.stream.IntStream;
 
 public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     private final BuiltinNode builtin;
     public BuiltinGraphNode(BuiltinNode builtin,PathType owner) {
-        super(type(builtin,owner),BuiltinNodeSettings.FIELDS,builtin.label(),description(builtin),category(builtin));this.builtin=builtin;
+        super(type(builtin,owner),fields(builtin),builtin.label(),description(builtin),category(builtin));this.builtin=builtin;
     }
     @Override public boolean usesResultCooldown(PathAbilityRule.Trigger<?> trigger) {
         return switch(builtin) {
@@ -25,10 +26,18 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             default -> true;
         };
     }
-    private static PathNodeType<BuiltinNodeSettings> type(BuiltinNode kind,PathType owner) {
-        var codec=BuiltinNodeSettings.CODEC.validate(settings -> {
+    private static MapCodec<BuiltinNodeSettings> fields(BuiltinNode kind) {
+        if(kind!=BuiltinNode.CONSTANT)return BuiltinNodeSettings.FIELDS;
+        return BuiltinNodeSettings.FIELDS.xmap(settings -> {
             int preset=settings.preset();
-            boolean valid=preset>=0 && preset<(kind==BuiltinNode.CONSTANT?20:kind.terminal()?(kind==BuiltinNode.MOTION?2:1)*10:Math.max(1,kind.presets().size()))
+            return preset>=PathAbilityDesign.Node.MAX_CONSTANT && preset<20
+                ?new BuiltinNodeSettings(PathAbilityDesign.Node.MAX_CONSTANT-1,settings.range()):settings;
+        },settings -> settings);
+    }
+    private static PathNodeType<BuiltinNodeSettings> type(BuiltinNode kind,PathType owner) {
+        var codec=fields(kind).codec().validate(settings -> {
+            int preset=settings.preset();
+            boolean valid=preset>=0 && preset<(kind==BuiltinNode.CONSTANT?PathAbilityDesign.Node.MAX_CONSTANT:kind.terminal()?(kind==BuiltinNode.MOTION?2:1)*10:Math.max(1,kind.presets().size()))
                 || !kind.terminal() && !kind.presets().isEmpty() && !kind.discrete() && preset>=1000 && preset<=kind.maximumPreset();
             return valid?DataResult.success(settings):DataResult.error(() -> "srps.builtin_graph_node.text_67");
         });
@@ -321,7 +330,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             (n,v) -> n.withRange(new PathAbilityDesign.RangeSettings(Math.max(.01,Math.round(v*100)/100.0),n.range().eventCenter(),n.range().excludeSelf())),
             new float[]{.01f,2,4,6,8},new String[]{"0.01","2","4","6","8"}));
         else if(builtin==BuiltinNode.CONSTANT)result.add(new NumberControl("graph-slider-"+node.id(),1,PathAbilityDesign.Node.MAX_CONSTANT,1,PathAbilityDesign.Node::setting,
-            (n,v) -> n.withPreset(Math.round(v)-1),new float[]{1,5,10,15,20},new String[]{"1","5","10","15","20"}));
+            (n,v) -> n.withPreset(Math.round(v)-1),new float[]{1,2,3,4,5},new String[]{"1","2","3","4","5"}));
         else if(terminal())result.add(new NumberControl("graph-tier-slider-"+node.id(),1,PathAbilityDesign.Node.MAX_ACTION_TIER,1,PathAbilityDesign.Node::actionTier,
             (n,v) -> n.withActionTier(Math.round(v)),new float[]{1,3,5,7,10},new String[]{"1","3","5","7","10"}));
         else if(builtin==BuiltinNode.COUNT)result.add(new NumberControl("graph-slider-"+node.id(),1,15,1,PathAbilityDesign.Node::setting,
