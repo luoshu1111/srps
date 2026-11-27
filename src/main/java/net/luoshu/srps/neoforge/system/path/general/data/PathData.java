@@ -68,6 +68,8 @@ public final class PathData {
         var previous=get(entity);
         entity.setData(SrpsPathData.PROGRESS, progress);
         if (entity instanceof ServerPlayer player && changedGrowth(previous,progress)) {
+            if (!previous.selection().primary().equals(progress.selection().primary()))
+                net.luoshu.srps.neoforge.item.PathAccessory.refreshEquipment(player);
             PathInterfaceGrowth.reconcile(player);
             PathNodeAttributes.refresh(player);
         }

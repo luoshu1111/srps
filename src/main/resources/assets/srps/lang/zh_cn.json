@@ -1,4 +1,13 @@
 {
+  "curios.identifier.srps_path": "命途",
+  "item.srps.wind_plume": "星轨专票",
+  "srps.accessory.speed": "移动速度提高 %s%%",
+  "srps.accessory.unlocked": "已解锁%s",
+  "srps.accessory.node": "%1$s · %2$s 级节点",
+  "srps.accessory.tier": "已解锁 %1$s / %2$s 档",
+  "srps.accessory.adjust": "按住 %s，滚动滚轮或拖动滑块调整强度。",
+  "srps.accessory.learn_node": "在所属命途节点消耗点数解锁。",
+  "srps.accessory.learn_item": "获得物品后解锁。",
   "itemGroup.srps.main": "命途模拟",
   "srps.node.teleport.conflicting_destinations": "只能选择一个目的地。",
   "srps.node.teleport.anchor": "锚点",

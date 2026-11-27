@@ -14,12 +14,24 @@ import com.mojang.serialization.*;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
+import net.minecraft.resources.ResourceLocation;
+import net.luoshu.srps.neoforge.item.PathAccessory;
 import net.luoshu.srps.neoforge.system.path.abundance.ErosionState;
 import net.minecraft.network.codec.ByteBufCodecs;
 
 public final class SrpsPathData {
     private static final DeferredRegister<AttachmentType<?>> TYPES =
         DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SrpsNeoForge.MOD_ID);
+    private static final Codec<Map<ResourceLocation, PathAccessory.Progress>> ACCESSORY_CODEC =
+        Codec.unboundedMap(ResourceLocation.CODEC, PathAccessory.Progress.CODEC);
+    public static final Supplier<AttachmentType<Map<ResourceLocation, PathAccessory.Progress>>> ACCESSORIES =
+        TYPES.register("path_accessories", () -> AttachmentType.builder(() -> Map.<ResourceLocation, PathAccessory.Progress>of())
+            .serialize(ACCESSORY_CODEC).copyOnDeath().sync((holder, player) -> holder == player, ByteBufCodecs.fromCodec(ACCESSORY_CODEC)).build());
+    private static final Codec<Map<ResourceLocation, java.util.List<ResourceLocation>>> LOADOUT_CODEC =
+        Codec.unboundedMap(ResourceLocation.CODEC, PathAccessory.SLOT_LIST_CODEC);
+    public static final Supplier<AttachmentType<Map<ResourceLocation, java.util.List<ResourceLocation>>>> ACCESSORY_LOADOUTS =
+        TYPES.register("path_accessory_loadouts", () -> AttachmentType.builder(() -> Map.<ResourceLocation, java.util.List<ResourceLocation>>of())
+            .serialize(LOADOUT_CODEC).copyOnDeath().sync((holder,player) -> holder == player, ByteBufCodecs.fromCodec(LOADOUT_CODEC)).build());
     public static final Supplier<AttachmentType<java.util.Set<UUID>>> BOUND_ANCHORS = TYPES.register("bound_anchors",
         () -> AttachmentType.builder(() -> java.util.Set.<UUID>of())
             .serialize(net.minecraft.core.UUIDUtil.CODEC.listOf().xmap(java.util.Set::copyOf,java.util.List::copyOf)).copyOnDeath().build());

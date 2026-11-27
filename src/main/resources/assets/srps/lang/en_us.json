@@ -1,4 +1,13 @@
 {
+  "curios.identifier.srps_path": "Path",
+  "item.srps.wind_plume": "Star Rail Special Pass",
+  "srps.accessory.speed": "Movement speed +%s%%",
+  "srps.accessory.unlocked": "Unlocked %s",
+  "srps.accessory.node": "%1$s · Level %2$s node",
+  "srps.accessory.tier": "Unlocked tiers: %1$s / %2$s",
+  "srps.accessory.adjust": "Hold %s and scroll or drag the slider to adjust strength.",
+  "srps.accessory.learn_node": "Spend points at the Path node to unlock.",
+  "srps.accessory.learn_item": "Obtain this item to unlock it.",
   "itemGroup.srps.main": "Path Simulation",
   "srps.node.teleport.conflicting_destinations": "Select one destination.",
   "srps.node.teleport.anchor": "Anchor",

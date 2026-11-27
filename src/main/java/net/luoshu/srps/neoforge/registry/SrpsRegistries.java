@@ -42,6 +42,11 @@ public final class SrpsRegistries {
         bus.addListener((DataPackRegistryEvent.NewRegistry event) ->
             event.dataPackRegistry(PathReferencePreset.REGISTRY,PathReferencePreset.CODEC,PathReferencePreset.CODEC));
         PathReferencePage.ITEMS.register(bus);
+        PathAccessory.ITEMS.register(bus);
+        PathAccessory.COMPONENTS.register(bus);
+        bus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(() ->
+            top.theillusivec4.curios.api.CuriosApi.registerCurioPredicate(
+                net.minecraft.resources.ResourceLocation.parse("srps:path_accessory"), result -> result.stack().getItem() instanceof PathAccessory)));
         registerCreativeTab(bus);
         PathReferencePage.COMPONENTS.register(bus);
         TeleportAnchors.COMPONENTS.register(bus);

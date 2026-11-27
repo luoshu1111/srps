@@ -21,6 +21,7 @@ import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 public final class UiSounds {
     private static Charge charge;
     private UiSounds() {}
+    static void click() { play(SrpsSounds.CLICK.get()); }
     private static void play(SoundEvent sound) {
         Minecraft.getInstance().getSoundManager().play(new SimpleSoundInstance(sound.getLocation(),SoundSource.PLAYERS,1,1,SoundInstance.createUnseededRandom(),false,0,SoundInstance.Attenuation.NONE,0,0,0,true));
     }

@@ -20,6 +20,10 @@ public final class PathPreviewSnapshot {
         if(player.level().isClientSide())return tag;
         tag.putInt("level",(int)PathData.getLevel(player,path));
         if(tree) {
+            var accessories = new CompoundTag();
+            player.getData(net.luoshu.srps.neoforge.registry.SrpsPathData.ACCESSORIES)
+                .forEach((id, progress) -> accessories.putInt(id.toString(), progress.tier()));
+            tag.put("accessories", accessories);
             var branches=new ListTag();
             for(var branch:PathInterfaceGrowthPlan.forPath(path).branches()) {
                 var entry=new CompoundTag();entry.putBoolean("owned",PathInterfaceGrowth.owned(player,path,branch.id()));

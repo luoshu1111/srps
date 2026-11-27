@@ -5,12 +5,12 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.data.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.*;
-import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.*;
 import java.util.function.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import it.unimi.dsi.fastutil.floats.FloatConsumer;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
+import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.luoshu.srps.neoforge.client.NodeMediaPlayback;
 import net.luoshu.srps.neoforge.system.path.content.PlayMusicNode;
 import net.minecraft.network.chat.Component;
@@ -195,16 +195,6 @@ public final class PathAbilityNodeSettings {
             slider.setValue(changed.apply(snapped),false);
         });
         slider.addEventListener(UIEvents.MOUSE_WHEEL,UIEvent::stopPropagation);
-        var scale=new UIElement().addClass("ability-slider-scale");scale.setAllowHitTest(false);
-        for(int i=0;i<marks.length;i++) {
-            float percent=(marks[i]-min)/(max-min)*100;
-            var tick=new UIElement().addClass("ability-slider-tick");tick.setAllowHitTest(false);
-            tick.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).leftPercent(percent).top(0));scale.addChild(tick);
-            var label=new Label().setText(labels[i]);label.addClass("ability-slider-tick-label");label.setAllowHitTest(false);
-            if(i==0)label.addClass("first-tick");else if(i==marks.length-1)label.addClass("last-tick");
-            float pivot=i==0?0:i==marks.length-1?1:.5f;
-            label.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).leftPercent(percent).top(3).marginLeft(-24*pivot));scale.addChild(label);
-        }
-        return new UIElement().addClass("ability-slider-control").addChildren(slider,scale);
+        return PathUiSupport.markedSlider(slider,min,max,marks,labels);
     }
 }

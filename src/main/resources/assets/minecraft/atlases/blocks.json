@@ -2,6 +2,10 @@
   "sources": [
     {
       "type": "minecraft:single",
+      "resource": "srps:slot/empty_path_slot"
+    },
+    {
+      "type": "minecraft:single",
       "resource": "srps:entities/erosion_branch"
     },
     {
