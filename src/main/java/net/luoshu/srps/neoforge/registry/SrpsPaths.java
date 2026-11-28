@@ -57,7 +57,7 @@ public final class SrpsPaths {
             new PathDefinition.Milestone(40, "srps.srps_paths.text_2", "srps.srps_paths.text_93")),DestructionRewards::register,Optional.empty(),PathNodeAffinities.Status.GOOD));
     }
     private static PathType hunt() {
-        return PathType.register("hunt",new PathDefinition("srps.srps_paths.text_92",ResourceLocation.parse("srps:textures/path_logo/hunt.png"),false,false,
+        return PathType.register("hunt",new PathDefinition("srps.srps_paths.text_92",ResourceLocation.parse("srps:textures/path_logo/hunt.png"),true,true,
             List.of(15, 60, 0, 0, 15),true,List.of("srps.srps_paths.text_91", "srps.srps_paths.text_90"),List.of(
                 "srps.srps_paths.text_89",
                 "srps.srps_paths.text_88",

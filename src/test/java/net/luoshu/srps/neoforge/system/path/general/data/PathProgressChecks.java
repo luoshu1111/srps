@@ -103,10 +103,10 @@ public final class PathProgressChecks {
         check(PathAbilityRule.CODEC.parse(NbtOps.INSTANCE,malformed).error().isPresent(),"removed_trigger_rejected");
     }
     private static void trialContentChecks() {
-        check(PathAbilityRule.Trigger.availableTypes().equals(List.of(SrpsTriggers.HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE,SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE,SrpsTriggers.ENTITY_DEATH,SrpsTriggers.IMAGINARY_ENERGY_HIT)),"registered_builtin_triggers_are_open");
+        check(PathAbilityRule.Trigger.availableTypes().equals(List.of(SrpsTriggers.HIT,SrpsTriggers.MARKED_HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE,SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE,SrpsTriggers.ENTITY_DEATH,SrpsTriggers.IMAGINARY_ENERGY_HIT)),"registered_builtin_triggers_are_open");
         check(Set.copyOf(PathAbilityRule.Condition.availableTypes()).equals(Set.of(SrpsAbilityNodes.SNEAKING,
             SrpsAbilityNodes.SPRINTING,SrpsAbilityNodes.JUMPING,SrpsAbilityNodes.KEY_HELD)),"shared_judgments");
-        check(PathAbilityDesign.Kind.availableTypes().size()==42 && PathAbilityDesign.Kind.availableTypes().contains(SrpsAbilityNodes.AMBER_COATING),
+        check(PathAbilityDesign.Kind.availableTypes().size()==44 && PathAbilityDesign.Kind.availableTypes().containsAll(List.of(SrpsAbilityNodes.APPLY_HUNT_MARK,SrpsAbilityNodes.DETONATE_HUNT_MARK)) && PathAbilityDesign.Kind.availableTypes().contains(SrpsAbilityNodes.AMBER_COATING),
             "built_in_and_registered_extension_nodes_are_available_as_graph_nodes");
     }
     public static void main(String[] args) {
@@ -218,7 +218,7 @@ public final class PathProgressChecks {
         rejects(() -> selection.abandon(SrpsPaths.DESTRUCTION));
         rejects(() -> selection.select(SrpsPaths.NIHILITY));
         check(PathRewards.amount(selection, SrpsPaths.HUNT, 100, 100) == 100, "boss_cap_after_multiplier");
-        check(PathRewards.amount(selection, SrpsPaths.DESTRUCTION, 0.05, 100) == 0.05, "disabled_primary_does_not_reduce_rewards");
+        check(PathRewards.amount(selection.select(SrpsPaths.DESTRUCTION), SrpsPaths.HUNT, 0.05, 100) == 0.05, "disabled_primary_does_not_reduce_rewards");
         check(NihilityConversion.output(100) == 50 && NihilityConversion.healthCost(50) == 10, "conversion 100 unit");
         rejects(() -> NihilityConversion.output(20));
         rejects(() -> NihilityConversion.output(100.5));

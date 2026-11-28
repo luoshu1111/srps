@@ -12,6 +12,7 @@ public final class SrpsTriggers {
     public static void bootstrap() {}
     public static final Trigger<Boolean> NONE=none();
     public static final Trigger<Boolean> HIT=hit();
+    public static final Trigger<Boolean> MARKED_HIT=basic("hit_marked_entity","srps.hunt.hit",SrpsPaths.HUNT,"srps.hunt.stacks","srps.parameter.entities","srps.hunt.hit.summary",List.of("srps.hunt.hit.example"));
     public static final Trigger<Boolean> HURT=hurt();
     public static final Trigger<Boolean> MOVE=move();
     public static final Trigger<ChangeDirection> HEALTH_CHANGE=healthChange();

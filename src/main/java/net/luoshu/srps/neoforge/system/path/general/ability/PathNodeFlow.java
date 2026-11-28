@@ -19,6 +19,7 @@ public final class PathNodeFlow {
         flow.eventTargetPossible=true;
         return flow;
     }
+    public boolean hasEntityInput() {return target!=null || eventTargetPossible;}
     public void captureTarget(PathAbilityDesign.Node node) {
         if(target==null)target=eventTargetPossible?node.kind():SrpsAbilityNodes.SELF;
     }

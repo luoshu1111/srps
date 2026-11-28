@@ -47,8 +47,11 @@ public final class BuiltinAbilityEvents {
     }
     @SubscribeEvent public static void damage(LivingDamageEvent.Post event) {
         if(PathAbilityEffects.isSecondary() || event.getNewDamage()<=0)return;
-        if(event.getSource().getEntity() instanceof ServerPlayer player && player!=event.getEntity())
+        if(event.getSource().getEntity() instanceof ServerPlayer player && player!=event.getEntity()) {
+            int stacks=net.luoshu.srps.neoforge.system.path.hunt.HuntMark.current(event.getEntity()).stacks();
             PathAbilityExecution.trigger(player,SrpsTriggers.HIT,event.getEntity(),event.getNewDamage());
+            if(stacks>0)PathAbilityExecution.trigger(player,SrpsTriggers.MARKED_HIT,event.getEntity(),stacks);
+        }
         if(event.getEntity() instanceof ServerPlayer player)
             PathAbilityExecution.trigger(player,SrpsTriggers.HURT,event.getSource().getEntity(),event.getNewDamage());
     }

@@ -13,6 +13,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.*;
 import com.mojang.serialization.*;
+import net.luoshu.srps.neoforge.system.path.hunt.HuntMark;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
@@ -24,6 +25,8 @@ import net.minecraft.network.codec.ByteBufCodecs;
 public final class SrpsPathData {
     private static final DeferredRegister<AttachmentType<?>> TYPES =
         DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SrpsNeoForge.MOD_ID);
+    public static final Supplier<AttachmentType<HuntMark>> HUNT_MARK = TYPES.register("hunt_mark",
+        () -> AttachmentType.builder(() -> HuntMark.EMPTY).serialize(HuntMark.CODEC).build());
     private static final Codec<Map<ResourceLocation, PathAccessory.Progress>> ACCESSORY_CODEC =
         Codec.unboundedMap(ResourceLocation.CODEC, PathAccessory.Progress.CODEC);
     public static final Supplier<AttachmentType<Map<ResourceLocation, PathAccessory.Progress>>> ACCESSORIES =
