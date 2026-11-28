@@ -72,7 +72,7 @@ public final class PathVisuals {
         glyph.getStyle().backgroundTexture((g, mx, my, x, y, w, h, pt) -> {
             float scale = Math.min(20, Math.min(w, h)) / 14f;
             float left = x + w / 2 - 6 * scale, top = y + h / 2 - 6 * scale;
-            int color = button.text.getTextStyle().textColor();
+            int color = actionStateColor(button, PathUiSkin.color("toolbar_icon", button.text.getTextStyle().textColor()));
             for (var points : strokes) {
                 for (int i = 2; i < points.length; i += 2) {
                     line(g, left + points[i - 2] * scale, top + points[i - 1] * scale,
@@ -86,16 +86,18 @@ public final class PathVisuals {
         if(action.equals("warning"))icon.addClass("path-warning-glyph");
         icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             float cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.34f;
-            int color=button.isActive()?(button.isSelfOrChildHover()?ICON_BRIGHT:ICON_NORMAL):ICON_LOCKED;
-            if(action.equals("abandon"))color=button.isActive()?(button.isSelfOrChildHover()?0xFFE6B4B4:0xFFC08B91):0xFF78545A;
-            color=PathUiSkin.patternColor("action_icon",color);
             if(action.equals("upgrade")) {
-                color=button.isActive()?0xFF141D26:ICON_LOCKED;
+                int color=button.isActive()?PathUiSkin.color("primary_text",0xFF141D26):PathUiSkin.color("action_icon_disabled",ICON_LOCKED);
                 line(g,cx,cy+r,cx,cy-r,.9f,color);
                 line(g,cx-r*.65f,cy-r*.25f,cx,cy-r,.9f,color);
                 line(g,cx+r*.65f,cy-r*.25f,cx,cy-r,.9f,color);
                 line(g,cx-r*.65f,cy+r,cx+r*.65f,cy+r,.9f,color);
-            } else if(action.equals("speaker")) {
+                return;
+            }
+            int color=button.isActive()?(button.isSelfOrChildHover()?ICON_BRIGHT:ICON_NORMAL):ICON_LOCKED;
+            if(action.equals("abandon"))color=button.isActive()?(button.isSelfOrChildHover()?0xFFE6B4B4:0xFFC08B91):0xFF78545A;
+            color=actionStateColor(button,PathUiSkin.patternColor("action_icon",color));
+            if(action.equals("speaker")) {
                 rect(g,cx-r,cy-r*.3f,r*.5f,r*.6f,color);
                 line(g,cx-r*.5f,cy-r*.3f,cx,cy-r*.8f,1,color);
                 line(g,cx,cy-r*.8f,cx,cy+r*.8f,1,color);
@@ -176,6 +178,10 @@ public final class PathVisuals {
         });
     }
     public static IGuiTexture logo(PathType path) {return logo(path,"path_logo");}
+    private static int actionStateColor(UIElement button, int original) {
+        if (!button.isActive()) return PathUiSkin.color("action_icon_disabled", original);
+        return button.isSelfOrChildHover() ? PathUiSkin.color("action_icon_hover", original) : original;
+    }
     public static int logoPixel(int pixel,boolean lightForeground) {
         int brightness=((pixel&255)+(pixel>>8&255)+(pixel>>16&255))/3;
         int alpha=lightForeground?(pixel>>>24)*Math.max(0,brightness-64)/191:pixel>>>24;
@@ -404,7 +410,7 @@ public final class PathVisuals {
         frame(element, scan, false);
     }
     static void frame(UIElement element, boolean scan, boolean compact) {
-        element.getStyle().overlayTexture(PathUiSkin.texture(scan?PathUiSkin.Surface.PAGE_FRAME:PathUiSkin.Surface.PANEL_FRAME,element,(g, mx, my, x, y, w, h, pt) -> {
+        PathUiSkin.applyFrame(scan?PathUiSkin.Surface.PAGE_FRAME:PathUiSkin.Surface.PANEL_FRAME,element,(g, mx, my, x, y, w, h, pt) -> {
             float density = compact ? Math.min(1, Math.min(w,h) / 44f) : 1;
             if (density <= 0) return;
             if (density < 1) {
@@ -443,7 +449,7 @@ public final class PathVisuals {
                 joinedVertical(g,px,y+h*mark,y+h*mark+(side==0?8:5),.9f,0xFF8797A4,side==0?joinTop:Float.POSITIVE_INFINITY,joinBottom);
             }
             if (density < 1) g.pose().popPose();
-        }));
+        });
     }
     private static void joinedVertical(GuiGraphics g,float x,float from,float to,float width,int color,float gapTop,float gapBottom) {
         float top=Math.min(from,to),bottom=Math.max(from,to);
@@ -459,7 +465,7 @@ public final class PathVisuals {
     }
     public static void button(UIElement element) {
         double[] hoverStart={-1};
-        element.getStyle().overlayTexture(PathUiSkin.texture(PathUiSkin.Surface.BUTTON_FRAME,element,(g,mx,my,x,y,w,h,pt) -> {
+        PathUiSkin.applyFrame(PathUiSkin.Surface.BUTTON_FRAME,element,(g,mx,my,x,y,w,h,pt) -> {
             boolean hover=element.isActive() && element.isSelfOrChildHover();
             if(hover && hoverStart[0]<0) hoverStart[0]=time();
             if(!hover) hoverStart[0]=-1;
@@ -474,7 +480,7 @@ public final class PathVisuals {
                 float head=progress*Math.max(0,w-14),tail=Math.max(0,head-12);
                 line(g,x+7+tail,y+h-1,x+7+head,y+h-1,.5f+strength*.35f,color);
             }
-        }));
+        });
     }
     public static void orbit(UIElement element,UIElement cards,Button rotation) {
         new PathGalaxy(element,cards,rotation);
@@ -485,11 +491,15 @@ public final class PathVisuals {
     public static void node(UIElement element, IntSupplier level, int required, boolean major, BooleanSupplier selected) {
         element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
             float r=major?9:3.5f,cx=x+w/2,cy=y+h/2;
-            int color=level.getAsInt()>=required?ICON_BRIGHT:ICON_LOCKED;
+            boolean owned = level.getAsInt() >= required;
+            var theme = PathUiSkin.current();
+            int color=owned?theme.color("level_owned",ICON_BRIGHT):theme.color("level_locked",ICON_LOCKED);
             arc(g,cx,cy,r,0,360,major?1:.65f,color);
             if(major) arc(g,cx,cy,r+3,30,280,.45f,color);
-            if(level.getAsInt()>=required) rect(g,cx-1.3f,cy-1.3f,2.6f,2.6f,color);
-            if(selected.getAsBoolean() || element.isSelfOrChildHover()) arc(g,cx,cy,r+5,(float)(time()*30),280,1,selected.getAsBoolean()?ICON_SELECTED:ICON_BRIGHT);
+            if(owned) rect(g,cx-1.3f,cy-1.3f,2.6f,2.6f,color);
+            boolean chosen = selected.getAsBoolean();
+            if(chosen || element.isSelfOrChildHover()) arc(g,cx,cy,r+5,(float)(time()*30),280,1,
+                chosen?theme.color("level_selected",ICON_SELECTED):theme.color("level_hover",ICON_BRIGHT));
         });
     }
     public static void branch(UIElement element,BooleanSupplier available,BooleanSupplier owned) {
@@ -498,13 +508,17 @@ public final class PathVisuals {
     public static void branch(UIElement element,BooleanSupplier available,BooleanSupplier owned,BooleanSupplier selected) {
         element.getStyle().overlayTexture((g,mx,my,x,y,w,h,pt) -> {
             float cx=x+w/2,cy=y+h/2;
-            int color=selected.getAsBoolean()?ICON_SELECTED:owned.getAsBoolean()?ICON_BRIGHT:available.getAsBoolean()?ICON_NORMAL:ICON_LOCKED;
-            boolean highlight=element.isSelfOrChildHover() || selected.getAsBoolean();
+            var theme = PathUiSkin.current();
+            boolean chosen = selected.getAsBoolean();
+            int color=chosen?theme.color("level_selected",ICON_SELECTED):owned.getAsBoolean()?theme.color("level_owned",ICON_BRIGHT)
+                :available.getAsBoolean()?theme.color("level_available",ICON_NORMAL):theme.color("level_locked",ICON_LOCKED);
+            boolean highlight=element.isSelfOrChildHover() || chosen;
             float phase=highlight && !PathUiSkin.reducedMotion()?(float)(time()*22%360):0;
             arc(g,cx,cy,4.7f,0,360,.65f,color);
             for(int quadrant=0;quadrant<4;quadrant++)arc(g,cx,cy,7,phase+quadrant*90+8,64,highlight?1:.7f,color);
-            arc(g,cx,cy,9,phase+22,58,.4f,highlight?0xFFDAEDF7:0xFF425766);
-            arc(g,cx,cy,9,phase+202,58,.4f,highlight?0xFFDAEDF7:0xFF425766);
+            int rim = highlight ? theme.color("level_hover",0xFFDAEDF7) : theme.color("level_rim",0xFF425766);
+            arc(g,cx,cy,9,phase+22,58,.4f,rim);
+            arc(g,cx,cy,9,phase+202,58,.4f,rim);
             if(owned.getAsBoolean())rect(g,cx-1.5f,cy-1.5f,3,3,color);
         });
     }
@@ -580,14 +594,21 @@ public final class PathVisuals {
     public static void pixelIcon(UIElement button,ResourceLocation atlas,int column) {
         var icon=new UIElement().addClass("ability-rule-icon");icon.setAllowHitTest(false);
         icon.layout(l -> l.positionType(dev.vfyjxf.taffy.style.TaffyPosition.ABSOLUTE).left(0).top(0).widthPercent(100).heightPercent(100));
-        var texture=SpriteTexture.of(atlas).setSprite(column*16,0,16,16);
-        var selection=new ColorBorderTexture(1,ICON_SELECTED);
+        var source=new PathUiIconTextures.Icon(atlas,column);
         icon.getStyle().backgroundTexture((g,mx,my,x,y,w,h,pt) -> {
             var control=button.hasClass("graph-choice-icon") && button.getParent()!=null?button.getParent():button;
             boolean selected=control.hasClass("selected-rule");
-            int tint=!control.isActive()?ICON_LOCKED:selected || control.isSelfOrChildHover()?0xFFFFFFFF:ICON_BRIGHT;
+            var theme=PathUiSkin.current();
+            var art=PathUiIconTextures.of(theme);
+            boolean themed=art.usesCustomArt(source);
+            int tint=theme.color("icon_tint",themed?0xFFFFFFFF:ICON_BRIGHT);
+            if(!control.isActive())tint=theme.color("icon_disabled_tint",themed?0xFF888888:ICON_LOCKED);
+            else if(selected)tint=theme.color("icon_selected_tint",0xFFFFFFFF);
+            else if(control.isSelfOrChildHover())tint=theme.color("icon_hover_tint",0xFFFFFFFF);
+            var texture=art.sprite(source);
             texture.setColor(tint).draw(g,mx,my,x+(w-16)/2,y+(h-16)/2,16,16,pt);
-            if(selected)selection.draw(g,mx,my,x,y,w,h,pt);
+            if(selected && !(art.styledSelectionFrame && (control.hasClass("graph-choice") || control.hasClass("ability-rule-choice"))))
+                art.selectionFrame.draw(g,mx,my,x,y,w,h,pt);
         });
         button.addChild(icon);
     }

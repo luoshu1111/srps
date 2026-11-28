@@ -18,13 +18,14 @@ def verifyUiTheme = tasks.register('verifyUiTheme') {
     inputs.files(themes)
     doLast {
         layouts.each { layout ->
-            if (layout.getText('UTF-8') =~ /(?m)(?:^|[;{])\s*(?:background|base-background|hover-background|pressed-background|focus-overlay|text-color|text-shadow|font-size|line-spacing)\s*:/) {
+            if (layout.getText('UTF-8') =~ /(?m)(?:^|[;{])\s*(?:background|base-background|hover-background|pressed-background|focus-overlay|text-color|text-shadow|font-size|line-spacing|grid-line-color|grid-accent-color)\s*:/) {
                 throw new GradleException("${layout.name}: appearance belongs in path_theme.lss")
             }
         }
         themes.each { theme ->
             def allowed = ['background', 'base-background', 'hover-background', 'pressed-background',
-                'overlay', 'focus-overlay', 'color', 'text-color', 'text-shadow', 'font-size', 'line-spacing', 'slider-track-size', 'slider-handle-size']
+                'overlay', 'focus-overlay', 'color', 'text-color', 'text-shadow', 'font-size', 'line-spacing', 'slider-track-size', 'slider-handle-size',
+                'grid-line-color', 'grid-accent-color']
             def declarations = theme.getText('UTF-8') =~ /(?:^|[;{])\s*([\w-]+)\s*:/
             declarations.each { match ->
                 if (!allowed.contains(match[1])) throw new GradleException("${theme.name}: theme skins must not change page layout: ${match[1]}")

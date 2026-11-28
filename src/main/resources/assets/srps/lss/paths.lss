@@ -166,8 +166,13 @@ button { height: 20; flex-shrink: 0; }
 .path-theme-decoration { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 #path-theme-dialog .__dialog_overlay__ { width: 186; }
 #path-theme-dialog .__dialog_content-container__ { gap-all: 5; padding-all: 8; }
-#path-theme-dialog .path-selector, #path-theme-dialog button { width: 100%; height: 20; }
+#path-theme-dialog .path-selector, #path-theme-done { width: 100%; height: 20; }
 #path-theme-dialog .__dialog_title__ label { flex-grow: 1; }
+.path-pack-page-scroll { width: 100%; height: 148; min-height: 0; flex-shrink: 1; }
+.path-pack-page-image, .path-pack-page-body { width: 100%; flex-shrink: 0; }
+.path-pack-page-body { text-wrap: wrap; adaptive-height: true; }
+.path-pack-page-title { width: 100%; adaptive-height: true; text-wrap: wrap; horizontal-align: center; }
+#path-pack-page .__dialog_content-container__ { min-height: 0; flex-shrink: 1; }
 
 .page-heading, .tree-heading { padding-left: 4; vertical-align: center; }
 

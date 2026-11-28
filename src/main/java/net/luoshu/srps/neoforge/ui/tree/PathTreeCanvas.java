@@ -15,7 +15,7 @@ public final class PathTreeCanvas extends GraphView {
     public PathTreeCanvas(boolean preview) {
         this.preview=preview;
         setId("path-tree-canvas");addClass("skill-tree");
-        graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.4f).maxScale(1.6f).gridLineColor(0x082E3944).gridAccentColor(0x122E3944));
+        graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.4f).maxScale(1.6f));
         contentRoot.setAllowHitTest(false);
         contentRoot.setOverflowVisible(true);
         contentRoot.layout(l -> l.left(0).top(0).width(TREE_WIDTH).height(240));

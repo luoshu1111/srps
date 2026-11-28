@@ -13,12 +13,20 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
 public final class PathUiSkin {
-    public enum Surface { PAGE_FRAME, PANEL_FRAME, BUTTON_FRAME }
+    public enum Surface {
+        PAGE_FRAME("path-page-frame"), PANEL_FRAME("path-panel-frame"), BUTTON_FRAME("path-button-frame");
+
+        private final String styleClass;
+
+        Surface(String styleClass) {
+            this.styleClass = styleClass;
+        }
+    }
     public interface Renderer {
         IGuiTexture texture(Surface surface,UIElement element,IGuiTexture original);
         default void mount(UIElement decoration) {}
     }
-    private static final ResourceLocation BASE=ResourceLocation.parse("srps:lss/path_theme.lss");
+    private static final ResourceLocation BASE=PathUiTheme.BASE_STYLESHEET;
     private static final ResourceLocation LAYOUT=ResourceLocation.parse("srps:lss/paths.lss");
     private static final ResourceLocation GRAPH=ResourceLocation.parse("srps:lss/ability_graph.lss");
     private static final PathUiTheme FALLBACK=new PathUiTheme("srps.theme.astral",BASE,ResourceLocation.parse("srps:astral"));
@@ -29,35 +37,42 @@ public final class PathUiSkin {
         registerRenderer(ResourceLocation.parse("srps:plain"),(surface,element,original) -> IGuiTexture.EMPTY);
 
     }
-    private static final Map<PathUiTheme,Stylesheet> PALETTES=new WeakHashMap<>();
+    private static final Map<PathUiTheme,ThemeSheets> THEME_SHEETS=new WeakHashMap<>();
+
+    private record ThemeSheets(Stylesheet palette, Stylesheet overrides) {
+        ThemeSheets() {
+            this(new Stylesheet(List.of()), new Stylesheet(List.of()));
+        }
+
+        void reload(PathUiTheme theme, List<Stylesheet> defaults) {
+            palette.clear();
+            palette.merge(Stylesheet.parse(PathUiPalette.rules(theme)));
+            overrides.clear();
+            if (theme.stylesheet().equals(BASE)) return;
+            var authored = StylesheetManager.INSTANCE.getStylesheetSafe(theme.stylesheet());
+            if (authored.rules.isEmpty()) return;
+            int highestDefault = palette.rules.stream().mapToInt(StyleRule::getSpecificity).max().orElse(0);
+            for (var sheet : defaults) {
+                for (var rule : sheet.rules) highestDefault = Math.max(highestDefault, rule.getSpecificity());
+            }
+            int authorPriority = highestDefault + 1;
+            for (var rule : authored.rules) {
+                overrides.addRule(new StyleRule(rule.matcher, rule.properties) {
+                    @Override public int getSpecificity() {
+                        return authorPriority + rule.getSpecificity();
+                    }
+                });
+            }
+        }
+    }
     private PathUiSkin() {}
     public static boolean reducedMotion() {return Boolean.getBoolean("srps.ui.reducedMotion") || !current().animated();}
     public static int color(String role,int fallback) {return current().color(role,fallback);}
     public static int patternColor(String pattern,int original) {return current().patternColor(pattern,original);}
-    private static Stylesheet palette(PathUiTheme theme) {
-        return PALETTES.computeIfAbsent(theme,key -> {
-            var rules=new StringBuilder();
-            String[][] roles={
-                {"port",".ability-port","base-background"},{"port_hover",".ability-port","hover-background"},
-                {"port_pressed",".ability-port","pressed-background"},
-                {"port_selected",".ability-port.selected-source","base-background"},
-                {"port_disconnect",".ability-port.disconnect-pending","base-background"},
-                {"slider_track",".ability-slider .__slider_track__","background"},
-                {"slider_fill",".ability-slider .__slider_fill__","background"},
-                {"slider_handle",".ability-slider .__slider_handle__","base-background"},
-                {"slider_hover",".ability-slider .__slider_handle__","hover-background"},
-                {"slider_pressed",".ability-slider .__slider_handle__","pressed-background"},
-                {"slider_tick",".ability-slider-tick","background"}
-            };
-            for(var role:roles)if(key.colors().containsKey(role[0])) {
-                var value=String.format(Locale.ROOT,"#%06x",key.colors().get(role[0]));
-                var properties=role[0].equals("port_selected") || role[0].equals("port_disconnect")
-                    ?List.of("base-background","hover-background","pressed-background"):List.of(role[2]);
-                for(var property:properties)rules.append(".path-themed.path-themed ").append(role[1]).append(" { ")
-                    .append(property).append(": rect(").append(value).append("); }\n");
-            }
-            return Stylesheet.parse(rules.toString());
-        });
+    public static void reloadPalettes() {
+        PathUiIconTextures.clear();
+        var defaults = baseStylesheets();
+        THEME_SHEETS.forEach((theme, sheets) -> sheets.reload(theme, defaults));
     }
     public static void registerTheme(ResourceLocation id,PathUiTheme theme) {
         if(JAVA_THEMES.putIfAbsent(Objects.requireNonNull(id),Objects.requireNonNull(theme))!=null)
@@ -75,6 +90,7 @@ public final class PathUiSkin {
         if(connection!=null)connection.registryAccess().registry(SrpsUiThemes.KEY).ifPresent(registry ->
             registry.entrySet().stream().sorted(Comparator.comparing(entry -> entry.getKey().location().toString()))
                 .forEach(entry -> result.put(entry.getKey().location(),entry.getValue())));
+        result.putAll(PathUiResources.THEMES.entries());
         return result;
     }
     public static boolean available(PathUiTheme theme) {
@@ -82,11 +98,21 @@ public final class PathUiSkin {
     }
     public static PathUiTheme current() {
         var id=ResourceLocation.tryParse(PathUiConfig.THEME.get());
+        if (id == null) return FALLBACK;
+        var local = PathUiResources.THEMES.entries().get(id);
+        if (local != null) return available(local) ? local : FALLBACK;
         var connection=Minecraft.getInstance().getConnection();
-        var theme=connection==null || id==null?null:connection.registryAccess().registry(SrpsUiThemes.KEY)
+        var theme=connection==null?null:connection.registryAccess().registry(SrpsUiThemes.KEY)
             .map(registry -> registry.get(id)).orElse(null);
         if(theme==null)theme=JAVA_THEMES.get(id);
         return theme!=null && available(theme)?theme:FALLBACK;
+    }
+    public static void applyFrame(Surface surface, UIElement element, IGuiTexture original) {
+        for (var other : Surface.values()) {
+            if (other != surface) element.removeClass(other.styleClass);
+        }
+        element.addClass(surface.styleClass);
+        element.getStyle().setDefault(PropertyRegistry.OVERLAY, texture(surface, element, original));
     }
     public static IGuiTexture texture(Surface surface,UIElement element,IGuiTexture original) {
         PathUiTheme[] previous={null};IGuiTexture[] selected={original};
@@ -101,13 +127,20 @@ public final class PathUiSkin {
     public static List<Stylesheet> stylesheets() {
         return stylesheets(current());
     }
-    private static List<Stylesheet> stylesheets(PathUiTheme theme) {
-        var manager=StylesheetManager.INSTANCE;
-        var sheets=new ArrayList<>(List.of(manager.getStylesheetSafe(StylesheetManager.MC),
-            manager.getStylesheetSafe(LAYOUT),manager.getStylesheetSafe(GRAPH),manager.getStylesheetSafe(BASE)));
-        var selected=theme.stylesheet();
-        if(!selected.equals(BASE))sheets.add(manager.getStylesheetSafe(selected));
-        sheets.add(palette(theme));
+    private static List<Stylesheet> baseStylesheets() {
+        var manager = StylesheetManager.INSTANCE;
+        return List.of(manager.getStylesheetSafe(StylesheetManager.MC), manager.getStylesheetSafe(LAYOUT),
+            manager.getStylesheetSafe(GRAPH), manager.getStylesheetSafe(BASE));
+    }
+    static List<Stylesheet> stylesheets(PathUiTheme theme) {
+        var sheets = new ArrayList<>(baseStylesheets());
+        var layers = THEME_SHEETS.computeIfAbsent(theme, key -> {
+            var result = new ThemeSheets();
+            result.reload(key, sheets);
+            return result;
+        });
+        sheets.add(layers.palette());
+        if (!theme.stylesheet().equals(BASE)) sheets.add(layers.overrides());
         return sheets;
     }
     public static void attach(ModularUI ui,UIElement shell) {

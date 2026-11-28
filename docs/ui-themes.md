@@ -4,11 +4,93 @@
 
 内置主题：`srps:astral` 星穹、`srps:vanilla` 原版。星穹保持原外观；原版使用浅灰外壳、石墨灰画布与低饱和中性灰交互色，星图单独使用更深的炭灰背景。面板、按钮、输入槽全部由 LDLib2 原生 `rect`、`border`、`group` 组合，无外部参考图集或复制贴图。参考图片仅用于研究层次与结构，不随项目或构建产物分发。星系、等级/节点图标、专属柔光及状态反馈保留；机械师主题已移除。
 
-客户端 `srps-client.toml` 仅保存所选 `theme`；背景与动效交给主题注册者定义，局内外观面板只有主题选择与完成按钮。旧的 `solidBackground`、`reducedMotion` 客户端配置不再参与外观。主题字段 `solid_background` 默认为 `false`，`animated` 默认为 `true`，旧数据包保持半透明、动态。静态主题同时停用装饰扫描、图标旋转、星系公转和页面转场，保留悬停/选中反馈及背离长按计时。既有 `galaxyRotation` 偏好独立保留；主题恢复动态后仍尊重该偏好。原有 `srps.ui.reducedMotion` 系统属性仍可用于强制减少动效。
+客户端 `srps-client.toml` 保存所选 `theme` 的 ID。主题字段 `solid_background` 默认为 `false`，`animated` 默认为 `true`。静态主题停用装饰扫描、图标旋转、星系公转和页面转场，保留悬停、选中反馈及背离长按计时。既有 `galaxyRotation` 偏好独立保留。系统属性 `srps.ui.reducedMotion` 可强制减少动效。
 
-## 数据包与资源包
+## 用玩家资源包添加主题和页面
 
-注册表为 `srps:ui_theme`，由 NeoForge `DataPackRegistryEvent.NewRegistry` 注册并使用同一 Codec 原生同步到客户端。主题定义不依赖客户端类，不含节点规则或可执行脚本。
+在 Minecraft 的「选项 → 资源包」启用随模组附带的「玫瑰星轨」。打开命途界面右上角的「外观」，选择「玫瑰星轨」即可换肤。在同一面板的「资源包页面」选择「星环观测札记」即可阅读示例。页面可随任意主题打开。关闭图文页会回到外观面板。
+
+复制[粉色示例包](../src/main/resources/resourcepacks/rose_orbit)到游戏的 `resourcepacks` 目录。文件夹和 ZIP 均可使用，包的根目录应直接包含 `pack.mcmeta` 和 `assets`。沿用示例时，只换 `assets/rose_orbit/textures/gui/orbit.png` 就能同时更换背景和插画。要和示例同时出现在列表里，改用自己的命名空间，并同步修改 JSON 内的资源 ID。
+
+| 文件 | 用途 |
+| --- | --- |
+| `assets/<命名空间>/srps/ui_theme/<主题名>.json` | 注册可选主题，ID 为 `<命名空间>:<主题名>` |
+| `assets/<命名空间>/srps/ui_page/<页名>.json` | 注册独立图文页，文件名决定页面 ID |
+| `assets/<命名空间>/textures/gui/*.png` | 提供贴图，可由多个页面或主题共用 |
+| `assets/<命名空间>/lang/{zh_cn,en_us}.json` | 提供主题名、页面标题和正文的双语翻译 |
+
+### 用一个色名注册主题
+
+`name` 是双语语言文件中的名称键。加一个 `palette` 色名就能生成面板、文字、图标、普通按钮、选中态和禁用态的配色。下面就是一份完整的粉色主题定义。
+
+```json
+{
+  "name": "rose_orbit.theme.rose",
+  "palette": "pink"
+}
+```
+
+颜色可填写 Minecraft 的 16 个染料色名，例如 `pink`、`purple`、`cyan`、`light_blue`，也可填写六位 RGB，开头的 `#` 可省略。生成的主题默认使用深底，文字会按底色选择明暗。原有主题可以继续直接使用 `colors`。
+
+想用浅底或另外指定框色时，把 `palette` 改为对象即可。只有 `accent` 主色必填，`surface` 控制面板基色，`frame` 控制普通框线，`text` 控制普通文字，`highlight` 控制选框和图标强调色。比如 `"palette": {"accent": "purple", "surface": "white", "frame": "gray"}` 会得到浅底灰框的紫色主题。具体部件可再用 `"colors": {"tooltip_frame": "orange"}` 单独覆盖。
+
+`background_image` 将整张 PNG 铺到主页面的装饰层。可直接复制[完整粉色示例](../src/main/resources/resourcepacks/rose_orbit/assets/rose_orbit/srps/ui_theme/rose.json)。资源包省略 `stylesheet` 时使用公共基础样式，省略 `renderer` 时使用 `srps:plain`。
+
+### 替换局部图片与调整透明度
+
+在同一份主题 JSON 中，`images` 可按部件替换贴图，`icons` 可按原图资源 ID 替换单个图标，`opacity` 单独设置底板的不透明度。三个字段都可省略。下面的片段来自粉色示例。
+
+```json
+{
+  "name": "rose_orbit.theme.rose",
+  "images": {
+    "socket_background": "rose_orbit:textures/gui/socket.png"
+  },
+  "icons": {
+    "srps:textures/ui/ability_rules/health_change.png": "rose_orbit:textures/gui/health_change.png"
+  },
+  "opacity": {
+    "tooltip_background": 0.72,
+    "tooltip_header": 0.18,
+    "tooltip_section": 0.24
+  }
+}
+```
+
+`images` 使用下方色板中的底板、边框、分隔线、滚动条、滑块和按钮状态名。例如 `panel`、`canvas`、`button_background`、`button_hover`、`button_frame`、`node_icon_background`、`tooltip_background` 都能各用一张 PNG。同名图片优先于底色，整图随部件尺寸拉伸。框线图请保留透明中心，按钮的悬停、按下、禁用可分别配图。`opacity` 从 0（透明）到 1（不透明），与该部件的图片或颜色搭配使用。描述框的底板、标题区和参数区也可只填不透明度，文字和框线各自绘制。
+
+`icons` 的键和目标都写完整的 PNG 资源 ID。触发器通常位于 `textures/ui/ability_rules/`，能力和条件节点通常位于 `textures/ui/ability_nodes/`。同一原图在选择列表、接口槽和画布中共用替换结果。新图整张显示在 16×16 的图标区域，推荐使用 16×16 透明 PNG。单图替换保留新图自带色板，悬停、选中和禁用仍使用主题状态色。
+
+### 用三个参数做页面
+
+```json
+{
+  "title": "rose_orbit.page.observatory",
+  "image": "rose_orbit:textures/gui/orbit.png",
+  "body": "rose_orbit.page.observation"
+}
+```
+
+`title` 为必填语言键。`image` 和 `body` 可独立省略。图片显示在正文上方，默认宽高比为 16∶9。方图填写 `"image_ratio": 1`，该数值为原图宽除以高，取值范围为 0.25 至 8。正文自动换行，长页可滚动。
+
+需要多段时，加上 `"sections": [{"body": "example.page.intro"}, {"image": "example:textures/gui/map.png", "image_ratio": 1}]`。各段按数组顺序接在首页内容下方，支持相同的 `body`、`image`、`image_ratio`。这些页面在客户端显示。涉及玩家数据、解锁或扣费的操作仍通过带 Player 的 Menu 和服务端校验实现。
+
+### 重载与覆盖
+
+启用、禁用资源包或按 F3+T 后，客户端重新读取定义和图片，已打开的外观面板也会更新列表。移除正在阅读的页面会关闭该图文页。资源包主题具有最高的同 ID 外观优先级，其次是世界数据包、Java 注册和内置后备定义。多个资源包提供同路径文件时，Minecraft 资源包列表中位置较高的包优先。关闭资源包后按相同 ID 重新解析，所选主题不可用时暂用星穹并保留配置中的 ID。
+
+示例配图由内置 imagegen 生成。[查看原图](../src/main/resources/resourcepacks/rose_orbit/assets/rose_orbit/textures/gui/orbit.png)
+
+<details>
+<summary>示例配图生成提示</summary>
+
+横向 16:9 游戏像素插画。深梅紫的夜空里，一颗带玫瑰粉光环的行星悬在画面右侧，细小星点和几道淡粉星轨散向左边。左半部留暗，整体低对比，方便叠放界面文字。保留清晰的像素轮廓和有限色阶。满幅画，无文字、边框、界面或水印。
+
+</details>
+
+## 世界数据包与高级样式
+
+注册表为 `srps:ui_theme`。世界数据包和客户端资源包支持同样的 `name` 与 `palette` 简写。NeoForge 动态注册表向客户端同步主题和使用的样式表 ID。
 
 新增主题 `example:steel`：
 
@@ -33,7 +115,15 @@ assets/example/textures/gui/steel_panel.png
 
 `renderer` 可省略，默认 `srps:plain`；它关闭星穹的普通框线，仍保留图标、连线、选中反馈与命途专属柔光。`srps:astral` 保留原有框线。
 
-`steel.lss` 使用 LDLib2 原生 LSS，不定义另一种解析语言。以 `.path-themed` 为选择器前缀，使主题覆盖公共外观，并覆盖挂在 UI 根节点上的下拉框、描述框与 Dialog。以下示例假设贴图为 16×16，边缘各 3 像素，使用 LDLib2 九宫格：
+`stylesheet` 指定的主题 LSS 优先于公共样式和 JSON 自动配色。只需写要改的部件和属性。例如，下面这条规则只换滑杆手柄的常态底色，轨道、填充和手柄的悬停色继续使用 JSON 配色。
+
+```css
+.ability-slider .__slider_handle__ {
+    base-background: rect(#4eabcd);
+}
+```
+
+同一份主题 LSS 内仍按 LDLib2 的选择器优先级匹配，同等优先级时后写的声明生效。`.path-themed` 可用来限定作用范围。以下示例给三个页面的外壳设置 LDLib2 九宫格贴图，原图为 16×16，边缘各 3 像素。
 
 ```css
 .path-themed #paths-shell,
@@ -56,7 +146,7 @@ assets/example/textures/gui/steel_panel.png
 
 ## 色板与图案反色
 
-数据定义可选 `colors` 和 `inverted_patterns`；未配置时保持原皮肤行为。颜色为六位 RGB，可带 `#`，不改变图形原有透明度。色板转换成 LDLib2 LSS；纹理替换仍使用原生 LSS。
+数据定义可选 `colors` 和 `inverted_patterns`。先由 `palette` 生成部件配色，再按 `colors` 中的字段逐项覆盖。两处都支持染料色名和六位 RGB。底板和框线可通过 `images` 和 `opacity` 分别换图和设置不透明度。主题将这些角色转为 LDLib2 原生样式。
 
 ```json
 "colors": {
@@ -73,20 +163,35 @@ assets/example/textures/gui/steel_panel.png
 
 | 用途 | 可配置键 |
 | --- | --- |
-| 连接点 | `port`、`port_hover`、`port_pressed`、`port_selected`、`port_disconnect` |
+| 页面和画布 | `page_background` 壳底、`panel` 卡片底、`canvas` 画布底、`grid_line` 细网格、`grid_accent` 主网格、`divider` 操作区分隔线。背景图绘制在壳底之上 |
+| 框线 | `frame` 为公共框色。`page_frame`、`panel_frame`、`button_frame` 分别覆盖整页、卡片和普通按钮的框色。节点、插槽和悬浮框还能覆盖各自的框色 |
+| 文字层级 | `title_text` 标题、`text` 正文及档案数值、`muted_text` 辅助说明 |
+| 普通按钮 | `button_background`、`button_hover`、`button_pressed`、`button_text`、`button_disabled`、`button_disabled_text` |
+| 参数选项列表 | 列表使用 `input_background` 和 `input_frame`。普通参数选项共用普通按钮配色，选中后使用 `primary_background`、`primary_hover`、`primary_pressed`、`primary_text` 及 `selection_frame` |
+| 主操作和选中页签 | `primary_background`、`primary_hover`、`primary_pressed`、`primary_text`。升级箭头也取主操作字色 |
+| 输入和浮窗 | `input_background`、`input_frame`、`input_text` 控制输入区和下拉选择。`popup_background`、`popup_frame` 控制节点选择、参数浮窗和下拉列表 |
+| 能力节点与技能接口 | `node_background`、`node_frame`、`node_title`、`node_text` 控制卡片。`budget_text` 为正常费用字色，临界、耗尽与超支仍显示状态色 |
+| 接口槽和图标底板 | `socket_background`、`socket_frame` 控制接口槽。`node_icon_background`、`node_icon_hover`、`node_icon_pressed` 控制节点、触发器和条件按钮的背板。`node_icon_selected` 控制已选触发器和条件底板。`node_icon_frame` 控制图标框，`node_icon_disabled`、`node_icon_disabled_frame` 控制锁定底板和框线。`selection_frame` 控制普通图标和参数选项的选框 |
+| 像素图案 | `icon_outline` 轮廓、`icon_shadow` 阴影、`icon_midtone` 中间色、`icon_highlight` 高光、`icon_accent` 强调色，分别替换原图中的对应色阶。透明像素和其他颜色保留。`icon_tint`、`icon_hover_tint`、`icon_selected_tint`、`icon_disabled_tint` 是图案的常态、悬停、选中、禁用乘色，`FFFFFF` 表示显示图案原色 |
+| 连接点 | `port` 常态底色、`port_frame` 边框、`port_hover` 悬停、`port_pressed` 按下、`port_selected` 选中源、`port_disconnect` 待断开 |
+| 悬浮说明 | `tooltip_background` 底色、`tooltip_frame` 外框、`tooltip_header` 标题区底色、`tooltip_section` 参数区底色、`tooltip_divider` 分隔线、`tooltip_title` 标题字、`tooltip_text` 正文、`tooltip_hint` 辅助文字、`tooltip_required` 需求文字。警告和危险操作保留各自的提示色 |
+| 技能树圆环和分支 | `level_locked` 锁定、`level_available` 可取得、`level_owned` 已取得、`level_selected` 选中、`level_hover` 高光、`level_rim` 分支外环、`level_text` 等级数字、`milestone_text` 里程碑数字 |
+| 滚动条 | `scroll_track` 轨道、`scroll_thumb` 滑块、`scroll_hover` 悬停、`scroll_pressed` 按下 |
 | 普通连线 | `wire_normal`，统一技能树主干、分支与能力节点图的普通连线及连线预览，保留预算与连接状态色 |
 | 能力图连线 | `graph_wire` 可覆盖能力图的普通线色，`graph_wire_selected` 可突出当前连线源。预算告警和待断开状态优先 |
 | 虚数能轮盘 | `wheel_surface`、`wheel_hover` 控制扇区底色与悬停色。外沿沿用 `port`、`port_selected`，文字沿用 `wire_normal`。轨迹使用预设的光束色 |
 | 快捷键文字 | `key_hint` 为通用颜色，`tooltip_key_hint` 可单独适配悬浮框的阅读底色 |
 | 滑块 | `slider_track`、`slider_fill`、`slider_handle`、`slider_hover`、`slider_pressed`、`slider_tick` |
 | 展开箭头 | `expand_normal`、`expand_hover`、`expand_selected`、`expand_disabled` |
-| 单色图案 | `path_logo` 档案/相性命途标志、`watermark` 专属节点水印、`tooltip_watermark` 悬浮框水印（默认沿用 `watermark`）、`emblem` 普通徽记、`action_icon` 操作线条、`galaxy_logo` 星图标志、`galaxy_emblem` 星图徽记 |
+| 单色图案 | `path_logo` 档案/相性命途标志、`watermark` 专属节点水印、`tooltip_watermark` 悬浮框水印（默认沿用 `watermark`）、`emblem` 普通徽记、`action_icon` 操作线条、`toolbar_icon` 编辑工具栏线条、`action_icon_hover` 和 `action_icon_disabled` 图形按钮状态、`galaxy_logo` 星图标志、`galaxy_emblem` 星图徽记 |
 
-图案先按 `inverted_patterns` 反色，再应用同名显式颜色；星图使用独立键，浅色档案的反色不会影响星图。像素节点图标、等级图形与命途专属柔光保留原色。Java 主题可使用 `PathUiTheme` 的七参数构造器依次传入名称、样式、渲染器、色板、反色列表、`solidBackground`、`animated`。原有三参数和五参数构造器仍兼容，背景与动效默认分别为 `false`、`true`。
+图案先按 `inverted_patterns` 反色，再应用同名显式颜色。星图使用独立键。等级图形在绘制时读取当前主题的状态色，档案预览和可操作的技能树共用此规则。节点像素原画由 PNG 提供，专属柔光使用所属命途的色板。Java 主题可使用 `PathUiTheme` 的七参数构造器依次传入名称、样式、渲染器、色板、反色列表、`solidBackground`、`animated`。原有三参数和五参数构造器仍兼容，背景与动效默认分别为 `false`、`true`。
 
 连接点和删除控件放在卡片内侧，收起与展开共用位置规则；展开用上下箭头区分状态。画布操作提示透明悬浮在画布底部，不占布局高度、不参与命中，显隐不改变编辑区域尺寸。Selector 的内联默认底图和箭头已清除，由公共主题与当前皮肤控制。
 
 ## Java 扩展
+
+Java 注册也支持双参数主题，例如 `new PathUiTheme("example.theme.rose", DyeColor.PINK)`。它与资源包的 `"palette": "pink"` 共用配色规则。
 
 在客户端初始化的主线程任务中注册；公共注册、服务端代码不能加载 `PathUiSkin`。可以只注册渲染器并由数据包引用，也可以同时注册纯 Java 主题：
 
@@ -109,11 +214,15 @@ PathUiSkin.registerTheme(ResourceLocation.parse("example:instrument"), new PathU
     ResourceLocation.parse("example:instrument"), Map.of(), List.of(), true, false));
 ```
 
-`Surface` 区分整页框、小框和普通按钮框。`texture` 返回 LDLib2 `IGuiTexture`，可组合 `SpriteTexture`、原版 GUI 精灵、动画或着色器；动画实现需尊重 `PathUiSkin.reducedMotion()`。`mount` 接收随页面生命周期管理的装饰容器，切换主题会清除旧子组件，可用 LDLib2 组件与绑定构建复杂背景；不得改变现有游戏控件、服务端绑定、草稿或命途专属图形。主题挂载时不要分配需要独立销毁的全局资源。相同 Java ID 重复注册会报错；同 ID 数据包定义覆盖 Java 主题。
+`Surface` 区分整页框、小框和普通按钮框，对应稳定样式类 `.path-page-frame`、`.path-panel-frame` 和 `.path-button-frame`。在 LSS 中给这些类设置 `overlay: sprite(...)` 即可统一替换边框，边框 PNG 的中央留透明可透出控件原来的状态色。普通背景和按钮三态仍可分别用原生 LSS 修改。
+
+`texture` 返回 LDLib2 `IGuiTexture`，可组合原版 GUI 精灵、动画或着色器。动画实现需尊重 `PathUiSkin.reducedMotion()`。`mount` 接收随页面生命周期管理的装饰容器，切换主题会清除旧子组件。相同 Java ID 重复注册会报错。
 
 ## 验证
 
 `build/check` 继续执行 `verifyUiTheme`：页面 LSS 不得定义外观，`lss/themes/*.lss` 只允许外观属性，不得改变布局。`PathThemeChecks` 验证两个内置定义的 Codec、资源路径、缺省渲染器、非法 ID/RGB、反色隔离、透明度保留、背景/动效注册字段及旧定义默认值。
+
+`PathThemeChecks` 也通过 Minecraft 客户端资源管理器挂载粉色示例包，验证主题和页面发现、贴图宽高比、中英文名称、分段顺序，以及禁用后清除、重新启用后恢复。
 
 新版原版皮肤检查源码 `ThemeUISmokeTest`：
 

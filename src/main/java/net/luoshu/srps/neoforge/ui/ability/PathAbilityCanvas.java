@@ -78,8 +78,7 @@ public final class PathAbilityCanvas extends GraphView {
         this.referencePreview=reference!=null;
         this.player=player;this.path=path;this.message=message;this.snapshot=snapshot;localHint.setText("");
         setId("ability-canvas");addClass("ability-canvas");
-        graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.35f).maxScale(1.5f)
-            .gridLineColor(0x162C3B47).gridAccentColor(0x24455665));
+        graphViewStyle(s -> s.allowPan(true).allowZoom(true).minScale(.35f).maxScale(1.5f));
         contentRoot.setAllowHitTest(false);contentRoot.layout(l -> l.width(1800).height(1400));
         if(snapshot!=null || referencePreview)graphViewStyle(s -> s.allowPan(false).allowZoom(false).minScale(.01f));
         if(!referencePreview && !PathAbilitySources.supported(path)) {
@@ -322,7 +321,7 @@ public final class PathAbilityCanvas extends GraphView {
                     new AbilityNodeTooltip.Content("srps.path_ability_canvas.text_14","srps.path_ability_canvas.text_13",AbilityParameterFeedback.providedParameters(false,"srps.parameter.flow"),AbilityParameterFeedback.parameters(active,"srps.parameter.flow"),List.of());
             });
             if(!player.level().isClientSide())continue;
-            socket.style(st -> st.overlayTexture(PathUiSkin.texture(PathUiSkin.Surface.PANEL_FRAME,socket,new ColorBorderTexture(1,0xFF596B79))));
+            PathUiSkin.applyFrame(PathUiSkin.Surface.PANEL_FRAME,socket,new ColorBorderTexture(1,0xFF596B79));
             var icons=new ArrayList<UIElement>();
             int count=trigger?PathAbilityRule.Trigger.values().length:PathAbilityRule.Condition.availableTypes().size();
             for(int value=0;value<count;value++) {

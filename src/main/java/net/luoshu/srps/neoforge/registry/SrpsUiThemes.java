@@ -10,6 +10,6 @@ public final class SrpsUiThemes {
     public static final ResourceLocation DEFAULT=ResourceLocation.parse("srps:astral");
     private SrpsUiThemes() {}
     public static void register(DataPackRegistryEvent.NewRegistry event) {
-        event.dataPackRegistry(KEY,PathUiTheme.CODEC,PathUiTheme.CODEC);
+        event.dataPackRegistry(KEY,PathUiTheme.PACK_CODEC,PathUiTheme.CODEC);
     }
 }
