@@ -14,6 +14,7 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.*;
 import com.mojang.serialization.*;
 import net.luoshu.srps.neoforge.system.path.hunt.HuntMark;
+import net.luoshu.srps.neoforge.system.path.hunt.HuntConversion;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
@@ -25,6 +26,12 @@ import net.minecraft.network.codec.ByteBufCodecs;
 public final class SrpsPathData {
     private static final DeferredRegister<AttachmentType<?>> TYPES =
         DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SrpsNeoForge.MOD_ID);
+    public static final Supplier<AttachmentType<HuntConversion>> HUNT_HEAL_REDUCTION=TYPES.register("hunt_heal_reduction",
+        () -> AttachmentType.builder(() -> HuntConversion.EMPTY).serialize(HuntConversion.CODEC).sync(ByteBufCodecs.fromCodec(HuntConversion.CODEC)).build());
+    public static final Supplier<AttachmentType<HuntConversion>> HUNT_VULNERABILITY=TYPES.register("hunt_vulnerability",
+        () -> AttachmentType.builder(() -> HuntConversion.EMPTY).serialize(HuntConversion.CODEC).sync(ByteBufCodecs.fromCodec(HuntConversion.CODEC)).build());
+    public static final Supplier<AttachmentType<Long>> HUNT_APPLY_READY=TYPES.register("hunt_apply_ready",
+        () -> AttachmentType.builder(() -> 0L).serialize(Codec.LONG).build());
     public static final Supplier<AttachmentType<HuntMark>> HUNT_MARK = TYPES.register("hunt_mark",
         () -> AttachmentType.builder(() -> HuntMark.EMPTY).serialize(HuntMark.CODEC).build());
     private static final Codec<Map<ResourceLocation, PathAccessory.Progress>> ACCESSORY_CODEC =

@@ -44,6 +44,8 @@ public record HuntMark(int stacks, long decayAt, long lastPulse) {
     public static int apply(LivingEntity target,int amount) {
         var mark=current(target);
         long now=target.level().getGameTime();
+        if(target.hasData(SrpsPathData.HUNT_APPLY_READY) && now<target.getData(SrpsPathData.HUNT_APPLY_READY))return 0;
+        target.setData(SrpsPathData.HUNT_APPLY_READY,now+20);
         int stacks=Math.min(100,mark.stacks+amount);
         target.setData(SrpsPathData.HUNT_MARK,new HuntMark(stacks,now+100,mark.stacks==0?now:mark.lastPulse));
         if(mark.stacks==0)pulse(target);
@@ -69,7 +71,7 @@ public record HuntMark(int stacks, long decayAt, long lastPulse) {
         }
     }
     private static void pulse(LivingEntity target) {
-        double scale=Math.max(target.getBbWidth()/0.6f,target.getBbHeight()/1.8f);
+        double scale=0.5*Math.max(target.getBbWidth()/0.6f,target.getBbHeight()/1.8f);
         PhotonExecuter.EntityFx.execute(target,FX,new Vec3(0,target.getBbHeight()/2,0),Vec3.ZERO,new Vec3(scale,scale,scale),
             0,true,true,EntityEffectExecutor.AutoRotate.NONE);
     }

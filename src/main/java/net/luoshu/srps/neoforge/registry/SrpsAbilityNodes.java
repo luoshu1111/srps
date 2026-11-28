@@ -21,6 +21,7 @@ public final class SrpsAbilityNodes {
     public static final Kind CONDENSATION=register(new CondensationNode());
     public static final Kind CURRENT_EROSION=register(new CurrentErosionNode());
     public static final Kind APPLY_HUNT_MARK=register(new HuntMarkNode(true));
+    public static final Kind CONVERT_HUNT_MARK=register(new ConvertHuntMarkNode());
     public static final Kind DETONATE_HUNT_MARK=register(new HuntMarkNode(false));
     public static final Kind HARM=builtin(BuiltinNode.HARM);
     public static final Kind READ=builtin(BuiltinNode.READ);
@@ -98,6 +99,7 @@ public final class SrpsAbilityNodes {
         common(RANDOM_DECIMAL, 20);
         staged(WAIT_TRIGGER, 20, 3, 5);
         PathNodeUnlocks.registerExclusive(APPLY_HUNT_MARK,20,10,20,30,40);
+        PathNodeUnlocks.registerExclusive(CONVERT_HUNT_MARK,40,java.util.stream.IntStream.range(1,100).map(tier -> 1).toArray());
         PathNodeUnlocks.registerExclusive(DETONATE_HUNT_MARK,40);
         staged(HARM, 20, 5, 10);
         PathNodeUnlocks.registerExclusive(MOTION,20,27,37,49,67,90,122,164,222,300);
