@@ -7,13 +7,24 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import javax.imageio.ImageIO;
 import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.*;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.resources.*;
+import net.minecraft.util.Unit;
 
 public final class PathThemeChecks {
     public static void run() {
         uiThemes();
+        PathUiPaletteChecks.run();
+        resourcePackPages();
         logoContrast();
         var trailblaze=PathThemes.forPath(SrpsPaths.TRAILBLAZE);
         if(!trailblaze.equals(new PathDefinition.Palette(0xFEC860,0xAA672D,0x40403E)))throw new AssertionError("trailblaze_palette_changed");
@@ -29,6 +40,61 @@ public final class PathThemeChecks {
             catch(IllegalArgumentException expected) {continue;}
             throw new AssertionError("Unconfigured path must not inherit a palette: "+path);
         }
+    }
+    private static void resourcePackPages() {
+        var info = new PackLocationInfo("rose_orbit", Component.empty(), PackSource.BUILT_IN, Optional.empty());
+        var path = Path.of("src/main/resources/resourcepacks/rose_orbit");
+        try (var manager = new MultiPackResourceManager(PackType.CLIENT_RESOURCES, List.of(new PathPackResources(info, path)))) {
+            reloadUiPack(manager);
+            var theme = PathUiResources.THEMES.entries().get(ResourceLocation.parse("rose_orbit:rose"));
+            PathUiPaletteChecks.checkPackIcons();
+            var page = PathUiResources.PAGES.entries().get(ResourceLocation.parse("rose_orbit:observatory"));
+            for (var image : java.util.stream.Stream.concat(theme.images().values().stream(),theme.icons().values().stream()).toList()) {
+                try (var stream = manager.getResourceOrThrow(image).open()) {
+                    if (ImageIO.read(stream) == null) throw new AssertionError("theme_image:" + image);
+                }
+            }
+            var lead = page.lead();
+            if (!theme.stylesheet().equals(PathUiTheme.BASE_STYLESHEET) || !lead.image().equals(theme.backgroundImage()))
+                throw new AssertionError("pack_only_theme_and_page_must_share_the_sample_art");
+            try (var image = manager.getResourceOrThrow(lead.image().orElseThrow()).open()) {
+                var png = ImageIO.read(image);
+                if (Math.abs((float) png.getWidth()/png.getHeight() - lead.imageRatio()) > .02)
+                    throw new AssertionError("page_image_aspect_ratio");
+            }
+            for (var language : List.of("en_us", "zh_cn")) {
+                try (var reader = manager.getResourceOrThrow(ResourceLocation.parse("rose_orbit:lang/" + language + ".json")).openAsReader()) {
+                    var keys = JsonParser.parseReader(reader).getAsJsonObject();
+                    for (var key : List.of(theme.name(), page.title(), lead.body().orElseThrow()))
+                        if (!keys.has(key) || keys.get(key).getAsString().isBlank()) throw new AssertionError("page_translation:" + key);
+                }
+            }
+            var minimal = JsonParser.parseString("{\"title\":\"example.page.title\"}");
+            var textPage = PathPackPage.CODEC.parse(JsonOps.INSTANCE, minimal).getOrThrow();
+            if (textPage.lead().image().isPresent() || textPage.lead().body().isPresent() || !textPage.sections().isEmpty())
+                throw new AssertionError("page_optional_fields");
+            minimal.getAsJsonObject().add("sections", JsonParser.parseString("[{\"body\":\"example.page.intro\"},{\"image\":\"example:map.png\"}]"));
+            var sections = PathPackPage.CODEC.parse(JsonOps.INSTANCE, minimal).getOrThrow().sections();
+            if (!sections.getFirst().body().orElseThrow().equals("example.page.intro") || sections.getLast().image().isEmpty())
+                throw new AssertionError("page_section_order");
+            minimal.getAsJsonObject().addProperty("image_ratio", 0);
+            if (PathPackPage.CODEC.parse(JsonOps.INSTANCE, minimal).isSuccess()) throw new AssertionError("page_invalid_aspect_ratio");
+            reloadUiPack(ResourceManager.Empty.INSTANCE);
+            if (!PathUiResources.THEMES.entries().isEmpty() || !PathUiResources.PAGES.entries().isEmpty())
+                throw new AssertionError("disabled_pack_entries_must_be_removed");
+            reloadUiPack(manager);
+            if (!PathUiResources.PAGES.entries().containsValue(page) || !PathUiResources.THEMES.entries().containsValue(theme))
+                throw new AssertionError("re_enabled_pack_entries_must_return");
+        } catch (IOException error) {
+            throw new AssertionError(error);
+        } finally {
+            reloadUiPack(ResourceManager.Empty.INSTANCE);
+        }
+    }
+
+    private static void reloadUiPack(ResourceManager manager) {
+        SimpleReloadInstance.of(manager, List.of(PathUiResources.THEMES, PathUiResources.PAGES),
+            Runnable::run, Runnable::run, CompletableFuture.completedFuture(Unit.INSTANCE)).done().join();
     }
     private static void logoContrast() {
         if(PathVisuals.logoPixel(0xFF282830,true)>>>24!=0
@@ -69,6 +135,13 @@ public final class PathThemeChecks {
         if(!codec.parse(JsonOps.INSTANCE,custom).getOrThrow().renderer().toString().equals("srps:plain"))
             throw new AssertionError("data_only_themes_require_no_custom_java_renderer");
         var defaults=codec.parse(JsonOps.INSTANCE,custom).getOrThrow();
+        if (defaults.blurTooltipBackground()) throw new AssertionError("legacy_tooltip_blur_default");
+        var glass = custom.deepCopy().getAsJsonObject();
+        glass.addProperty("background_image", "example:textures/gui/coast.png");
+        glass.addProperty("blur_tooltip_background", true);
+        var packTheme = PathUiTheme.PACK_CODEC.parse(JsonOps.INSTANCE, glass).getOrThrow();
+        var synced = codec.parse(JsonOps.INSTANCE, codec.encodeStart(JsonOps.INSTANCE, packTheme).getOrThrow()).getOrThrow();
+        if (!packTheme.blurTooltipBackground() || !packTheme.equals(synced)) throw new AssertionError("tooltip_blur_pack_sync");
         if(defaults.solidBackground() || !defaults.animated())throw new AssertionError("legacy_themes_must_keep_translucent_animated_defaults");
         custom.getAsJsonObject().addProperty("solid_background",true);
         custom.getAsJsonObject().addProperty("animated",false);

@@ -278,7 +278,7 @@ public final class PathAbilityGraphEditor {
         var button=new Button().setText("");button.setId(id);button.addClass("graph-choice");button.addClass("ability-square");
         var icon=new Button().setText("");icon.addClass("ability-square");icon.addClass("graph-choice-icon");icon.setAllowHitTest(false);button.addChild(icon);
         button.style(st -> st.tooltips(Texts.component(name),Texts.component(hint)));
-        if(player.level().isClientSide())button.style(st -> st.overlayTexture(PathUiSkin.texture(PathUiSkin.Surface.PANEL_FRAME,button,new ColorBorderTexture(1,0xFF3A4D5D))));
+        if(player.level().isClientSide())PathUiSkin.applyFrame(PathUiSkin.Surface.PANEL_FRAME,button,new ColorBorderTexture(1,0xFF3A4D5D));
         paletteScroll.addScrollViewChild(button);choiceCategories.put(button,group);return button;
     }
     private void addChoice(Category row,PathAbilityDesign.Kind kind) {

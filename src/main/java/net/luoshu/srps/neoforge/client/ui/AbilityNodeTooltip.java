@@ -13,6 +13,7 @@ import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.neoforged.api.distmarker.*;
 import org.joml.Vector2f;
@@ -31,9 +32,23 @@ public final class AbilityNodeTooltip {
             this(title,summary,provided,required,details,"","",0xFFD5E7EF);
         }
     }
-    private final UIElement panel=new UIElement(),parameters=new UIElement(),provided=new UIElement(),required=new UIElement(),details=new UIElement(),affinities=new UIElement(),affinityIcon=new UIElement(),footer=new UIElement();
+    private final UIElement panel = new PathTooltipBackdrop();
+    private final UIElement parameters=new UIElement(),provided=new UIElement(),required=new UIElement(),details=new UIElement(),affinities=new UIElement(),affinityIcon=new UIElement(),footer=new UIElement();
     private final Label title=new Label(),summary=new Label(),hint=new Label(),cost=new Label(),progress=new Label(),affinityStatus=new Label(),affinityFee=new Label(),incompatibility=new Label();
-    private Content shown;
+    private record Hover(Content content, List<Component> nativeLines) {
+        private static final Content EMPTY = new Content("", "", List.of(), List.of(), List.of());
+
+        Component title() {
+            return nativeLines.isEmpty() ? Texts.component(content.title()) : nativeLines.getFirst();
+        }
+
+        Component summary(boolean pathKeys) {
+            if (!nativeLines.isEmpty()) return ComponentUtils.formatList(nativeLines.subList(1, nativeLines.size()), Component.literal("\n"));
+            return pathKeys ? Texts.component(content.summary(), PathKeyHints.shift(), PathKeyHints.tooltipControl())
+                : Texts.component(content.summary());
+        }
+    }
+    private Hover shown;
     private UIElement hoveredSource;
     private int listGapTicks;
     private boolean expanded,placeLeft,placeAbove;
@@ -74,6 +89,7 @@ public final class AbilityNodeTooltip {
         }
         parameters.setAllowHitTest(false);provided.setAllowHitTest(false);required.setAllowHitTest(false);details.setAllowHitTest(false);
         PathVisuals.frame(panel,false);root.addChild(panel);
+        PathKeyHints.refreshWithTheme(root, () -> shown = null);
         root.addEventListener(UIEvents.TICK,e -> update(root,source));
         root.addEventListener(UIEvents.MOUSE_MOVE,e -> {
             var ui=root.getModularUI();if(ui==null)return;
@@ -95,23 +111,25 @@ public final class AbilityNodeTooltip {
         for(var element=ui.getLastHoveredElement();element!=null;element=element.getParent())
             if(parameterPanels.contains(element)) {hoveringParameter=true;break;}
         if(choosingParameter && !hoveringParameter) {hoveredSource=null;listGapTicks=0;display(panel,false);return;}
-        Content content=null;
+        Hover hover=null;
         UIElement nextSource=null;
         if(!ui.getDragHandler().isDragging())for(var element=ui.getLastHoveredElement();element!=null;element=element.getParent()) {
             if(!element.isDisplayed() || !element.isVisible())break;
             if(element.hasClass("tooltip-icon-list"))break;
             if(choosingParameter && !element.hasClass("graph-setting-state"))continue;
-            content=contentFor(element,source);
-            if(content!=null) {nextSource=element;break;}
+            hover=contentFor(element,source);
+            if(hover!=null) {nextSource=element;break;}
         }
-        if(content!=null)listGapTicks=0;
-        if(content==null && !ui.getDragHandler().isDragging()
+        if(hover!=null)listGapTicks=0;
+        if(hover==null && !ui.getDragHandler().isDragging()
             && (retainsListHover(root,ui.getLastHoveredElement()) || retainsHover(root,ui.getLastHoveredElement(),ui.getLastMouseX(),ui.getLastMouseY()))) {
-            content=choosingParameter && !hoveredSource.hasClass("graph-setting-state")?null:contentFor(hoveredSource,source);
-            if(content!=null)nextSource=hoveredSource;
+            hover=choosingParameter && !hoveredSource.hasClass("graph-setting-state")?null:contentFor(hoveredSource,source);
+            if(hover!=null)nextSource=hoveredSource;
         }
         hoveredSource=nextSource;
-        if(content==null) {display(panel,false);placeLeft=false;placeAbove=false;return;}
+        if(hover==null) {display(panel,false);placeLeft=false;placeAbove=false;return;}
+        var content=hover.content();
+        var previous=shown==null?null:shown.content();
         if(nextSource!=null && nextSource.hasClass("danger-action"))panel.addClass("danger-tooltip");
         else panel.removeClass("danger-tooltip");
         if(nextSource!=null && nextSource.hasClass("path-warning-action"))panel.addClass("path-warning-tooltip");
@@ -119,7 +137,7 @@ public final class AbilityNodeTooltip {
         boolean pathInfo=nextSource!=null && nextSource.hasClass("path-card");
         if(pathInfo)panel.addClass("path-info-tooltip");else panel.removeClass("path-info-tooltip");
         boolean shift=Screen.hasShiftDown() || pathInfo && Screen.hasControlDown();
-        boolean changed=!Objects.equals(shown,content);
+        boolean changed=!Objects.equals(shown,hover);
         boolean reposition=changed || expanded!=shift || !panel.isDisplayed();
         if(changed) {
             PathVisuals.exclusiveWatermark(panel,content.exclusivePath());
@@ -146,33 +164,33 @@ public final class AbilityNodeTooltip {
             text(incompatibility,incompatible?Texts.format("srps.ability_node_tooltip.text_6", content.exclusivePath().displayName()):"");
             display(incompatibility,incompatible);
             display(footer,incompatible || !content.progress().isEmpty());
-            title.setText(Texts.component(content.title()).withStyle(style -> style.withBold(pathInfo)));
-            summary.setText((pathInfo && !shift?Texts.component(content.summary(),PathKeyHints.shift(),PathKeyHints.tooltipControl()):Texts.component(content.summary()))
-                .withStyle(style -> style.withBold(pathInfo && !shift)));
-            display(summary,!content.summary().isBlank());
-            if(shown==null || !shown.provided().equals(content.provided()))parameterLines(provided,"srps.ability_node_tooltip.text_5",content.provided(),"ability-tooltip-provided");
-            if(shown==null || !shown.required().equals(content.required()))parameterLines(required,"srps.ability_node_tooltip.text_4",content.required(),"ability-tooltip-required");
+            var titleText=hover.title();
+            var summaryText=hover.summary(pathInfo && !shift);
+            title.setText(pathInfo?titleText.copy().withStyle(style -> style.withBold(true)):titleText);
+            summary.setText(pathInfo && !shift?summaryText.copy().withStyle(style -> style.withBold(true)):summaryText);
+            display(summary,!summaryText.getString().isBlank());
+            if(previous==null || !previous.provided().equals(content.provided()))parameterLines(provided,"srps.ability_node_tooltip.text_5",content.provided(),"ability-tooltip-provided");
+            if(previous==null || !previous.required().equals(content.required()))parameterLines(required,"srps.ability_node_tooltip.text_4",content.required(),"ability-tooltip-required");
             display(parameters,content.path()!=null || !content.provided().isEmpty() || !content.required().isEmpty() || !content.progress().isEmpty());
-            if(shown==null || !shown.details().equals(content.details()))lines(details,content.details(),"ability-tooltip-copy");
+            if(previous==null || !previous.details().equals(content.details()))lines(details,content.details(),"ability-tooltip-copy");
             display(hint,!content.details().isEmpty());
         }
         if(changed || expanded!=shift) {
             display(details,shift && !content.details().isEmpty());
             hint.setText(Texts.component(shift?"srps.ability_node_tooltip.text_3":"srps.ability_node_tooltip.text_2",PathKeyHints.shift()));
         }
-        shown=content;expanded=shift;
+        shown=hover;expanded=shift;
         float width=Math.min(shift?(root.getSizeHeight()<260?320:254):210,Math.max(1,root.getSizeWidth()-12));
         if(panelWidth!=width) {panelWidth=width;panel.layout(l -> l.width(width));}
         display(panel,true);
         if(reposition)position(root,ui.getLastMouseX(),ui.getLastMouseY());
     }
-    private Content contentFor(UIElement element,Function<UIElement,Content> source) {
+    private Hover contentFor(UIElement element,Function<UIElement,Content> source) {
         var content=source.apply(element);
-        if(content!=null)return content;
+        if(content!=null)return new Hover(content,List.of());
         var fallback=element.collectHoverTooltips();
         if(fallback==null || fallback.tooltipTexts().isEmpty())return null;
-        var lines=fallback.tooltipTexts();
-        return new Content(lines.getFirst().getString(),String.join("\n",lines.stream().skip(1).map(c -> c.getString()).toList()),List.of(),List.of(),List.of());
+        return new Hover(Hover.EMPTY,List.copyOf(fallback.tooltipTexts()));
     }
     private boolean retainsHover(UIElement root,UIElement hovered,float mouseX,float mouseY) {
         if(hoveredSource==null || hovered==null)return false;

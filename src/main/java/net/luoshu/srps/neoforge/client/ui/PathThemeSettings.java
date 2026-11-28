@@ -7,7 +7,8 @@ import net.luoshu.srps.neoforge.config.PathUiConfig;
 import net.luoshu.srps.neoforge.ui.common.*;
 import net.minecraft.resources.ResourceLocation;
 import java.util.Map;
-import net.luoshu.srps.neoforge.registry.SrpsUiThemes;
+import java.util.LinkedHashMap;
+import java.util.List;
 
 public final class PathThemeSettings {
     private PathThemeSettings() {}
@@ -34,23 +35,49 @@ public final class PathThemeSettings {
         if(existing instanceof Dialog dialog)return dialog;
         var dialog=new Dialog();dialog.setId("path-theme-dialog");dialog.addClass("path-picker-dialog");dialog.setTitle(Texts.format("srps.path_theme_settings.text_4"));
         dialog.style(s -> s.zIndex(PathUiLayers.PRESETS));
-        var choices=PathUiSkin.themes();
         var selector=new PathSelector<ResourceLocation>();selector.setId("path-theme-selector");
-        selector.setCandidates(choices.keySet().stream().filter(id -> PathUiSkin.available(choices.get(id))).toList());
-        selector.setCandidateUIProvider(id -> new Label().setText(id==null?"srps.path_theme_settings.text_3":choices.get(id).name()).addClass("path-selector-option"));
-        selector.setSelected(choices.entrySet().stream().filter(entry -> entry.getValue().equals(PathUiSkin.current()))
-            .map(Map.Entry::getKey).findFirst().orElse(SrpsUiThemes.DEFAULT),false);
+        var warning = new Label().setText(Texts.component("srps.path_theme_settings.text_2")).addClass("muted");
+        PathUiResources.THEMES.watch(dialog, ignored -> {
+            var names = new LinkedHashMap<ResourceLocation, String>();
+            PathUiSkin.themes().forEach((id, theme) -> {
+                if (PathUiSkin.available(theme)) names.put(id, theme.name());
+            });
+            var configured = ResourceLocation.tryParse(PathUiConfig.THEME.get());
+            options(selector, names, "srps.path_theme_settings.text_3", configured);
+            warning.setDisplay(!names.containsKey(configured));
+        });
         selector.setOnValueChanged(id -> {
             if(id!=null && !id.toString().equals(PathUiConfig.THEME.get()))PathPageTransition.theme(shell,() -> {
-                PathUiConfig.THEME.set(id.toString());PathUiConfig.SPEC.save();
+                PathUiConfig.THEME.set(id.toString());PathUiConfig.SPEC.save();warning.setDisplay(false);
             });
         });
-        dialog.contentContainer.addChild(selector);
-        if(!choices.containsKey(ResourceLocation.tryParse(PathUiConfig.THEME.get())) || !PathUiSkin.available(choices.getOrDefault(ResourceLocation.tryParse(PathUiConfig.THEME.get()),PathUiSkin.current())))
-            dialog.contentContainer.addChild(new Label().setText(Texts.component("srps.path_theme_settings.text_2")).addClass("muted"));
+        var pages = new PathSelector<ResourceLocation>();
+        pages.setId("path-pack-pages");
+        PathUiResources.PAGES.watch(dialog, entries -> {
+            var names = new LinkedHashMap<ResourceLocation, String>();
+            entries.forEach((id, page) -> names.put(id, page.title()));
+            options(pages, names, "srps.ui_pack.pages", null);
+            pages.setDisplay(!names.isEmpty());
+        });
+        pages.setOnValueChanged(id -> {
+            if (id != null) {
+                pages.setValue(null, false);
+                PathPackPage.open(dialog, id);
+            }
+        });
+        dialog.contentContainer.addChildren(selector, warning, pages);
+        dialog.addExternalElement(selector.dialog);
+        dialog.addExternalElement(pages.dialog);
         var close=new Button().setText(Texts.component("srps.path_theme_settings.text_1"));close.setId("path-theme-done");close.setOnClick(event -> {if(event.button==0)dialog.close();});
         dialog.buttonContainer.addChild(close);
         PathUiSupport.decorateButtons(dialog);PathVisuals.frame(dialog.overlay,false);
         dialog.show(ui);return dialog;
+    }
+    private static void options(PathSelector<ResourceLocation> selector, Map<ResourceLocation, String> names,
+                                String placeholder, ResourceLocation selected) {
+        selector.setCandidateUIProvider(id -> new Label().setText(Texts.component(
+            id == null ? placeholder : names.getOrDefault(id, placeholder))).addClass("path-selector-option"));
+        selector.setCandidates(List.copyOf(names.keySet()));
+        selector.setValue(names.containsKey(selected) ? selected : null, false);
     }
 }

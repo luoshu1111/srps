@@ -67,6 +67,7 @@ public final class EnergyPathBoard extends UIElement {
             refreshLabels();
         });
         load(initial);
+        PathKeyHints.refreshWithTheme(guide, this::refreshGuide);
     }
 
     public void load(EnergyFlightPath path) {
@@ -192,8 +193,13 @@ public final class EnergyPathBoard extends UIElement {
     public void refreshLabels() {
         elevation.setText(Texts.component("srps.energy_path.elevation", layer));
         count.setText(Texts.component("srps.energy_path.count", points.size()));
-        guide.setText(Texts.component(shortened ? "srps.energy_path.legacy_draft" : "srps.energy_path.guide"));
+        refreshGuide();
         cost.setText(Texts.component("srps.energy_path.extra_cost", turnCost));
+    }
+
+    private void refreshGuide() {
+        guide.setText(shortened ? Texts.component("srps.energy_path.legacy_draft")
+            : Texts.component("srps.energy_path.guide", PathKeyHints.pageShift()));
     }
 
     private int lastTurnCost() {

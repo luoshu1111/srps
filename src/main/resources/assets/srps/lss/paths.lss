@@ -3,15 +3,14 @@ button { height: 20; flex-shrink: 0; }
 .page-heading, .tree-heading { height: 18; flex-shrink: 0; }
 .overview, .path-page { flex-grow: 1; flex-shrink: 1; gap-all: 6; }
 .constellation { flex-grow: 1; min-height: 145; min-width: 0; overflow: hidden; }
-.constellation-center { position: absolute; left: 6; top: 4; width: 112; gap-all: 4; align-items: start; }
+.constellation-center { position: absolute; left: 0; top: 4; padding-horizontal: 4; padding-vertical: 3; gap-all: 2; align-items: flex-start; }
 .galaxy-rotation.path-icon-action { position: absolute; right: 8; bottom: 12; width: 22; height: 22; padding-all: 3; }
-.path-selection-summary { margin-right: 56; }
 .galaxy-space, .constellation-cards { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .path-card { position: absolute; left: 0; top: 0; }
 .path-card { width: 54; height: 52; padding-all: 0; flex-direction: column; align-items: center; justify-content: center; gap-all: 1; }
 .path-marker { width: 39; height: 39; align-items: center; justify-content: center; }
 .path-logo { width: 21; height: 21; }
-.path-name { height: 10; }
+.path-name { width: 100%; height: 10; horizontal-align: center; vertical-align: center; }
 .dossier-body { flex-direction: row; gap-all: 18; flex-grow: 1; }
 .dossier { width: 125; padding-all: 7; gap-all: 6; align-items: center; }
 .path-portrait { width: 73; height: 73; align-items: center; justify-content: center; }
@@ -34,7 +33,7 @@ button { height: 20; flex-shrink: 0; }
 .tree-navigation button { width: auto; min-width: 36; height: 17; }
 #tree-focus { width: auto; min-width: 78; }
 #tree-interface-growth { width: auto; min-width: 60; flex-shrink: 0; }
-.constellation-center label { width: 100%; horizontal-align: left; }
+.constellation-center label { adaptive-width: true; adaptive-height: true; horizontal-align: left; }
 .dossier label { width: 100%; horizontal-align: center; }
 .path-actions { gap-all: 4; }
 .path-actions button { height: 18; }
@@ -58,7 +57,10 @@ button { height: 20; flex-shrink: 0; }
 .path-actions { gap-all: 2; }
 .path-actions button { height: 15; }
 .conversion-row, .conversion-input { height: 15; }
-.path-selection-summary { height: 30; flex-shrink: 0; text-wrap: wrap; }
+.path-selection-summary {
+    align-self: flex-start; width: 144; max-width: 75%; flex-shrink: 0;
+    padding-horizontal: 4; padding-vertical: 3; adaptive-height: true; text-wrap: wrap;
+}
 .path-actions { min-height: 0; }
 .path-information { height: 0; flex-grow: 1; flex-shrink: 1; min-height: 0; gap-all: 3; padding-top: 2; }
 .path-info-tabs { flex-direction: row; height: 15; flex-shrink: 0; gap-all: 6; }
@@ -166,13 +168,20 @@ button { height: 20; flex-shrink: 0; }
 .path-theme-decoration { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 #path-theme-dialog .__dialog_overlay__ { width: 186; }
 #path-theme-dialog .__dialog_content-container__ { gap-all: 5; padding-all: 8; }
-#path-theme-dialog .path-selector, #path-theme-dialog button { width: 100%; height: 20; }
+#path-theme-dialog .path-selector, #path-theme-done { width: 100%; height: 20; }
 #path-theme-dialog .__dialog_title__ label { flex-grow: 1; }
+.path-pack-page-scroll { width: 100%; height: 148; min-height: 0; flex-shrink: 1; }
+.path-pack-page-image, .path-pack-page-body { width: 100%; flex-shrink: 0; }
+.path-pack-page-body { text-wrap: wrap; adaptive-height: true; }
+.path-pack-page-title { width: 100%; adaptive-height: true; text-wrap: wrap; horizontal-align: center; }
+#path-pack-page .__dialog_content-container__ { min-height: 0; flex-shrink: 1; }
 
 .page-heading, .tree-heading { padding-left: 4; vertical-align: center; }
 
 .page-heading-row { height: 18; flex-shrink: 0; }
 .page-heading-row .page-heading { width: 100%; height: 100%; }
+.overview .page-heading-row { align-self: flex-start; padding-horizontal: 4; }
+.overview .page-heading-row .page-heading { adaptive-width: true; padding-left: 0; }
 
 .tree-sidebar .tree-toolbar button .__button_text__, .path-confirm-actions button .__button_text__, .preset-row button .__button_text__, .ability-editor-choice .__button_text__ {
     adaptive-width: false !important;

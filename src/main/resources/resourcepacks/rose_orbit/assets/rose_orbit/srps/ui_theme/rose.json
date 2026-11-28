@@ -1,0 +1,16 @@
+{
+  "name": "rose_orbit.theme.rose",
+  "palette": "pink",
+  "background_image": "rose_orbit:textures/gui/orbit.png",
+  "images": {
+    "socket_background": "rose_orbit:textures/gui/socket.png"
+  },
+  "icons": {
+    "srps:textures/ui/ability_rules/health_change.png": "rose_orbit:textures/gui/health_change.png"
+  },
+  "opacity": {
+    "tooltip_background": 0.72,
+    "tooltip_header": 0.18,
+    "tooltip_section": 0.24
+  }
+}

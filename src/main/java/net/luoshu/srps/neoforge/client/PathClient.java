@@ -1,6 +1,9 @@
 package net.luoshu.srps.neoforge.client;
 
 import net.luoshu.srps.neoforge.client.ui.ReferencePageTooltip;
+import net.luoshu.srps.neoforge.client.ui.PathUiResources;
+import net.luoshu.srps.neoforge.client.ui.PathUiSkin;
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.luoshu.srps.neoforge.block.entity.TeleportAnchorBlockEntity;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
@@ -23,6 +26,10 @@ import net.luoshu.srps.neoforge.client.ui.PathVisuals;
 import net.luoshu.srps.neoforge.registry.SrpsEntities;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
@@ -30,9 +37,17 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 @EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT)
 public final class PathClient {
     private PathClient() {}
+    @SubscribeEvent
+    public static void exampleResourcePack(AddPackFindersEvent event) {
+        event.addPackFinders(ResourceLocation.parse("srps:resourcepacks/rose_orbit"), PackType.CLIENT_RESOURCES,
+            Texts.component("srps.ui_pack.rose_orbit"), PackSource.BUILT_IN, false, Pack.Position.TOP);
+    }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void reloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(PathUiResources.THEMES);
+        event.registerReloadListener(PathUiResources.PAGES);
         event.registerReloadListener((ResourceManagerReloadListener)manager -> {
+            PathUiSkin.reloadPalettes();
             GradedSkinTextures.clear();
             PathVisuals.preloadLogos();
             ReferencePageTooltip.prepareRenderer();
