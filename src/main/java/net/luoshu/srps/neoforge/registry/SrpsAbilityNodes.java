@@ -51,6 +51,7 @@ public final class SrpsAbilityNodes {
     public static final Kind AMBER_GROWTH=register(new AmberGrowthNode());
 
     public static final Kind AMBER_STATE=register(new AmberStateNode());
+    public static final Kind AMBER_COATING=register(new AmberCoatingNode());
 
     public static final Kind KEY_HELD = register(new KeyHeldNode());
     public static final Kind PLAY_MUSIC = register(new PlayMusicNode());
@@ -110,6 +111,7 @@ public final class SrpsAbilityNodes {
         PathNodeUnlocks.registerExclusive(AMBER_CLUSTER,20);
         PathNodeUnlocks.registerExclusive(AMBER_GROWTH,40,20,30,40,50);
         PathNodeUnlocks.registerExclusive(AMBER_STATE,60);
+        PathNodeUnlocks.registerExclusive(AMBER_COATING,40,10,20,20,30,30,40,50);
         PathNodeUnlocks.registerExclusive(EX_NIHILO,20);
 
         PathNodeAffinities.register(SrpsPaths.ERUDITION,"reasoning",node -> switch(node.kind().definition().category()) {

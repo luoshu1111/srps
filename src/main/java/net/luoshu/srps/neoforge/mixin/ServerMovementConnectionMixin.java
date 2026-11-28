@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.*;
 import net.luoshu.srps.neoforge.system.path.abundance.*;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
+import net.luoshu.srps.neoforge.system.path.preservation.AmberCoating;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.world.level.LevelReader;
@@ -19,6 +20,21 @@ import net.minecraft.world.phys.*;
 public abstract class ServerMovementConnectionMixin {
     @Shadow public ServerPlayer player;
     @Shadow private boolean clientIsFloating;
+    @Inject(method="handleMovePlayer", at=@At(value="INVOKE", target="Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;getX(D)D", ordinal=1), cancellable=true)
+    private void srps$amberPlayerMovement(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
+        if (AmberCoating.blocksDestination(player, packet.getX(player.getX()), packet.getY(player.getY()), packet.getZ(player.getZ()))) {
+            player.connection.teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+            ci.cancel();
+        }
+    }
+    @Inject(method="handleMoveVehicle", at=@At(value="INVOKE", target="Lnet/minecraft/network/protocol/game/ServerboundMoveVehiclePacket;getX()D", ordinal=1), cancellable=true)
+    private void srps$amberVehicleMovement(ServerboundMoveVehiclePacket packet, CallbackInfo ci) {
+        var vehicle = player.getRootVehicle();
+        if (AmberCoating.blocksDestination(vehicle, packet.getX(), packet.getY(), packet.getZ())) {
+            player.connection.send(new ClientboundMoveVehiclePacket(vehicle));
+            ci.cancel();
+        }
+    }
     @Inject(method="isPlayerCollidingWithAnythingNew",at=@At("HEAD"),cancellable=true)
     private void srps$phase(LevelReader level,AABB box,double x,double y,double z,
         CallbackInfoReturnable<Boolean> cir) {

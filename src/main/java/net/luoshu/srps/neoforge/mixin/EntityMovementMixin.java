@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.mixin;
 
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityMovement;
+import net.luoshu.srps.neoforge.system.path.preservation.AmberCoating;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.*;
@@ -21,6 +22,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public abstract class EntityMovementMixin {
     @Unique private Vec3 srps$resolved=Vec3.ZERO;
     @Unique private AABB srps$origin;
+    @ModifyVariable(method="move", at=@At("HEAD"), argsOnly=true)
+    private Vec3 srps$amberMovement(Vec3 movement) {
+        return AmberCoating.restrictMovement((Entity)(Object)this, movement);
+    }
+    @ModifyVariable(method="setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V", at=@At("HEAD"), argsOnly=true)
+    private Vec3 srps$amberVelocity(Vec3 movement) {
+        return AmberCoating.restrictVelocity((Entity)(Object)this, movement);
+    }
     @WrapOperation(method="collide",at=@At(value="INVOKE",target="Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"))
     private List<VoxelShape> srps$transfiguredCollisions(Level level,Entity entity,AABB bounds,
         Operation<List<VoxelShape>> original) {

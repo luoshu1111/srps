@@ -268,6 +268,18 @@ public final class PathNodeRegistrationChecks {
         var expandedShell=shape.offsets(1,2);
         check(expandedShell.size()==62 && expandedShell.stream().noneMatch(p -> p.equals(BlockPos.ZERO)),"shell_algorithm_preserves_empty_interior");
         var amberState=new PathAbilityDesign.Node("state",SrpsAbilityNodes.AMBER_STATE,0,0);
+        var coating=new PathAbilityDesign.Node("coat",SrpsAbilityNodes.AMBER_COATING,0,0);
+        var coatDefinition=coating.kind().definition();
+        var coatInputs=coatDefinition.requirements(coating,new PathNodeFlow(),SrpsTriggers.HIT,true,false);
+        check(coatInputs.stream().filter(PathGraphNode.Requirement::optional).map(PathGraphNode.Requirement::label).toList()
+            .equals(List.of("srps.parameter.entities","srps.parameter.block","srps.parameter.number")), "coating_accepts_targets_blocks_and_duration_bonus");
+        var tiers=coatDefinition.paletteVariants(coating);
+        check(tiers.size()==8 && tiers.getLast().setting()==3 && coating.configuration().exclusivePath()==SrpsPaths.PRESERVATION,
+            "eight_preservation_coating_tiers_up_to_triple_bonus");
+        for(var variant:tiers) {
+            var saved=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,variant).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,saved).getOrThrow().equals(variant),"coating_tier_nbt_roundtrip");
+        }
         check(amberState.configuration().exclusivePath()==SrpsPaths.PRESERVATION,"amber_state_is_preservation_exclusive");
         var stateRequirements=amberState.kind().definition().requirements(amberState,new PathNodeFlow(),SrpsTriggers.HIT,true,false);
         check(stateRequirements.stream().filter(requirement -> requirement.label().equals("srps.parameter.block") || requirement.label().equals("srps.parameter.position")).count()==2

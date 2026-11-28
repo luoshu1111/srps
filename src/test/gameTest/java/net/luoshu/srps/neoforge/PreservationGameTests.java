@@ -27,6 +27,81 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @GameTestHolder("srps_preservation")
 @PrefixGameTestTemplate(false)
 public final class PreservationGameTests {
+    @GameTest(template="growth", timeoutTicks=150, batch="amber_coating")
+    public static void amberCoatingNumberExtendsAllTargets(GameTestHelper h) {
+        var level = h.getLevel();
+        var pos = h.absolutePos(new BlockPos(10, 12, 10));
+        var caster = player(h, "CoatDuration", pos.north(3));
+        var stone = Blocks.STONE.defaultBlockState();
+        level.setBlockAndUpdate(pos, stone);
+        float hardness = stone.getDestroySpeed(level, pos);
+        var nodes = List.of(new PathAbilityDesign.Node("two", SrpsAbilityNodes.CONSTANT, 0, 0, 1),
+            new PathAbilityDesign.Node("self", SrpsAbilityNodes.SELF, 1, 0),
+            new PathAbilityDesign.Node("coat", SrpsAbilityNodes.AMBER_COATING, 2, 0).withActionTier(5));
+        var edges = List.of(new PathAbilityDesign.Edge("root.0", "two"), new PathAbilityDesign.Edge("two", "self"),
+            new PathAbilityDesign.Edge("self", "coat"));
+        var rules = new ArrayList<>(Collections.nCopies(5, PathAbilityRule.DEFAULT));
+        rules.set(0, new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT, List.of()));
+        PathAbilityCircuits.applyPreset(caster, SrpsPaths.PRESERVATION, new PathAbilityDesign.Graph(nodes, edges), rules);
+        PathAbilityExecution.triggerBlock(caster, SrpsTriggers.BLOCK_INTERACT, pos);
+        h.runAfterDelay(139, () -> h.assertTrue(AmberCoating.locked(caster) && stone.getDestroySpeed(level, pos) > hardness,
+            "constant_two_extends_entity_and_block_until_seven_seconds"));
+        h.runAfterDelay(141, () -> {
+            h.assertTrue(!AmberCoating.locked(caster) && stone.getDestroySpeed(level, pos) == hardness, "both_targets_expire_at_seven_seconds");
+            caster.discard();
+            h.succeed();
+        });
+    }
+    @GameTest(template="growth", timeoutTicks=130, batch="amber_coating")
+    public static void amberCoatingTargetsThresholdAndExpiry(GameTestHelper h) {
+        var level = h.getLevel();
+        var pos = h.absolutePos(new BlockPos(10, 12, 10));
+        var caster = player(h, "Coat", pos.north(3));
+        var target = h.spawn(EntityType.ZOMBIE, new BlockPos(12, 12, 10));
+        target.setNoAi(true);
+        target.setNoGravity(true);
+        var defense = target.getAttribute(SrpsAttributes.DEFENSE);
+        defense.setBaseValue(100);
+        var speed = target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        double initialSpeed = speed.getValue();
+        var node = new PathAbilityDesign.Node("coat", SrpsAbilityNodes.AMBER_COATING, 0, 0).withActionTier(4);
+        var rules = new ArrayList<>(Collections.nCopies(5, PathAbilityRule.DEFAULT));
+        rules.set(0, new PathAbilityRule(SrpsTriggers.HIT, List.of()));
+        PathAbilityCircuits.applyPreset(caster, SrpsPaths.PRESERVATION, new PathAbilityDesign.Graph(
+            List.of(node), List.of(new PathAbilityDesign.Edge("root.0", "coat"))), rules);
+        PathAbilityExecution.trigger(caster, SrpsTriggers.HIT, target, 1);
+        h.assertTrue(defense.getValue() == 250 && speed.getValue() > 0 && speed.getValue() < initialSpeed,
+            "fourth_tier_slows_event_target_with_150_percent_defense");
+        target.setDeltaMovement(1, 1, 0);
+        h.assertTrue(target.getDeltaMovement().x == 1, "fourth_tier_allows_motion");
+        var stone = Blocks.STONE.defaultBlockState();
+        level.setBlockAndUpdate(pos, stone);
+        level.setBlockAndUpdate(pos.east(), stone);
+        float hardness = stone.getDestroySpeed(level, pos);
+        var blocks = new PathBlockParameter(List.of(pos, pos.east()), Optional.empty());
+        AmberCoating.apply(caster, List.of(target, caster, target), blocks, 5);
+        h.assertTrue(target.getDeltaMovement().equals(Vec3.ZERO) && AmberCoating.locked(caster),
+            "fifth_tier_clears_existing_momentum_for_group");
+        Vec3 before = target.position();
+        target.move(MoverType.SELF, new Vec3(1, 1, 1));
+        h.assertTrue(target.position().equals(before), "no_horizontal_or_upward_displacement");
+        target.setDeltaMovement(2, -.25, 3);
+        h.assertTrue(target.getDeltaMovement().equals(new Vec3(0, -.25, 0)), "preserves_only_falling_velocity");
+        target.move(MoverType.SELF, new Vec3(1, -.25, 1));
+        h.assertTrue(target.position().equals(before.add(0, -.25, 0)), "downward_displacement_survives_group_lock");
+        AmberCoating.apply(caster, List.of(target), blocks, 8);
+        h.assertTrue(defense.getValue() == 400 && stone.getDestroySpeed(level, pos) == 4 * hardness
+            && stone.getDestroySpeed(level, pos.east()) == 4 * hardness, "tier_eight_scales_both_inputs_without_stacking");
+        level.removeBlock(pos.east(), false);
+        level.setBlockAndUpdate(pos.east(), stone);
+        h.assertTrue(stone.getDestroySpeed(level, pos.east()) == hardness, "replacement_does_not_inherit_coating");
+        h.runAfterDelay(102, () -> {
+            h.assertTrue(defense.getValue() == 100 && speed.getValue() == initialSpeed
+                && !AmberCoating.locked(caster) && stone.getDestroySpeed(level, pos) == hardness, "coating_expires_for_all_targets");
+            caster.discard();
+            h.succeed();
+        });
+    }
     @GameTest(template="growth", timeoutTicks=40, batch="amber_directional_growth")
     public static void directionalGrowthKeepsSeedAndSpreadsOnSelectedAxes(GameTestHelper h) {
         var level = h.getLevel();

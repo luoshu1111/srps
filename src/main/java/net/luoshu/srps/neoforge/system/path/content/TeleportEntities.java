@@ -2,6 +2,7 @@ package net.luoshu.srps.neoforge.system.path.content;
 
 import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
+import net.luoshu.srps.neoforge.system.path.preservation.AmberCoating;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,7 +31,7 @@ public final class TeleportEntities {
         for(var entity:permitted) {
             var target=destination==null?entity.position():destination.pos();
             var pos=landings==null?target:landings.find(level,entity,target);
-            if(pos==null || landings==null && !fits(level,entity,pos))continue;
+            if(pos==null || AmberCoating.blocksDestination(entity,pos.x,pos.y,pos.z) || landings==null && !fits(level,entity,pos))continue;
             PathAbilityEffects.secondary(() -> {
                 entity.stopRiding();
                 Entity result;
