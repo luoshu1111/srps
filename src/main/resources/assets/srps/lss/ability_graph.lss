@@ -57,6 +57,7 @@
 .graph-preview-icon { position: absolute; left: 27; top: 22; width: 24; height: 24; }
 .graph-palette-scroll .__scroller_head_button__, .graph-palette-scroll .__scroller_tail_button__ { display: none; }
 .ability-tooltip { padding-all: 8; gap-all: 5; flex-shrink: 0; }
+.item-tooltip-rim { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .ability-tooltip label { width: 100%; min-height: 8; flex-shrink: 0; text-wrap: wrap; }
 .ability-tooltip .ability-tooltip-title { padding-bottom: 0; vertical-align: center; }
 .ability-tooltip-divider { width: 100%; height: 1; flex-shrink: 0; }

@@ -46,6 +46,7 @@ neoForge.runs {
             sourceSet = sourceSets.gameTest
             gameDirectory = layout.buildDirectory.dir('runs/accessoryClientCheck')
             systemProperty 'srps.accessoryClientCheck', 'true'
+            systemProperty 'srps.firstTooltip', providers.gradleProperty('firstTooltip').getOrElse('accessory')
             programArguments.addAll '--width', '1280', '--height', '720'
         }
         mediaClientCheck {

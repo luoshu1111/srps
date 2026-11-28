@@ -39,6 +39,11 @@ public final class AccessorySlotClient {
 
     private AccessorySlotClient() {}
 
+    static void prepareSkin() {
+        if (skin != null) skin.ui.onRemoved();
+        skin = new Skin();
+    }
+
     private static final class Skin {
         final PathUiTheme theme = PathUiSkin.current();
         final UIElement panel = new UIElement().addClass("path-selector-popup").addClass("path-accessory-tray");
@@ -76,14 +81,12 @@ public final class AccessorySlotClient {
             if (!AccessoryPayloads.pathSlot(slot)) continue;
             if (!found) {
                 found = true;
-                if (skin == null || skin.theme != PathUiSkin.current()) {
-                    if (skin != null) skin.ui.onRemoved();
-                    skin = new Skin();
-                } else if (skin.ui.getStyleEngine().requireCalculate()) skin.ui.init(WIDTH,CELL);
+                if (skin == null || !skin.theme.equals(PathUiSkin.current())) prepareSkin();
+                else if (skin.ui.getStyleEngine().requireCalculate()) skin.ui.init(WIDTH,CELL);
             }
             int x = screen.getGuiLeft() + slot.x - 1, y = screen.getGuiTop() + slot.y - 1;
             boolean hovered = inside(e.getMouseX(), e.getMouseY(), x, y, CELL, CELL);
-            if (hovered && slot.getItem().getItem() instanceof PathAccessory item) AccessoryTooltip.hover(item);
+            if (hovered && slot.getItem().getItem() instanceof PathAccessory item) AccessoryTooltip.hover(item, e.getMouseX(), e.getMouseY());
             skin.socket(e.getGuiGraphics(), x,y,e.getMouseX(),e.getMouseY(),hovered,slot.hasItem());
             if (slot == anchor) {
                 selectedVisible = true;
@@ -141,7 +144,7 @@ public final class AccessorySlotClient {
                 skin.socket(g,x,y,e.getMouseX(),e.getMouseY(),i == hovered,stack.isEmpty() && anchor.getItem().isEmpty());
                 if (!stack.isEmpty()) {
                     g.renderItem(stack,x+1,y+1);
-                    if (i == hovered) AccessoryTooltip.hover((PathAccessory)stack.getItem());
+                    if (i == hovered) AccessoryTooltip.hover((PathAccessory)stack.getItem(), e.getMouseX(), e.getMouseY());
                 }
             }
         } finally {
@@ -225,8 +228,6 @@ public final class AccessorySlotClient {
     }
     @SubscribeEvent public static void closed(ScreenEvent.Closing e) {
         close();
-        if (skin != null) skin.ui.onRemoved();
-        skin = null;
         pressed = -1;
         progress = null;
         selections = List.of();

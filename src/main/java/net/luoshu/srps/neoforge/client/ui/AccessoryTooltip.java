@@ -21,15 +21,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid = "srps", value = Dist.CLIENT)
 public final class AccessoryTooltip {
     private record View(PathAccessory item, int tier, int width, int height, boolean activePath, boolean adjusting, Object theme, Language language) {}
+    private static final ItemTooltipCache<View, Card> cards = new ItemTooltipCache<>(Card::new, card -> card.ui.onRemoved());
     private static View view;
     private static PathAccessory hovered;
-    private static UIElement panel;
-    private static Label title, description;
-    private static Slider.Horizontal slider;
-    private static ModularUI ui;
+    private static Card card;
     private static ReferencePageTooltip.Bounds bounds;
     private static boolean pinned, dragging;
-    private static int shownStrength, heldControls;
+    private static int heldControls;
     private static int anchorX, anchorY;
     private static long lastSeen;
 
@@ -39,7 +37,8 @@ public final class AccessoryTooltip {
         hovered = null;
         if (!Minecraft.getInstance().isWindowActive()) {
             heldControls = 0;
-            pinned = dragging = false;
+            dismiss();
+            return;
         }
         var player = Minecraft.getInstance().player;
         if (pinned && view != null && player != null && view.item.path != PathAccessory.primary(player)) dismiss();
@@ -70,105 +69,110 @@ public final class AccessoryTooltip {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void tooltip(RenderTooltipEvent.Pre e) {
         if (AccessorySlotClient.covers(e.getX(), e.getY())) { e.setCanceled(true); return; }
-        var stack = e.getItemStack();
-        if (stack.isEmpty() && Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen
-            && screen instanceof top.theillusivec4.curios.api.client.ICuriosScreen && screen.getSlotUnderMouse() != null)
-            stack = screen.getSlotUnderMouse().getItem();
+        var stack = ReferencePageTooltip.tooltipStack(e);
         if (stack.getItem() instanceof PathAccessory item) {
-            hovered = item;
+            hover(item, e.getX(), e.getY());
             e.setCanceled(true);
         } else if (pinned) e.setCanceled(true);
-        else lastSeen = 0;
+        else dismiss();
     }
 
-    private static void build(View next) {
-        if (ui != null) ui.onRemoved();
-        view = next;
-        shownStrength = -1;
-        var root = new UIElement().addClass("path-themed");
-        panel = ReferencePageTooltip.panel(Math.min(214, Math.max(32, next.width - 8)));
-        title = ReferencePageTooltip.label(next.item.getDescription(), "ability-tooltip-title");
-        description = ReferencePageTooltip.label(next.item.effect(1), "ability-tooltip-copy");
-        panel.addChildren(title, new UIElement().addClass("ability-tooltip-divider"), description,
-            ReferencePageTooltip.label(Texts.component("srps.accessory.node", next.item.path.displayName(), next.item.nodeLevel),
-                "ability-tooltip-copy"));
-        if (next.tier > 0) {
-            panel.addChild(ReferencePageTooltip.label(Texts.component("srps.accessory.tier", next.tier, next.item.maxTier),
-                "ability-tooltip-budget"));
-            slider = null;
-            if (next.adjusting) {
-                slider = new Slider.Horizontal();
-                slider.addClass("ability-slider");
-                int maximum = Math.max(2, next.item.maxTier);
-                slider.setRange(1, maximum);
-                slider.sliderStyle(s -> s.sliderStep(1f / (maximum - 1)));
-                slider.setActive(next.tier > 1);
-                int count = Math.min(10, next.item.maxTier);
-                float[] marks = new float[count];
-                String[] labels = new String[count];
-                for (int i = 0; i < count; i++) {
-                    int rank = 1 + Math.round(i * (next.item.maxTier - 1f) / Math.max(1, count - 1));
-                    marks[i] = rank;
-                    labels[i] = Integer.toString(rank);
-                }
-                panel.addChild(PathUiSupport.markedSlider(slider, 1, maximum, marks, labels));
-            } else if (next.activePath) panel.addChild(ReferencePageTooltip.label(Texts.component("srps.accessory.adjust", PathKeyHints.tooltipControl()),
-                "ability-tooltip-hint"));
-        } else {
-            slider = null;
-            panel.addChild(ReferencePageTooltip.label(Texts.component(next.item.pointUnlock ? "srps.accessory.learn_node" :
-                "srps.accessory.learn_item"), "ability-tooltip-hint"));
+    private static final class Card {
+        final UIElement panel;
+        final Label title, description;
+        final ModularUI ui;
+        Slider.Horizontal slider;
+        int shownStrength;
+
+        Card(View next) {
+            var root = new UIElement().addClass("path-themed");
+            panel = ReferencePageTooltip.panel(Math.min(214, Math.max(32, next.width - 8)));
+            title = ReferencePageTooltip.label(next.item.getDescription(), "ability-tooltip-title");
+            shownStrength = next.item.progress(Minecraft.getInstance().player).strength();
+            description = ReferencePageTooltip.label(next.item.effect(Math.max(1, shownStrength)), "ability-tooltip-copy");
+            panel.addChildren(title, new UIElement().addClass("ability-tooltip-divider"), description,
+                ReferencePageTooltip.label(Texts.component("srps.accessory.node", next.item.path.displayName(), next.item.nodeLevel),
+                    "ability-tooltip-copy"));
+            if (next.tier > 0) {
+                panel.addChild(ReferencePageTooltip.label(Texts.component("srps.accessory.tier", next.tier, next.item.maxTier),
+                    "ability-tooltip-budget"));
+                if (next.adjusting) {
+                    slider = new Slider.Horizontal();
+                    slider.addClass("ability-slider");
+                    int maximum = Math.max(2, next.item.maxTier);
+                    slider.setRange(1, maximum);
+                    slider.sliderStyle(s -> s.sliderStep(1f / (maximum - 1)));
+                    slider.setActive(next.tier > 1);
+                    int count = Math.min(10, next.item.maxTier);
+                    float[] marks = new float[count];
+                    String[] labels = new String[count];
+                    for (int i = 0; i < count; i++) {
+                        int rank = 1 + Math.round(i * (next.item.maxTier - 1f) / Math.max(1, count - 1));
+                        marks[i] = rank;
+                        labels[i] = Integer.toString(rank);
+                    }
+                    panel.addChild(PathUiSupport.markedSlider(slider, 1, maximum, marks, labels));
+                } else if (next.activePath) panel.addChild(ReferencePageTooltip.label(Texts.component("srps.accessory.adjust", PathKeyHints.tooltipControl()),
+                    "ability-tooltip-hint"));
+            } else {
+                panel.addChild(ReferencePageTooltip.label(Texts.component(next.item.pointUnlock ? "srps.accessory.learn_node" :
+                    "srps.accessory.learn_item"), "ability-tooltip-hint"));
+            }
+            root.addChild(panel);
+            ui = ModularUI.of(UI.of(root, PathUiSkin.stylesheets(), size -> size));
+            ui.setDrawTooltips(false);
+            ui.init(next.width, next.height);
         }
-        root.addChild(panel);
-        ui = ModularUI.of(UI.of(root, PathUiSkin.stylesheets(), size -> size));
-        ui.setDrawTooltips(false);
-        ui.init(next.width, next.height);
     }
 
     @SubscribeEvent public static void after(ScreenEvent.Render.Post e) {
         var mc = Minecraft.getInstance();
         if (mc.player == null || e.getScreen() != mc.screen || !mc.isWindowActive()) return;
         if (hovered != null) lastSeen = System.nanoTime();
-        if (!pinned && hovered == null && System.nanoTime() - lastSeen > 95_000_000L) {
-            clear();
+        if (!pinned && hovered == null && (view == null || System.nanoTime() - lastSeen > 95_000_000L ||
+            e.getScreen() instanceof AbstractContainerScreen<?> screen && screen.getSlotUnderMouse() != null
+                && screen.getSlotUnderMouse().hasItem() && !(screen.getSlotUnderMouse().getItem().getItem() instanceof PathAccessory))) {
+            hide();
             return;
         }
         var item = pinned && view != null ? view.item : hovered != null ? hovered : view == null ? null : view.item;
         if (item == null) return;
         boolean activePath = item.path == PathAccessory.primary(mc.player);
-        if (!pinned && hovered != null) {
-            anchorX = e.getMouseX();
-            anchorY = e.getMouseY();
-            pinned = activePath && controlDown();
-        }
+        if (!pinned && hovered != null) pinned = activePath && controlDown();
         var progress = item.progress(mc.player);
         var g = e.getGuiGraphics();
         var next = new View(item, progress.tier(), g.guiWidth(), g.guiHeight(), activePath, pinned, PathUiSkin.current(), Language.getInstance());
-        if (!next.equals(view)) build(next);
-        if (shownStrength != progress.strength()) {
-            shownStrength = progress.strength();
-            description.setText(item.effect(Math.max(1, shownStrength)));
+        if (!next.equals(view)) {
+            card = cards.get(next);
+            view = next;
+            dragging = false;
         }
-        if (slider != null && !dragging) slider.setValue((float) progress.strength(), false);
-        bounds = ReferencePageTooltip.position(g, panel, title, anchorX, anchorY, DefaultTooltipPositioner.INSTANCE);
+        if (card.shownStrength != progress.strength()) {
+            card.shownStrength = progress.strength();
+            card.description.setText(item.effect(Math.max(1, card.shownStrength)));
+        }
+        if (card.slider != null && !dragging && card.slider.getValue() != (float) progress.strength())
+            card.slider.setValue((float) progress.strength(), false);
+        bounds = ReferencePageTooltip.position(g, card.panel, card.title, anchorX, anchorY, DefaultTooltipPositioner.INSTANCE);
         g.pose().pushPose();
         try {
             g.pose().translate(bounds.x(), bounds.y(), 500);
             g.pose().scale(bounds.scale(), bounds.scale(), 1);
-            ui.getWidget().render(g, e.getMouseX(), e.getMouseY(), e.getPartialTick());
+            card.ui.getWidget().render(g, e.getMouseX(), e.getMouseY(), e.getPartialTick());
         } finally { g.pose().popPose(); }
     }
 
     private static float localX(double x) { return (float)(x - bounds.x()) / bounds.scale(); }
     private static float localY(double y) { return (float)(y - bounds.y()) / bounds.scale(); }
     private static boolean overPanel(double x, double y) {
-        return bounds != null && hit(panel, x, y);
+        return bounds != null && hit(card.panel, x, y);
     }
     private static boolean hit(UIElement element, double x, double y) {
         return UIElement.isMouseOverRect(element.getPositionX(), element.getPositionY(), element.getSizeWidth(),
             element.getSizeHeight(), localX(x), localY(y));
     }
     private static void slide(double x) {
+        var slider = card.slider;
         float fraction = Math.clamp((localX(x) - slider.getPositionX()) / Math.max(1, slider.getSizeWidth()), 0, 1);
         int strength = Math.min(view.tier, 1 + Math.round(fraction * (view.item.maxTier - 1)));
         if (strength != Math.round(slider.getValue())) {
@@ -181,7 +185,7 @@ public final class AccessoryTooltip {
         if (view == null || bounds == null || !pinned || !controlDown() || e.getButton() != 0) return;
         if (!overPanel(e.getMouseX(), e.getMouseY())) return;
         e.setCanceled(true);
-        if (slider != null && slider.isActive() && hit(slider, e.getMouseX(), e.getMouseY())) {
+        if (card.slider != null && card.slider.isActive() && hit(card.slider, e.getMouseX(), e.getMouseY())) {
             dragging = true;
             slide(e.getMouseX());
         }
@@ -205,14 +209,24 @@ public final class AccessoryTooltip {
         PacketDistributor.sendToServer(new AccessoryPayloads.Strength(view.item.id(), e.getScrollDeltaY() > 0 ? 1 : -1, true));
         e.setCanceled(true);
     }
-    private static void clear() {
-        if (ui != null) ui.onRemoved();
-        ui = null;
+    private static void hide() {
+        card = null;
         view = null;
         bounds = null;
         pinned = dragging = false;
     }
-    static void hover(PathAccessory item) { hovered = item; }
-    static void dismiss() { clear(); hovered = null; lastSeen = 0; }
-    @SubscribeEvent public static void closed(ScreenEvent.Closing e) { heldControls = 0; dismiss(); }
+    static void hover(PathAccessory item, int x, int y) {
+        hovered = item;
+        if (!pinned) {
+            anchorX = x;
+            anchorY = y;
+        }
+    }
+    static void dismiss() { hide(); hovered = null; lastSeen = 0; }
+    @SubscribeEvent public static void closed(ScreenEvent.Closing e) { clear(); }
+    static void clear() {
+        heldControls = 0;
+        dismiss();
+        cards.clear();
+    }
 }

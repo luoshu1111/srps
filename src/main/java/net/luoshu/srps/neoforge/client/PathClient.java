@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.client;
 
+import net.luoshu.srps.neoforge.client.ui.ReferencePageTooltip;
 import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.luoshu.srps.neoforge.block.entity.TeleportAnchorBlockEntity;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
@@ -12,6 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import java.io.IOException;
@@ -28,11 +30,12 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 @EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT)
 public final class PathClient {
     private PathClient() {}
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void reloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((ResourceManagerReloadListener)manager -> {
             GradedSkinTextures.clear();
             PathVisuals.preloadLogos();
+            ReferencePageTooltip.prepareRenderer();
         });
     }
     @SubscribeEvent

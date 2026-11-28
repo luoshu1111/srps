@@ -112,8 +112,9 @@ button .__button_text__ { text-shadow: false; font-size: 8; }
 #ability-preset-dialog .__dialog_overlay__, #ability-preset-dialog .__dialog_title__,
 #ability-preset-dialog .__dialog_content-container__, #ability-preset-controls .__scroller_view_view-port__ { background: rect(#ff0d151f); }
 .reference-tooltip {
-    background: group(rect(#cd091720), sprite(srps:textures/ui/reference_rim_light.png, 0, 0, 128, 96) color(#a2dbef));
+    background: rect(#cd091720);
 }
+.item-tooltip-rim { background: sprite(srps:textures/ui/reference_rim_light.png); }
 .reference-tooltip .ability-tooltip-divider { background: rect(#957da7b9); }
 .reference-tooltip .ability-tooltip-hint { text-color: #b3c0ca; }
 #ability-preset-dialog .__dialog_title__, #ability-preset-dialog .__dialog_content-container__ { background: rect(#ff0d151f) !important; }

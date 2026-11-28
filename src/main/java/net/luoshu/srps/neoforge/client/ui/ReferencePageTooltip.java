@@ -1,6 +1,8 @@
 package net.luoshu.srps.neoforge.client.ui;
 
 import com.lowdragmc.lowdraglib2.gui.ui.*;
+import com.lowdragmc.lowdraglib2.client.LDLibClientConfig;
+import com.lowdragmc.lowdraglib2.client.font.LDFontManager;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import dev.vfyjxf.taffy.style.FlexDirection;
@@ -15,8 +17,12 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -27,16 +33,49 @@ import net.neoforged.neoforge.client.event.*;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class ReferencePageTooltip {
-    private record View(PathReferencePage.Inscription content,PathReferencePreset preset,int damage,int maximum,long level,
+    private record View(PathReferencePreset.Reference reference,int wear,PathReferencePreset preset,int damage,int maximum,long level,
                         Set<String> owned,boolean showUnlocks,int width,int height,Object theme,Object language) {}
     private record Restored(ItemStack stack,int anchorX,int anchorY,int mouseX,int mouseY,ClientTooltipPositioner positioner) {}
+    private record Card(ModularUI ui, UIElement panel, Label title) {}
+    private static final ItemTooltipCache<View, Card> cards = new ItemTooltipCache<>(ReferencePageTooltip::build, card -> card.ui.onRemoved());
     private static ReferenceGraphPreview preview;
     private static Restored restored;
     private static View shown;
-    private static ModularUI ui;
-    private static UIElement panel;
-    private static Label title;
+    private static Card card;
     private ReferencePageTooltip() {}
+
+    public static void prepareRenderer() {
+        clear();
+        AccessoryTooltip.clear();
+        var language = Language.getInstance();
+        if (LDLibClientConfig.isSmoothFont()) {
+            var font = LDFontManager.INSTANCE.apply(Style.DEFAULT_FONT);
+            language.getLanguageData().entrySet().stream().filter(entry -> tooltipTranslation(entry.getKey()))
+                .flatMapToInt(entry -> entry.getValue().codePoints()).distinct().forEach(font::getGlyph);
+        }
+        AccessorySlotClient.prepareSkin();
+        var mc = Minecraft.getInstance();
+        var graphics = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
+        var blank = new View(null, 0, null, 0, PathReferencePage.ITEM.get().getDefaultInstance().getMaxDamage(), 0,
+            Set.of(), false, graphics.guiWidth(), graphics.guiHeight(), PathUiSkin.current(), language);
+        var sample = cards.get(blank);
+        graphics.enableScissor(0, 0, 0, 0);
+        graphics.pose().pushPose();
+        try {
+            float scale = position(graphics, sample.panel, sample.title, 0, 0,
+                DefaultTooltipPositioner.INSTANCE).scale;
+            graphics.pose().scale(scale, scale, 1);
+            sample.ui.getWidget().render(graphics, -10000, -10000, 0);
+            graphics.flush();
+        } finally {
+            graphics.pose().popPose();
+            graphics.disableScissor();
+        }
+    }
+    private static boolean tooltipTranslation(String key) {
+        return key.startsWith("srps.accessory.") || key.startsWith("srps.reference.")
+            || key.startsWith("reference_preset.srps.") || key.startsWith("item.srps.") || key.startsWith("srps.key_hint.");
+    }
 
     @SubscribeEvent public static void preloadIcons(ClientPlayerNetworkEvent.LoggingIn event) {
         var presets=event.getPlayer().registryAccess().registry(PathReferencePreset.REGISTRY);
@@ -54,7 +93,13 @@ public final class ReferencePageTooltip {
         for(var icon:icons)textures.preload(icon,Util.backgroundExecutor());
     }
 
-    @SubscribeEvent public static void close(ScreenEvent.Closing event) {release();clear();}
+    @SubscribeEvent public static void close(ScreenEvent.Closing event) { clear(); }
+    private static void clear() {
+        release();
+        shown=null;
+        card=null;
+        cards.clear();
+    }
     private static void release() {
         if(preview!=null)preview.close();
         preview=null;restored=null;
@@ -86,13 +131,9 @@ public final class ReferencePageTooltip {
         if(preview!=null)preview.render(event.getGuiGraphics(),event.getMouseX(),event.getMouseY(),event.getPartialTick());
         else if(restored!=null)description(restored.stack,event.getGuiGraphics(),restored.anchorX,restored.anchorY,restored.positioner);
     }
-    private static void clear() {
-        if(ui!=null)ui.onRemoved();
-        ui=null;panel=null;title=null;shown=null;
-    }
     @SubscribeEvent public static void render(RenderTooltipEvent.Pre event) {
         if(preview!=null || restored!=null) {event.setCanceled(true);return;}
-        var stack=event.getItemStack();
+        var stack=tooltipStack(event);
         var mc=Minecraft.getInstance();
         var player=mc.player;
         if(player==null || !stack.is(PathReferencePage.ITEM))return;
@@ -107,26 +148,33 @@ public final class ReferencePageTooltip {
         }
         description(stack,event.getGraphics(),event.getX(),event.getY(),event.getTooltipPositioner());
     }
+    static ItemStack tooltipStack(RenderTooltipEvent.Pre event) {
+        var stack = event.getItemStack();
+        if (stack.isEmpty() && Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen
+            && screen instanceof top.theillusivec4.curios.api.client.ICuriosScreen && screen.getSlotUnderMouse() != null)
+            return screen.getSlotUnderMouse().getItem();
+        return stack;
+    }
     private static void description(ItemStack stack,GuiGraphics graphics,int x,int y,ClientTooltipPositioner positioner) {
         var player=Minecraft.getInstance().player;
         if(player==null)return;
         var content=stack.get(PathReferencePage.CONTENT);
         var preset=content==null?null:content.preset().resolve(player.registryAccess());
         boolean showUnlocks=Screen.hasShiftDown();
-        var view=new View(content,preset,stack.getDamageValue(),stack.getMaxDamage(),preset==null?0:PathData.getLevel(player,preset.path),
+        var view=new View(content==null?null:content.preset(),content==null?0:content.wear(),preset,
+            stack.getDamageValue(),stack.getMaxDamage(),preset==null?0:PathData.getLevel(player,preset.path),
             showUnlocks?PathNodeUnlocks.owned(player):Set.of(),showUnlocks,graphics.guiWidth(),graphics.guiHeight(),
-            PathUiSkin.current(),net.minecraft.locale.Language.getInstance());
+            PathUiSkin.current(),Language.getInstance());
         if(!view.equals(shown)) {
-            clear();
-            build(view);
+            card=cards.get(view);
             shown=view;
         }
-        var bounds = position(graphics, panel, title, x, y, positioner);
+        var bounds = position(graphics, card.panel, card.title, x, y, positioner);
         graphics.pose().pushPose();
         try {
             graphics.pose().translate(bounds.x(), bounds.y(), 500);
             graphics.pose().scale(bounds.scale(),bounds.scale(),1);
-            ui.getWidget().render(graphics,-10000,-10000,0);
+            card.ui.getWidget().render(graphics,-10000,-10000,0);
         } finally {graphics.pose().popPose();}
     }
     record Bounds(int x, int y, float scale) {}
@@ -148,44 +196,47 @@ public final class ReferencePageTooltip {
         label.textStyle(style -> style.adaptiveHeight(true));
         return label;
     }
-    private static void line(Component text,String role) {panel.addChild(label(text,role));}
+    private static void line(UIElement panel,Component text,String role) {panel.addChild(label(text,role));}
     static UIElement panel(int width) {
         var panel = new UIElement().addClass("ability-tooltip").addClass("reference-tooltip");
+        var rim = new UIElement().addClass("item-tooltip-rim");
+        rim.setAllowHitTest(false);
+        panel.addChild(rim);
         panel.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(width).gapAll(3));
         PathVisuals.frame(panel,false);
         return panel;
     }
-    private static void build(View view) {
+    private static Card build(View view) {
         var missing=view.showUnlocks && view.preset!=null?view.preset.missing(view.owned):List.<Component>of();
         int desired=214;
         if(view.showUnlocks)desired=Math.max(desired,missing.size()>5?Math.max(280,view.width*3/4):280);
         int width=Math.min(desired,Math.max(32,view.width-8));
         var root=new UIElement().addClass("path-themed");
-        panel=panel(width);
+        var panel=panel(width);
         root.addChild(panel);
-        var content=view.content;
-        if(content!=null)line(Texts.component("item.srps.path_reference_page"),"ability-tooltip-hint");
-        title=label(Texts.component(content==null?"item.srps.path_reference_page":
-            content.preset().titleKey(Minecraft.getInstance().player.registryAccess())),"ability-tooltip-title");
+        var reference=view.reference;
+        if(reference!=null)line(panel,Texts.component("item.srps.path_reference_page"),"ability-tooltip-hint");
+        var title=label(Texts.component(reference==null?"item.srps.path_reference_page":
+            reference.titleKey(Minecraft.getInstance().player.registryAccess())),"ability-tooltip-title");
         panel.addChild(title);
         panel.addChild(new UIElement().addClass("ability-tooltip-divider"));
-        if(content!=null)line(content.preset().description(Minecraft.getInstance().player.registryAccess()),"ability-tooltip-copy");
-        if(view.preset==null)line(Texts.component(content==null?"srps.reference.blank":"srps.preset.incompatible"),"ability-tooltip-hint");
+        if(reference!=null)line(panel,reference.description(Minecraft.getInstance().player.registryAccess()),"ability-tooltip-copy");
+        if(view.preset==null)line(panel,Texts.component(reference==null?"srps.reference.blank":"srps.preset.incompatible"),"ability-tooltip-hint");
         else {
             var preset=view.preset;
-            line(Texts.component("srps.reference.path",preset.path.displayName()),"ability-tooltip-copy");
+            line(panel,Texts.component("srps.reference.path",preset.path.displayName()),"ability-tooltip-copy");
             for(var rule:preset.routes.stream().map(route -> preset.snapshot.rules().get(route.root())).distinct().toList()) {
                 var trigger=Texts.component(rule.trigger().displayName());
                 for(var condition:rule.modifiers())trigger.append(" + ").append(Texts.component(condition.displayName()));
-                line(Texts.component("srps.reference.carried_trigger",trigger),"ability-tooltip-provided");
+                line(panel,Texts.component("srps.reference.carried_trigger",trigger),"ability-tooltip-provided");
             }
-            line(Texts.component("srps.reference.cost",PathAbilityDesign.Node.number(preset.graphCost(view.level)),content.wear()),"ability-tooltip-budget");
-            line(Texts.component("srps.reference.durability",view.maximum-view.damage,view.maximum),"ability-tooltip-copy");
-            line(Texts.component("srps.reference.use"),"ability-tooltip-hint");
+            line(panel,Texts.component("srps.reference.cost",PathAbilityDesign.Node.number(preset.graphCost(view.level)),view.wear),"ability-tooltip-budget");
+            line(panel,Texts.component("srps.reference.durability",view.maximum-view.damage,view.maximum),"ability-tooltip-copy");
+            line(panel,Texts.component("srps.reference.use"),"ability-tooltip-hint");
             if(view.showUnlocks) {
-                if(missing.isEmpty())line(Texts.component("srps.reference.complete"),"ability-tooltip-provided");
+                if(missing.isEmpty())line(panel,Texts.component("srps.reference.complete"),"ability-tooltip-provided");
                 else {
-                    line(Texts.component("srps.reference.missing"),"ability-tooltip-required");
+                    line(panel,Texts.component("srps.reference.missing"),"ability-tooltip-required");
                     if(missing.size()>5 && width>=280) {
                         var row=new UIElement().layout(l -> l.flexDirection(FlexDirection.ROW).gapAll(5));
                         var left=new UIElement().layout(l -> l.width((width-21)/2f).gapAll(2));
@@ -194,14 +245,15 @@ public final class ReferencePageTooltip {
                             (i<(missing.size()+1)/2?left:right).addChild(label(missing.get(i),"ability-tooltip-provided"));
                         row.addChildren(left,right);
                         panel.addChild(row);
-                    } else for(var entry:missing)line(entry,"ability-tooltip-provided");
+                    } else for(var entry:missing)line(panel,entry,"ability-tooltip-provided");
                 }
-            } else line(Texts.component("srps.reference.missing_hint",PathKeyHints.shift()),"ability-tooltip-hint");
-            line(Texts.component("srps.reference.layout_hint",PathKeyHints.tooltipControl()),"ability-tooltip-hint");
+            } else line(panel,Texts.component("srps.reference.missing_hint",PathKeyHints.shift()),"ability-tooltip-hint");
+            line(panel,Texts.component("srps.reference.layout_hint",PathKeyHints.tooltipControl()),"ability-tooltip-hint");
         }
         root.setAllowHitTest(false);
-        ui=ModularUI.of(UI.of(root,PathUiSkin.stylesheets(),size -> size));
+        var ui=ModularUI.of(UI.of(root,PathUiSkin.stylesheets(),size -> size));
         ui.setDrawTooltips(false);
         ui.init(view.width,view.height);
+        return new Card(ui,panel,title);
     }
 }

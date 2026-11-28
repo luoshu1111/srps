@@ -4,6 +4,10 @@ import java.nio.file.Files;
 import java.util.Map;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import net.luoshu.srps.neoforge.client.ui.ReferencePageTooltip;
+import net.luoshu.srps.neoforge.item.PathReferencePage;
+import net.luoshu.srps.neoforge.system.path.general.ability.PathReferencePreset;
 import net.luoshu.srps.neoforge.client.ui.AccessoryTooltip;
 import net.luoshu.srps.neoforge.client.ui.AccessorySlotClient;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
@@ -42,13 +46,32 @@ public final class AccessoryClientCheck {
     private static int frames;
     private static long frameStart;
     private static final long[] renderTimes = new long[240];
+    private static ItemTooltipSweep sweep;
+    private static boolean measuredCuriosOpen, measuredCuriosTooltip;
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void tooltipReady(RenderTooltipEvent.Pre event) {
+        if (sweep != null) sweep.tooltipReady();
+    }
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void frameStart(ScreenEvent.Render.Pre event) {
-        if (ENABLED && stage == 6) frameStart = System.nanoTime();
+        if (event.getScreen() instanceof ItemTooltipSweep screen) screen.beginFrame();
+        if (ENABLED && event.getScreen() instanceof CuriosScreen) frameStart = System.nanoTime();
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void frameEnd(ScreenEvent.Render.Post event) {
+    public static void frameEnd(ScreenEvent.Render.Post event) throws ReflectiveOperationException {
+        if (event.getScreen() instanceof ItemTooltipSweep screen) screen.endFrame();
+        if (ENABLED && event.getScreen() instanceof CuriosScreen && (!measuredCuriosOpen || !measuredCuriosTooltip)) {
+            long elapsed = System.nanoTime() - frameStart;
+            if (!measuredCuriosOpen) {
+                measuredCuriosOpen = true;
+                com.mojang.logging.LogUtils.getLogger().info("Curios first screen us {}", elapsed / 1000);
+            }
+            if (!measuredCuriosTooltip && cardField(AccessoryTooltip.class, "title") != null) {
+                measuredCuriosTooltip = true;
+                com.mojang.logging.LogUtils.getLogger().info("Curios first accessory screen us {}", elapsed / 1000);
+            }
+        }
         if (!ENABLED || stage != 6 || frames >= renderTimes.length + 60) return;
         if (frames >= 60) renderTimes[frames - 60] = System.nanoTime() - frameStart;
         frames++;
@@ -86,6 +109,14 @@ public final class AccessoryClientCheck {
         var uuid = mc.player.getUUID();
         var item = PathAccessory.WIND_PLUME.get();
         if (stage == 1) {
+            if (!"curios".equals(System.getProperty("srps.firstTooltip"))) {
+                if (sweep == null) {
+                    sweep = new ItemTooltipSweep(mc);
+                    mc.setScreen(sweep);
+                }
+                if (!sweep.finished()) return;
+                sweep = null;
+            }
             server.execute(() -> {
                 var player = server.getPlayerList().getPlayer(uuid);
                 player.setData(SrpsPathData.ACCESSORIES, Map.of());
@@ -186,14 +217,14 @@ public final class AccessoryClientCheck {
                 NeoForge.EVENT_BUS.post(new ScreenEvent.KeyPressed.Pre(screen, GLFW.GLFW_KEY_LEFT_CONTROL, 0, GLFW.GLFW_MOD_CONTROL));
             }
             case 7 -> {
-                if (field(AccessoryTooltip.class, "slider", null) == null) throw new AssertionError("control_did_not_open_slider");
+                if (cardField(AccessoryTooltip.class, "slider") == null) throw new AssertionError("control_did_not_open_slider");
                 var scroll = new ScreenEvent.MouseScrolled.Pre(screen, mouseX, mouseY, 0, 1);
                 NeoForge.EVENT_BUS.post(scroll);
                 if (!scroll.isCanceled()) throw new AssertionError("control_scroll_fell_through");
             }
             case 8 -> {
                 if (item.progress(mc.player).strength() != 2) throw new AssertionError("scroll_strength_not_synced");
-                var slider = (UIElement) field(AccessoryTooltip.class, "slider", null);
+                var slider = (UIElement) cardField(AccessoryTooltip.class, "slider");
                 var bounds = field(AccessoryTooltip.class, "bounds", null);
                 double scale = ((Number) field(bounds.getClass(), "scale", bounds)).doubleValue();
                 double x = ((Number) field(bounds.getClass(), "x", bounds)).intValue() + scale * slider.getPositionX();
@@ -217,7 +248,7 @@ public final class AccessoryClientCheck {
                 NeoForge.EVENT_BUS.post(new ScreenEvent.KeyReleased.Pre(screen, GLFW.GLFW_KEY_LEFT_CONTROL, 0, 0));
             }
             case 10 -> {
-                if (field(AccessoryTooltip.class, "view", null) != null && field(AccessoryTooltip.class, "slider", null) != null)
+                if (cardField(AccessoryTooltip.class, "slider") != null)
                     throw new AssertionError("control_release_kept_slider");
                 PathUiConfig.THEME.set("srps:vanilla");
                 mouseX = cx; mouseY = cy + 22;
@@ -308,6 +339,22 @@ public final class AccessoryClientCheck {
             case 29 -> {
                 if (!secondChoice.equipped(mc.player,0) || !choices(item.path).equals(java.util.List.of(item)))
                     throw new AssertionError("replacement_returns_previous_item_to_tray");
+                NeoForge.EVENT_BUS.post(new ScreenEvent.KeyPressed.Pre(screen, GLFW.GLFW_KEY_ESCAPE, 0, 0));
+                var pageSlot = screen.getMenu().slots.stream().filter(s -> s.container == mc.player.getInventory()
+                    && s.getSlotIndex() < 9 && !s.hasItem()).findFirst().orElseThrow();
+                var preset = mc.player.registryAccess().registryOrThrow(PathReferencePreset.REGISTRY).holders().findFirst().orElseThrow();
+                pageSlot.set(PathReferencePage.creativeStack(preset));
+                mouseX = screen.getGuiLeft() + pageSlot.x + 8;
+                mouseY = screen.getGuiTop() + pageSlot.y + 8;
+            }
+            case 30 -> {
+                var pageSlot = screen.getSlotUnderMouse();
+                var title = (Label)cardField(ReferencePageTooltip.class, "title");
+                if (pageSlot == null || !pageSlot.getItem().is(PathReferencePage.ITEM) || title == null ||
+                    !title.getText().getString().equals(pageSlot.getItem().getHoverName().getString())
+                    || cardField(AccessoryTooltip.class, "title") != null)
+                    throw new AssertionError("curios_reference_tooltip");
+                pageSlot.set(net.minecraft.world.item.ItemStack.EMPTY);
                 mc.stop();
             }
             case 12 -> server.execute(() -> PathSkillTreeMenu.open(server.getPlayerList().getPlayer(uuid), item.path));
@@ -333,6 +380,10 @@ public final class AccessoryClientCheck {
         int x = (int)field(AccessorySlotClient.class,"left",null)+13 + index%3*19;
         int y = (int)field(AccessorySlotClient.class,"top",null)+13 + index/3*19;
         click(screen,x,y);
+    }
+    static Object cardField(Class<?> owner, String name) throws ReflectiveOperationException {
+        var card = field(owner, "card", null);
+        return card == null ? null : field(card.getClass(), name, card);
     }
     private static Object field(Class<?> owner, String name, Object instance) throws ReflectiveOperationException {
         var field = owner.getDeclaredField(name);

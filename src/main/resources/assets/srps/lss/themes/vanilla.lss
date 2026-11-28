@@ -63,7 +63,7 @@
     background: group(built-in(ui-mc:RECT_2), border(-1, #a9aba8));
 }
 .path-themed .reference-tooltip {
-    background: group(rect(#d01d2022), sprite(srps:textures/ui/reference_rim_light.png, 0, 0, 128, 96) color(#dae1de), border(-1, #848e9490));
+    background: group(rect(#d01d2022), border(-1, #848e9490));
 }
 .path-themed .reference-tooltip .ability-tooltip-divider { background: rect(#929fa6a3); }
 .path-themed .ability-tooltip-header { background: rect(#c9cac7); }
