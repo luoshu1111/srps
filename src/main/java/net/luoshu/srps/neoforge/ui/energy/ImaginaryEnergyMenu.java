@@ -37,7 +37,7 @@ public final class ImaginaryEnergyMenu {
         status.addClass("menu-status");
         status.bind(DataBindingBuilder.componentS2C(() -> message[0]).build());
         root.addChild(new UIElement().addClass("energy-config-footer").addClass("tooltip-icon-list")
-            .addChildren(status, editor.beamMode, sketch, editor.relativePosition, save));
+            .addChildren(status, editor.presets(root, player, message), editor.beamMode, sketch, editor.relativePosition, save));
         return PathUiSupport.finish(root, player, MainPageNavigation.create(player, true, message));
     }
 }

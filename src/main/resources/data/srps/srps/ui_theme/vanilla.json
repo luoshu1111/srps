@@ -3,6 +3,8 @@
   "stylesheet": "srps:lss/themes/vanilla.lss",
   "renderer": "srps:plain",
   "colors": {
+    "wheel_surface": "47484A",
+    "wheel_hover": "686A6C",
     "key_hint": "795000",
     "wire_normal": "FFFFFF",
     "graph_wire": "AFB3B4",

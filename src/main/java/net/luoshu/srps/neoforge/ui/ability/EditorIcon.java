@@ -6,7 +6,7 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import net.minecraft.network.chat.Component;
 import net.neoforged.fml.loading.FMLEnvironment;
 
-enum EditorIcon {
+public enum EditorIcon {
     BACK(stroke(11,6, 1,6, 6,1), stroke(1,6, 6,11)),
     UPGRADE(stroke(6,11, 6,1, 1,6), stroke(6,1, 11,6)),
     ADD(stroke(6,1, 6,11), stroke(1,6, 11,6)),
@@ -24,7 +24,7 @@ enum EditorIcon {
 
     private static int[] stroke(int... points) { return points; }
 
-    Button button(String key) { return apply(new Button(), Texts.component(key)); }
+    public Button button(String key) { return apply(new Button(), Texts.component(key)); }
 
     Button apply(Button button, Component tooltip) {
         button.setText(tooltip).noText();

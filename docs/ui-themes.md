@@ -76,6 +76,7 @@ assets/example/textures/gui/steel_panel.png
 | 连接点 | `port`、`port_hover`、`port_pressed`、`port_selected`、`port_disconnect` |
 | 普通连线 | `wire_normal`，统一技能树主干、分支与能力节点图的普通连线及连线预览，保留预算与连接状态色 |
 | 能力图连线 | `graph_wire` 可覆盖能力图的普通线色，`graph_wire_selected` 可突出当前连线源。预算告警和待断开状态优先 |
+| 虚数能轮盘 | `wheel_surface`、`wheel_hover` 控制扇区底色与悬停色。外沿沿用 `port`、`port_selected`，文字沿用 `wire_normal`。轨迹使用预设的光束色 |
 | 快捷键文字 | `key_hint` 为通用颜色，`tooltip_key_hint` 可单独适配悬浮框的阅读底色 |
 | 滑块 | `slider_track`、`slider_fill`、`slider_handle`、`slider_hover`、`slider_pressed`、`slider_tick` |
 | 展开箭头 | `expand_normal`、`expand_hover`、`expand_selected`、`expand_disabled` |

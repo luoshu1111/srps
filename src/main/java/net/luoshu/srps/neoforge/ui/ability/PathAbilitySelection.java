@@ -151,7 +151,7 @@ public final class PathAbilitySelection {
         } catch(RuntimeException error) {canvas.placementHint(Texts.format("srps.path_ability_selection.text_3", Texts.message(error)));}
     }
     void pasted(PathAbilityDesign.Graph graph) {pastedIds=graph.nodes().stream().map(PathAbilityDesign.Node::id).collect(Collectors.toSet());pasteWait=100;}
-    static boolean isDragArea(UIElement card,UIElement target) {
+    public static boolean isDragArea(UIElement card,UIElement target) {
         for(var current=target;current!=null;current=current.getParent()) {
             if(current instanceof Button && !current.hasClass("graph-node-icon")
                 || current instanceof Slider || current instanceof TextField || current instanceof Selector<?> || current instanceof Scroller)return false;

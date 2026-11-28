@@ -18,6 +18,24 @@ public final class EnergyReleaseTrajectory {
     private final List<Double> pathDistances = new ArrayList<>();
     private EnergyReleaseSettings settings;
 
+    private EnergyReleaseTrajectory() {}
+
+    static List<Vector2f> iconPath(EnergyReleaseSettings settings) {
+        var plot = new EnergyReleaseTrajectory();
+        plot.update(settings);
+        if (plot.projectedPath.isEmpty()) return List.of(new Vector2f(-0.5F, 0), new Vector2f(0.5F, 0));
+        float left = 0, right = 0, top = 0, bottom = 0;
+        for (var point : plot.projectedPath) {
+            left = Math.min(left, point.x);
+            right = Math.max(right, point.x);
+            top = Math.min(top, point.y);
+            bottom = Math.max(bottom, point.y);
+        }
+        float size = Math.max(0.01F, Math.max(right - left, bottom - top));
+        for (var point : plot.projectedPath) point.sub((left + right) / 2, (top + bottom) / 2).div(size);
+        return plot.projectedPath;
+    }
+
     public EnergyReleaseTrajectory(UIElement canvas, UIElement diameterGauge) {
         canvas.style(style -> style.overlayTexture((graphics, mx, my, x, y, width, height, partialTick) ->
             draw(graphics, x, y, width, height)));

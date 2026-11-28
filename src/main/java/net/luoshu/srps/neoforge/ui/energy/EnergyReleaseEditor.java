@@ -19,6 +19,9 @@ import java.math.RoundingMode;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Optional;
+import net.luoshu.srps.neoforge.system.skill.EnergyReleasePresets;
+import net.luoshu.srps.neoforge.ui.common.PresetPanel;
 import net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip;
 import net.luoshu.srps.neoforge.client.ui.EnergyReleaseRadar;
 import net.luoshu.srps.neoforge.client.ui.EnergyReleaseTrajectory;
@@ -149,19 +152,12 @@ final class EnergyReleaseEditor {
 
         panel.onMessage("energy_release.save", tag -> {
             if (!(player instanceof ServerPlayer server) || !server.isAlive() || server.isSpectator()) return;
-            var settings = EnergyReleaseSettings.decode(tag).result();
-            if (settings.isEmpty()) {
-                message[0] = Texts.component("srps.energy_config.invalid");
-                return;
+            try {
+                server.setData(SrpsPathData.ENERGY_RELEASE_SETTINGS, validatedDraft(server, tag));
+                message[0] = Texts.component("srps.energy_config.saved");
+            } catch (IllegalArgumentException invalid) {
+                message[0] = Texts.message(invalid);
             }
-            var path = settings.get().path();
-            if (!path.equals(server.getData(SrpsPathData.ENERGY_RELEASE_SETTINGS).path())
-                && !new EnergyPathGrid().appendPath(path)) {
-                message[0] = Texts.component("srps.energy_config.invalid_path");
-                return;
-            }
-            server.setData(SrpsPathData.ENERGY_RELEASE_SETTINGS, settings.get());
-            message[0] = Texts.component("srps.energy_config.saved");
         });
         if (player.level().isClientSide()) {
             colorToggle.setOnClick(event -> {
@@ -246,6 +242,58 @@ final class EnergyReleaseEditor {
             refreshTrajectory.run();
         }
         return panel;
+    }
+
+    UIElement presets(UIElement root, Player player, Component[] message) {
+        var panel = PresetPanel.create(player, message, root, Texts.component("srps.energy_config.title"),
+            EnergyReleasePresets.LIMIT, "srps.energy_preset.replace_warning", new PresetPanel.Library() {
+                public List<String> names() {
+                    return player.getData(SrpsPathData.ENERGY_RELEASE_PRESETS).entries().stream().map(EnergyReleasePresets.Entry::name).toList();
+                }
+                public boolean addDraft(CompoundTag request) {
+                    if (!ready) return false;
+                    request.put("draft", settings().encode());
+                    return true;
+                }
+                public String save(ServerPlayer server, String name, CompoundTag request) {
+                    return EnergyReleasePresets.store(server, name, validatedDraft(server, request.getCompound("draft")));
+                }
+                public String importCode(ServerPlayer server, String name, String code) {
+                    var entry = EnergyReleasePresets.Entry.readShare(code);
+                    return EnergyReleasePresets.store(server, name.isBlank() ? entry.name() : name, entry.settings());
+                }
+                public String share(ServerPlayer server, String name) {
+                    return server.getData(SrpsPathData.ENERGY_RELEASE_PRESETS).get(name).share();
+                }
+                public void delete(ServerPlayer server, String name) { EnergyReleasePresets.delete(server, name); }
+                public PresetPanel.Apply prepare(ServerPlayer server, String name, CompoundTag response) {
+                    var target = server.getData(SrpsPathData.ENERGY_RELEASE_PRESETS).get(name);
+                    return (backup, request, result) -> {
+                        var copy = EnergyReleasePresets.apply(server, target, backup
+                            ? Optional.of(validatedDraft(server, request.getCompound("draft"))) : Optional.empty());
+                        result.put("applied", target.settings().encode());
+                        return copy;
+                    };
+                }
+                public void receive(CompoundTag response) {
+                    if (response.contains("applied")) EnergyReleaseSettings.decode(response.getCompound("applied")).result()
+                        .ifPresent(EnergyReleaseEditor.this::load);
+                }
+            });
+        if (player.level().isClientSide()) {
+            var shortcut = Texts.component("srps.energy_preset.shortcut",
+                net.luoshu.srps.neoforge.client.input.ModKeyMappings.IMAGINARY_ENERGY_RELEASE.getTranslatedKeyMessage());
+            panel.select("#ability-preset-more").forEach(button -> button.style(style ->
+                style.tooltips(Texts.component("srps.path_ability_preset_u_i.text_22"), shortcut)));
+        }
+        return panel;
+    }
+
+    private static EnergyReleaseSettings validatedDraft(ServerPlayer server, CompoundTag tag) {
+        var settings = EnergyReleaseSettings.decode(tag).result().orElseThrow(() -> Texts.error("srps.energy_config.invalid"));
+        if (!settings.path().equals(server.getData(SrpsPathData.ENERGY_RELEASE_SETTINGS).path())
+            && !new EnergyPathGrid().appendPath(settings.path())) throw Texts.error("srps.energy_config.invalid_path");
+        return settings;
     }
 
     private static UIElement heading(String key) {

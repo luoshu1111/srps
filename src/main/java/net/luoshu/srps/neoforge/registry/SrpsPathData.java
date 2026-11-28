@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.registry;
 
 import net.luoshu.srps.neoforge.system.skill.EnergyParticleColors;
+import net.luoshu.srps.neoforge.system.skill.EnergyReleasePresets;
 
 import net.luoshu.srps.neoforge.system.path.preservation.SettledAmber;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCoating;
@@ -39,6 +40,10 @@ public final class SrpsPathData {
     public static final Supplier<AttachmentType<net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings>> ENERGY_RELEASE_SETTINGS =
         TYPES.register("energy_release_settings", () -> AttachmentType.builder(() -> net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.DEFAULT)
             .serialize(net.luoshu.srps.neoforge.system.skill.EnergyReleaseSettings.STORAGE_CODEC).copyOnDeath().build());
+    public static final Supplier<AttachmentType<EnergyReleasePresets>> ENERGY_RELEASE_PRESETS =
+        TYPES.register("energy_release_presets", () -> AttachmentType.builder(() -> EnergyReleasePresets.EMPTY)
+            .serialize(EnergyReleasePresets.CODEC).copyOnDeath()
+            .sync((holder, player) -> holder == player, ByteBufCodecs.fromCodec(EnergyReleasePresets.CODEC)).build());
     public static final Supplier<AttachmentType<EnergyParticleColors>> ENERGY_PARTICLE_COLORS =
         TYPES.register("energy_particle_colors", () -> AttachmentType.builder(() -> EnergyParticleColors.DEFAULT)
             .serialize(EnergyParticleColors.CODEC).copyOnDeath().build());

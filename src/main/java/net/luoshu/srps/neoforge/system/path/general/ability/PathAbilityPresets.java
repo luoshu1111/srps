@@ -1,15 +1,14 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import com.google.gson.JsonElement;
+import net.luoshu.srps.neoforge.system.preset.PresetShareCode;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.IntStream;
-import java.util.zip.*;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
@@ -61,13 +60,8 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
         public ShareData(int version,PathType path,Snapshot snapshot) {this(version,path,Optional.empty(),Stored.of(snapshot));}
 
         public String code() {
-            var json=CODEC.encodeStart(JsonOps.INSTANCE,this).getOrThrow().toString().getBytes(StandardCharsets.UTF_8);
-            if(json.length>32768)throw Texts.error("srps.path_ability_presets.text_7");
-            try {
-                var bytes=new ByteArrayOutputStream();
-                try(var gzip=new GZIPOutputStream(bytes)) {gzip.write(json);}
-                return "SRPS2:"+Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray());
-            } catch(IOException error) {throw Texts.error("srps.path_ability_presets.text_10");}
+            var json=CODEC.encodeStart(JsonOps.INSTANCE,this).getOrThrow();
+            return PresetShareCode.encode(json);
         }
     }
 
@@ -84,18 +78,9 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
     }
 
     static ShareData readShare(String code) {
-        if(code==null || code.length()>45000)throw Texts.error("srps.path_ability_presets.text_9");
-        code=code.strip();
-        if(!code.startsWith("SRPS2:"))throw Texts.error("srps.path_ability_presets.text_8");
-        byte[] bytes;
-        try(var gzip=new GZIPInputStream(new ByteArrayInputStream(Base64.getUrlDecoder().decode(code.substring(6))))) {
-            bytes=gzip.readNBytes(32769);
-        } catch(IOException | IllegalArgumentException error) {throw Texts.error("srps.path_ability_presets.text_6");}
-        if(bytes.length>32768)throw Texts.error("srps.path_ability_presets.text_7");
+        var json=PresetShareCode.decode(code);
         ShareData data;
         try {
-            var json=JsonParser.parseString(new String(bytes,StandardCharsets.UTF_8)).getAsJsonObject();
-            checkDepth(json,0);
             var preset=json.getAsJsonObject("preset");
             var graph=preset.getAsJsonObject("graph");
             var nodes=graph.getAsJsonArray("nodes");
@@ -124,12 +109,6 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
         } catch(RuntimeException error) {throw Texts.error("srps.path_ability_presets.text_6");}
         return data;
     }
-    private static void checkDepth(JsonElement value,int depth) {
-        if(depth>64)throw Texts.error("srps.path_ability_presets.text_6");
-        if(value.isJsonArray())value.getAsJsonArray().forEach(child -> checkDepth(child,depth+1));
-        if(value.isJsonObject())value.getAsJsonObject().asMap().values().forEach(child -> checkDepth(child,depth+1));
-    }
-
     public static final PathAbilityPresets EMPTY=new PathAbilityPresets(Map.of());
     public static final Codec<PathAbilityPresets> CODEC=Codec.unboundedMap(Codec.STRING,Codec.unboundedMap(Codec.STRING,Stored.DISK))
         .xmap(PathAbilityPresets::new,PathAbilityPresets::paths);
@@ -164,10 +143,12 @@ public record PathAbilityPresets(Map<String,Map<String,Stored>> paths) {
         return withEntries(path,entries);
     }
     private String nextName(PathType path) {
-        var entries=entries(path);
+        return nextName(entries(path).keySet());
+    }
+    public static String nextName(Set<String> entries) {
         for(int i=1;i<=entries.size()+1;i++) {
             var key=Texts.format("srps.path_ability_preset_u_i.text_10",i);
-            if(!entries.containsKey(key))return name(key);
+            if(!entries.contains(key))return name(key);
         }
         throw Texts.error("srps.path_ability_presets.text_4");
     }

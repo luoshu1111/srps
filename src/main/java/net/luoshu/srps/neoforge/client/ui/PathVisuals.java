@@ -527,6 +527,24 @@ public final class PathVisuals {
             lastX=nextX;lastY=nextY;
         }
     }
+    public static void annularSector(GuiGraphics graphics, float inner, float outer, float start, float sweep, int color) {
+        var buffer = graphics.bufferSource().getBuffer(RenderType.guiOverlay());
+        var pose = graphics.pose().last().pose();
+        int segments = Math.max(2, (int)Math.ceil(Math.abs(sweep) / 5));
+        double angle = Math.toRadians(start);
+        float x = (float)Math.cos(angle), y = (float)Math.sin(angle);
+        for (int i = 1; i <= segments; i++) {
+            angle = Math.toRadians(start + sweep * i / segments);
+            float nextX = (float)Math.cos(angle), nextY = (float)Math.sin(angle);
+            buffer.addVertex(pose, x * inner, y * inner, 0).setColor(color);
+            buffer.addVertex(pose, nextX * inner, nextY * inner, 0).setColor(color);
+            buffer.addVertex(pose, nextX * outer, nextY * outer, 0).setColor(color);
+            buffer.addVertex(pose, x * outer, y * outer, 0).setColor(color);
+            x = nextX;
+            y = nextY;
+        }
+    }
+
     public static void radial(GuiGraphics g,float x,float y,float inner,float outer,float angle,float width,int color) {
         double a=Math.toRadians(angle);float dx=(float)Math.cos(a),dy=(float)Math.sin(a);
         line(g,x+dx*inner,y+dy*inner,x+dx*outer,y+dy*outer,width,color);

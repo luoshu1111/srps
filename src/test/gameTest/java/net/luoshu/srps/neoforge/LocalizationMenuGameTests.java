@@ -199,6 +199,8 @@ public final class LocalizationMenuGameTests {
         helper.assertTrue(energy.getElementById("imaginary-energy-shell").select("#main-navigation-toggle").findAny().isPresent(),"energy_navigation_inside_page");
         helper.assertTrue(!energy.getElementById("main-navigation-choices").isVisible(),"energy_navigation_starts_collapsed");
         helper.assertTrue(energy.getElementById("energy-release-chart")!=null,"energy_radar_present");
+        helper.assertTrue(energy.getElementById("ability-preset-more") instanceof Button
+            && energy.getElementById("ability-preset-dialog") instanceof Dialog, "energy_preset_controls");
         helper.assertTrue(energy.getElementById("energy-path-open")!=null,"energy_path_editor_entry");
         helper.assertTrue(energy.getElementById("energy-frame-relative") instanceof com.lowdragmc.lowdraglib2.gui.ui.elements.Button button
             && button.hasClass("path-icon-action") && !button.isDisplayed(), "launch_frame_only_in_drawing_board");
