@@ -82,7 +82,7 @@ public final class PathThemeColors {
             put(roles, inkOn(primary), "primary_text");
             put(roles, ink, "text", "title_text", "button_text", "input_text", "node_title", "tooltip_title", "tooltip_text", "level_owned", "milestone_text", "path_logo", "action_icon", "toolbar_icon", "budget_text");
             put(roles, muted, "muted_text", "tooltip_hint", "node_text", "level_text", "button_disabled_text", "action_icon_disabled", "expand_disabled");
-            put(roles, selected, "selection_frame", "port_selected", "icon_accent", "level_selected", "expand_selected", "tooltip_required", "key_hint");
+            putHighlight(roles, selected);
             put(roles, mix(edge, 0xFFFFFF, .78f), "icon_highlight", "action_icon_hover");
             put(roles, mix(0xA5A5A5, edge, .18f), "icon_disabled_tint");
             return roles;
@@ -109,6 +109,12 @@ public final class PathThemeColors {
                 put(colors, frame, "frame", "page_frame", "panel_frame", "button_frame", "node_frame", "node_icon_frame",
                     "input_frame", "popup_frame", "port_frame", "socket_frame", "tooltip_frame");
             colors.putAll(this.overrides);
+            p.highlight().ifPresent(highlight -> {
+                putHighlight(colors, highlight);
+                put(colors, highlight, "tooltip_key_hint", "graph_wire_selected");
+                if (contrastRatio(highlight, colors.get("canvas")) < 3)
+                    colors.putIfAbsent("level_selected_outline", inkOn(highlight));
+            });
             return Map.copyOf(colors);
         }).orElse(this.overrides);
     }
@@ -127,6 +133,11 @@ public final class PathThemeColors {
 
     private static void put(Map<String,Integer> roles, int color, String... names) {
         for (var name : names) roles.put(name, color);
+    }
+
+    private static void putHighlight(Map<String,Integer> roles, int highlight) {
+        put(roles, highlight, "highlight", "selection_frame", "port_selected", "icon_accent",
+            "level_selected", "expand_selected", "tooltip_required", "key_hint");
     }
 
     private static int mix(int a, int b, float amount) {

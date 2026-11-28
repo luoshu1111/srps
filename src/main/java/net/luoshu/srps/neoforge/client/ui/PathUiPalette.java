@@ -105,7 +105,7 @@ final class PathUiPalette {
         border("socket_frame", ".path-themed .ability-rule-socket");
         border("tooltip_frame", ".path-themed " + tooltip);
         border("port_frame", ".path-themed .ability-port");
-        border("selection_frame", ".path-themed .graph-setting-choice.selected-rule, .path-themed .ability-rule-choice.selected-rule, .path-themed .graph-choice.selected-rule");
+        border("selection_frame", ".path-themed .graph-setting-choice.selected-rule, .path-themed .ability-rule-choice.selected-rule, .path-themed .graph-choice.selected-rule, .path-themed .anchor-cell.selected-rule");
         border("popup_frame", popups);
     }
 
@@ -165,6 +165,7 @@ final class PathUiPalette {
         text("node_text", ".ability-detector-card .ability-node-note, .graph-node .ability-node-note, .graph-placement-preview .ability-node-note");
         text("budget_text", ".ability-interface-budget, .ability-tooltip .ability-tooltip-budget");
         text("level_text", ".level-label");
+        text("highlight", ".graph-finish-preview");
         text("milestone_text", ".milestone-label");
         var tooltip = ".ability-tooltip:not(.danger-tooltip):not(.path-warning-tooltip) ";
         text("tooltip_title", tooltip + ".ability-tooltip-title");

@@ -135,6 +135,13 @@ public final class PathThemeChecks {
         if(!codec.parse(JsonOps.INSTANCE,custom).getOrThrow().renderer().toString().equals("srps:plain"))
             throw new AssertionError("data_only_themes_require_no_custom_java_renderer");
         var defaults=codec.parse(JsonOps.INSTANCE,custom).getOrThrow();
+        if (defaults.blurTooltipBackground()) throw new AssertionError("legacy_tooltip_blur_default");
+        var glass = custom.deepCopy().getAsJsonObject();
+        glass.addProperty("background_image", "example:textures/gui/coast.png");
+        glass.addProperty("blur_tooltip_background", true);
+        var packTheme = PathUiTheme.PACK_CODEC.parse(JsonOps.INSTANCE, glass).getOrThrow();
+        var synced = codec.parse(JsonOps.INSTANCE, codec.encodeStart(JsonOps.INSTANCE, packTheme).getOrThrow()).getOrThrow();
+        if (!packTheme.blurTooltipBackground() || !packTheme.equals(synced)) throw new AssertionError("tooltip_blur_pack_sync");
         if(defaults.solidBackground() || !defaults.animated())throw new AssertionError("legacy_themes_must_keep_translucent_animated_defaults");
         custom.getAsJsonObject().addProperty("solid_background",true);
         custom.getAsJsonObject().addProperty("animated",false);

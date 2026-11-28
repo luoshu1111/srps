@@ -146,7 +146,14 @@ public final class PathAbilityCanvas extends GraphView {
         buildEditor();
         graphEditor=new PathAbilityGraphEditor(this,player,path,message);
         localHint.setId("ability-local-hint");localHint.addClass("ability-local-hint");
-        if(player.level().isClientSide())localHint.setText(Texts.component("srps.path_ability_canvas.text_22",net.luoshu.srps.neoforge.client.ui.PathKeyHints.control()));
+        if(player.level().isClientSide()) {
+            Component[] shortcut = {localHint.getText()};
+            PathKeyHints.refreshWithTheme(localHint, () -> {
+                if (!localHint.getText().equals(shortcut[0])) return;
+                shortcut[0] = Texts.component("srps.path_ability_canvas.text_22", PathKeyHints.control());
+                localHint.setText(shortcut[0]);
+            });
+        }
         localHint.setAllowHitTest(false);
         addChild(localHint);
 

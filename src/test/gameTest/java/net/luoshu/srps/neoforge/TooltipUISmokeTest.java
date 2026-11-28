@@ -7,6 +7,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.List;
 import net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip;
+import net.luoshu.srps.neoforge.client.ui.PathKeyHints;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -56,7 +57,8 @@ public final class TooltipUISmokeTest {
             root.addChild(node);
             var fallback=new Button().setText("srps.tooltip_u_i_smoke_test.text_30");fallback.setId("tooltip-fallback");
             fallback.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(20).top(80).width(100).height(30));
-            fallback.style(s -> s.tooltips(Texts.component("srps.tooltip_u_i_smoke_test.text_30"),Texts.component("srps.tooltip_u_i_smoke_test.text_51")));root.addChild(fallback);
+            fallback.style(s -> s.tooltips(Texts.component("srps.tooltip_u_i_smoke_test.text_30"), Texts.component("srps.tooltip_u_i_smoke_test.text_51"),
+                Texts.component("srps.ability_node_tooltip.text_2",PathKeyHints.shift())));root.addChild(fallback);
             var neighbor=new Button().setText("srps.tooltip_u_i_smoke_test.text_16");neighbor.setId("tooltip-neighbor");
             neighbor.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(124).top(20).width(24).height(30));
             neighbor.style(s -> s.tooltips(Texts.component("srps.tooltip_u_i_smoke_test.text_16")));root.addChild(neighbor);
@@ -139,6 +141,12 @@ public final class TooltipUISmokeTest {
                     require(element("ability-tooltip-details").getChildren().getFirst()==detailRows.getFirst(),"content_update_replaced_detail_label");
                     hover(element("tooltip-fallback"));root.screenTick();render();
                     require(((Label)element("ability-tooltip-title")).getText().getString().equals(Texts.resolve("srps.tooltip_u_i_smoke_test.text_30")),"fallback_tooltip_missing");
+                    var key = PathKeyHints.shift();
+                    var fallbackText = ((Label)element("ability-tooltip-summary")).getText();
+                    require(fallbackText.visit((style, text) -> key.getString().equals(text)
+                        && key.getStyle().getColor().equals(style.getColor()) && style.isBold()
+                        ? java.util.Optional.of(true) : java.util.Optional.empty(), net.minecraft.network.chat.Style.EMPTY).orElse(false),
+                        "fallback_tooltip_lost_key_style");
                     ui.refreshHoveredElement(root.getPositionX()+350,root.getPositionY()+250);root.screenTick();render();
                     require(!panel().isDisplayed(),"tooltip_did_not_hide");
                     mc.options.guiScale().set(3);mc.resizeDisplay();

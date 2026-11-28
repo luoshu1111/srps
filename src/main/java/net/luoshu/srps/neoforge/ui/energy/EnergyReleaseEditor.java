@@ -13,6 +13,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Slider;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
+import com.lowdragmc.lowdraglib2.gui.ui.event.HoverTooltips;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -26,6 +27,8 @@ import net.luoshu.srps.neoforge.client.ui.AbilityNodeTooltip;
 import net.luoshu.srps.neoforge.client.ui.EnergyReleaseRadar;
 import net.luoshu.srps.neoforge.client.ui.EnergyReleaseTrajectory;
 import net.luoshu.srps.neoforge.client.ui.EnergyPathBoard;
+import net.luoshu.srps.neoforge.client.ui.PathKeyHints;
+import net.luoshu.srps.neoforge.client.input.ModKeyMappings;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
@@ -281,10 +284,12 @@ final class EnergyReleaseEditor {
                 }
             });
         if (player.level().isClientSide()) {
-            var shortcut = Texts.component("srps.energy_preset.shortcut",
-                net.luoshu.srps.neoforge.client.input.ModKeyMappings.IMAGINARY_ENERGY_RELEASE.getTranslatedKeyMessage());
-            panel.select("#ability-preset-more").forEach(button -> button.style(style ->
-                style.tooltips(Texts.component("srps.path_ability_preset_u_i.text_22"), shortcut)));
+            panel.select("#ability-preset-more").forEach(button -> button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
+                var shortcut = Texts.component("srps.energy_preset.shortcut",
+                    PathKeyHints.tooltipKey(ModKeyMappings.IMAGINARY_ENERGY_RELEASE.getTranslatedKeyMessage()),
+                    PathKeyHints.tooltipKey(Texts.component("srps.key_hint.alt")));
+                event.hoverTooltips = HoverTooltips.empty().append(Texts.component("srps.path_ability_preset_u_i.text_22"), shortcut);
+            }));
         }
         return panel;
     }

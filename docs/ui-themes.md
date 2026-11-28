@@ -32,9 +32,13 @@
 
 颜色可填写 Minecraft 的 16 个染料色名，例如 `pink`、`purple`、`cyan`、`light_blue`，也可填写六位 RGB，开头的 `#` 可省略。生成的主题默认使用深底，文字会按底色选择明暗。原有主题可以继续直接使用 `colors`。
 
-想用浅底或另外指定框色时，把 `palette` 改为对象即可。只有 `accent` 主色必填，`surface` 控制面板基色，`frame` 控制普通框线，`text` 控制普通文字，`highlight` 控制选框和图标强调色。比如 `"palette": {"accent": "purple", "surface": "white", "frame": "gray"}` 会得到浅底灰框的紫色主题。具体部件可再用 `"colors": {"tooltip_frame": "orange"}` 单独覆盖。
+想用浅底或另外指定框色时，把 `palette` 改为对象即可。只有 `accent` 主色必填，`surface` 控制面板基色，`frame` 控制普通框线，`text` 控制普通文字。比如 `"palette": {"accent": "purple", "surface": "white", "frame": "gray"}` 会得到浅底灰框的紫色主题。具体部件可再用 `"colors": {"tooltip_frame": "orange"}` 单独覆盖。
+
+显式填写 `palette.highlight` 可统一特殊颜色。技能树选中环、选框、选中端口和连线、展开箭头的选中态、图标强调色、悬浮框需求文字，以及页面和物品描述框中的按键名都使用这个值。它优先于这些部件的旧颜色字段。省略 `highlight` 时仍可逐项配色。选中环和画布颜色接近时，框架自动添加细描边，也可用 `colors.level_selected_outline` 指定描边色。
 
 `background_image` 将整张 PNG 铺到主页面的装饰层。可直接复制[完整粉色示例](../src/main/resources/resourcepacks/rose_orbit/assets/rose_orbit/srps/ui_theme/rose.json)。资源包省略 `stylesheet` 时使用公共基础样式，省略 `renderer` 时使用 `srps:plain`。
+
+有背景图的主题可加 `"blur_tooltip_background": true`。命途界面或主题物品的悬浮说明出现时，只有说明框覆盖的区域会柔化，文字和图标保持清晰。默认关闭。用 `opacity.tooltip_background` 调整浮窗底色的不透明度，例如 `0.7` 可以透出柔化后的背景。
 
 ### 替换局部图片与调整透明度
 
@@ -123,6 +127,8 @@ assets/example/textures/gui/steel_panel.png
 }
 ```
 
+主题 LSS 可以用 `var(--srps-highlight)` 引用同一特殊色，例如 `overlay: border(-1, var(--srps-highlight));`。复用同一份 LSS 的主题各自读取自己的颜色。
+
 同一份主题 LSS 内仍按 LDLib2 的选择器优先级匹配，同等优先级时后写的声明生效。`.path-themed` 可用来限定作用范围。以下示例给三个页面的外壳设置 LDLib2 九宫格贴图，原图为 16×16，边缘各 3 像素。
 
 ```css
@@ -180,7 +186,7 @@ assets/example/textures/gui/steel_panel.png
 | 普通连线 | `wire_normal`，统一技能树主干、分支与能力节点图的普通连线及连线预览，保留预算与连接状态色 |
 | 能力图连线 | `graph_wire` 可覆盖能力图的普通线色，`graph_wire_selected` 可突出当前连线源。预算告警和待断开状态优先 |
 | 虚数能轮盘 | `wheel_surface`、`wheel_hover` 控制扇区底色与悬停色。外沿沿用 `port`、`port_selected`，文字沿用 `wire_normal`。轨迹使用预设的光束色 |
-| 快捷键文字 | `key_hint` 为通用颜色，`tooltip_key_hint` 可单独适配悬浮框的阅读底色 |
+| 快捷键文字 | 页面及物品描述框的 Shift、Ctrl、Alt 和绑定键共用 `palette.highlight`。省略该字段时，`colors.key_hint` 控制页面按键，`colors.tooltip_key_hint` 可为浮窗单独配色。周围的说明文字沿用正文或辅助文字色。 |
 | 滑块 | `slider_track`、`slider_fill`、`slider_handle`、`slider_hover`、`slider_pressed`、`slider_tick` |
 | 展开箭头 | `expand_normal`、`expand_hover`、`expand_selected`、`expand_disabled` |
 | 单色图案 | `path_logo` 档案/相性命途标志、`watermark` 专属节点水印、`tooltip_watermark` 悬浮框水印（默认沿用 `watermark`）、`emblem` 普通徽记、`action_icon` 操作线条、`toolbar_icon` 编辑工具栏线条、`action_icon_hover` 和 `action_icon_disabled` 图形按钮状态、`galaxy_logo` 星图标志、`galaxy_emblem` 星图徽记 |

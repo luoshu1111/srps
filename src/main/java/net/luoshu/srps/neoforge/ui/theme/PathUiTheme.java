@@ -10,7 +10,7 @@ import java.util.*;
 public record PathUiTheme(String name, ResourceLocation stylesheet, ResourceLocation renderer,
                           PathThemeColors colorScheme, List<String> invertedPatterns, boolean solidBackground, boolean animated,
                           Optional<ResourceLocation> backgroundImage, Map<String,ResourceLocation> images,
-                          Map<ResourceLocation,ResourceLocation> icons, Map<String,Float> opacity) {
+                          Map<ResourceLocation,ResourceLocation> icons, Map<String,Float> opacity, boolean blurTooltipBackground) {
     public static final ResourceLocation BASE_STYLESHEET = ResourceLocation.parse("srps:lss/path_theme.lss");
     private static final ResourceLocation PLAIN = ResourceLocation.parse("srps:plain");
     public static final Codec<PathUiTheme> CODEC = codec(ResourceLocation.CODEC.fieldOf("stylesheet"));
@@ -28,7 +28,8 @@ public record PathUiTheme(String name, ResourceLocation stylesheet, ResourceLoca
             ResourceLocation.CODEC.optionalFieldOf("background_image").forGetter(PathUiTheme::backgroundImage),
             Codec.unboundedMap(Codec.STRING,ResourceLocation.CODEC).optionalFieldOf("images",Map.of()).forGetter(PathUiTheme::images),
             Codec.unboundedMap(ResourceLocation.CODEC,ResourceLocation.CODEC).optionalFieldOf("icons",Map.of()).forGetter(PathUiTheme::icons),
-            Codec.unboundedMap(Codec.STRING,Codec.floatRange(0,1)).optionalFieldOf("opacity",Map.of()).forGetter(PathUiTheme::opacity)
+            Codec.unboundedMap(Codec.STRING,Codec.floatRange(0,1)).optionalFieldOf("opacity",Map.of()).forGetter(PathUiTheme::opacity),
+            Codec.BOOL.optionalFieldOf("blur_tooltip_background",false).forGetter(PathUiTheme::blurTooltipBackground)
         ).apply(instance,PathUiTheme::new));
     }
     public PathUiTheme {
@@ -36,6 +37,12 @@ public record PathUiTheme(String name, ResourceLocation stylesheet, ResourceLoca
         Objects.requireNonNull(colorScheme);invertedPatterns=List.copyOf(invertedPatterns);
         images=Map.copyOf(images);icons=Map.copyOf(icons);opacity=Map.copyOf(opacity);
         if(opacity.values().stream().anyMatch(value -> !(value>=0 && value<=1)))throw Texts.error("srps.ui_theme.invalid_opacity");
+    }
+    public PathUiTheme(String name, ResourceLocation stylesheet, ResourceLocation renderer, PathThemeColors colorScheme,
+                       List<String> invertedPatterns, boolean solidBackground, boolean animated, Optional<ResourceLocation> backgroundImage,
+                       Map<String,ResourceLocation> images, Map<ResourceLocation,ResourceLocation> icons, Map<String,Float> opacity) {
+        this(name, stylesheet, renderer, colorScheme, invertedPatterns, solidBackground, animated,
+            backgroundImage, images, icons, opacity, false);
     }
     public PathUiTheme(String name, ResourceLocation stylesheet, ResourceLocation renderer, Map<String,Integer> colors,
                        List<String> invertedPatterns, boolean solidBackground, boolean animated, Optional<ResourceLocation> backgroundImage,

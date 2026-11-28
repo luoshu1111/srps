@@ -498,8 +498,12 @@ public final class PathVisuals {
             if(major) arc(g,cx,cy,r+3,30,280,.45f,color);
             if(owned) rect(g,cx-1.3f,cy-1.3f,2.6f,2.6f,color);
             boolean chosen = selected.getAsBoolean();
-            if(chosen || element.isSelfOrChildHover()) arc(g,cx,cy,r+5,(float)(time()*30),280,1,
-                chosen?theme.color("level_selected",ICON_SELECTED):theme.color("level_hover",ICON_BRIGHT));
+            if(chosen || element.isSelfOrChildHover()) {
+                float start=(float)(time()*30);
+                var outline=chosen?theme.colors().get("level_selected_outline"):null;
+                levelArc(g,cx,cy,r+5,start,280,1,
+                    chosen?theme.color("level_selected",ICON_SELECTED):theme.color("level_hover",ICON_BRIGHT),outline);
+            }
         });
     }
     public static void branch(UIElement element,BooleanSupplier available,BooleanSupplier owned) {
@@ -514,13 +518,18 @@ public final class PathVisuals {
                 :available.getAsBoolean()?theme.color("level_available",ICON_NORMAL):theme.color("level_locked",ICON_LOCKED);
             boolean highlight=element.isSelfOrChildHover() || chosen;
             float phase=highlight && !PathUiSkin.reducedMotion()?(float)(time()*22%360):0;
-            arc(g,cx,cy,4.7f,0,360,.65f,color);
-            for(int quadrant=0;quadrant<4;quadrant++)arc(g,cx,cy,7,phase+quadrant*90+8,64,highlight?1:.7f,color);
+            var outline=chosen?theme.colors().get("level_selected_outline"):null;
+            levelArc(g,cx,cy,4.7f,0,360,.65f,color,outline);
+            for(int quadrant=0;quadrant<4;quadrant++)levelArc(g,cx,cy,7,phase+quadrant*90+8,64,highlight?1:.7f,color,outline);
             int rim = highlight ? theme.color("level_hover",0xFFDAEDF7) : theme.color("level_rim",0xFF425766);
             arc(g,cx,cy,9,phase+22,58,.4f,rim);
             arc(g,cx,cy,9,phase+202,58,.4f,rim);
             if(owned.getAsBoolean())rect(g,cx-1.5f,cy-1.5f,3,3,color);
         });
+    }
+    private static void levelArc(GuiGraphics g,float x,float y,float radius,float start,float sweep,float width,int color,Integer outline) {
+        if(outline!=null)arc(g,x,y,radius,start,sweep,width+.8f,0xFF000000|outline);
+        arc(g,x,y,radius,start,sweep,width,color);
     }
     public static void branchElbow(GuiGraphics g,float x1,float y1,float x2,float y2,float progress,int color) {
         float vertical=Math.abs(y2-y1),horizontal=Math.abs(x2-x1),distance=(vertical+horizontal)*progress;

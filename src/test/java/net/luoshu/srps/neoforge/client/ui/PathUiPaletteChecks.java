@@ -44,6 +44,7 @@ public final class PathUiPaletteChecks {
             .graph-setting-choice.selected-rule { base-background: rect(#334455); }
             .ability-tooltip { background: rect(#80112233); }
             .ability-tooltip { background: rect(#80445566); }
+            .path-card { pressed-background: rect(#123456, 2, 1, var(--srps-highlight)); }
             """);
         var manager = StylesheetManager.INSTANCE;
         manager.registerBuiltinStylesheet(id, authored);
@@ -62,6 +63,19 @@ public final class PathUiPaletteChecks {
             if (rules.get(2).getSpecificity() <= rules.get(1).getSpecificity() ||
                 rules.get(3).getSpecificity() != rules.get(4).getSpecificity() || rules.get(3).sourceOrder >= rules.get(4).sourceOrder)
                 throw new AssertionError("pack_selector_specificity_and_source_order");
+            var special = PathUiTheme.PACK_CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("""
+                {"name":"example.theme.test","stylesheet":"example:lss/themes/override.lss",
+                 "palette":{"accent":"blue","highlight":"F6F172"},
+                 "colors":{"level_selected":"97751B","tooltip_key_hint":"094C77","key_hint":"0F5C86",
+                           "tooltip_required":"094C77","canvas":"EFEFEF"}}
+                """)).getOrThrow();
+            for (var role : List.of("level_selected", "key_hint", "tooltip_key_hint", "tooltip_required", "selection_frame",
+                "expand_selected", "graph_wire_selected", "port_selected", "icon_accent"))
+                if (special.color(role, 0) != 0xF6F172) throw new AssertionError("shared_highlight_" + role);
+            if (!special.colors().containsKey("level_selected_outline")) throw new AssertionError("pale_ring_needs_outline");
+            require(PathUiSkin.stylesheets(special).getLast(), ".path-card", "pressed-background", "rect(#123456, 2, 1, #f6f172)");
+            require(overrides, ".path-card", "pressed-background", "rect(#123456, 2, 1, " + hex(theme,"highlight") + ")");
+            require(authored, ".path-card", "pressed-background", "rect(#123456, 2, 1, var(--srps-highlight))");
         } finally {
             manager.unregisterBuiltinStylesheet(id);
         }

@@ -56,8 +56,12 @@ public final class PathUiSkin {
                 for (var rule : sheet.rules) highestDefault = Math.max(highestDefault, rule.getSpecificity());
             }
             int authorPriority = highestDefault + 1;
+            String highlight = String.format(Locale.ROOT, "#%06x", theme.color("highlight", 0xD5B77B));
             for (var rule : authored.rules) {
-                overrides.addRule(new StyleRule(rule.matcher, rule.properties) {
+                var properties = new HashMap<>(rule.properties);
+                properties.replaceAll((property, value) -> value.rawValue.contains("var(--srps-highlight)")
+                    ? property.valueParser.parse(value.rawValue.replace("var(--srps-highlight)", highlight)) : value);
+                overrides.addRule(new StyleRule(rule.matcher, Map.copyOf(properties)) {
                     @Override public int getSpecificity() {
                         return authorPriority + rule.getSpecificity();
                     }
@@ -70,6 +74,7 @@ public final class PathUiSkin {
     public static int color(String role,int fallback) {return current().color(role,fallback);}
     public static int patternColor(String pattern,int original) {return current().patternColor(pattern,original);}
     public static void reloadPalettes() {
+        PathTooltipBackdrop.clear();
         PathUiIconTextures.clear();
         var defaults = baseStylesheets();
         THEME_SHEETS.forEach((theme, sheets) -> sheets.reload(theme, defaults));

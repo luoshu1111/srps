@@ -198,7 +198,7 @@ public final class ReferencePageTooltip {
     }
     private static void line(UIElement panel,Component text,String role) {panel.addChild(label(text,role));}
     static UIElement panel(int width) {
-        var panel = new UIElement().addClass("ability-tooltip").addClass("reference-tooltip");
+        var panel = new PathTooltipBackdrop().addClass("ability-tooltip").addClass("reference-tooltip");
         var rim = new UIElement().addClass("item-tooltip-rim");
         rim.setAllowHitTest(false);
         panel.addChild(rim);
