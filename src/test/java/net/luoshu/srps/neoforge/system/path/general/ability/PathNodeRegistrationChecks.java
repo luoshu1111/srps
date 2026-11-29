@@ -396,7 +396,9 @@ public final class PathNodeRegistrationChecks {
         var flow = new PathNodeFlow(SrpsTriggers.HIT, SrpsPaths.ELATION);
         var requirements = definition.requirements(node, flow, SrpsTriggers.HIT, true, false);
         check(requirements.get(1).available() && !requirements.get(1).optional()
-            && requirements.get(2).available() && requirements.get(2).optional(), "resize_trigger_parameters");
+            && !requirements.get(2).available() && requirements.get(2).optional(), "resize_trigger_entity_without_duration");
+        flow.value = true;
+        check(definition.requirements(node, flow, SrpsTriggers.HIT, true, false).get(2).available(), "resize_explicit_duration");
         flow.advance(node);
         check(flow.target == node.kind(), "resize_provides_targets");
         for (boolean shrink : List.of(false, true)) for (int tier = 1; tier <= 10; tier++) {

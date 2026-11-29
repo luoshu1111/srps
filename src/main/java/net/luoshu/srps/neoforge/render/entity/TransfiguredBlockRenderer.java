@@ -187,8 +187,14 @@ public class TransfiguredBlockRenderer extends EntityRenderer<TransfiguredBlockE
                 appearance.contains("state")?new CachedPart(blockEntity(entity,entity.partnerState(),entity.partnerOffset(),appearance.getCompound("partnerBlockEntity"))):null);
             cache.put(entity,parts);
         }
+        float scale=entity.resizeScale();
+        if(scale!=1) {
+            pose.pushPose();
+            pose.scale(scale,scale,scale);
+        }
         renderPart(entity,entity.getBlockState(),BlockPos.ZERO,parts.root(),partialTick,pose,buffers,light);
         if(parts.partner()!=null)renderPart(entity,entity.partnerState(),entity.partnerOffset(),parts.partner(),partialTick,pose,buffers,light);
+        if(scale!=1)pose.popPose();
         super.render(entity,yaw,partialTick,pose,buffers,light);
     }
     private void renderPart(TransfiguredBlockEntity entity,BlockState state,BlockPos offset,CachedPart part,float partialTick,PoseStack pose,MultiBufferSource buffers,int light) {

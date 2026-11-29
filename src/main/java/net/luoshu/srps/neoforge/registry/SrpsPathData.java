@@ -29,7 +29,8 @@ public final class SrpsPathData {
         DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SrpsNeoForge.MOD_ID);
     public static final Supplier<AttachmentType<EntityResize.Change>> RESIZE = TYPES.register("resize",
         () -> AttachmentType.builder(() -> EntityResize.Change.NONE).serialize(EntityResize.Change.CODEC)
-            .sync((holder, player) -> !(holder instanceof net.minecraft.world.entity.LivingEntity),
+            .sync((holder, player) -> !(holder instanceof net.minecraft.world.entity.LivingEntity)
+                && !(holder instanceof net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity),
                 ByteBufCodecs.fromCodec(EntityResize.Change.CODEC)).build());
     public static final Supplier<AttachmentType<Double>> APPLIED_RESIZE = TYPES.register("applied_resize",
         () -> AttachmentType.builder(() -> 1.0).build());

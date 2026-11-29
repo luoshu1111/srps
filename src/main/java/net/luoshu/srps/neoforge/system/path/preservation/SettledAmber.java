@@ -77,7 +77,7 @@ public final class SettledAmber implements INBTSerializable<CompoundTag> {
             || entity.getX()!=pos.getX()+.5 || entity.getZ()!=pos.getZ()+.5 || entity.getY()!=pos.getY()
             || !level.getBlockState(pos).is(Blocks.AIR) || near(level,pos,12))return false;
         var growth=tag.getCompound("growth");
-        if(growth.getBoolean("pending") || growth.getInt("waves")>0 || PhasingEntities.active(entity))return false;
+        if(growth.getBoolean("pending") || growth.getInt("waves")>0 || PhasingEntities.active(entity) || entity.resizeScale()!=1)return false;
         var below=pos.below();var floor=level.getBlockState(below);
         boolean movingSupport=!TransfiguredBlockEntity.inertSupport(floor,level,below);
         if(movingSupport) {

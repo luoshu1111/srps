@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.luoshu.srps.neoforge.system.path.elation.EntityResize;
+import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -17,7 +18,7 @@ public abstract class EntityResizeRenderMixin {
     @WrapOperation(method="render", at=@At(value="INVOKE", target="Lnet/minecraft/client/renderer/entity/EntityRenderer;render(Lnet/minecraft/world/entity/Entity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
     private void srps$resizeModel(EntityRenderer<?> renderer, Entity entity, float yaw, float tick, PoseStack pose,
                                   MultiBufferSource buffers, int light, Operation<Void> original) {
-        float scale = entity instanceof LivingEntity ? 1 : (float)EntityResize.applied(entity);
+        float scale = entity instanceof LivingEntity || entity instanceof TransfiguredBlockEntity ? 1 : (float)EntityResize.applied(entity);
         if (scale != 1) {
             pose.pushPose();
             pose.scale(scale, scale, scale);

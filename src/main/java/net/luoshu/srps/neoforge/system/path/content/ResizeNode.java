@@ -39,7 +39,7 @@ public final class ResizeNode extends PathGraphNode<ResizeNode.Settings> {
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context, Node node, PathAbilityExecution.Frame input) {
         if (!context.ready(node.id())) return null;
         var targets = EntityResize.apply(context.player(), context.optionalTargets(input, null),
-            parameters(node).factor(), context.optionalNumber(input, 10));
+            parameters(node).factor(), input.value() == null ? initialValue() : input.value());
         if (targets.isEmpty()) return null;
         context.state().cooldown(node.id(), context.time());
         return input.withTargets(targets);
@@ -49,7 +49,7 @@ public final class ResizeNode extends PathGraphNode<ResizeNode.Settings> {
         var entities = flow.optionalInput(trigger, connected, PathNodeType.ValueType.ENTITY);
         return List.of(new Requirement("srps.parameter.flow", connected, false),
             new Requirement(entities.label(), entities.available(), false, entities.triggerInput()),
-            flow.optionalInput(trigger, connected, PathNodeType.ValueType.NUMBER));
+            new Requirement("srps.parameter.number", connected && flow.value, true));
     }
     @Override public List<String> provided(Node node) { return List.of("srps.parameter.entities"); }
     @Override public boolean consumes(Node node, String parameter) {
@@ -63,6 +63,7 @@ public final class ResizeNode extends PathGraphNode<ResizeNode.Settings> {
     @Override public Node withActionTier(Node node, int tier) { return configure(node, new Settings(parameters(node).shrink(), tier)); }
     @Override public double setting(Node node) { return parameters(node).factor(); }
     @Override public int defaultCost() { return 2; }
+    @Override public double initialValue() { return 10; }
     @Override public double cost(Node node) { return Math.round(defaultCost() * Math.pow(1.3, actionTier(node) - 1) * 100) / 100.0; }
     @Override public double parameterExtraCost(Node node) { return cost(node) - defaultCost(); }
     @Override public String presetLabel(Node node) {

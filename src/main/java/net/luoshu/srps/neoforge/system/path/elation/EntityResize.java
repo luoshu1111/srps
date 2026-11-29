@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
+import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
 import net.minecraft.resources.ResourceLocation;
@@ -28,7 +29,7 @@ public final class EntityResize {
             Codec.LONG.fieldOf("expires").forGetter(Change::expires)
         ).apply(i, Change::new));
     }
-    private static final ResourceLocation ID = ResourceLocation.parse("srps:resize");
+    public static final ResourceLocation ID = ResourceLocation.parse("srps:resize");
     private static final List<Holder<Attribute>> ATTRIBUTES = List.of(Attributes.SCALE,
         Attributes.ATTACK_DAMAGE, Attributes.MOVEMENT_SPEED, Attributes.FLYING_SPEED,
         Attributes.ENTITY_INTERACTION_RANGE, Attributes.BLOCK_INTERACTION_RANGE);
@@ -41,7 +42,8 @@ public final class EntityResize {
         if (ticks == 0 || ticks > Long.MAX_VALUE - now) return List.of();
         var change = new Change(factor, now + ticks);
         var affected = new ArrayList<Entity>();
-        for (var target : targets.stream().distinct().toList()) {
+        for (var target : targets.stream().map(e -> e instanceof TransfiguredBlockEntity block && block.follower()
+            ? TransfiguredBlocks.parent(block) : e).filter(java.util.Objects::nonNull).distinct().toList()) {
             if (!target.isAlive() || target.isSpectator() || target != owner && !PathAbilityExecution.canHarmEntity(owner, target)) continue;
             target.setData(SrpsPathData.RESIZE, change);
             update(target, factor);
@@ -79,12 +81,16 @@ public final class EntityResize {
                 else instance.addOrUpdateTransientModifier(modifier);
             }
         }
-        if (entity instanceof BlockAttachedEntity attached) attached.setPos(Vec3.atCenterOf(attached.getPos()));
+        if (entity instanceof TransfiguredBlockEntity block) block.setResizeScale((float)factor);
+        else if (entity instanceof BlockAttachedEntity attached) attached.setPos(Vec3.atCenterOf(attached.getPos()));
         else entity.refreshDimensions();
     }
 
     public static AABB scaleBounds(Entity entity, AABB bounds) {
-        double factor = applied(entity);
+        return scaleBounds(entity, bounds, applied(entity));
+    }
+
+    public static AABB scaleBounds(Entity entity, AABB bounds, double factor) {
         if (factor == 1) return bounds;
         var origin = entity.position();
         return new AABB(bounds.getMinPosition().subtract(origin).scale(factor).add(origin),
@@ -94,7 +100,7 @@ public final class EntityResize {
     @SubscribeEvent public static void dimensions(EntityEvent.Size event) {
         var entity = event.getEntity();
         if (entity instanceof LivingEntity || !entity.isAddedToLevel()) return;
-        float scale = (float)applied(entity);
+        float scale = entity instanceof TransfiguredBlockEntity block ? block.resizeScale() : (float)applied(entity);
         if (scale == 1) return;
         var size = event.getNewSize();
         event.setNewSize(new EntityDimensions(size.width() * scale, size.height() * scale, size.eyeHeight() * scale,

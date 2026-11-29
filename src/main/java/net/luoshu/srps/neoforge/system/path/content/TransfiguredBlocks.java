@@ -148,16 +148,24 @@ public final class TransfiguredBlocks {
         }
         return entity;
     }
+    public static TransfiguredBlockEntity parent(TransfiguredBlockEntity part) {
+        var link=part.getPersistentData().getCompound(FOLLOWER);
+        return part.level() instanceof ServerLevel world && link.hasUUID("parent")
+            && world.getEntity(link.getUUID("parent")) instanceof TransfiguredBlockEntity parent ? parent : null;
+    }
     public static void tick(TransfiguredBlockEntity entity) {
         if(entity.level() instanceof ServerLevel world
             && entity.getPersistentData().contains(FOLLOWER)) {
             var part=entity;
             part.blocksBuilding=false;
             var link=part.getPersistentData().getCompound(FOLLOWER);
-            if(world.getEntity(link.getUUID("parent")) instanceof TransfiguredBlockEntity parent) {
+            var parent=parent(part);
+            if(parent!=null) {
                 part.time=0;
                 var offset=BlockPos.of(link.getLong("offset"));
-                part.setPos(parent.getX()+offset.getX(),parent.getY()+offset.getY(),parent.getZ()+offset.getZ());
+                float scale=parent.resizeScale();
+                part.setResizeScale(scale);
+                part.setPos(parent.getX()+scale*offset.getX(),parent.getY()+scale*offset.getY(),parent.getZ()+scale*offset.getZ());
                 part.setDeltaMovement(parent.getDeltaMovement());
             } else if(++part.time>100 && world.hasChunkAt(BlockPos.of(link.getLong("parentPos"))))part.discard();
             return;

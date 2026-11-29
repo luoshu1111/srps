@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.*;
 import java.util.Set;
 import net.luoshu.srps.neoforge.block.AmberCrystalBlock;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
+import net.luoshu.srps.neoforge.system.path.elation.EntityResize;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
 import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
@@ -21,6 +22,7 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 public final class TransfiguredBlockEntity extends Entity {
     private static final EntityDataAccessor<BlockState> BLOCK_STATE=SynchedEntityData.defineId(TransfiguredBlockEntity.class,EntityDataSerializers.BLOCK_STATE);
     private static final EntityDataAccessor<CompoundTag> APPEARANCE=SynchedEntityData.defineId(TransfiguredBlockEntity.class,EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<Float> RESIZE_SCALE=SynchedEntityData.defineId(TransfiguredBlockEntity.class,EntityDataSerializers.FLOAT);
     private static final Set<Class<?>> INERT_FLOORS=Set.of(Block.class,GrassBlock.class,SnowyDirtBlock.class,MyceliumBlock.class,
         RotatedPillarBlock.class,DropExperienceBlock.class,ColoredFallingBlock.class,LeavesBlock.class,AmberCrystalBlock.class);
     public long terrainExpiryCheck=Long.MIN_VALUE;
@@ -77,6 +79,7 @@ public final class TransfiguredBlockEntity extends Entity {
     public TransfiguredBlockEntity(EntityType<? extends TransfiguredBlockEntity> type,Level level) {super(type,level);}
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(BLOCK_STATE,Blocks.SAND.defaultBlockState());builder.define(APPEARANCE,new CompoundTag());
+        builder.define(RESIZE_SCALE,1F);
     }
     public BlockState getBlockState() {return entityData.get(BLOCK_STATE);}
     public void initialize(BlockState state,BlockPos pos) {
@@ -85,11 +88,14 @@ public final class TransfiguredBlockEntity extends Entity {
     public CompoundTag appearance() {return entityData.get(APPEARANCE);}
     public void appearance(CompoundTag tag) {entityData.set(APPEARANCE,tag.copy(),true);}
     public boolean follower() {return follower;}
+    public float resizeScale() {return entityData.get(RESIZE_SCALE);}
+    public void setResizeScale(float scale) {entityData.set(RESIZE_SCALE,scale);}
     public BlockState partnerState() {return partnerState;}
     public BlockPos partnerOffset() {return partnerOffset;}
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
         if(APPEARANCE.equals(accessor) || BLOCK_STATE.equals(accessor))refreshBounds();
+        if(RESIZE_SCALE.equals(accessor))refreshDimensions();
     }
     private AABB bounds(BlockState state,BlockPos offset) {
         var shape=state.getCollisionShape(level(),blockPosition().offset(offset));
@@ -105,7 +111,9 @@ public final class TransfiguredBlockEntity extends Entity {
         if(partnerState!=null)localBounds=localBounds.minmax(bounds(partnerState,partnerOffset));
         blocksBuilding=!follower();setBoundingBox(makeBoundingBox());
     }
-    @Override protected AABB makeBoundingBox() {return localBounds==null?super.makeBoundingBox():localBounds.move(position());}
+    @Override protected AABB makeBoundingBox() {
+        return localBounds==null?super.makeBoundingBox():EntityResize.scaleBounds(this,localBounds.move(position()),resizeScale());
+    }
     @Override public boolean canBeCollidedWith() {
         return isAlive() && !follower && solid;
     }

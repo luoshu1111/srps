@@ -1217,7 +1217,7 @@
   "srps.node.transfigure.usage": "Provide a block and a duration in seconds; it disappears if it cannot be placed when time runs out.",
   "srps.node.resize.name": "Resize",
   "srps.node.resize.description": "Changes the target’s size and hitbox. Attack damage, reach, and movement speed scale with its size.",
-  "srps.node.resize.usage": "Choose Grow or Shrink. Each tier changes size by 15%% from the previous tier. A number sets the duration in seconds, with a default of 10. Recasting replaces the multiplier and restarts the timer.",
+  "srps.node.resize.usage": "Choose Grow or Shrink. Each tier changes size by 15%% from the previous tier. The effect lasts 10 seconds by default. Connect a number from an upstream node to set the duration in seconds. Recasting replaces the multiplier and restarts the timer.",
   "srps.node.resize.example": "Example: Block Interaction → Self → Resize. Choose Grow, then right-click a block to grow for 10 seconds.",
   "srps.node.resize.grow": "Grow",
   "srps.node.resize.shrink": "Shrink",

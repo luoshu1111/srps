@@ -42,8 +42,7 @@ public abstract class EntityMovementMixin {
     @ModifyVariable(method="setBoundingBox",at=@At("HEAD"),argsOnly=true)
     private AABB srps$resizeCustomBounds(AABB bounds) {
         var entity=(Entity)(Object)this;
-        if ((entity instanceof BlockAttachedEntity || entity instanceof Interaction || entity instanceof AbstractWindCharge
-            || entity instanceof TransfiguredBlockEntity) && entity.isAddedToLevel())
+        if ((entity instanceof BlockAttachedEntity || entity instanceof Interaction || entity instanceof AbstractWindCharge) && entity.isAddedToLevel())
             return EntityResize.scaleBounds(entity,bounds);
         return bounds;
     }

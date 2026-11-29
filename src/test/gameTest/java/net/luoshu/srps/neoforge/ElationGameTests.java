@@ -6,6 +6,7 @@ import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents;
 import net.luoshu.srps.neoforge.system.path.content.ResizeNode;
+import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
 import net.luoshu.srps.neoforge.system.path.elation.EntityResize;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
@@ -77,6 +78,52 @@ public final class ElationGameTests {
         });
     }
     private static boolean close(double actual, double expected) { return Math.abs(actual - expected) < 1e-5; }
+
+    @GameTest(template="empty", timeoutTicks=230)
+    public static void resizeDurationOnTransfiguredDoor(GameTestHelper h) {
+        var level = h.getLevel();
+        var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "ResizeDoor"));
+        var pos = h.absolutePos(new BlockPos(2, 4, 2));
+        player.setPos(Vec3.atCenterOf(pos.east(4)));
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
+        var door = Blocks.OAK_DOOR.defaultBlockState();
+        level.setBlock(pos, door, 18);
+        level.setBlock(pos.above(), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 18);
+        var root = TransfiguredBlocks.create(player, pos, 20);
+        h.assertTrue(root != null, "resize_door_transfigured");
+        root.setNoGravity(true);
+        var part = level.getEntitiesOfClass(TransfiguredBlockEntity.class, root.getBoundingBox().inflate(1),
+            TransfiguredBlockEntity::follower).getFirst();
+        double height = root.getBoundingBox().getYsize();
+        var path = SrpsPaths.ELATION;
+        PathRewards.unlock(player, path);
+        PathData.setLevel(player, path, 100);
+        MainPathManager.select(player, path);
+        TeleportGameTests.unlockNodes(player, SrpsAbilityNodes.RESIZE, SrpsAbilityNodes.SELF, SrpsAbilityNodes.EVENT_VALUE);
+        var nodes = List.of(new PathAbilityDesign.Node("door", SrpsAbilityNodes.RESIZE, 0, 0),
+            new PathAbilityDesign.Node("value", SrpsAbilityNodes.EVENT_VALUE, 0, 0),
+            new PathAbilityDesign.Node("self", SrpsAbilityNodes.SELF, 0, 0),
+            new PathAbilityDesign.Node("player", SrpsAbilityNodes.RESIZE, 0, 0));
+        var rules = new ArrayList<>(Collections.nCopies(5, PathAbilityRule.DEFAULT));
+        rules.set(0, new PathAbilityRule(SrpsTriggers.HIT, List.of()));
+        PathAbilityCircuits.applyPreset(player, path, new PathAbilityDesign.Graph(nodes, List.of(
+            new PathAbilityDesign.Edge("root.0", "door"), new PathAbilityDesign.Edge("root.0", "value"),
+            new PathAbilityDesign.Edge("value", "self"), new PathAbilityDesign.Edge("self", "player"))), rules);
+        long now = level.getGameTime();
+        PathAbilityExecution.trigger(player, SrpsTriggers.HIT, part, .5);
+        float scale = root.resizeScale();
+        h.assertTrue(scale > 1 && close(root.getBoundingBox().getYsize(), height * scale), "resize_door_and_collision");
+        h.assertTrue(root.getData(SrpsPathData.RESIZE).expires() == now + 200, "resize_hit_default_200_ticks");
+        h.assertTrue(player.getData(SrpsPathData.RESIZE).expires() == now + 10, "resize_explicit_half_second");
+        h.runAfterDelay(199, () -> h.assertTrue(root.resizeScale() == scale && part.resizeScale() == scale
+            && close(part.getY() - root.getY(), scale), "resize_both_halves_until_expiry"));
+        h.runAfterDelay(201, () -> {
+            h.assertTrue(root.isAlive() && root.resizeScale() == 1 && close(root.getBoundingBox().getYsize(), height),
+                "resize_door_recovers_while_still_transfigured");
+            h.succeed();
+        });
+    }
 
     @GameTest(template="empty")
     public static void nearbyDeathTransfiguresWithBoundaryAndRecursionGuards(GameTestHelper h) {
