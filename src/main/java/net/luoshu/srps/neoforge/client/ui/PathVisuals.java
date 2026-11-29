@@ -600,6 +600,15 @@ public final class PathVisuals {
     private static void abilityRuleIcon(UIElement button,String id) {
         pixelIcon(button,ResourceLocation.fromNamespaceAndPath("srps","textures/ui/ability_rules/"+id+".png"),0);
     }
+    static int iconTint(java.util.Map<String,Integer> colors, String state, boolean themed) {
+        int fallback = switch (state) {
+            case "icon_tint" -> themed ? 0xFFFFFFFF : ICON_BRIGHT;
+            case "icon_disabled_tint" -> themed ? 0xFF888888 : ICON_LOCKED;
+            default -> 0xFFFFFFFF;
+        };
+        return 0xFF000000 | colors.getOrDefault(state, fallback);
+    }
+
     public static void pixelIcon(UIElement button,ResourceLocation atlas,int column) {
         var icon=new UIElement().addClass("ability-rule-icon");icon.setAllowHitTest(false);
         icon.layout(l -> l.positionType(dev.vfyjxf.taffy.style.TaffyPosition.ABSOLUTE).left(0).top(0).widthPercent(100).heightPercent(100));
@@ -610,10 +619,9 @@ public final class PathVisuals {
             var theme=PathUiSkin.current();
             var art=PathUiIconTextures.of(theme);
             boolean themed=art.usesCustomArt(source);
-            int tint=theme.color("icon_tint",themed?0xFFFFFFFF:ICON_BRIGHT);
-            if(!control.isActive())tint=theme.color("icon_disabled_tint",themed?0xFF888888:ICON_LOCKED);
-            else if(selected)tint=theme.color("icon_selected_tint",0xFFFFFFFF);
-            else if(control.isSelfOrChildHover())tint=theme.color("icon_hover_tint",0xFFFFFFFF);
+            String state = !control.isActive() ? "icon_disabled_tint" : selected ? "icon_selected_tint"
+                : control.isSelfOrChildHover() ? "icon_hover_tint" : "icon_tint";
+            int tint = iconTint(theme.colors(), state, themed);
             var texture=art.sprite(source);
             texture.setColor(tint).draw(g,mx,my,x+(w-16)/2,y+(h-16)/2,16,16,pt);
             if(selected && !(art.styledSelectionFrame && (control.hasClass("graph-choice") || control.hasClass("ability-rule-choice"))))

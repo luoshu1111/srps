@@ -7,7 +7,6 @@ import net.luoshu.srps.neoforge.SrpsNeoForge;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityCanvas;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
@@ -20,22 +19,18 @@ import org.joml.Vector3f;
 public final class PathBackNavigation {
     private PathBackNavigation() {}
 
-    @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void closeThemePicker(ScreenEvent.MouseButtonPressed.Pre event) {
-        if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT
-            || !(event.getScreen() instanceof ModularUIContainerScreen screen)) return;
-        screen.getMenu().getModularUI().select("#path-theme-dialog", Dialog.class)
-            .filter(Dialog::isDisplayed).findFirst().ifPresent(dialog -> {
-                event.setCanceled(true);
-                dialog.close();
-            });
-    }
-
     @SubscribeEvent
     public static void pressed(ScreenEvent.MouseButtonPressed.Pre event) {
         if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT
             || !(event.getScreen() instanceof ModularUIContainerScreen screen)) return;
         var ui = screen.getMenu().getModularUI();
+        var themeDialog = ui.select("#path-theme-editor", Dialog.class).filter(Dialog::isDisplayed).findFirst()
+            .or(() -> ui.select("#path-theme-dialog", Dialog.class).filter(Dialog::isDisplayed).findFirst());
+        if (themeDialog.isPresent()) {
+            event.setCanceled(true);
+            themeDialog.get().close();
+            return;
+        }
         boolean tree = ui.select("#skill-tree-shell").findAny().isPresent();
         boolean abilities = ui.select("#ability-shell").findAny().isPresent();
         boolean energy = ui.select("#imaginary-energy-shell").findAny().isPresent();

@@ -16,7 +16,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 
 final class PathUiIconTextures {
     private static final Map<PathUiTheme, PathUiIconTextures> THEMES = new IdentityHashMap<>();
-    private static final Map<String,Integer> SOURCE_COLORS = Map.of(
+    static final Map<String,Integer> SOURCE_COLORS = Map.of(
         "icon_outline", 0x101923, "icon_shadow", 0x536B7D, "icon_midtone", 0x9DB4C5,
         "icon_highlight", 0xE4EFF5, "icon_accent", 0xD5B77B);
     private final Map<Integer,Integer> replacements;
@@ -42,9 +42,13 @@ final class PathUiIconTextures {
     }
 
     static Map<Integer,Integer> replacements(PathUiTheme theme) {
+        return replacements(theme.colors());
+    }
+
+    static Map<Integer,Integer> replacements(Map<String,Integer> colors) {
         var result = new HashMap<Integer,Integer>();
         SOURCE_COLORS.forEach((role, rgb) -> {
-            var replacement = theme.colors().get(role);
+            var replacement = colors.get(role);
             if (replacement != null && !replacement.equals(rgb))
                 result.put(Integer.reverseBytes(rgb) >>> 8, Integer.reverseBytes(replacement) >>> 8);
         });

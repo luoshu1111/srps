@@ -12,7 +12,7 @@ public record PathUiTheme(String name, ResourceLocation stylesheet, ResourceLoca
                           Optional<ResourceLocation> backgroundImage, Map<String,ResourceLocation> images,
                           Map<ResourceLocation,ResourceLocation> icons, Map<String,Float> opacity, boolean blurTooltipBackground) {
     public static final ResourceLocation BASE_STYLESHEET = ResourceLocation.parse("srps:lss/path_theme.lss");
-    private static final ResourceLocation PLAIN = ResourceLocation.parse("srps:plain");
+    public static final ResourceLocation PLAIN = ResourceLocation.parse("srps:plain");
     public static final Codec<PathUiTheme> CODEC = codec(ResourceLocation.CODEC.fieldOf("stylesheet"));
     public static final Codec<PathUiTheme> PACK_CODEC = codec(ResourceLocation.CODEC.optionalFieldOf("stylesheet", BASE_STYLESHEET));
 

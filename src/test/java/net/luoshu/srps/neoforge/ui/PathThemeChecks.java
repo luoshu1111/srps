@@ -24,6 +24,7 @@ public final class PathThemeChecks {
     public static void run() {
         uiThemes();
         PathUiPaletteChecks.run();
+        CustomThemePackChecks.run();
         resourcePackTheme();
         logoContrast();
         var trailblaze=PathThemes.forPath(SrpsPaths.TRAILBLAZE);

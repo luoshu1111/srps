@@ -45,13 +45,30 @@ public final class PathUiResources extends SimpleJsonResourceReloadListener {
             covers.computeIfAbsent(resource.sourcePackId(), ignored -> loadCover(resource.source())));
     }
 
-    Component description(ResourceLocation id, PathUiTheme theme) {
-        var key = theme.name() + ".description";
-        if (Language.getInstance().has(key)) return Texts.component(key);
+    Component displayName(ResourceLocation id, PathUiTheme theme) {
+        if (CustomThemePack.generated(id, theme)) {
+            if (Language.getInstance().has(theme.name() + ".literal_title"))
+                return Texts.component(theme.name() + ".literal_title", Component.literal("%"));
+            var pack = sourcePack(id);
+            if (pack.isPresent()) return pack.get().getDescription().plainCopy();
+        }
+        return Texts.component(theme.name());
+    }
+
+    private Optional<Pack> sourcePack(ResourceLocation id) {
         var client = Minecraft.getInstance();
         return client.getResourceManager().getResource(getPreparedPath(id))
-            .map(resource -> client.getResourcePackRepository().getPack(resource.sourcePackId()))
-            .map(Pack::getDescription)
+            .map(resource -> client.getResourcePackRepository().getPack(resource.sourcePackId()));
+    }
+
+    Component description(ResourceLocation id, PathUiTheme theme) {
+        var literal = theme.name() + ".literal_description";
+        if (CustomThemePack.generated(id, theme) && Language.getInstance().has(literal))
+            return Texts.component(literal, Component.literal("%"));
+        var key = theme.name() + ".description";
+        if (Language.getInstance().has(key)) return Texts.component(key);
+        if (CustomThemePack.generated(id, theme)) return Texts.component("srps.theme_editor.pack_description");
+        return sourcePack(id).map(Pack::getDescription)
             .filter(description -> !description.getString().isBlank())
             .orElseGet(() -> Texts.component("srps.theme.no_description"));
     }

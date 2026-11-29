@@ -89,6 +89,10 @@ public final class PathUiSkin {
         if(RENDERERS.putIfAbsent(id,Objects.requireNonNull(renderer))!=null)
             throw Texts.error("srps.path_ui_skin.text_1", id);
     }
+    static List<ResourceLocation> rendererIds() {
+        return RENDERERS.keySet().stream().sorted().toList();
+    }
+
     public static Map<ResourceLocation,PathUiTheme> themes() {
         var result=new LinkedHashMap<ResourceLocation,PathUiTheme>();
         result.put(SrpsUiThemes.DEFAULT,FALLBACK);

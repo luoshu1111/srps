@@ -171,6 +171,46 @@ button { height: 20; flex-shrink: 0; }
 .path-theme-cover { width: 20; height: 20; flex-shrink: 0; }
 .path-theme-choices { width: 100%; min-height: 0; flex-shrink: 1; }
 .path-theme-choices .__scroller_view_view-container__ { width: 100%; flex-direction: row; flex-wrap: wrap; gap-all: 3; align-content: flex-start; }
+.theme-editor-body { width: 100%; height: 156; min-height: 0; flex-direction: row; gap-all: 8; }
+.theme-editor-fields, .theme-editor-palette { flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 0; gap-all: 3; }
+.theme-editor-fields > label, .theme-editor-palette > label { height: 12; flex-shrink: 0; }
+.theme-editor-fields > .conversion-input, .theme-editor-fields > button, .theme-editor-palette > button, .theme-editor-options button { width: 100%; height: 17; flex-shrink: 0; }
+.theme-editor-options { width: 100%; gap-all: 2; }
+.theme-editor-tabs, .theme-color-tools, .theme-slider-caption, .theme-opacity-nav, .theme-opacity-row { flex-direction: row; align-items: center; gap-all: 4; width: 100%; }
+.theme-editor-tabs { margin-bottom: 4; }
+.theme-editor-tabs > button { flex-grow: 1; flex-basis: 0; min-width: 0; height: 17; padding-horizontal: 1; }
+.theme-color-control { width: 100%; flex-grow: 1; flex-basis: 0; min-height: 0; gap-all: 4; }
+.theme-color-tools > .conversion-input, .theme-opacity-nav > .conversion-input { flex-basis: 0; flex-grow: 1; min-width: 0; height: 17; }
+.theme-current-chip { width: 12; height: 12; }
+.theme-color-tools > button { width: 36; height: 17; }
+.theme-channels { width: 100%; gap-all: 2; }
+.theme-channels > .ability-slider { height: 9; margin-horizontal: 2; margin-bottom: 3; }
+.theme-slider-caption { justify-content: space-between; height: 11; }
+.theme-slider-caption > label, .theme-opacity-nav > label, .theme-opacity-row > label { adaptive-width: true; }
+.theme-opacity-page { width: 100%; height: 156; gap-all: 5; }
+.theme-opacity-nav > button { width: 22; height: 16; }
+.theme-opacity-rows { width: 100%; gap-all: 4; }
+.theme-opacity-row { height: 20; }
+.theme-opacity-row > .theme-opacity-name { adaptive-width: false; width: 83; }
+.theme-opacity-row > .ability-slider { flex-basis: 0; flex-grow: 1; height: 9; min-width: 0; }
+.theme-opacity-row > .conversion-input { width: 39; height: 16; }
+.theme-opacity-row > button { width: 16; height: 16; }
+.theme-icon-samples { width: 133; max-width: 100%; height: 28; margin-vertical: 5; }
+.theme-common-preview > .theme-editor-preview { width: 54; height: 30; }
+.theme-editor-row { width: 100%; flex-direction: row; gap-all: 3; }
+.theme-editor-row button { width: auto; flex-grow: 1; flex-basis: 0; min-width: 0; }
+.theme-editor-color { padding-left: 10; padding-right: 1; }
+.theme-editor-swatch { position: absolute; left: 3; top: 4; width: 8; height: 8; }
+.theme-editor-list { flex-grow: 1; min-height: 0; gap-all: 2; }
+.theme-editor-list > button, .theme-editor-fields > .path-selector, .theme-editor-palette > .conversion-input, .theme-editor-row > button { height: 17; flex-shrink: 0; }
+.theme-editor-row > label { width: 39; flex-shrink: 0; align-self: center; }
+.theme-editor-palette > .conversion-input { width: 100%; }
+.theme-editor-palette > .ability-slider { height: 14; }
+.theme-editor-palette > .theme-editor-preview { width: 40; height: 32; flex-shrink: 1; }
+.theme-editor-source { width: 100%; flex-grow: 1; flex-basis: 0; min-height: 0; }
+.theme-icon-choice { padding-left: 15; }
+.theme-icon-thumb { width: 13; height: 13; position: absolute; left: 2; top: 2; }
+#path-theme-editor .__dialog_button-container__ button { min-width: 70; }
 
 .page-heading, .tree-heading { padding-left: 4; vertical-align: center; }
 
@@ -199,7 +239,7 @@ button { height: 20; flex-shrink: 0; }
 .main-navigation-tab .__button_text__ { width: 100%; horizontal-align: center; }
 .energy-config-content { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-width: 0; min-height: 0; gap-all: 6; }
 .energy-release-preview, .energy-release-sidebar { width: 50%; flex-shrink: 1; min-width: 0; min-height: 0; }
-.energy-color-panel, .energy-color-picker { flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 0; }
+.energy-color-panel, .path-color-picker { flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 0; }
 .energy-color-panel { gap-all: 2; }
 .energy-color-actions { flex-direction: row; justify-content: center; align-items: center; height: 16; gap-all: 4; flex-shrink: 0; }
 .energy-color-actions button { height: 16; min-width: 74; }

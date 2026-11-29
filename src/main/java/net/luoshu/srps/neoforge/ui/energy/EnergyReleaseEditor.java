@@ -28,6 +28,7 @@ import net.luoshu.srps.neoforge.client.ui.EnergyReleaseRadar;
 import net.luoshu.srps.neoforge.client.ui.EnergyReleaseTrajectory;
 import net.luoshu.srps.neoforge.client.ui.EnergyPathBoard;
 import net.luoshu.srps.neoforge.client.ui.PathKeyHints;
+import net.luoshu.srps.neoforge.client.ui.PathColorPicker;
 import net.luoshu.srps.neoforge.client.input.ModKeyMappings;
 import net.luoshu.srps.neoforge.client.ui.PathVisuals;
 import net.luoshu.srps.neoforge.i18n.Texts;
@@ -166,12 +167,8 @@ final class EnergyReleaseEditor {
             colorToggle.setOnClick(event -> {
                 if (!ready || event.button != 0) return;
                 if (colorPicker == null) {
-                    colorPicker = new ColorSelector();
-                    colorPicker.setId("energy-beam-color").addClass("energy-color-picker");
-                    colorPicker.removeChild(colorPicker.textContainer);
-                    colorPicker.hsbButton.setDisplay(false);
-                    colorPicker.pickerContainer.layout(layout -> layout.heightPercent(100));
-                    colorPicker.setColor(beamArgb, false).setOnColorChangeListener(this::updateColor);
+                    colorPicker = PathColorPicker.create(beamArgb, this::updateColor);
+                    colorPicker.setId("energy-beam-color");
                     colors.addChildren(colorPicker, new Label().setText(Texts.component("srps.energy_config.beam.color_help")).addClass("micro"));
                 }
                 boolean open = chart.isDisplayed();

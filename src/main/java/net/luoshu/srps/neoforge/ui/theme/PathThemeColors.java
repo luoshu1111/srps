@@ -15,13 +15,15 @@ import net.minecraft.util.FastColor;
 import net.minecraft.world.item.DyeColor;
 
 public final class PathThemeColors {
-    private static final Codec<Integer> COLOR = Codec.STRING.comapFlatMap(value -> {
+    public static DataResult<Integer> parseColor(String value) {
         if (value.matches("#?[0-9A-Fa-f]{6}"))
             return DataResult.success(Integer.parseInt(value.replace("#", ""), 16));
         var dye = DyeColor.byName(value, null);
         return dye == null ? DataResult.error(() -> Texts.format("srps.path_ui_theme.text_2", value)) :
             DataResult.success(dye.getTextureDiffuseColor() & 0xFFFFFF);
-    }, color -> {
+    }
+
+    private static final Codec<Integer> COLOR = Codec.STRING.comapFlatMap(PathThemeColors::parseColor, color -> {
         for (var dye : DyeColor.values())
             if ((dye.getTextureDiffuseColor() & 0xFFFFFF) == color) return dye.getSerializedName();
         return String.format(Locale.ROOT, "%06X", color);

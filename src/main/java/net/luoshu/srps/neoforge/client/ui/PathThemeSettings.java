@@ -15,6 +15,7 @@ import net.luoshu.srps.neoforge.config.PathUiConfig;
 import net.luoshu.srps.neoforge.registry.SrpsUiThemes;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
+import net.luoshu.srps.neoforge.ui.ability.EditorIcon;
 import net.luoshu.srps.neoforge.ui.common.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
@@ -76,7 +77,7 @@ public final class PathThemeSettings {
             var current = available ? configured : SrpsUiThemes.DEFAULT;
             warning.setDisplay(!available);
             buttons.forEach((id, button) -> {
-                var name = Texts.component(themes.get(id).name());
+                var name = PathUiResources.THEMES.displayName(id, themes.get(id));
                 boolean selected = id.equals(current);
                 if (selected) {
                     button.addClass("selected-rule");
@@ -114,8 +115,17 @@ public final class PathThemeSettings {
             buttons.put(id, button);
             choices.addScrollViewChild(button);
         }
-        int columns = Math.clamp((int)(shell.getSizeWidth() - 24) / 27, 1, Math.min(5, Math.max(1, buttons.size())));
-        int rows = Math.ceilDiv(buttons.size(), columns);
+        var create = EditorIcon.ADD.button("srps.theme_editor.title");
+        create.setId("path-theme-add").addClass("path-theme-choice").addClass("ability-rule-choice");
+        create.setOnClick(event -> {
+            if (event.button != 0 || PathPageTransition.active()) return;
+            dialog.close();
+            new PathThemeEditor(shell).show();
+        });
+        choices.addScrollViewChild(create);
+        int count = buttons.size() + 1;
+        int columns = Math.clamp((int)(shell.getSizeWidth() - 24) / 27, 1, Math.min(5, count));
+        int rows = Math.ceilDiv(count, columns);
         int visibleRows = Math.clamp((int)(shell.getSizeHeight() - 56) / 27, 1, 3);
         boolean scroll = rows > visibleRows;
         choices.scrollerStyle(style -> style.verticalScrollDisplay(scroll ? ScrollDisplay.ALWAYS : ScrollDisplay.NEVER));
