@@ -15,6 +15,8 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.No
 import net.minecraft.resources.ResourceLocation;
 
 public final class ResizeNode extends PathGraphNode<ResizeNode.Settings> {
+    private static final double BASE_DURATION_SECONDS = 10;
+
     public record Settings(boolean shrink, int tier) {
         public double factor() { return Math.pow(shrink ? 0.85 : 1.15, tier); }
     }
@@ -38,8 +40,9 @@ public final class ResizeNode extends PathGraphNode<ResizeNode.Settings> {
 
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context, Node node, PathAbilityExecution.Frame input) {
         if (!context.ready(node.id())) return null;
+        double durationMultiplier = input.value() == null ? 1 : input.value();
         var targets = EntityResize.apply(context.player(), context.optionalTargets(input, null),
-            parameters(node).factor(), input.value() == null ? initialValue() : input.value());
+            parameters(node).factor(), BASE_DURATION_SECONDS * durationMultiplier);
         if (targets.isEmpty()) return null;
         context.state().cooldown(node.id(), context.time());
         return input.withTargets(targets);
@@ -63,7 +66,6 @@ public final class ResizeNode extends PathGraphNode<ResizeNode.Settings> {
     @Override public Node withActionTier(Node node, int tier) { return configure(node, new Settings(parameters(node).shrink(), tier)); }
     @Override public double setting(Node node) { return parameters(node).factor(); }
     @Override public int defaultCost() { return 2; }
-    @Override public double initialValue() { return 10; }
     @Override public double cost(Node node) { return Math.round(defaultCost() * Math.pow(1.3, actionTier(node) - 1) * 100) / 100.0; }
     @Override public double parameterExtraCost(Node node) { return cost(node) - defaultCost(); }
     @Override public String presetLabel(Node node) {

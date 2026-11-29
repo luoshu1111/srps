@@ -81,6 +81,15 @@ public final class ElationGameTests {
 
     @GameTest(template="empty", timeoutTicks=230)
     public static void defaultTransfigureLastsThroughResize(GameTestHelper h) {
+        checkTransfiguredBlockDuration(h, false);
+    }
+
+    @GameTest(template="empty", timeoutTicks=1030)
+    public static void fivefoldResizeLastsFiftySeconds(GameTestHelper h) {
+        checkTransfiguredBlockDuration(h, true);
+    }
+
+    private static void checkTransfiguredBlockDuration(GameTestHelper h, boolean fivefold) {
         var level = h.getLevel();
         var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "ResizeTerrain"));
         var pos = h.absolutePos(new BlockPos(2, 4, 2));
@@ -91,13 +100,21 @@ public final class ElationGameTests {
         PathRewards.unlock(player, path);
         PathData.setLevel(player, path, 100);
         MainPathManager.select(player, path);
-        TeleportGameTests.unlockNodes(player, SrpsAbilityNodes.TRANSFIGURE, SrpsAbilityNodes.RESIZE);
-        var nodes = List.of(new PathAbilityDesign.Node("block", SrpsAbilityNodes.TRANSFIGURE, 0, 0),
-            new PathAbilityDesign.Node("resize", SrpsAbilityNodes.RESIZE, 0, 0));
+        TeleportGameTests.unlockNodes(player, SrpsAbilityNodes.TRANSFIGURE, SrpsAbilityNodes.CONSTANT, SrpsAbilityNodes.RESIZE);
+        var nodes = new ArrayList<PathAbilityDesign.Node>();
+        var edges = new ArrayList<PathAbilityDesign.Edge>();
+        nodes.add(new PathAbilityDesign.Node("block", SrpsAbilityNodes.TRANSFIGURE, 0, 0));
+        edges.add(new PathAbilityDesign.Edge("root.0", "block"));
+        if (fivefold) {
+            nodes.add(new PathAbilityDesign.Node("five", SrpsAbilityNodes.CONSTANT, 0, 0, 4));
+            edges.add(new PathAbilityDesign.Edge("block", "five"));
+        }
+        nodes.add(new PathAbilityDesign.Node("resize", SrpsAbilityNodes.RESIZE, 0, 0));
+        edges.add(new PathAbilityDesign.Edge(fivefold ? "five" : "block", "resize"));
         var rules = new ArrayList<>(Collections.nCopies(5, PathAbilityRule.DEFAULT));
         rules.set(0, new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT, List.of()));
-        PathAbilityCircuits.applyPreset(player, path, new PathAbilityDesign.Graph(nodes, List.of(
-            new PathAbilityDesign.Edge("root.0", "block"), new PathAbilityDesign.Edge("block", "resize"))), rules);
+        PathAbilityCircuits.applyPreset(player, path, new PathAbilityDesign.Graph(nodes, edges), rules);
+        if (fivefold) player.getRandom().setSeed(3);
         PathAbilityExecution.triggerBlock(player, SrpsTriggers.BLOCK_INTERACT, pos);
         var block = level.getEntitiesOfClass(TransfiguredBlockEntity.class, new net.minecraft.world.phys.AABB(pos)).getFirst();
         float scale = block.resizeScale();
@@ -105,8 +122,11 @@ public final class ElationGameTests {
         Runnable stillResized = () -> h.assertTrue(block.isAlive() && level.getBlockState(pos).isAir()
             && close(block.getBoundingBox().getYsize(), scale), "resize_graph_keeps_physical_block");
         h.runAfterDelay(21, stillResized);
-        h.runAfterDelay(199, stillResized);
-        h.runAfterDelay(201, () -> {
+        int durationTicks = fivefold ? 1000 : 200;
+        h.assertTrue(block.getData(SrpsPathData.RESIZE).expires() == level.getGameTime() + durationTicks,
+            "resize_graph_duration_matches_input");
+        h.runAfterDelay(durationTicks - 1, stillResized);
+        h.runAfterDelay(durationTicks + 1, () -> {
             h.assertTrue(block.isRemoved() && level.getBlockState(pos).is(Blocks.GOLD_BLOCK), "resize_graph_restores_block");
             h.succeed();
         });
@@ -148,7 +168,7 @@ public final class ElationGameTests {
         float scale = root.resizeScale();
         h.assertTrue(scale > 1 && close(root.getBoundingBox().getYsize(), height * scale), "resize_door_and_collision");
         h.assertTrue(root.getData(SrpsPathData.RESIZE).expires() == now + 200, "resize_hit_default_200_ticks");
-        h.assertTrue(player.getData(SrpsPathData.RESIZE).expires() == now + 10, "resize_explicit_half_second");
+        h.assertTrue(player.getData(SrpsPathData.RESIZE).expires() == now + 100, "resize_half_duration_is_five_seconds");
         h.runAfterDelay(199, () -> h.assertTrue(root.resizeScale() == scale && part.resizeScale() == scale
             && close(part.getY() - root.getY(), scale), "resize_both_halves_until_expiry"));
         h.runAfterDelay(201, () -> {
