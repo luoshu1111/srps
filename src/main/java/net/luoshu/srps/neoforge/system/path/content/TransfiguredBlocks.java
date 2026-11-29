@@ -41,7 +41,15 @@ public final class TransfiguredBlocks {
         long now=level.getGameTime();
         long due=data.contains("terrainDeadline")?data.getLong("terrainDeadline"):now+Math.clamp(data.getLong("remaining"),1L,Long.MAX_VALUE-now);
         data.putLong("terrainDeadline",due);
-        schedule(level,entity,due);
+        long restoreAt=Math.max(due,resizeDeadline(entity));
+        if(entity.terrainExpiryCheck!=restoreAt) {
+            forgetExpiry(entity);
+            schedule(level,entity,restoreAt);
+        }
+    }
+    private static long resizeDeadline(TransfiguredBlockEntity entity) {
+        var resize=entity.getExistingDataOrNull(SrpsPathData.RESIZE);
+        return resize==null?Long.MIN_VALUE:resize.expires();
     }
     private static void schedule(ServerLevel level,TransfiguredBlockEntity entity,long time) {
         entity.terrainExpiryCheck=time;
@@ -175,13 +183,15 @@ public final class TransfiguredBlocks {
         entity.blocksBuilding=true;
         var data=entity.getPersistentData().getCompound(DATA);
         boolean retained=entity.getBlockState().is(SrpsBlocks.AMBER_CRYSTAL.get()) && entity.blockData!=null && entity.blockData.getBoolean("retained");
-        if(data.contains("expires") && level.getGameTime()>=data.getLong("expires")) {
+        long now=level.getGameTime();
+        boolean crystalExpired=data.contains("expires") && now>=data.getLong("expires");
+        if(crystalExpired) {
             if(!retained) {entity.discard();return;}
             data.putLong("remaining",1);
         }
         long remaining=data.getLong("remaining");
-        boolean resumed=entity.resumedThisTick(level.getGameTime());
-        if(remaining<=1 && !resumed) {
+        boolean resumed=entity.resumedThisTick(now);
+        if(remaining<=1 && !resumed && (crystalExpired || now>=resizeDeadline(entity))) {
             if(retained && entity.time++%20!=0)return;
             var player=data.hasUUID("owner")?level.getServer().getPlayerList().getPlayer(data.getUUID("owner")):null;
             if(data.hasUUID("owner") && (player==null || player.level()!=level))
@@ -190,7 +200,7 @@ public final class TransfiguredBlocks {
             if(retained && !restored)return;
             discardPartner(level,entity);entity.discard();return;
         }
-        if(!resumed)data.putLong("remaining",remaining-1);
+        if(!resumed && remaining>1)data.putLong("remaining",remaining-1);
         if(entity.restingOnSupport()) {
             if(data.getBoolean("compact") && ((entity.tickCount+entity.getId()) & 3)==0 && !retained
                 && SettledAmber.pack(level,entity,data))return;

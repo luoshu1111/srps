@@ -80,6 +80,39 @@ public final class ElationGameTests {
     private static boolean close(double actual, double expected) { return Math.abs(actual - expected) < 1e-5; }
 
     @GameTest(template="empty", timeoutTicks=230)
+    public static void defaultTransfigureLastsThroughResize(GameTestHelper h) {
+        var level = h.getLevel();
+        var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "ResizeTerrain"));
+        var pos = h.absolutePos(new BlockPos(2, 4, 2));
+        player.setPos(Vec3.atCenterOf(pos.east(5)));
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(pos, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+        var path = SrpsPaths.ELATION;
+        PathRewards.unlock(player, path);
+        PathData.setLevel(player, path, 100);
+        MainPathManager.select(player, path);
+        TeleportGameTests.unlockNodes(player, SrpsAbilityNodes.TRANSFIGURE, SrpsAbilityNodes.RESIZE);
+        var nodes = List.of(new PathAbilityDesign.Node("block", SrpsAbilityNodes.TRANSFIGURE, 0, 0),
+            new PathAbilityDesign.Node("resize", SrpsAbilityNodes.RESIZE, 0, 0));
+        var rules = new ArrayList<>(Collections.nCopies(5, PathAbilityRule.DEFAULT));
+        rules.set(0, new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT, List.of()));
+        PathAbilityCircuits.applyPreset(player, path, new PathAbilityDesign.Graph(nodes, List.of(
+            new PathAbilityDesign.Edge("root.0", "block"), new PathAbilityDesign.Edge("block", "resize"))), rules);
+        PathAbilityExecution.triggerBlock(player, SrpsTriggers.BLOCK_INTERACT, pos);
+        var block = level.getEntitiesOfClass(TransfiguredBlockEntity.class, new net.minecraft.world.phys.AABB(pos)).getFirst();
+        float scale = block.resizeScale();
+        h.assertTrue(scale > 1, "resize_graph_applied");
+        Runnable stillResized = () -> h.assertTrue(block.isAlive() && level.getBlockState(pos).isAir()
+            && close(block.getBoundingBox().getYsize(), scale), "resize_graph_keeps_physical_block");
+        h.runAfterDelay(21, stillResized);
+        h.runAfterDelay(199, stillResized);
+        h.runAfterDelay(201, () -> {
+            h.assertTrue(block.isRemoved() && level.getBlockState(pos).is(Blocks.GOLD_BLOCK), "resize_graph_restores_block");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template="empty", timeoutTicks=230)
     public static void resizeDurationOnTransfiguredDoor(GameTestHelper h) {
         var level = h.getLevel();
         var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "ResizeDoor"));

@@ -46,6 +46,7 @@ public final class EntityResize {
             ? TransfiguredBlocks.parent(block) : e).filter(java.util.Objects::nonNull).distinct().toList()) {
             if (!target.isAlive() || target.isSpectator() || target != owner && !PathAbilityExecution.canHarmEntity(owner, target)) continue;
             target.setData(SrpsPathData.RESIZE, change);
+            if (target instanceof TransfiguredBlockEntity block) TransfiguredBlocks.trackExpiry(block);
             update(target, factor);
             affected.add(target);
         }
