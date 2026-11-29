@@ -99,8 +99,10 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         if(builtin==BuiltinNode.HARM && trigger==SrpsTriggers.NONE)throw Texts.error("srps.builtin_graph_node.text_65");
         if(builtin==BuiltinNode.EVENT_VALUE && !trigger.hasEventValue())throw Texts.error("srps.builtin_graph_node.text_64");
         if((builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE && node.range().eventCenter() && !flow.position && !trigger.hasPosition()) && !trigger.hasEventEntity())throw Texts.error("srps.builtin_graph_node.text_63");
-        if((builtin==BuiltinNode.READ && node.preset()==0 || builtin==BuiltinNode.FILTER && node.preset()==0)
-            && trigger!=SrpsTriggers.MOVE)throw Texts.error("srps.builtin_graph_node.text_62");
+        if(node.preset()==0 && trigger!=SrpsTriggers.MOVE) {
+            if(builtin==BuiltinNode.FILTER)throw Texts.error("srps.node.filter.contact.requires_move");
+            if(builtin==BuiltinNode.READ)throw Texts.error("srps.builtin_graph_node.text_62");
+        }
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
         switch(builtin) {
@@ -208,6 +210,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         };
     }
     @Override public String summary(PathAbilityDesign.Node node) {return switch(builtin) {
+            case FILTER -> node.preset()==0?"srps.node.filter.contact.summary":description(builtin);
             case COUNT -> Texts.format("srps.builtin_graph_node.text_37", node.presetLabel());
             case RATIO -> Texts.format("srps.builtin_graph_node.text_36", node.presetLabel());
             case STORE -> Texts.format("srps.builtin_graph_node.text_35", node.presetLabel());
@@ -229,7 +232,8 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case READ -> List.of("srps.node.read.usage","srps.node.read.example");
             case CONSTANT -> List.of("srps.node.constant.usage","srps.node.constant.example");
             case RANGE -> List.of("srps.node.range.usage","srps.node.range.example");
-            case FILTER -> List.of("srps.node.filter.usage","srps.node.filter.example");
+            case FILTER -> node.preset()==0?List.of("srps.node.filter.contact.usage","srps.node.filter.contact.example")
+                :List.of("srps.node.filter.usage","srps.node.filter.example");
             case MOTION -> List.of("srps.node.motion.usage","srps.node.motion.example");
             case SUPPORT -> List.of("srps.node.support.usage","srps.node.support.example");
             default -> throw Texts.error("srps.builtin_graph_node.text_10");
@@ -258,10 +262,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case OTHER -> {required.add(new Requirement("srps.parameter.flow",flow,false));required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));}
             case EVENT_VALUE -> required.add(new Requirement(trigger.valueLabel(),flow && trigger.hasEventValue(),false));
             case RATIO,STORE -> required.add(new Requirement("srps.parameter.number",value,false));
-            case FILTER -> {
-                required.add(new Requirement("srps.parameter.entities",target!=null,false));
-                if(node.preset()==0)required.add(new Requirement("srps.builtin_graph_node.text_9",flow && trigger==SrpsTriggers.MOVE,false));
-            }
+            case FILTER -> required.add(new Requirement("srps.parameter.entities",target!=null,false));
             case HEAL,HARM,MOTION,SUPPORT -> {
                 required.add(state.optionalInput(trigger,flow,PathNodeType.ValueType.NUMBER));
                 if(node.kind()==SrpsAbilityNodes.MOTION)required.add(new Requirement("srps.parameter.direction",direction,false));
@@ -307,6 +308,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
 
     @Override public String parameterText(PathAbilityDesign.Node node) {
+        if(builtin==BuiltinNode.FILTER && node.preset()==0)return "srps.node.filter.contact.usage";
         if(builtin==BuiltinNode.RANGE)return Texts.format("srps.block_range_node.text_9", PathAbilityDesign.Node.number(node.range().radius()));
         if(builtin==BuiltinNode.CONSTANT)return Texts.format("srps.builtin_graph_node.text_8", node.presetLabel());
         if(terminal())return Texts.format("srps.builtin_graph_node.text_7", PathAbilityDesign.Node.number(node.setting()*100), node.actionTier());

@@ -52,7 +52,10 @@ public final class UiTestInteractions {
         screen.mouseMoved(point.x,point.y);ui.refreshHoveredElement(local.x,local.y);
     }
     static void click(ModularUIContainerScreen screen,String id) {
-        var point=center(screen,element(screen,id));hover(screen,point);screen.mouseClicked(point.x,point.y,0);screen.mouseReleased(point.x,point.y,0);
+        click(screen,element(screen,id));
+    }
+    static void click(ModularUIContainerScreen screen,UIElement element) {
+        var point=center(screen,element);hover(screen,point);screen.mouseClicked(point.x,point.y,0);screen.mouseReleased(point.x,point.y,0);
     }
     private static void drag(ModularUIContainerScreen screen,Vector2f from,Vector2f to,int button) {
         hover(screen,from);screen.mouseClicked(from.x,from.y,button);var previous=new Vector2f(from);

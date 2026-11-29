@@ -99,6 +99,11 @@ public final class AbilityParameterFeedbackChecks {
             check(blockTrigger.groupChoices().size()==3 && blockTrigger.icon().equals(SrpsTriggers.BLOCK_INTERACT.icon()),"block_triggers_share_one_icon_and_three_options");
         }
         check(!feedback(chain(SrpsAbilityNodes.ENTITY_TYPE_FILTER,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HIT).required().get(1).available(),"type_filter_requires_targets");
+        var contact=chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.FILTER,SrpsAbilityNodes.HARM);
+        var contactInputs=feedback(contact,1,SrpsTriggers.MOVE).required();
+        check(contactInputs.equals(AbilityParameterFeedback.parameters(true,"srps.parameter.entities"))
+            && feedback(contact,1,SrpsTriggers.MOVE).provided().getFirst().available(),"move_contact_filters_only_selected_targets");
+        check(!feedback(contact,1,SrpsTriggers.HIT).provided().getFirst().available(),"contact_still_requires_move");
 
         check(new AbilityParameterFeedback.Parameter("srps.parameter.number",true,true).status().equals("valid"),"present_optional_input_is_green");
         check(new AbilityParameterFeedback.Parameter("srps.parameter.number",false,false).status().equals("missing"),"missing_required_input_is_red");

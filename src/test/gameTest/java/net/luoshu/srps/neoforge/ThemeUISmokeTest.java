@@ -63,13 +63,11 @@ public final class ThemeUISmokeTest {
             case 1 -> {capture("galaxy");click(screen,"path-theme-settings");}
             case 2 -> {
                 capture("settings");menu=screen.getMenu();
-                ((Selector<?>)element(screen,"path-theme-selector")).show();stage=20;ticks=0;return;
-            }
-            case 20 -> {
-                capture("dropdown");((Selector<?>)element(screen,"path-theme-selector")).hide();
+                checkCurrentTheme(screen,"srps:vanilla");
                 switchTheme(screen,"srps:astral");stage=21;ticks=0;return;
             }
             case 21 -> {
+                checkCurrentTheme(screen,"srps:astral");
                 if(transitionShot<4 || PathPageTransition.active())throw new IllegalStateException("theme_reveal_did_not_complete");
                 if(screen.getMenu()!=menu)throw new IllegalStateException("theme_reveal_replaced_menu");
                 capture("astral-revealed");switchTheme(screen,"srps:vanilla");stage=22;ticks=0;return;
@@ -81,7 +79,7 @@ public final class ThemeUISmokeTest {
             case 3 -> {
                 if(screen.getMenu()!=menu || screen.getMenu().getModularUI().select("#path-theme-background, #path-theme-motion").findAny().isPresent())
                     throw new IllegalStateException("appearance_menu_must_only_switch_themes");
-                click(screen,"path-theme-done");
+                ((Dialog)element(screen,"path-theme-dialog")).close();
                 server(player -> PathMenu.open(player,SrpsPaths.TRAILBLAZE));
             }
             case 4 -> {capture("dossier");server(player -> PathSkillTreeMenu.open(player,SrpsPaths.TRAILBLAZE));}
@@ -98,17 +96,17 @@ public final class ThemeUISmokeTest {
             }
             case 8 -> {
                 menu=screen.getMenu();
-                @SuppressWarnings("unchecked") var selector=(Selector<ResourceLocation>)element(screen,"path-theme-selector");
-                selector.setSelected(ResourceLocation.parse("srps:theme_check"),true);
+                clickTheme(screen,"srps:theme_check");
             }
             case 9 -> {
+                checkCurrentTheme(screen,"srps:theme_check");
                 if(menu!=screen.getMenu() || element(screen,"graph-slider-theme_count")!=draft || Math.abs(draft.getValue()-2f)>.001f)
                     throw new IllegalStateException("theme_switch_rebuilt_menu_or_lost_pending_draft");
                 if(PathUiSkin.color("port",0xFFFFFFFF)!=0xFF497359 || PathUiSkin.color("slider_handle",0xFFFFFFFF)!=0xFF71516F)
                     throw new IllegalStateException("custom_palette_not_applied");
                 if(!element(screen,"ability-shell").hasClass("path-solid") || !PathUiSkin.reducedMotion()
                     || PathVisuals.time()!=0)throw new IllegalStateException("registered_appearance_flags_not_applied");
-                capture("live-switch");PathUiConfig.THEME.set("srps:vanilla");click(screen,"path-theme-done");
+                capture("live-switch");PathUiConfig.THEME.set("srps:vanilla");((Dialog)element(screen,"path-theme-dialog")).close();
                 click(screen,"graph-setting-confirm-theme_count");
             }
             case 10 -> {
@@ -141,9 +139,18 @@ public final class ThemeUISmokeTest {
     }
     private static void next() {stage++;ticks=0;}
     private static void switchTheme(ModularUIContainerScreen screen,String id) {
-        @SuppressWarnings("unchecked") var selector=(Selector<ResourceLocation>)element(screen,"path-theme-selector");
-        transitionStart=0;transitionShot=0;selector.setSelected(ResourceLocation.parse(id),true);
+        transitionStart=0;transitionShot=0;clickTheme(screen,id);
         if(!PathPageTransition.active())throw new IllegalStateException("theme_reveal_did_not_start");
+    }
+    private static void clickTheme(ModularUIContainerScreen screen,String id) {
+        var choice=screen.getMenu().getModularUI().select(".path-theme-choice")
+            .filter(button -> id.equals(button.getId())).findFirst().orElseThrow();
+        click(screen,choice);
+    }
+    private static void checkCurrentTheme(ModularUIContainerScreen screen,String id) {
+        var selected=screen.getMenu().getModularUI().select(".path-theme-choice.selected-rule").toList();
+        if(selected.size()!=1 || !id.equals(selected.getFirst().getId()) || !id.equals(PathUiConfig.THEME.get()))
+            throw new IllegalStateException("theme_choice_must_mark_current_selection");
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void render(ScreenEvent.Render.Post event) {

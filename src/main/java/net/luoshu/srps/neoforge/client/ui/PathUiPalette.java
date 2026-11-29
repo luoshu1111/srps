@@ -153,8 +153,8 @@ final class PathUiPalette {
     }
 
     private void labels() {
-        text("text", "label, .dossier-points, .stat-value, .ability-status, .unlock-description, .path-info-line, .path-picker-dialog .path-pack-page-body");
-        text("title_text", ".page-heading, .tree-heading, .center-heading, .path-preview-heading, .ability-node-heading, .unlock-heading, .path-picker-dialog .path-pack-page-title");
+        text("text", "label, .dossier-points, .stat-value, .ability-status, .unlock-description, .path-info-line");
+        text("title_text", ".page-heading, .tree-heading, .center-heading, .path-preview-heading, .ability-node-heading, .unlock-heading");
         text("muted_text", ".muted, .micro, .menu-status, .conversion-hint, .unlock-note, .path-info-note, .ability-node-note, .ability-local-hint, .branch-feedback");
         text("button_text", "button .__button_text__, .path-themed .graph-setting-choice:not(.__disabled__):not(.selected-rule) .__button_text__");
         text("primary_text", ".primary-action:not(.__disabled__) .__button_text__, .preset-primary:not(.__disabled__) .__button_text__, "

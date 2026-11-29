@@ -24,7 +24,7 @@ public final class PathThemeChecks {
     public static void run() {
         uiThemes();
         PathUiPaletteChecks.run();
-        resourcePackPages();
+        resourcePackTheme();
         logoContrast();
         var trailblaze=PathThemes.forPath(SrpsPaths.TRAILBLAZE);
         if(!trailblaze.equals(new PathDefinition.Palette(0xFEC860,0xAA672D,0x40403E)))throw new AssertionError("trailblaze_palette_changed");
@@ -44,49 +44,36 @@ public final class PathThemeChecks {
             throw new AssertionError("Unconfigured path must not inherit a palette: "+path);
         }
     }
-    private static void resourcePackPages() {
+    private static void resourcePackTheme() {
         var info = new PackLocationInfo("rose_orbit", Component.empty(), PackSource.BUILT_IN, Optional.empty());
         var path = Path.of("src/main/resources/resourcepacks/rose_orbit");
         try (var manager = new MultiPackResourceManager(PackType.CLIENT_RESOURCES, List.of(new PathPackResources(info, path)))) {
             reloadUiPack(manager);
             var theme = PathUiResources.THEMES.entries().get(ResourceLocation.parse("rose_orbit:rose"));
             PathUiPaletteChecks.checkPackIcons();
-            var page = PathUiResources.PAGES.entries().get(ResourceLocation.parse("rose_orbit:observatory"));
             for (var image : java.util.stream.Stream.concat(theme.images().values().stream(),theme.icons().values().stream()).toList()) {
                 try (var stream = manager.getResourceOrThrow(image).open()) {
                     if (ImageIO.read(stream) == null) throw new AssertionError("theme_image:" + image);
                 }
             }
-            var lead = page.lead();
-            if (!theme.stylesheet().equals(PathUiTheme.BASE_STYLESHEET) || !lead.image().equals(theme.backgroundImage()))
-                throw new AssertionError("pack_only_theme_and_page_must_share_the_sample_art");
-            try (var image = manager.getResourceOrThrow(lead.image().orElseThrow()).open()) {
+            if (!theme.stylesheet().equals(PathUiTheme.BASE_STYLESHEET))
+                throw new AssertionError("pack_theme_base_stylesheet");
+            try (var image = manager.getResourceOrThrow(theme.backgroundImage().orElseThrow()).open()) {
                 var png = ImageIO.read(image);
-                if (Math.abs((float) png.getWidth()/png.getHeight() - lead.imageRatio()) > .02)
-                    throw new AssertionError("page_image_aspect_ratio");
+                if (png == null) throw new AssertionError("theme_background_image");
             }
             for (var language : List.of("en_us", "zh_cn")) {
                 try (var reader = manager.getResourceOrThrow(ResourceLocation.parse("rose_orbit:lang/" + language + ".json")).openAsReader()) {
                     var keys = JsonParser.parseReader(reader).getAsJsonObject();
-                    for (var key : List.of(theme.name(), page.title(), lead.body().orElseThrow()))
-                        if (!keys.has(key) || keys.get(key).getAsString().isBlank()) throw new AssertionError("page_translation:" + key);
+                    if (!keys.has(theme.name()) || keys.get(theme.name()).getAsString().isBlank())
+                        throw new AssertionError("theme_translation:" + theme.name());
                 }
             }
-            var minimal = JsonParser.parseString("{\"title\":\"example.page.title\"}");
-            var textPage = PathPackPage.CODEC.parse(JsonOps.INSTANCE, minimal).getOrThrow();
-            if (textPage.lead().image().isPresent() || textPage.lead().body().isPresent() || !textPage.sections().isEmpty())
-                throw new AssertionError("page_optional_fields");
-            minimal.getAsJsonObject().add("sections", JsonParser.parseString("[{\"body\":\"example.page.intro\"},{\"image\":\"example:map.png\"}]"));
-            var sections = PathPackPage.CODEC.parse(JsonOps.INSTANCE, minimal).getOrThrow().sections();
-            if (!sections.getFirst().body().orElseThrow().equals("example.page.intro") || sections.getLast().image().isEmpty())
-                throw new AssertionError("page_section_order");
-            minimal.getAsJsonObject().addProperty("image_ratio", 0);
-            if (PathPackPage.CODEC.parse(JsonOps.INSTANCE, minimal).isSuccess()) throw new AssertionError("page_invalid_aspect_ratio");
             reloadUiPack(ResourceManager.Empty.INSTANCE);
-            if (!PathUiResources.THEMES.entries().isEmpty() || !PathUiResources.PAGES.entries().isEmpty())
+            if (!PathUiResources.THEMES.entries().isEmpty())
                 throw new AssertionError("disabled_pack_entries_must_be_removed");
             reloadUiPack(manager);
-            if (!PathUiResources.PAGES.entries().containsValue(page) || !PathUiResources.THEMES.entries().containsValue(theme))
+            if (!PathUiResources.THEMES.entries().containsValue(theme))
                 throw new AssertionError("re_enabled_pack_entries_must_return");
         } catch (IOException error) {
             throw new AssertionError(error);
@@ -96,7 +83,7 @@ public final class PathThemeChecks {
     }
 
     private static void reloadUiPack(ResourceManager manager) {
-        SimpleReloadInstance.of(manager, List.of(PathUiResources.THEMES, PathUiResources.PAGES),
+        SimpleReloadInstance.of(manager, List.of(PathUiResources.THEMES),
             Runnable::run, Runnable::run, CompletableFuture.completedFuture(Unit.INSTANCE)).done().join();
     }
     private static void logoContrast() {

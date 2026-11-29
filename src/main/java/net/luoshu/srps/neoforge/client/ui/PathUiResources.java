@@ -2,45 +2,66 @@ package net.luoshu.srps.neoforge.client.ui;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
-import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
-import java.util.function.Consumer;
+import java.io.IOException;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 
-public final class PathUiResources<T> extends SimpleJsonResourceReloadListener {
-    public static final PathUiResources<PathUiTheme> THEMES = new PathUiResources<>("srps/ui_theme", PathUiTheme.PACK_CODEC);
-    public static final PathUiResources<PathPackPage> PAGES = new PathUiResources<>("srps/ui_page", PathPackPage.CODEC);
-    private final Codec<T> codec;
-    private Map<ResourceLocation, T> entries = Map.of();
+public final class PathUiResources extends SimpleJsonResourceReloadListener {
+    public static final PathUiResources THEMES = new PathUiResources();
+    private Map<ResourceLocation, PathUiTheme> entries = Map.of();
+    private final Map<String, Optional<ResourceLocation>> covers = new HashMap<>();
 
-    private PathUiResources(String directory, Codec<T> codec) {
-        super(new Gson(), directory);
-        this.codec = codec;
+    private PathUiResources() {
+        super(new Gson(), "srps/ui_theme");
     }
 
-    public Map<ResourceLocation, T> entries() {
+    public Map<ResourceLocation, PathUiTheme> entries() {
         return entries;
     }
 
-    void watch(UIElement owner, Consumer<Map<ResourceLocation, T>> update) {
+    Optional<ResourceLocation> cover(ResourceLocation theme) {
+        var resources = Minecraft.getInstance().getResourceManager();
+        return resources.getResource(getPreparedPath(theme)).flatMap(resource ->
+            covers.computeIfAbsent(resource.sourcePackId(), ignored -> loadCover(resource.source())));
+    }
+
+    private Optional<ResourceLocation> loadCover(PackResources pack) {
+        var image = pack.getRootResource("pack.png");
+        if (image == null) return Optional.empty();
+        try (var stream = image.get()) {
+            var texture = new DynamicTexture(NativeImage.read(stream));
+            return Optional.of(Minecraft.getInstance().getTextureManager().register("srps_theme_cover", texture));
+        } catch (IOException error) {
+            LogUtils.getLogger().warn(Texts.format("srps.ui_pack.invalid_definition", pack.packId(), error.getMessage()));
+            return Optional.empty();
+        }
+    }
+
+    void watch(UIElement owner, Runnable update) {
         var refresh = new Runnable() {
-            private Map<ResourceLocation, T> previous;
+            private Map<ResourceLocation, PathUiTheme> previous;
 
             public void run() {
                 if (previous != entries) {
                     previous = entries;
-                    update.accept(entries);
+                    update.run();
                 }
             }
         };
@@ -50,9 +71,11 @@ public final class PathUiResources<T> extends SimpleJsonResourceReloadListener {
 
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> definitions, ResourceManager resources, ProfilerFiller profiler) {
-        var loaded = new TreeMap<ResourceLocation, T>();
+        covers.values().forEach(icon -> icon.ifPresent(id -> Minecraft.getInstance().getTextureManager().release(id)));
+        covers.clear();
+        var loaded = new TreeMap<ResourceLocation, PathUiTheme>();
         definitions.forEach((id, json) -> {
-            codec.parse(JsonOps.INSTANCE, json).ifSuccess(value -> loaded.put(id, value))
+            PathUiTheme.PACK_CODEC.parse(JsonOps.INSTANCE, json).ifSuccess(value -> loaded.put(id, value))
                 .ifError(error -> LogUtils.getLogger().warn(Texts.format("srps.ui_pack.invalid_definition", getPreparedPath(id), error.message())));
         });
         entries = Collections.unmodifiableMap(loaded);

@@ -341,7 +341,8 @@ public final class PathAbilityGraphEditor {
                 .filter(parameter -> !parameter.available() && !parameter.optional()).count();
             visible.add(new PaletteChoice(button,available,exclusive,node.affinity(path),missing));
         }
-        visible.sort(Comparator.comparing(PaletteChoice::connectable,Comparator.reverseOrder())
+        visible.sort(Comparator.comparing((PaletteChoice choice) -> choice.affinity() == PathNodeAffinities.Status.INCOMPATIBLE)
+            .thenComparing(PaletteChoice::connectable,Comparator.reverseOrder())
             .thenComparing(PaletteChoice::exclusive,Comparator.reverseOrder())
             .thenComparing(PaletteChoice::affinity)
             .thenComparingLong(PaletteChoice::missingParameters));
@@ -688,7 +689,13 @@ public final class PathAbilityGraphEditor {
         parameterPopup.style(st -> st.zIndex(PathUiLayers.PARAMETERS));
         var title=new Label().setText(Texts.component("srps.path_ability_graph_editor.format_2", node.label(), (interfaceCondition?"srps.path_ability_graph_editor.text_11":"srps.path_ability_graph_editor.text_10"))).addClass("ability-editor-title");parameterPopup.addChild(title);
         canvas.dragPopup(title,parameterPopup,"graph-parameters");
-        var settings=PathAbilityNodeSettings.create(node,player,value -> interfaceCondition?0:nodeCost(value,source),value -> {submit.accept(value);closeParameterPopup();},
+        var settings=PathAbilityNodeSettings.create(node,player,value -> interfaceCondition?0:nodeCost(value,source),value -> {
+            if(!PathAbilityCircuits.canConnect(player,path,source,value)) {
+                canvas.placementHint(PathAbilityCircuits.unavailable(player,path,source,value));
+                return;
+            }
+            submit.accept(value);closeParameterPopup();
+        },
             (button,preview) -> settingTooltips.put(button,() -> settingTooltip(preview.get(),source)),anchorPicker,
             PathAbilityCircuits.graph(player,path).nodes().stream().noneMatch(existing -> existing.id().equals(node.id())));
         settings.setId("graph-connection-setting");

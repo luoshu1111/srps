@@ -45,7 +45,6 @@ public final class PathClient {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void reloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(PathUiResources.THEMES);
-        event.registerReloadListener(PathUiResources.PAGES);
         event.registerReloadListener((ResourceManagerReloadListener)manager -> {
             PathUiSkin.reloadPalettes();
             GradedSkinTextures.clear();

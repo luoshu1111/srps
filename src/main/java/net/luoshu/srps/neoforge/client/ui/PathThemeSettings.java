@@ -1,14 +1,22 @@
 package net.luoshu.srps.neoforge.client.ui;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
+import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
+import net.luoshu.srps.neoforge.registry.SrpsUiThemes;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
 import net.luoshu.srps.neoforge.ui.common.*;
 import net.minecraft.resources.ResourceLocation;
-import java.util.Map;
+import net.minecraft.world.item.Items;
 import java.util.LinkedHashMap;
-import java.util.List;
 
 public final class PathThemeSettings {
     private PathThemeSettings() {}
@@ -33,51 +41,87 @@ public final class PathThemeSettings {
         var ui=shell.getModularUI();
         var existing=ui.select("#path-theme-dialog").findFirst().orElse(null);
         if(existing instanceof Dialog dialog)return dialog;
-        var dialog=new Dialog();dialog.setId("path-theme-dialog");dialog.addClass("path-picker-dialog");dialog.setTitle(Texts.format("srps.path_theme_settings.text_4"));
+        var dialog = new Dialog();
+        dialog.setId("path-theme-dialog");
+        dialog.setClickOutsideClose(true);
+        dialog.layout(layout -> layout.left(0).top(0));
         dialog.style(s -> s.zIndex(PathUiLayers.PRESETS));
-        var selector=new PathSelector<ResourceLocation>();selector.setId("path-theme-selector");
+        dialog.overlay.addClass("path-selector-popup");
+        dialog.contentContainer.getStyle().backgroundTexture(IGuiTexture.EMPTY);
+        PathVisuals.frame(dialog.overlay, false);
+        var choices = new ScrollerView();
+        choices.addClass("path-theme-choices");
+        choices.viewPort.layout(layout -> layout.paddingAll(0));
+        choices.viewPort.getStyle().backgroundTexture(IGuiTexture.EMPTY);
+        choices.viewContainer.addClass("tooltip-icon-list");
+        choices.verticalScroller.layout(layout -> layout.width(3));
+        choices.scrollerStyle(style -> style.mode(ScrollerMode.VERTICAL)
+            .horizontalScrollDisplay(ScrollDisplay.NEVER).scrollerViewStyle(0));
         var warning = new Label().setText(Texts.component("srps.path_theme_settings.text_2")).addClass("muted");
-        PathUiResources.THEMES.watch(dialog, ignored -> {
-            var names = new LinkedHashMap<ResourceLocation, String>();
-            PathUiSkin.themes().forEach((id, theme) -> {
-                if (PathUiSkin.available(theme)) names.put(id, theme.name());
-            });
-            var configured = ResourceLocation.tryParse(PathUiConfig.THEME.get());
-            options(selector, names, "srps.path_theme_settings.text_3", configured);
-            warning.setDisplay(!names.containsKey(configured));
-        });
-        selector.setOnValueChanged(id -> {
-            if(id!=null && !id.toString().equals(PathUiConfig.THEME.get()))PathPageTransition.theme(shell,() -> {
-                PathUiConfig.THEME.set(id.toString());PathUiConfig.SPEC.save();warning.setDisplay(false);
-            });
-        });
-        var pages = new PathSelector<ResourceLocation>();
-        pages.setId("path-pack-pages");
-        PathUiResources.PAGES.watch(dialog, entries -> {
-            var names = new LinkedHashMap<ResourceLocation, String>();
-            entries.forEach((id, page) -> names.put(id, page.title()));
-            options(pages, names, "srps.ui_pack.pages", null);
-            pages.setDisplay(!names.isEmpty());
-        });
-        pages.setOnValueChanged(id -> {
-            if (id != null) {
-                pages.setValue(null, false);
-                PathPackPage.open(dialog, id);
-            }
-        });
-        dialog.contentContainer.addChildren(selector, warning, pages);
-        dialog.addExternalElement(selector.dialog);
-        dialog.addExternalElement(pages.dialog);
-        var close=new Button().setText(Texts.component("srps.path_theme_settings.text_1"));close.setId("path-theme-done");close.setOnClick(event -> {if(event.button==0)dialog.close();});
-        dialog.buttonContainer.addChild(close);
-        PathUiSupport.decorateButtons(dialog);PathVisuals.frame(dialog.overlay,false);
-        dialog.show(ui);return dialog;
+        PathUiResources.THEMES.watch(dialog, () -> showChoices(shell, dialog, choices, warning));
+        dialog.contentContainer.addChildren(choices, warning);
+        dialog.show(shell);
+        return dialog;
     }
-    private static void options(PathSelector<ResourceLocation> selector, Map<ResourceLocation, String> names,
-                                String placeholder, ResourceLocation selected) {
-        selector.setCandidateUIProvider(id -> new Label().setText(Texts.component(
-            id == null ? placeholder : names.getOrDefault(id, placeholder))).addClass("path-selector-option"));
-        selector.setCandidates(List.copyOf(names.keySet()));
-        selector.setValue(names.containsKey(selected) ? selected : null, false);
+    private static void showChoices(UIElement shell, Dialog dialog, ScrollerView choices, UIElement warning) {
+        var themes = PathUiSkin.themes();
+        themes.values().removeIf(theme -> !PathUiSkin.available(theme));
+        var buttons = new LinkedHashMap<ResourceLocation, Button>();
+        Runnable markCurrent = () -> {
+            var configured = ResourceLocation.tryParse(PathUiConfig.THEME.get());
+            boolean available = themes.containsKey(configured);
+            var current = available ? configured : SrpsUiThemes.DEFAULT;
+            warning.setDisplay(!available);
+            buttons.forEach((id, button) -> {
+                var name = Texts.component(themes.get(id).name());
+                if (id.equals(current)) {
+                    button.addClass("selected-rule");
+                    button.style(style -> style.tooltips(Texts.component("srps.theme.current", name)));
+                } else {
+                    button.removeClass("selected-rule");
+                    button.style(style -> style.tooltips(name));
+                }
+            });
+        };
+        choices.clearAllScrollViewChildren();
+        for (var id : themes.keySet()) {
+            var button = new Button();
+            button.removeChild(button.text);
+            button.setId(id.toString()).addClass("path-theme-choice").addClass("ability-rule-choice");
+            var cover = new UIElement().addClass("path-theme-cover");
+            cover.setAllowHitTest(false);
+            cover.getStyle().backgroundTexture(icon(id, themes.get(id)));
+            button.addChild(cover);
+            button.setOnClick(event -> {
+                if (event.button != 0 || id.toString().equals(PathUiConfig.THEME.get())) return;
+                PathPageTransition.theme(shell, () -> {
+                    PathUiConfig.THEME.set(id.toString());
+                    PathUiConfig.SPEC.save();
+                    markCurrent.run();
+                });
+            });
+            button.getStyle().overlayTexture((graphics, mx, my, x, y, w, h, pt) -> {
+                if (button.hasClass("selected-rule"))
+                    PathUiIconTextures.of(PathUiSkin.current()).selectionFrame.draw(graphics, mx, my, x+1, y+1, w-2, h-2, pt);
+            });
+            buttons.put(id, button);
+            choices.addScrollViewChild(button);
+        }
+        int columns = Math.clamp((int)(shell.getSizeWidth() - 24) / 27, 1, Math.min(5, Math.max(1, buttons.size())));
+        int rows = Math.ceilDiv(buttons.size(), columns);
+        int visibleRows = Math.clamp((int)(shell.getSizeHeight() - 56) / 27, 1, 3);
+        boolean scroll = rows > visibleRows;
+        choices.scrollerStyle(style -> style.verticalScrollDisplay(scroll ? ScrollDisplay.ALWAYS : ScrollDisplay.NEVER));
+        dialog.overlay.layout(layout -> layout.width(columns * 27 + 8 + (scroll ? 3 : 0)));
+        choices.layout(layout -> layout.height(Math.max(1, Math.min(visibleRows, rows)) * 27 - 2));
+        markCurrent.run();
+    }
+
+    private static IGuiTexture icon(ResourceLocation id, PathUiTheme theme) {
+        var cover = PathUiResources.THEMES.cover(id).or(theme::backgroundImage);
+        if (cover.isPresent()) return SpriteTexture.of(cover.get());
+        if (id.equals(SrpsUiThemes.DEFAULT)) return PathVisuals.logo(SrpsPaths.TRAILBLAZE);
+        if (id.equals(ResourceLocation.parse("srps:vanilla"))) return new ItemStackTexture(Items.GRASS_BLOCK);
+        return new ColorRectTexture(theme.color("highlight", theme.color("primary_background", 0xFFD5B77B)));
     }
 }

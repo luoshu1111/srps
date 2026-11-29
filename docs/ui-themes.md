@@ -6,18 +6,17 @@
 
 客户端 `srps-client.toml` 保存所选 `theme` 的 ID。主题字段 `solid_background` 默认为 `false`，`animated` 默认为 `true`。静态主题停用装饰扫描、图标旋转、星系公转和页面转场，保留悬停、选中反馈及背离长按计时。既有 `galaxyRotation` 偏好独立保留。系统属性 `srps.ui.reducedMotion` 可强制减少动效。
 
-## 用玩家资源包添加主题和页面
+## 用玩家资源包添加主题
 
-内置资源包「玫瑰星轨」随模组自动加载。打开命途界面右上角的「外观」，选择「玫瑰星轨」即可换肤。在同一面板的「资源包页面」选择「星环观测札记」即可阅读示例。页面可随任意主题打开。关闭图文页会回到外观面板。
+内置资源包「玫瑰星轨」随模组自动加载。打开命途界面右上角的「外观」，界面正中央会展开主题图标列表。资源包主题优先显示包根目录的 `pack.png`，悬停显示主题名称。点图标即可换肤并保存，描边标出当前主题。点外侧或按 Esc 收起列表。
 
-复制[粉色示例包](../src/main/resources/resourcepacks/rose_orbit)到游戏的 `resourcepacks` 目录。文件夹和 ZIP 均可使用，包的根目录应直接包含 `pack.mcmeta` 和 `assets`。沿用示例时，只换 `assets/rose_orbit/textures/gui/orbit.png` 就能同时更换背景和插画。要和示例同时出现在列表里，改用自己的命名空间，并同步修改 JSON 内的资源 ID。
+复制[粉色示例包](../src/main/resources/resourcepacks/rose_orbit)到游戏的 `resourcepacks` 目录。文件夹和 ZIP 均可使用，包的根目录应直接包含 `pack.mcmeta` 和 `assets`。沿用示例时，只换 `assets/rose_orbit/textures/gui/orbit.png` 就能更换主题背景。要和示例同时出现在列表里，改用自己的命名空间，并同步修改 JSON 内的资源 ID。
 
 | 文件 | 用途 |
 | --- | --- |
 | `assets/<命名空间>/srps/ui_theme/<主题名>.json` | 注册可选主题，ID 为 `<命名空间>:<主题名>` |
-| `assets/<命名空间>/srps/ui_page/<页名>.json` | 注册独立图文页，文件名决定页面 ID |
-| `assets/<命名空间>/textures/gui/*.png` | 提供贴图，可由多个页面或主题共用 |
-| `assets/<命名空间>/lang/{zh_cn,en_us}.json` | 提供主题名、页面标题和正文的双语翻译 |
+| `assets/<命名空间>/textures/gui/*.png` | 提供背景和部件贴图 |
+| `assets/<命名空间>/lang/{zh_cn,en_us}.json` | 提供主题名称的双语翻译 |
 
 ### 用一个色名注册主题
 
@@ -65,23 +64,9 @@
 
 `icons` 的键和目标都写完整的 PNG 资源 ID。触发器通常位于 `textures/ui/ability_rules/`，能力和条件节点通常位于 `textures/ui/ability_nodes/`。同一原图在选择列表、接口槽和画布中共用替换结果。新图整张显示在 16×16 的图标区域，推荐使用 16×16 透明 PNG。单图替换保留新图自带色板，悬停、选中和禁用仍使用主题状态色。
 
-### 用三个参数做页面
-
-```json
-{
-  "title": "rose_orbit.page.observatory",
-  "image": "rose_orbit:textures/gui/orbit.png",
-  "body": "rose_orbit.page.observation"
-}
-```
-
-`title` 为必填语言键。`image` 和 `body` 可独立省略。图片显示在正文上方，默认宽高比为 16∶9。方图填写 `"image_ratio": 1`，该数值为原图宽除以高，取值范围为 0.25 至 8。正文自动换行，长页可滚动。
-
-需要多段时，加上 `"sections": [{"body": "example.page.intro"}, {"image": "example:textures/gui/map.png", "image_ratio": 1}]`。各段按数组顺序接在首页内容下方，支持相同的 `body`、`image`、`image_ratio`。这些页面在客户端显示。涉及玩家数据、解锁或扣费的操作仍通过带 Player 的 Menu 和服务端校验实现。
-
 ### 重载与覆盖
 
-启用、禁用资源包或按 F3+T 后，客户端重新读取定义和图片，已打开的外观面板也会更新列表。移除正在阅读的页面会关闭该图文页。资源包主题具有最高的同 ID 外观优先级，其次是世界数据包、Java 注册和内置后备定义。多个资源包提供同路径文件时，Minecraft 资源包列表中位置较高的包优先。关闭资源包后按相同 ID 重新解析，所选主题不可用时暂用星穹并保留配置中的 ID。
+启用、禁用资源包或按 F3+T 后，客户端重新读取定义和图片，已打开的外观面板也会更新列表。资源包主题具有最高的同 ID 外观优先级，其次是世界数据包、Java 注册和内置后备定义。多个资源包提供同路径文件时，Minecraft 资源包列表中位置较高的包优先。关闭资源包后按相同 ID 重新解析，所选主题不可用时暂用星穹并保留配置中的 ID。
 
 示例配图由内置 imagegen 生成。[查看原图](../src/main/resources/resourcepacks/rose_orbit/assets/rose_orbit/textures/gui/orbit.png)
 
@@ -228,13 +213,13 @@ PathUiSkin.registerTheme(ResourceLocation.parse("example:instrument"), new PathU
 
 `build/check` 继续执行 `verifyUiTheme`：页面 LSS 不得定义外观，`lss/themes/*.lss` 只允许外观属性，不得改变布局。`PathThemeChecks` 验证两个内置定义的 Codec、资源路径、缺省渲染器、非法 ID/RGB、反色隔离、透明度保留、背景/动效注册字段及旧定义默认值。
 
-`PathThemeChecks` 也通过 Minecraft 客户端资源管理器挂载粉色示例包，验证主题和页面发现、贴图宽高比、中英文名称、分段顺序，以及禁用后清除、重新启用后恢复。
+`PathThemeChecks` 也通过 Minecraft 客户端资源管理器挂载粉色示例包，验证主题发现、背景与部件贴图、中英文名称，以及禁用后清除、重新启用后恢复。
 
 新版原版皮肤检查源码 `ThemeUISmokeTest`：
 
 专项启动脚本已清理，测试源码保留；运行前需配置对应测试开关和独立游戏目录。
 
-该专项应使用独立开发存档，截图位于游戏目录的 `screenshots/theme-*.png`。它通过游戏组件 API 操作，不移动系统鼠标、模拟系统按键或切换窗口焦点。覆盖新版原版皮肤的星图、外观面板和下拉列表、注册定义的实心/静态、档案、技能树、参数、临时 Java 配色主题的实时换肤与节点选择；断言换肤前后 Menu 和未确认滑块实例不变，随后确认参数仍能服务端保存。它不替代完整玩法回归，也不测试原皮肤。
+该专项应使用独立开发存档，截图位于游戏目录的 `screenshots/theme-*.png`。它通过游戏组件 API 操作，不移动系统鼠标、模拟系统按键或切换窗口焦点。覆盖新版原版皮肤的星图、外观面板和主题选中状态、注册定义的实心/静态、档案、技能树、参数、临时 Java 配色主题的实时换肤与节点选择；断言换肤前后 Menu 和未确认滑块实例不变，随后确认参数仍能服务端保存。它不替代完整玩法回归，也不测试原皮肤。
 
 星图转场仅缩放星系内容，固定概览底板、标题底板和画布裁剪；描述框标题与费用共用居中标题行。正常预算数字读取主题 `.ability-interface-budget`、`.ability-tooltip-budget` 的文字色，状态警告色仍保留。
 

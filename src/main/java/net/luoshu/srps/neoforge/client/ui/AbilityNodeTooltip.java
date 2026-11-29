@@ -135,6 +135,8 @@ public final class AbilityNodeTooltip {
         if(nextSource!=null && nextSource.hasClass("path-warning-action"))panel.addClass("path-warning-tooltip");
         else panel.removeClass("path-warning-tooltip");
         boolean pathInfo=nextSource!=null && nextSource.hasClass("path-card");
+        boolean themeName=nextSource!=null && nextSource.hasClass("path-theme-choice");
+        if(themeName)panel.addClass("path-theme-name");else panel.removeClass("path-theme-name");
         if(pathInfo)panel.addClass("path-info-tooltip");else panel.removeClass("path-info-tooltip");
         boolean shift=Screen.hasShiftDown() || pathInfo && Screen.hasControlDown();
         boolean changed=!Objects.equals(shown,hover);
@@ -180,7 +182,9 @@ public final class AbilityNodeTooltip {
             hint.setText(Texts.component(shift?"srps.ability_node_tooltip.text_3":"srps.ability_node_tooltip.text_2",PathKeyHints.shift()));
         }
         shown=hover;expanded=shift;
-        float width=Math.min(shift?(root.getSizeHeight()<260?320:254):210,Math.max(1,root.getSizeWidth()-12));
+        float desiredWidth=themeName ? 14 + title.getFont().width(hover.title()) * title.getTextStyle().fontSize() / title.getFont().lineHeight
+            : shift ? (root.getSizeHeight()<260?320:254) : 210;
+        float width=Math.min(desiredWidth,Math.max(1,root.getSizeWidth()-12));
         if(panelWidth!=width) {panelWidth=width;panel.layout(l -> l.width(width));}
         display(panel,true);
         if(reposition)position(root,ui.getLastMouseX(),ui.getLastMouseY());
