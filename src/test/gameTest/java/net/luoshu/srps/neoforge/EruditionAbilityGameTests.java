@@ -14,6 +14,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.Rabbit;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -84,6 +86,42 @@ public final class EruditionAbilityGameTests {
         }
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));rules.set(0,new PathAbilityRule(trigger,List.of()));
         PathAbilityCircuits.applyPreset(player,SrpsPaths.ERUDITION,new PathAbilityDesign.Graph(nodes,edges),rules);
+    }
+    @GameTest(template="empty") public static void preciseSelectionFiltersMixedTargets(GameTestHelper h) {
+        var erodedPlayer = player(h);
+        AbundanceErosion.replace(erodedPlayer, 1, 20);
+        var erodedMob = h.spawn(EntityType.COW, new BlockPos(2, 3, 2));
+        MobErosion.replace(erodedMob, .5);
+        var healthyMob = h.spawn(EntityType.PIG, new BlockPos(3, 3, 2));
+        var huntArrow = SrpsEntities.HUNT_ARROW.get().create(h.getLevel());
+        var arrow = EntityType.ARROW.create(h.getLevel());
+        var input = PathAbilityExecution.Frame.empty().withValue(3.0)
+            .withTargets(List.of(erodedMob, arrow, huntArrow, healthyMob, erodedPlayer));
+        var initial = PathNodeUnlocks.plan(PRECISE_SELECTION).initial();
+        var definition = PRECISE_SELECTION.definition();
+        var eroded = definition.execute(null, initial, input);
+        h.assertTrue(eroded.targets().equals(List.of(erodedMob, erodedPlayer)) && eroded.value() == 3, "only_eroded_entities_in_order");
+        var choices = (PathGraphNode.Choice)definition.controls(initial).getFirst();
+        var arrows = ((PathGraphNode.Option)choices.options().get(1)).update().apply(initial);
+        h.assertTrue(definition.execute(null, arrows, input).targets().equals(List.of(huntArrow)), "only_hunt_arrows");
+        h.assertTrue(definition.execute(null, arrows, eroded) == null, "unmatched_filter_ends_branch");
+        var level = h.getLevel();
+        var zombie = EntityType.ZOMBIE.create(level);
+        var enderman = EntityType.ENDERMAN.create(level);
+        var spider = EntityType.SPIDER.create(level);
+        var cod = EntityType.COD.create(level);
+        var pillager = EntityType.PILLAGER.create(level);
+        var killerBunny = EntityType.RABBIT.create(level);
+        killerBunny.setVariant(Rabbit.Variant.EVIL);
+        var mobs = input.withTargets(List.of(erodedPlayer, huntArrow, zombie, enderman, healthyMob, spider, cod, pillager, killerBunny));
+        var expected = List.<List<Entity>>of(List.of(zombie, pillager, killerBunny), List.of(enderman, spider),
+            List.of(healthyMob, cod), List.of(zombie), List.of(spider), List.of(cod), List.of(pillager));
+        for (int i = 0; i < expected.size(); i++) {
+            var option = (PathGraphNode.Option)choices.options().get(i + 2);
+            var result = definition.execute(null, option.update().apply(initial), mobs);
+            h.assertTrue(result != null && result.targets().equals(expected.get(i)), option.id());
+        }
+        h.succeed();
     }
     @GameTest(template="empty") public static void movementAndPrimarySwitch(GameTestHelper h) {
         var player=player(h);graph(player,SrpsTriggers.MOVE,IGNORE_COLLISION,SUPPORT,EX_NIHILO,CONSTANT,HEAL);

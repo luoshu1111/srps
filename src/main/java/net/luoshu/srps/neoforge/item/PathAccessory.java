@@ -61,6 +61,13 @@ public class PathAccessory extends Item implements ICurioItem {
             }
         });
 
+    public static final DeferredItem<PathAccessory> RETURNING_ARROWHEAD = ITEMS.register("returning_arrowhead", () ->
+        new PathAccessory(SrpsPaths.HUNT, 20, false, 5) {
+            @Override protected int tierPrice(int tier) {
+                return tier == 1 ? 0 : 5 << (tier - 2);
+            }
+        });
+
     public record Progress(int tier, int strength) {
         public static final Progress LOCKED = new Progress(0, 0);
         public static final Codec<Progress> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -124,11 +131,17 @@ public class PathAccessory extends Item implements ICurioItem {
             if (carried.getItem() instanceof PathAccessory item) item.handleHeldStack(player, carried);
         }
     }
+    protected int tierPrice(int tier) { return TIER_COST; }
+    public int upgradeCost(int current, int target) {
+        int cost = 0;
+        for (int tier = current + 1; tier <= target; tier++) cost += tierPrice(tier);
+        return cost;
+    }
     public boolean canPurchaseTo(Player player, int target) {
         int tier = progress(player).tier;
         return player.isAlive() && !player.isSpectator() && (tier > 0 || pointUnlock) && tier < target && target <= maxTier
             && PathData.get(player).selection().unlocked().contains(path) && PathData.getLevel(player, path) >= nodeLevel
-            && PathData.getPathExp(player, path) >= (target - tier) * TIER_COST;
+            && PathData.getPathExp(player, path) >= upgradeCost(tier, target);
     }
     public void purchase(ServerPlayer player, int expectedTier) {
         if (progress(player).tier == expectedTier) purchaseTo(player, expectedTier + 1);
@@ -136,7 +149,7 @@ public class PathAccessory extends Item implements ICurioItem {
     public void purchaseTo(ServerPlayer player, int target) {
         var current = progress(player);
         if (!canPurchaseTo(player, target)) return;
-        PathData.addPathExp(player, path, -(target - current.tier) * TIER_COST);
+        PathData.addPathExp(player, path, -upgradeCost(current.tier, target));
         store(player, new Progress(target, Math.max(1, current.strength)));
     }
     public static Optional<IDynamicStackHandler> slot(Player player, int index) {

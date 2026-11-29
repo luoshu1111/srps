@@ -2,8 +2,11 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.*;
+import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.content.BuiltinAbilityEvents;
+import net.luoshu.srps.neoforge.system.path.content.ResizeNode;
+import net.luoshu.srps.neoforge.system.path.elation.EntityResize;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
@@ -11,6 +14,8 @@ import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -19,6 +24,60 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder("srps_elation")
 @PrefixGameTestTemplate(false)
 public final class ElationGameTests {
+    @GameTest(template="empty")
+    public static void resizeSelfUsesDefaultDurationAndScalesReach(GameTestHelper h) {
+        var player = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "ResizeSelf"));
+        var pos = h.absolutePos(new BlockPos(2, 4, 2));
+        player.setPos(Vec3.atCenterOf(pos));
+        var path = SrpsPaths.ELATION;
+        PathRewards.unlock(player, path);
+        PathData.setLevel(player, path, 100);
+        MainPathManager.select(player, path);
+        TeleportGameTests.unlockNodes(player, SrpsAbilityNodes.SELF, SrpsAbilityNodes.RESIZE);
+        var nodes = List.of(new PathAbilityDesign.Node("self", SrpsAbilityNodes.SELF, 0, 0),
+            new PathAbilityDesign.Node("resize", SrpsAbilityNodes.RESIZE, 0, 0));
+        var rules = new ArrayList<>(Collections.nCopies(5, PathAbilityRule.DEFAULT));
+        rules.set(0, new PathAbilityRule(SrpsTriggers.BLOCK_INTERACT, List.of()));
+        PathAbilityCircuits.applyPreset(player, path, new PathAbilityDesign.Graph(nodes, List.of(
+            new PathAbilityDesign.Edge("root.0", "self"), new PathAbilityDesign.Edge("self", "resize"))), rules);
+        double reach = player.entityInteractionRange(), blockReach = player.blockInteractionRange();
+        double attack = player.getAttributeValue(Attributes.ATTACK_DAMAGE), speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        double width = player.getBbWidth(), height = player.getBbHeight();
+        PathAbilityExecution.triggerBlock(player, SrpsTriggers.BLOCK_INTERACT, pos);
+        var change = player.getData(SrpsPathData.RESIZE);
+        double factor = change.factor();
+        h.assertTrue(java.util.stream.IntStream.rangeClosed(1, 10).anyMatch(t -> close(factor, Math.pow(1.15, t))), "resize_grow_tier");
+        h.assertTrue(change.expires() == h.getLevel().getGameTime() + 200, "resize_default_ten_seconds");
+        h.assertTrue(close(player.entityInteractionRange(), reach * factor) && close(player.blockInteractionRange(), blockReach * factor), "resize_reach");
+        h.assertTrue(close(player.getAttributeValue(Attributes.ATTACK_DAMAGE), attack * factor)
+            && close(player.getAttributeValue(Attributes.MOVEMENT_SPEED), speed * factor), "resize_attack_and_speed");
+        h.assertTrue(close(player.getBoundingBox().getXsize(), width * factor) && close(player.getBoundingBox().getYsize(), height * factor), "resize_player_hitbox");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void resizeReplacesAndExpiresOnDifferentEntities(GameTestHelper h) {
+        var owner = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "ResizeTargets"));
+        var mob = h.spawn(EntityType.ZOMBIE, new BlockPos(2, 4, 2));
+        mob.setNoAi(true);
+        var cart = h.spawn(EntityType.MINECART, new BlockPos(4, 4, 2));
+        var targets = List.<net.minecraft.world.entity.Entity>of(mob, cart);
+        double mobWidth = mob.getBbWidth(), cartWidth = cart.getBbWidth(), attack = mob.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        EntityResize.apply(owner, targets, 1.15, 10);
+        double factor = new ResizeNode.Settings(true, 10).factor();
+        h.assertTrue(EntityResize.apply(owner, targets, factor, .5).equals(targets), "resize_returns_affected_entities");
+        h.assertTrue(close(mob.getBoundingBox().getXsize(), mobWidth * factor)
+            && close(cart.getBoundingBox().getXsize(), cartWidth * factor)
+            && close(mob.getAttributeValue(Attributes.ATTACK_DAMAGE), attack * factor), "resize_replaces_previous_factor");
+        h.assertTrue(EntityResize.apply(owner, targets, 1.15, 0).isEmpty(), "resize_zero_duration_does_not_replace");
+        h.runAfterDelay(12, () -> {
+            h.assertTrue(close(mob.getBoundingBox().getXsize(), mobWidth) && close(cart.getBoundingBox().getXsize(), cartWidth)
+                && close(mob.getAttributeValue(Attributes.ATTACK_DAMAGE), attack), "resize_restores_both_entities");
+            h.succeed();
+        });
+    }
+    private static boolean close(double actual, double expected) { return Math.abs(actual - expected) < 1e-5; }
+
     @GameTest(template="empty")
     public static void nearbyDeathTransfiguresWithBoundaryAndRecursionGuards(GameTestHelper h) {
         var level=h.getLevel();
@@ -29,12 +88,18 @@ public final class ElationGameTests {
         try {
             var path=SrpsPaths.ELATION;
             PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
-            var nodes=List.of(new PathAbilityDesign.Node("block",SrpsAbilityNodes.ENTITY_BLOCK,0,0),
+            var nodes=List.of(new PathAbilityDesign.Node("duration",SrpsAbilityNodes.CONSTANT,0,0),
+                new PathAbilityDesign.Node("self",SrpsAbilityNodes.SELF,0,0),
+                new PathAbilityDesign.Node("block",SrpsAbilityNodes.ENTITY_BLOCK,0,0),
                 new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0));
+            var baseUnlocks=nodes.stream().map(node -> PathNodeUnlocks.plan(node.kind()).branches().getFirst().id())
+                .collect(java.util.stream.Collectors.toSet());
+            player.setData(SrpsPathData.NODE_UNLOCKS,baseUnlocks);
             var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
             rules.set(0,new PathAbilityRule(SrpsTriggers.ENTITY_DEATH,List.of()));
             PathAbilityCircuits.applyPreset(player,path,new PathAbilityDesign.Graph(nodes,List.of(
-                new PathAbilityDesign.Edge("root.0","block"),new PathAbilityDesign.Edge("block","transfigure"))),rules);
+                new PathAbilityDesign.Edge("root.0","duration"),new PathAbilityDesign.Edge("duration","self"),new PathAbilityDesign.Edge("self","block"),
+                new PathAbilityDesign.Edge("block","transfigure"))),rules);
             level.setBlock(pos,Blocks.STONE.defaultBlockState(),3);
             var victim=EntityType.PIG.create(level);
             victim.setPos(player.position().add(16.01,0,0));level.addFreshEntity(victim);
@@ -46,8 +111,14 @@ public final class ElationGameTests {
             h.assertTrue(level.getBlockState(pos).is(Blocks.STONE),"canceled_death_ignored");
             PathAbilityEffects.secondary(() -> BuiltinAbilityEvents.death(new LivingDeathEvent(victim,victim.damageSources().genericKill())));
             h.assertTrue(level.getBlockState(pos).is(Blocks.STONE),"secondary_death_ignored");
+            player.getRandom().setSeed(5);
             victim.hurt(victim.damageSources().genericKill(),Float.MAX_VALUE);
             h.assertTrue(level.getBlockState(pos).isAir(),"real_death_at_radius_boundary_runs_elation_graph");
+            var block=level.getEntitiesOfClass(TransfiguredBlockEntity.class,new net.minecraft.world.phys.AABB(pos)).getFirst();
+            long remaining=block.getPersistentData().getCompound("srps:transfigure").getLong("remaining");
+            h.assertTrue(remaining>20 && remaining<=100 && remaining%20==0,"base_only_random_duration_reaches_transfigure");
+            h.assertTrue(PathNodeUnlocks.owned(player).equals(baseUnlocks)
+                && PathAbilityCircuits.graph(player,path).nodes().equals(nodes),"random_execution_preserves_build_and_unlocks");
             h.succeed();
         } finally {player.discard();}
     }

@@ -21,6 +21,7 @@ public final class SrpsAbilityNodes {
     public static final Kind CONDENSATION=register(new CondensationNode());
     public static final Kind CURRENT_EROSION=register(new CurrentErosionNode());
     public static final Kind APPLY_HUNT_MARK=register(new HuntMarkNode(true));
+    public static final Kind HUNT_ARROW=register(new HuntArrowNode());
     public static final Kind CONVERT_HUNT_MARK=register(new ConvertHuntMarkNode());
     public static final Kind DETONATE_HUNT_MARK=register(new HuntMarkNode(false));
     public static final Kind HARM=builtin(BuiltinNode.HARM);
@@ -41,11 +42,13 @@ public final class SrpsAbilityNodes {
     public static final Kind JUMPING=builtin(BuiltinNode.JUMPING);
     public static final Kind ENTITY_POSITION=register(new EntityPositionNode());
     public static final Kind ENTITY_TYPE_FILTER=register(new EntityTypeFilterNode());
+    public static final Kind PRECISE_SELECTION=register(new PreciseSelectionNode());
     public static final Kind ENTITY_BLOCK=register(new EntityBlockNode());
     public static final Kind BLOCK_RANGE=register(new BlockRangeNode());
 
     public static final Kind BOX_SELECT=register(new BoxSelectNode());
     public static final Kind TRANSFIGURE=register(new TransfigureNode());
+    public static final Kind RESIZE=register(new ResizeNode());
     public static final Kind EXPLOSION=register(new ExplosionNode());
     public static final Kind EX_NIHILO=register(new ExNihiloNode());
 
@@ -99,6 +102,7 @@ public final class SrpsAbilityNodes {
         common(RANDOM_DECIMAL, 20);
         staged(WAIT_TRIGGER, 20, 3, 5);
         PathNodeUnlocks.registerExclusive(APPLY_HUNT_MARK,20,10,20,30,40);
+        PathNodeUnlocks.registerExclusive(HUNT_ARROW,20,30,45,68,101,152,228,342);
         PathNodeUnlocks.registerExclusive(CONVERT_HUNT_MARK,40,java.util.stream.IntStream.range(1,100).map(tier -> 1).toArray());
         PathNodeUnlocks.registerExclusive(DETONATE_HUNT_MARK,40);
         staged(HARM, 20, 5, 10);
@@ -112,6 +116,7 @@ public final class SrpsAbilityNodes {
         PathNodeUnlocks.registerExclusive(CONDENSATION,60,40,50,50,50);
         PathNodeUnlocks.registerExclusive(RANDOM_INTEGER,20);
         PathNodeUnlocks.registerExclusive(TRANSFIGURE,40);
+        PathNodeUnlocks.registerExclusive(RESIZE,20,27,36,49,66,90,121,163,221,298);
         PathNodeUnlocks.registerExclusive(EXPLOSION,60,30,40,50,50);
         PathNodeUnlocks.registerExclusive(AMBER_CREATE,40,10,10,20,20,30,30,40,40,50);
         PathNodeUnlocks.registerExclusive(AMBER_CLUSTER,20);
@@ -119,6 +124,7 @@ public final class SrpsAbilityNodes {
         PathNodeUnlocks.registerExclusive(AMBER_STATE,60);
         PathNodeUnlocks.registerExclusive(AMBER_COATING,40,10,20,20,30,30,40,50);
         PathNodeUnlocks.registerExclusive(EX_NIHILO,20);
+        PathNodeUnlocks.registerExclusive(PRECISE_SELECTION,20);
 
         PathNodeAffinities.register(SrpsPaths.ERUDITION,"reasoning",node -> switch(node.kind().definition().category()) {
             case NUMBER,OPERATOR,JUDGMENT -> true;

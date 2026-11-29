@@ -159,7 +159,7 @@ public final class PathNodeBranches extends UIElement {
         point.tierColumn = true;
         stylePoint(point, () -> item.getDescription().copy().append("\n").append(
             tier.getAsInt() == item.maxTier ? Texts.component("srps.node_unlock.owned") :
-                Texts.component("srps.node_unlock.hold_price", (item.maxTier - tier.getAsInt()) * PathAccessory.TIER_COST)),
+                Texts.component("srps.node_unlock.hold_price", item.upgradeCost(tier.getAsInt(), item.maxTier))),
             () -> level() >= item.nodeLevel, () -> tier.getAsInt() >= item.maxTier, false);
         tooltips.put(point.button, () -> new AbilityNodeTooltip.Content(item.getDescription().getString(),
             item.effect(Math.max(1,tier.getAsInt())).getString(), List.of(), List.of(), List.of()));
@@ -175,7 +175,7 @@ public final class PathNodeBranches extends UIElement {
             BooleanSupplier owned = () -> tier.getAsInt() >= rank;
             stylePoint(child, () -> Texts.component("srps.node_unlock.tier_caption", label, owned.getAsBoolean()
                 ? Texts.component("srps.node_unlock.owned")
-                : Texts.component("srps.node_unlock.cumulative_price", (rank - tier.getAsInt()) * PathAccessory.TIER_COST)),
+                : Texts.component("srps.node_unlock.cumulative_price", item.upgradeCost(tier.getAsInt(), rank))),
                 () -> level() >= item.nodeLevel, owned, true);
             tooltips.put(child.button, () -> new AbilityNodeTooltip.Content(item.getDescription().getString(),
                 item.effect(rank).getString(), List.of(), List.of(), List.of()));

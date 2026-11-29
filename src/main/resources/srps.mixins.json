@@ -4,6 +4,6 @@
   "package": "net.luoshu.srps.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["EntityMovementMixin", "AmberBlockStateMixin", "AmberChunkMixin", "ServerPlayerMovementMixin", "ServerMovementConnectionMixin", "LivingHealthChangeMixin", "PlayerSweepMixin", "ServerRecipeBookMixin", "RedstoneContactMixin"],
-  "client": ["LocalPlayerCollisionMixin", "ErosionLightTextureMixin", "TransfiguredLightingMixin"],
+  "client": ["LocalPlayerCollisionMixin", "ErosionLightTextureMixin", "TransfiguredLightingMixin", "EntityResizeRenderMixin"],
   "injectors": {"defaultRequire": 1}
 }

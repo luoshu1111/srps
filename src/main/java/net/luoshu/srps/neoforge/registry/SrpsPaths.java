@@ -8,6 +8,7 @@ import net.luoshu.srps.neoforge.system.path.nihility.NihilityRewards;
 import net.luoshu.srps.neoforge.system.path.hunt.HuntRewards;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathNodeAffinities;
 import net.luoshu.srps.neoforge.system.path.elation.ElationRewards;
+import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.erudition.EruditionRewards;
 import net.luoshu.srps.neoforge.system.path.destruction.DestructionRewards;
 import net.luoshu.srps.neoforge.system.path.abundance.*;
@@ -18,6 +19,9 @@ import net.minecraft.resources.ResourceLocation;
 public final class SrpsPaths {
     private SrpsPaths() {}
     public static void bootstrap() {}
+    public static final PathDefinition.Parameter RANDOM_NUMBER=new PathDefinition.Parameter(ResourceLocation.parse("srps:random_number"),"srps.parameter.random_number",0,
+        node -> 0,(player,points) -> {},level -> 0,level -> Texts.resolve("srps.elation.random_number.effect"),
+        (node,player) -> node.kind().definition().randomizeNumbers(node,player.getRandom()));
     public static final PathDefinition.Parameter EROSION=new PathDefinition.Parameter(ResourceLocation.parse("srps:erosion"),"srps.parameter.erosion",0,
         AbundanceErosion::contribution,AbundanceErosion::add,
         level -> 0,AbundanceErosion::levelDescription);
@@ -106,7 +110,7 @@ public final class SrpsPaths {
                 "srps.srps_paths.text_40",
                 "srps.srps_paths.text_39"),
             List.of(
-            new PathDefinition.Milestone(0, "srps.srps_paths.text_38", "srps.srps_paths.text_37")),ElationRewards::register,Optional.of(new PathDefinition.Palette(0x54232C,0xC4392D,0xFFB27B)),PathNodeAffinities.Status.POOR));
+            new PathDefinition.Milestone(0, "srps.srps_paths.text_38", "srps.srps_paths.text_37")),ElationRewards::register,Optional.of(new PathDefinition.Palette(0x54232C,0xC4392D,0xFFB27B)),PathNodeAffinities.Status.POOR,List.of(RANDOM_NUMBER)));
     }
     private static PathType voracity() {
         return PathType.register("voracity",new PathDefinition("srps.srps_paths.text_36",ResourceLocation.parse("srps:textures/path_logo/voracity.png"),false,false,

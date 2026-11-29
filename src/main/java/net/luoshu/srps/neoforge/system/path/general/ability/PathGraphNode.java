@@ -6,6 +6,7 @@ import java.util.*;
 import java.util.function.*;
 import net.luoshu.srps.neoforge.system.path.general.*;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.chat.Component;
 
@@ -98,6 +99,19 @@ public abstract class PathGraphNode<P> {
     public List<String> presets() {return List.of();}
     public List<Control> controls(PathAbilityDesign.Node node) {return List.of();}
     public List<Control> controls(PathAbilityDesign.Node node,Player player) {return controls(node);}
+    public PathAbilityDesign.Node randomizeNumbers(PathAbilityDesign.Node node,RandomSource random) {
+        for(var control:controls(node)) {
+            if(control instanceof NumberControl number) {
+                int steps=Math.round((number.max()-number.min())/number.step());
+                int index=random.nextIntBetweenInclusive(0,steps);
+                float value=index==steps?number.max():number.min()+index*number.step();
+                node=number.update().apply(node,value);
+            } else if(control instanceof Adjustment adjustment) {
+                node=adjustment.update().apply(node,random.nextIntBetweenInclusive(adjustment.min(),adjustment.max()));
+            }
+        }
+        return node;
+    }
     public String presetLabel(PathAbilityDesign.Node node) {return "";}
     public boolean presetShowsTier() {return false;}
     public double setting(PathAbilityDesign.Node node) {return 1;}

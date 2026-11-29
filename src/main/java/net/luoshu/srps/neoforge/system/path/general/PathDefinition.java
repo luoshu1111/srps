@@ -7,6 +7,7 @@ import java.util.function.*;
 import net.neoforged.bus.api.IEventBus;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 
 public record PathDefinition(String label,ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
     boolean fallbackUnlock,List<String> unlockConditions,List<String> pointSources,List<Milestone> milestones,
@@ -21,7 +22,17 @@ public record PathDefinition(String label,ResourceLocation icon,boolean enabled,
     public record Parameter(ResourceLocation id,String label,double sourcePoints,
         ToDoubleFunction<PathAbilityDesign.Node> contribution,
         BiConsumer<ServerPlayer,Double> settle,
-        LongToDoubleFunction sourceGrowth,LongFunction<String> levelDescription) {
+        LongToDoubleFunction sourceGrowth,LongFunction<String> levelDescription,
+        BiFunction<PathAbilityDesign.Node,Player,PathAbilityDesign.Node> executionSettings) {
+        public Parameter(ResourceLocation id,String label,double sourcePoints,
+            ToDoubleFunction<PathAbilityDesign.Node> contribution,BiConsumer<ServerPlayer,Double> settle,
+            LongToDoubleFunction sourceGrowth,LongFunction<String> levelDescription) {
+            this(id,label,sourcePoints,contribution,settle,sourceGrowth,levelDescription,(node,player) -> node);
+        }
+        public static PathAbilityDesign.Node forExecution(PathAbilityDesign.Node node,Player player,List<Parameter> parameters) {
+            for(var parameter:parameters)node=parameter.executionSettings.apply(node,player);
+            return node;
+        }
         public Parameter(ResourceLocation id,String label) {this(id,label,0,node -> 0,(player,points) -> {});}
         public Parameter(ResourceLocation id,String label,double sourcePoints,
             ToDoubleFunction<PathAbilityDesign.Node> contribution,
@@ -41,6 +52,7 @@ public record PathDefinition(String label,ResourceLocation icon,boolean enabled,
         }
         public Parameter {
             Objects.requireNonNull(id);Objects.requireNonNull(label);Objects.requireNonNull(contribution);Objects.requireNonNull(settle);Objects.requireNonNull(sourceGrowth);Objects.requireNonNull(levelDescription);
+            Objects.requireNonNull(executionSettings);
             if(!Double.isFinite(sourcePoints) || sourcePoints<0)throw Texts.error("srps.path_definition.text_6");
             if(label.isBlank())throw Texts.error("srps.path_definition.text_5");
         }

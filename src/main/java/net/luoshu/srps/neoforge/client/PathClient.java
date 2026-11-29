@@ -87,6 +87,7 @@ public final class PathClient {
             return renderer.addRenderLayer(new AutoGlowingGeoLayer<>(renderer));
         });
         event.registerEntityRenderer(SrpsEntities.IMAGINARY_ENERGY.get(),NoopRenderer::new);
+        event.registerEntityRenderer(SrpsEntities.HUNT_ARROW.get(),HuntArrowRenderer::new);
         event.registerEntityRenderer(SrpsEntities.CONDENSED_ZOMBIE.get(),CondensedZombieRenderer::new);
         event.registerEntityRenderer(SrpsEntities.TRANSFIGURED_BLOCK.get(),TransfiguredBlockRenderer::new);
     }

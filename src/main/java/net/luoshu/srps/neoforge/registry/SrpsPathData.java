@@ -15,6 +15,7 @@ import net.neoforged.neoforge.registries.*;
 import com.mojang.serialization.*;
 import net.luoshu.srps.neoforge.system.path.hunt.HuntMark;
 import net.luoshu.srps.neoforge.system.path.hunt.HuntConversion;
+import net.luoshu.srps.neoforge.system.path.elation.EntityResize;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
@@ -26,6 +27,12 @@ import net.minecraft.network.codec.ByteBufCodecs;
 public final class SrpsPathData {
     private static final DeferredRegister<AttachmentType<?>> TYPES =
         DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, SrpsNeoForge.MOD_ID);
+    public static final Supplier<AttachmentType<EntityResize.Change>> RESIZE = TYPES.register("resize",
+        () -> AttachmentType.builder(() -> EntityResize.Change.NONE).serialize(EntityResize.Change.CODEC)
+            .sync((holder, player) -> !(holder instanceof net.minecraft.world.entity.LivingEntity),
+                ByteBufCodecs.fromCodec(EntityResize.Change.CODEC)).build());
+    public static final Supplier<AttachmentType<Double>> APPLIED_RESIZE = TYPES.register("applied_resize",
+        () -> AttachmentType.builder(() -> 1.0).build());
     public static final Supplier<AttachmentType<HuntConversion>> HUNT_HEAL_REDUCTION=TYPES.register("hunt_heal_reduction",
         () -> AttachmentType.builder(() -> HuntConversion.EMPTY).serialize(HuntConversion.CODEC).sync(ByteBufCodecs.fromCodec(HuntConversion.CODEC)).build());
     public static final Supplier<AttachmentType<HuntConversion>> HUNT_VULNERABILITY=TYPES.register("hunt_vulnerability",

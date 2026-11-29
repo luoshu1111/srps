@@ -71,6 +71,32 @@ public final class PathNodeRegistrationChecks {
 
     private static void randomChecks() {
         var random=RandomSource.create(741);
+        var parameter=SrpsPaths.RANDOM_NUMBER;
+        for(var path:PathType.values())for(var trigger:PathAbilityRule.Trigger.availableTypes()) {
+            check(trigger.pathParameters(path).contains(parameter)==(path==SrpsPaths.ELATION && trigger.available(path)),
+                "random_number_only_from_active_elation_sources");
+        }
+        var constant=PathNodeUnlocks.plan(SrpsAbilityNodes.CONSTANT).initial();
+        var baseOnly=Set.of(PathNodeUnlocks.plan(constant.kind()).branches().getFirst().id());
+        var rolled=new HashSet<Double>();
+        for(int i=0;i<64;i++)rolled.add(constant.kind().definition().randomizeNumbers(constant,random).setting());
+        check(rolled.equals(Set.of(1.,2.,3.,4.,5.)) && constant.setting()==1
+            && !PathNodeUnlocks.available(baseOnly,constant.withPreset(4)),"base_constant_rolls_every_tier_without_unlocking_it");
+        var range=new PathAbilityDesign.Node("radius",SrpsAbilityNodes.RANGE,0,0)
+            .withRange(new PathAbilityDesign.RangeSettings(3,true,false));
+        var radius=range.kind().definition().randomizeNumbers(range,random).range();
+        check(radius.eventCenter() && !radius.excludeSelf() && radius.radius()>=.01 && radius.radius()<=8
+            && Math.abs(radius.radius()*100-Math.rint(radius.radius()*100))<1e-8,"random_radius_respects_step_and_modes");
+        var music=new PathAbilityDesign.Node("music",SrpsAbilityNodes.PLAY_MUSIC,0,0);
+        var song=(PlayMusicNode)music.kind().definition();
+        var choices=new HashSet<Integer>();var pitches=new HashSet<Integer>();
+        for(int i=0;i<32;i++) {
+            var settings=song.parameters(song.randomizeNumbers(music,random));
+            check(settings.sound().equals(song.parameters(music).sound()) && settings.volume()>=0 && settings.volume()<=100
+                && settings.pitch()>=50 && settings.pitch()<=200,"random_media_settings_keep_selected_sound");
+            choices.add(settings.volume());pitches.add(settings.pitch());
+        }
+        check(choices.size()>1 && pitches.size()>1,"multiple_numeric_settings_vary");
         for(var kind:List.of(SrpsAbilityNodes.RANDOM_INTEGER,SrpsAbilityNodes.RANDOM_DECIMAL)) {
             var definition=(RandomNode)kind.definition();
             var number=new PathAbilityDesign.Node("random",kind,0,0);
@@ -361,12 +387,37 @@ public final class PathNodeRegistrationChecks {
 
     private PathNodeRegistrationChecks() {}
 
+    private static void resizeChecks() {
+        var node = new PathAbilityDesign.Node("resize", SrpsAbilityNodes.RESIZE, 0, 0);
+        var definition = (ResizeNode)node.kind().definition();
+        var plan = PathNodeUnlocks.plan(node.kind());
+        check(plan.owner() == SrpsPaths.ELATION && plan.branches().size() == 10, "resize_unlocks");
+        rejects(() -> definition.advance(node, new PathNodeFlow()));
+        var flow = new PathNodeFlow(SrpsTriggers.HIT, SrpsPaths.ELATION);
+        var requirements = definition.requirements(node, flow, SrpsTriggers.HIT, true, false);
+        check(requirements.get(1).available() && !requirements.get(1).optional()
+            && requirements.get(2).available() && requirements.get(2).optional(), "resize_trigger_parameters");
+        flow.advance(node);
+        check(flow.target == node.kind(), "resize_provides_targets");
+        for (boolean shrink : List.of(false, true)) for (int tier = 1; tier <= 10; tier++) {
+            var configured = definition.configure(node, new ResizeNode.Settings(shrink, 1)).withActionTier(tier);
+            var encoded = PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE, configured).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow().equals(configured), "resize_round_trip");
+            check(Math.abs(definition.setting(configured) - Math.pow(shrink ? .85 : 1.15, tier)) < 1e-8, "resize_factor");
+            check(configured.cost(SrpsPaths.ELATION) == Math.round(200 * Math.pow(1.3, tier - 1)) / 100.0, "resize_cost");
+            check(plan.branches().get(tier - 1).price() == Math.round(20 * Math.pow(1.35, tier - 1)), "resize_points");
+        }
+        rejects(() -> node.withActionTier(0));
+        rejects(() -> node.withActionTier(11));
+    }
+
     public static void run() {
         mediaChecks();
         ParticlePlacementChecks.run();
         randomChecks();
         amberChecks();
         explosionChecks();
+        resizeChecks();
         var elation=SrpsPaths.ELATION;
         check(elation.enabled() && elation.definition().abilities(),"elation_open");
         for(var kind:PathAbilityDesign.Kind.availableTypes()) {
@@ -533,7 +584,22 @@ public final class PathNodeRegistrationChecks {
         check(exactFrame.position()==exact,"precise_position_survives_other_field_updates");
         var positionDefinition=(EntityPositionNode)SrpsAbilityNodes.ENTITY_POSITION.definition();
         var filterDefinition=(EntityTypeFilterNode)SrpsAbilityNodes.ENTITY_TYPE_FILTER.definition();
+        var precisePlan=PathNodeUnlocks.plan(SrpsAbilityNodes.PRECISE_SELECTION);
+        var precise=(PreciseSelectionNode)precisePlan.kind().definition();
+        check(precisePlan.owner()==SrpsPaths.ERUDITION && precisePlan.level()==20,"precise_selection_erudition_unlock");
+        var choices=(PathGraphNode.Choice)precise.controls(precisePlan.initial()).getFirst();
+        check(choices.options().size()==9,"precise_selection_modes");
+        for (int i=0;i<choices.options().size();i++) {
+            var configured=((PathGraphNode.Option)choices.options().get(i)).update().apply(precisePlan.initial());
+            var saved=PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,configured).getOrThrow();
+            check(precise.parameters(configured)==i && PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,saved).getOrThrow().equals(configured),"precise_selection_mode_roundtrip");
+        }
+        var arrowFilter=((PathGraphNode.Option)choices.options().get(1)).update().apply(precisePlan.initial());
+        check(precise.parameters(precisePlan.initial())==0 && precise.parameters(arrowFilter)==1,"precise_selection_switch");
+        rejects(() -> precise.configure(arrowFilter,choices.options().size()));
+        rejects(() -> precise.advance(arrowFilter,new PathNodeFlow()));
         for(var configured:List.of(positionDefinition.configure(new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0),true),
+            arrowFilter,
             filterDefinition.configure(new PathAbilityDesign.Node("filter",SrpsAbilityNodes.ENTITY_TYPE_FILTER,0,0),2))) {
             check(PathAbilityDesign.Node.CODEC.parse(NbtOps.INSTANCE,PathAbilityDesign.Node.CODEC.encodeStart(NbtOps.INSTANCE,configured).getOrThrow()).getOrThrow().equals(configured),"new_node_options_survive_nbt");
             var snapshot=new PathAbilityPresets.Snapshot(new PathAbilityDesign.Graph(List.of(configured),List.of()),Collections.nCopies(5,new PathAbilityRule(SrpsTriggers.BLOCK_BREAK,List.of())));

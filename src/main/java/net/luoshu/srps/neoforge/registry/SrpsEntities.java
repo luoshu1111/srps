@@ -11,6 +11,9 @@ import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 
 public final class SrpsEntities {
     public static final DeferredRegister<EntityType<?>> ENTITIES=DeferredRegister.create(Registries.ENTITY_TYPE,"srps");
+    public static final DeferredHolder<EntityType<?>,EntityType<HuntArrow>> HUNT_ARROW=ENTITIES.register("hunt_arrow",
+        () -> EntityType.Builder.<HuntArrow>of(HuntArrow::new,MobCategory.MISC)
+            .sized(.14F,.14F).clientTrackingRange(6).updateInterval(5).noSave().build("srps:hunt_arrow"));
     public static final DeferredHolder<EntityType<?>,EntityType<ImaginaryEnergyProjectile>> IMAGINARY_ENERGY=ENTITIES.register("imaginary_energy",
         () -> EntityType.Builder.<ImaginaryEnergyProjectile>of(ImaginaryEnergyProjectile::new,MobCategory.MISC)
             .sized(.15F,.15F).clientTrackingRange(8).updateInterval(1).noSave().build("srps:imaginary_energy"));

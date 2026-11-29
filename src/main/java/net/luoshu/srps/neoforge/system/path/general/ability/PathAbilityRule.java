@@ -136,7 +136,9 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         public String displayName() {return node().label();}
         public boolean matches(boolean state) {return preset()==0?state:!state;}
         public boolean matches(Player player) {return kind.definition().matches(player,node());}
-        public boolean matches(Player player,List<PathDefinition.Parameter> parameters) {return kind.definition().matches(player,node(),parameters);}
+        public boolean matches(Player player,List<PathDefinition.Parameter> parameters) {
+            return kind.definition().matches(player,PathDefinition.Parameter.forExecution(node(),player,parameters),parameters);
+        }
     }
     public static final PathAbilityRule DEFAULT=new PathAbilityRule(SrpsTriggers.NONE,List.of());
     public static final Codec<PathAbilityRule> CODEC=RecordCodecBuilder.create(i -> i.group(

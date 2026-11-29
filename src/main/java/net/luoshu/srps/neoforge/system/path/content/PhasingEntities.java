@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.luoshu.srps.neoforge.entity.misc.SectionContents;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.BlockCollisions;
 import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.*;
@@ -46,7 +47,7 @@ public final class PhasingEntities {
         if(movement.lengthSqr()==0 || movement.lengthSqr()<=256 && !SectionContents.mayContain(level,swept,1,PhasingEntities::possiblyProtected))return movement;
         var shapes=new ArrayList<VoxelShape>();
         new BlockCollisions<VoxelShape>(level,entity,swept,false,
-            (pos,shape) -> level.getBlockState(pos).getDestroySpeed(level,pos)<0?shape:Shapes.empty())
+            (pos,shape) -> blocksPhasing(level.getBlockState(pos),level,pos)?shape:Shapes.empty())
             .forEachRemaining(shape -> {if(!shape.isEmpty())shapes.add(shape);});
         double x=movement.x,y=movement.y,z=movement.z;
         y=Shapes.collide(Direction.Axis.Y,box,shapes,y);box=box.move(0,y,0);
@@ -57,7 +58,10 @@ public final class PhasingEntities {
         return new Vec3(x,y,z);
     }
     private static boolean possiblyProtected(BlockState state) {
-        return state.getClass()!=BlockState.class || state.getDestroySpeed(EmptyBlockGetter.INSTANCE,BlockPos.ZERO)<0;
+        return state.getClass()!=BlockState.class || blocksPhasing(state,EmptyBlockGetter.INSTANCE,BlockPos.ZERO);
+    }
+    public static boolean blocksPhasing(BlockState state,BlockGetter level,BlockPos pos) {
+        return state.getDestroySpeed(level,pos)<0;
     }
     public static List<Entity> apply(ServerPlayer owner,List<Entity> targets,double seconds) {
         return apply(owner,targets,seconds,SrpsPaths.TRAILBLAZE);

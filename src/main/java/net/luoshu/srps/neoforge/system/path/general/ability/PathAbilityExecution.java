@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
 import com.google.common.base.Suppliers;
+import net.luoshu.srps.neoforge.entity.misc.HuntArrow;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
 import net.luoshu.srps.neoforge.system.skill.BoxScan;
@@ -400,6 +401,7 @@ public final class PathAbilityExecution {
             node.kind().definition().validateOrigin(trigger);
             node.kind().definition().validateParameters(node,input.pathParameters());
             settlement.ensureParameters(input.pathParameters());
+            node=PathDefinition.Parameter.forExecution(node,player,input.pathParameters());
             if(node.kind()==SrpsAbilityNodes.TRANSFIGURE && largeTerrainMoves.contains(input.block()) && isSpreadTail(id)) {
                 if(ready(id))new SpreadRelease(node,input).run();
                 continue;
@@ -489,6 +491,7 @@ public final class PathAbilityExecution {
         var changes=new ArrayList<MotionChange>();double total=0;
         for(var target:targets) {
             if(target.isPassenger() || !canMove(player,target))continue;
+            if(target instanceof HuntArrow arrow && !arrow.canRedirect(player))continue;
             var vector=direction.resolve(target.position());
             if(!PathAbilityMovement.finite(vector) || vector.lengthSqr()<1e-10)continue;
             Vec3 requested=vector.normalize().scale(speed);
@@ -504,6 +507,8 @@ public final class PathAbilityExecution {
                 Vec3 value=change.after();
                 playerImpulses.put(receiver,new PathMovementSync.Impulse(value.x,value.y,value.z,true));
                 PathAbilityMovement.flight(player,receiver,editorEffectOwner());
+            } else if (target instanceof HuntArrow arrow) {
+                arrow.redirect(player,change.after());
             } else {target.setDeltaMovement(change.after());target.hurtMarked=true;}
         }
         motionEnergy+=total*2;return total;
@@ -538,7 +543,7 @@ public final class PathAbilityExecution {
         return player.level().getEntities((Entity)null,new AABB(center,center).inflate(radius),
             target -> (!excludeSelf || target!=player) && target.position().distanceToSqr(center)<=radius*radius);
     }
-    private static boolean canHarmEntity(ServerPlayer player,Entity target) {
+    public static boolean canHarmEntity(ServerPlayer player,Entity target) {
         if(target instanceof LivingEntity living)return canHarm(player,living);
         return target!=player && target.isAlive() && !target.isSpectator() && !target.isInvulnerable()
             && target.level()==player.level() && !player.isAlliedTo(target) && !target.isAlliedTo(player);

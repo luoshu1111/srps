@@ -106,7 +106,9 @@ public final class PathProgressChecks {
         check(PathAbilityRule.Trigger.availableTypes().equals(List.of(SrpsTriggers.HIT,SrpsTriggers.MARKED_HIT,SrpsTriggers.HURT,SrpsTriggers.MOVE,SrpsTriggers.HEALTH_CHANGE,SrpsTriggers.BLOCK_INTERACT,SrpsTriggers.BLOCK_BREAK,SrpsTriggers.BLOCK_PLACE,SrpsTriggers.ENTITY_DEATH,SrpsTriggers.IMAGINARY_ENERGY_HIT)),"registered_builtin_triggers_are_open");
         check(Set.copyOf(PathAbilityRule.Condition.availableTypes()).equals(Set.of(SrpsAbilityNodes.SNEAKING,
             SrpsAbilityNodes.SPRINTING,SrpsAbilityNodes.JUMPING,SrpsAbilityNodes.KEY_HELD)),"shared_judgments");
-        check(PathAbilityDesign.Kind.availableTypes().size()==45 && PathAbilityDesign.Kind.availableTypes().containsAll(List.of(SrpsAbilityNodes.APPLY_HUNT_MARK,SrpsAbilityNodes.CONVERT_HUNT_MARK,SrpsAbilityNodes.DETONATE_HUNT_MARK)) && PathAbilityDesign.Kind.availableTypes().contains(SrpsAbilityNodes.AMBER_COATING),
+        check(PathAbilityDesign.Kind.availableTypes().size()==48 && PathAbilityDesign.Kind.availableTypes().containsAll(List.of(
+            SrpsAbilityNodes.APPLY_HUNT_MARK,SrpsAbilityNodes.CONVERT_HUNT_MARK,SrpsAbilityNodes.DETONATE_HUNT_MARK,
+            SrpsAbilityNodes.HUNT_ARROW,SrpsAbilityNodes.AMBER_COATING,SrpsAbilityNodes.PRECISE_SELECTION,SrpsAbilityNodes.RESIZE)),
             "built_in_and_registered_extension_nodes_are_available_as_graph_nodes");
     }
     public static void main(String[] args) {

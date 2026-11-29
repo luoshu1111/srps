@@ -2,6 +2,9 @@ package net.luoshu.srps.neoforge.mixin;
 
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityMovement;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberCoating;
+import net.luoshu.srps.neoforge.system.path.elation.EntityResize;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
+import net.minecraft.world.entity.projectile.windcharge.AbstractWindCharge;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.*;
@@ -35,6 +38,14 @@ public abstract class EntityMovementMixin {
         Operation<List<VoxelShape>> original) {
         return entity instanceof TransfiguredBlockEntity && level instanceof ServerLevel server
             ?TransfiguredCollisionIndex.collisions(server,entity,bounds):original.call(level,entity,bounds);
+    }
+    @ModifyVariable(method="setBoundingBox",at=@At("HEAD"),argsOnly=true)
+    private AABB srps$resizeCustomBounds(AABB bounds) {
+        var entity=(Entity)(Object)this;
+        if ((entity instanceof BlockAttachedEntity || entity instanceof Interaction || entity instanceof AbstractWindCharge
+            || entity instanceof TransfiguredBlockEntity) && entity.isAddedToLevel())
+            return EntityResize.scaleBounds(entity,bounds);
+        return bounds;
     }
     @Inject(method="setBoundingBox",at=@At("RETURN"))
     private void srps$collisionBounds(AABB bounds,CallbackInfo ci) {
