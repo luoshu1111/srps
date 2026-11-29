@@ -1282,6 +1282,7 @@
   "srps.amber.state.dissolve": "瓦解",
   "block.srps.amber_crystal_block": "琥珀晶块",
   "block.srps.amber_crystal_faceted": "晶面琥珀晶",
+  "block.srps.truck_figurine": "重卡手办",
   "block.srps.amber_crystal_bricks": "琥珀晶砖",
   "block.srps.amber_crystal_cracked": "裂纹琥珀晶",
   "srps.trigger.entity_death.name": "实体死亡时",
