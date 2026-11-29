@@ -61,7 +61,7 @@ PathData.setMaxImaginaryEnergy(player, 750);
 
 完整规则、测试范围、设计缺口和资源位置见[当前实现清单](docs/implementation-status.md)。动态触发器、修饰器及分支连线见[动态命途技能](docs/dynamic-path-abilities.md)。LDLib2接入笔记见[UI协作指南](docs/ldlib2-ui-guide.md)。
 
-玩家可以用资源包 JSON 和 PNG 添加界面主题和图文页。主题填写名称键和 `"palette": "pink"` 即可生成整套配色，也可以单独换色或换图。游戏资源包列表附有可选的「玫瑰星轨」，可直接启用或复制修改。[资源包制作指南](docs/ui-themes.md)
+玩家可以用资源包 JSON 和 PNG 添加界面主题和图文页。主题填写名称键和 `"palette": "pink"` 即可生成整套配色，也可以单独换色或换图。内置资源包「玫瑰星轨」随模组自动加载，可在命途界面右上角的「外观」中选择。[资源包制作指南](docs/ui-themes.md)
 
 Windows 下的 IDE runClient 现自动使用项目 .gradle/sockets 目录，修复创建世界时的本地 socket 错误。UI 自动验证：`.\build-local.ps1 runClient -PverifyPathUi --offline`（独立测试存档）。
 

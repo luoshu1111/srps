@@ -38,9 +38,9 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 public final class PathClient {
     private PathClient() {}
     @SubscribeEvent
-    public static void exampleResourcePack(AddPackFindersEvent event) {
+    public static void roseOrbitResourcePack(AddPackFindersEvent event) {
         event.addPackFinders(ResourceLocation.parse("srps:resourcepacks/rose_orbit"), PackType.CLIENT_RESOURCES,
-            Texts.component("srps.ui_pack.rose_orbit"), PackSource.BUILT_IN, false, Pack.Position.TOP);
+            Texts.component("srps.ui_pack.rose_orbit"), PackSource.BUILT_IN, true, Pack.Position.BOTTOM);
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void reloadListeners(RegisterClientReloadListenersEvent event) {
