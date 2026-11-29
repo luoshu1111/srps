@@ -4,6 +4,7 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import com.lowdragmc.lowdraglib2.utils.TextUtilities;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.*;
 import java.util.function.Function;
@@ -51,8 +52,8 @@ public final class AbilityNodeTooltip {
     private Hover shown;
     private UIElement hoveredSource;
     private int listGapTicks;
-    private boolean expanded,placeLeft,placeAbove;
-    private float panelWidth=210,left=Float.NaN,top=Float.NaN,scale=1;
+    private boolean hasDetails,expanded,placeLeft,placeAbove;
+    private float expandedTextWidth,panelWidth=210,left=Float.NaN,top=Float.NaN,scale=1;
     private AbilityNodeTooltip(UIElement root,Function<UIElement,Content> source) {
         panel.setId("ability-node-tooltip");panel.addClass("ability-tooltip");panel.setAllowHitTest(false);panel.setDisplay(false);
         panel.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(panelWidth));panel.style(s -> s.zIndex(PathUiLayers.TOOLTIP));
@@ -136,10 +137,9 @@ public final class AbilityNodeTooltip {
         if(nextSource!=null && nextSource.hasClass("path-warning-action"))panel.addClass("path-warning-tooltip");
         else panel.removeClass("path-warning-tooltip");
         boolean pathInfo=nextSource!=null && nextSource.hasClass("path-card");
+        boolean changed=!Objects.equals(shown,hover) || pathInfo!=panel.hasClass("path-info-tooltip");
         if(pathInfo)panel.addClass("path-info-tooltip");else panel.removeClass("path-info-tooltip");
-        boolean shift=Screen.hasShiftDown() || pathInfo && Screen.hasControlDown();
-        boolean changed=!Objects.equals(shown,hover);
-        boolean reposition=changed || expanded!=shift || !panel.isDisplayed();
+        boolean pathPage=pathInfo && (Screen.hasShiftDown() || Screen.hasControlDown());
         if(changed) {
             PathVisuals.exclusiveWatermark(panel,content.exclusivePath());
             display(affinities,content.path()!=null);
@@ -166,27 +166,42 @@ public final class AbilityNodeTooltip {
             display(incompatibility,incompatible);
             display(footer,incompatible || !content.progress().isEmpty());
             var titleText=hover.title();
-            var summaryText=hover.summary(pathInfo && !shift);
+            var summaryText=hover.summary(pathInfo && !pathPage);
             title.setText(pathInfo?titleText.copy().withStyle(style -> style.withBold(true)):titleText);
-            summary.setText(pathInfo && !shift?summaryText.copy().withStyle(style -> style.withBold(true)):summaryText);
+            summary.setText(pathInfo && !pathPage?summaryText.copy().withStyle(style -> style.withBold(true)):summaryText);
             display(summary,!summaryText.getString().isBlank());
             if(previous==null || !previous.provided().equals(content.provided()))parameterLines(provided,"srps.ability_node_tooltip.text_5",content.provided(),"ability-tooltip-provided");
             if(previous==null || !previous.required().equals(content.required()))parameterLines(required,"srps.ability_node_tooltip.text_4",content.required(),"ability-tooltip-required");
             display(parameters,content.path()!=null || !content.provided().isEmpty() || !content.required().isEmpty() || !content.progress().isEmpty());
-            if(previous==null || !previous.details().equals(content.details()))lines(details,content.details(),"ability-tooltip-copy");
-            display(hint,!content.details().isEmpty());
+            if(previous==null || !previous.details().equals(content.details())) {
+                lines(details,content.details(),"ability-tooltip-copy");
+                hasDetails=details.getChildren().stream().anyMatch(UIElement::isDisplayed);
+            }
+            display(hint,hasDetails);
         }
-        if(changed || expanded!=shift) {
-            display(details,shift && !content.details().isEmpty());
-            hint.setText(Texts.component(shift?"srps.ability_node_tooltip.text_3":"srps.ability_node_tooltip.text_2",PathKeyHints.shift()));
+        boolean showDetails=hasDetails && Screen.hasShiftDown();
+        boolean expand=pathPage || showDetails;
+        boolean reposition=changed || expanded!=expand || !panel.isDisplayed();
+        if(changed || expanded!=expand) {
+            display(details,showDetails);
+            if(hasDetails)hint.setText(Texts.component(showDetails?"srps.ability_node_tooltip.text_3":"srps.ability_node_tooltip.text_2",PathKeyHints.shift()));
+            expandedTextWidth=pathPage?textWidth(summary):0;
+            if(showDetails)for(var row:details.getChildren())
+                if(row.isDisplayed())expandedTextWidth=Math.max(expandedTextWidth,textWidth((Label)row));
         }
-        shown=hover;expanded=shift;
+        shown=hover;expanded=expand;
         float desiredWidth=nextSource!=null && nextSource.hasClass("path-theme-choice") ? 254
-            : shift ? (root.getSizeHeight()<260?320:254) : 210;
+            : Math.clamp(expandedTextWidth+16,210,root.getSizeHeight()<260?320:254);
         float width=Math.min(desiredWidth,Math.max(1,root.getSizeWidth()-12));
         if(panelWidth!=width) {panelWidth=width;panel.layout(l -> l.width(width));}
         display(panel,true);
         if(reposition)position(root,ui.getLastMouseX(),ui.getLastMouseY());
+    }
+    private static float textWidth(Label label) {
+        var font=label.getFont();
+        var styled=TextUtilities.withFont(label.getText(),label.getTextStyle().font());
+        int width=font.split(styled,Integer.MAX_VALUE).stream().mapToInt(font::width).max().orElse(0);
+        return (float)Math.ceil(width*label.getTextStyle().fontSize()/font.lineHeight);
     }
     private Hover contentFor(UIElement element,Function<UIElement,Content> source) {
         var content=source.apply(element);
@@ -285,7 +300,7 @@ public final class AbilityNodeTooltip {
             }
             boolean visible=i<values.size();
             if(visible)text(label,values.get(i));
-            display(label,visible);
+            display(label,visible && !label.getText().getString().isBlank());
         }
     }
     private static void display(UIElement element,boolean visible) {if(element.isDisplayed()!=visible)element.setDisplay(visible);}

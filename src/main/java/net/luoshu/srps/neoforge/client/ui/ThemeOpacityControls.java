@@ -38,14 +38,14 @@ final class ThemeOpacityControls extends UIElement {
     void open() { list(page); }
 
     private void list(int requested) {
-        var keys = new LinkedHashSet<>(List.of("page_background", "panel", "tooltip_background", "tooltip_header", "tooltip_section"));
+        var keys = new LinkedHashSet<>(List.of("page_background", "panel", "path_tooltip_background", "tooltip_background", "tooltip_header", "tooltip_section"));
         keys.addAll(ThemeEditorRoles.SURFACES);
         keys.addAll(data.opacity.keySet());
         String query = search.getText().strip();
         String folded = query.toLowerCase(Locale.ROOT);
         var matches = new ArrayList<String>();
         for (String key : keys) {
-            if (key.toLowerCase(Locale.ROOT).contains(folded) || ThemeEditorRoles.label(key).getString().toLowerCase(Locale.ROOT).contains(folded)) matches.add(key);
+            if (key.toLowerCase(Locale.ROOT).contains(folded) || label(key).getString().toLowerCase(Locale.ROOT).contains(folded)) matches.add(key);
         }
         if (!query.isEmpty() && matches.isEmpty()) matches.add(query);
         else if (!query.isEmpty() && !keys.contains(query) && query.matches("[a-z0-9_.:-]+")) matches.add(query);
@@ -60,16 +60,18 @@ final class ThemeOpacityControls extends UIElement {
         PathUiSupport.decorateButtons(rows);
     }
 
+    private static Component label(String key) {
+        return key.equals("tooltip_background") ? Texts.component("srps.theme_editor.role.item_tooltip_background") : ThemeEditorRoles.label(key);
+    }
+
     private void row(String key) {
         float fallback = switch (key) {
             case "page_background" -> 245 / 255f;
             case "tooltip_background" -> 198 / 255f;
-            case "tooltip_header" -> 60 / 255f;
-            case "tooltip_section" -> 76 / 255f;
             default -> 1;
         };
         float value = data.opacity.getOrDefault(key, fallback);
-        var name = new Label().setText(ThemeEditorRoles.label(key)).addClass("theme-opacity-name");
+        var name = new Label().setText(label(key)).addClass("theme-opacity-name");
         var slider = new Slider.Horizontal();
         slider.setId("theme-opacity-" + key).addClass("ability-slider");
         slider.setRange(0, 100);

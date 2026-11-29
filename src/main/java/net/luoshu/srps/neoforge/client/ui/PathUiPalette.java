@@ -41,8 +41,11 @@ final class PathUiPalette {
     }
 
     private void paint(String role, String selectors, String declaration, String solid, int defaultAlpha, Integer defaultRgb) {
+        paint(role, selectors, declaration, solid, defaultAlpha, defaultRgb, theme.opacity().get(role));
+    }
+
+    private void paint(String role, String selectors, String declaration, String solid, int defaultAlpha, Integer defaultRgb, Float opacity) {
         var image = theme.images().get(role);
-        var opacity = theme.opacity().get(role);
         var rgb = theme.colors().get(role);
         if (rgb == null && opacity != null) rgb = defaultRgb;
         if (image == null && rgb == null) return;
@@ -90,10 +93,12 @@ final class PathUiPalette {
         background("divider", ".path-action-divider");
         background("socket_background", ".path-themed .ability-rule-socket");
         var tooltip = ".ability-tooltip:not(.danger-tooltip)";
-        paint("tooltip_background", tooltip, "background: $", "rect($)", 198, 0x0D151F);
-        paint("tooltip_header", tooltip + " .ability-tooltip-header", "background: $", "rect($)", 60, 0x18222C);
+        paint("tooltip_background", ".ability-tooltip.reference-tooltip", "background: $", "rect($)", 198, 0x0D151F);
+        paint("tooltip_background", tooltip + ":not(.reference-tooltip)", "background: $", "rect($)", 255, 0x0D151F,
+            theme.opacity().get("path_tooltip_background"));
+        paint("tooltip_header", tooltip + " .ability-tooltip-header", "background: $", "rect($)", 255, 0x18222C);
         paint("tooltip_section", tooltip + " .ability-tooltip-parameter-copy, " + tooltip + " .ability-tooltip-affinities, " + tooltip + " .ability-tooltip-footer",
-            "background: $", "rect($)", 76, 0x18222C);
+            "background: $", "rect($)", 255, 0x18222C);
         background("tooltip_divider", ".ability-tooltip .ability-tooltip-divider");
         border("frame", ".path-themed .path-page-frame, .path-themed .path-panel-frame, .path-themed .path-button-frame");
         border("page_frame", ".path-themed .path-page-frame");

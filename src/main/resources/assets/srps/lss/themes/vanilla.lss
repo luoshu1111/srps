@@ -60,13 +60,13 @@
 .path-themed .graph-node.ability-over-budget .graph-node-title { text-color: #963d47; }
 
 .path-themed #ability-node-tooltip {
-    background: group(built-in(ui-mc:RECT_2) color(#c6ffffff), border(-1, #a9aba8));
+    background: group(built-in(ui-mc:RECT_2), border(-1, #a9aba8));
 }
 .path-themed .reference-tooltip {
     background: group(rect(#d01d2022), border(-1, #848e9490));
 }
 .path-themed .reference-tooltip .ability-tooltip-divider { background: rect(#929fa6a3); }
-.path-themed .ability-tooltip-header { background: rect(#70c9cac7); }
+.path-themed .ability-tooltip-header { background: rect(#c9cac7); }
 .path-themed .ability-tooltip-divider { background: rect(#696b69); }
 .path-themed .ability-tooltip-parameter-copy, .path-themed .ability-tooltip-affinities, .path-themed .ability-tooltip-footer {
     background: built-in(ui-mc:RECT_1) color(#59515456);

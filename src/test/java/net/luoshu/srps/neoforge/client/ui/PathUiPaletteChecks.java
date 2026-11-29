@@ -22,7 +22,8 @@ public final class PathUiPaletteChecks {
             Map.of("frame", 0x123456, "tooltip_background", 0x245678, "tooltip_frame", 0x356789, "tooltip_title", 0x46789A),
             List.of());
         var palette = Stylesheet.parse(PathUiPalette.rules(theme));
-        require(palette, ".ability-tooltip:not(.danger-tooltip)", "background", "rect(#c6245678)");
+        require(palette, ".ability-tooltip.reference-tooltip", "background", "rect(#c6245678)");
+        require(palette, ".ability-tooltip:not(.danger-tooltip):not(.reference-tooltip)", "background", "rect(#245678)");
         require(palette, ".path-themed .ability-tooltip:not(.danger-tooltip)", "overlay", "border(-1, #356789)");
         require(palette, ".ability-tooltip:not(.danger-tooltip):not(.path-warning-tooltip) .ability-tooltip-title", "text-color", "#46789a");
         require(palette, ".path-themed .path-panel-frame", "overlay", "border(-1, #123456)");
@@ -170,7 +171,9 @@ public final class PathUiPaletteChecks {
         require(sheet, ".path-themed .path-button-frame", "overlay", "sprite(example:frame.png)");
         require(sheet, "button", "hover-background", "sprite(example:hover.png)");
         var tooltip = ".ability-tooltip:not(.danger-tooltip)";
-        require(sheet, tooltip, "background", "sprite(example:glass.png) color(#80ffffff)");
+        var pathTooltip = tooltip + ":not(.reference-tooltip)";
+        require(sheet, ".ability-tooltip.reference-tooltip", "background", "sprite(example:glass.png) color(#80ffffff)");
+        require(sheet, pathTooltip, "background", "sprite(example:glass.png)");
         require(sheet, tooltip + " .ability-tooltip-header", "background", "rect(#0018222c)");
         for (var section : List.of("parameter-copy", "affinities", "footer"))
             require(sheet, tooltip + " .ability-tooltip-" + section, "background", "rect(#18222c)");
@@ -185,6 +188,10 @@ public final class PathUiPaletteChecks {
         var encoded = PathUiTheme.PACK_CODEC.encodeStart(JsonOps.INSTANCE, theme).getOrThrow();
         if (!theme.equals(PathUiTheme.PACK_CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow()))
             throw new AssertionError("image_and_alpha_round_trip");
+        json.getAsJsonObject("opacity").addProperty("path_tooltip_background", 0.25);
+        var split = Stylesheet.parse(PathUiPalette.rules(PathUiTheme.PACK_CODEC.parse(JsonOps.INSTANCE, json).getOrThrow()));
+        require(split, pathTooltip, "background", "sprite(example:glass.png) color(#40ffffff)");
+        require(split, ".ability-tooltip.reference-tooltip", "background", "sprite(example:glass.png) color(#80ffffff)");
         json.getAsJsonObject("opacity").addProperty("tooltip_background", 1.1);
         if (PathUiTheme.PACK_CODEC.parse(JsonOps.INSTANCE, json).isSuccess()) throw new AssertionError("invalid_opacity");
     }

@@ -402,6 +402,8 @@
   "srps.theme_editor.role.title_text": "Title text",
   "srps.theme_editor.role.toolbar_icon": "Toolbar icon",
   "srps.theme_editor.role.tooltip_background": "Tooltip background",
+  "srps.theme_editor.role.item_tooltip_background": "Item & accessory tooltip",
+  "srps.theme_editor.role.path_tooltip_background": "Path tooltip",
   "srps.theme_editor.role.tooltip_divider": "Tooltip divider",
   "srps.theme_editor.role.tooltip_frame": "Tooltip frame",
   "srps.theme_editor.role.tooltip_header": "Tooltip header",

@@ -160,7 +160,7 @@ public final class ReferencePageTooltip {
         if(player==null)return;
         var content=stack.get(PathReferencePage.CONTENT);
         var preset=content==null?null:content.preset().resolve(player.registryAccess());
-        boolean showUnlocks=Screen.hasShiftDown();
+        boolean showUnlocks=preset!=null && Screen.hasShiftDown();
         var view=new View(content==null?null:content.preset(),content==null?0:content.wear(),preset,
             stack.getDamageValue(),stack.getMaxDamage(),preset==null?0:PathData.getLevel(player,preset.path),
             showUnlocks?PathNodeUnlocks.owned(player):Set.of(),showUnlocks,graphics.guiWidth(),graphics.guiHeight(),
@@ -209,7 +209,11 @@ public final class ReferencePageTooltip {
     private static Card build(View view) {
         var missing=view.showUnlocks && view.preset!=null?view.preset.missing(view.owned):List.<Component>of();
         int desired=214;
-        if(view.showUnlocks)desired=Math.max(desired,missing.size()>5?Math.max(280,view.width*3/4):280);
+        boolean twoColumns=missing.size()>5 && view.width-8>=214;
+        if(twoColumns) {
+            int longest=missing.stream().mapToInt(Minecraft.getInstance().font::width).max().orElse(0);
+            desired=Math.clamp(21+2*longest,desired,Math.max(280,view.width*3/4));
+        }
         int width=Math.min(desired,Math.max(32,view.width-8));
         var root=new UIElement().addClass("path-themed");
         var panel=panel(width);
@@ -237,7 +241,7 @@ public final class ReferencePageTooltip {
                 if(missing.isEmpty())line(panel,Texts.component("srps.reference.complete"),"ability-tooltip-provided");
                 else {
                     line(panel,Texts.component("srps.reference.missing"),"ability-tooltip-required");
-                    if(missing.size()>5 && width>=280) {
+                    if(twoColumns) {
                         var row=new UIElement().layout(l -> l.flexDirection(FlexDirection.ROW).gapAll(5));
                         var left=new UIElement().layout(l -> l.width((width-21)/2f).gapAll(2));
                         var right=new UIElement().layout(l -> l.width((width-21)/2f).gapAll(2));

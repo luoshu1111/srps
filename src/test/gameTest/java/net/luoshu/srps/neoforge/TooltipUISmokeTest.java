@@ -133,7 +133,17 @@ public final class TooltipUISmokeTest {
                 case 2 -> {
                     if(!Screen.hasShiftDown() && ticks<60) {shift(true);return;}
                     require(Screen.hasShiftDown(),"native_shift_input_missing");hover(node);root.screenTick();render();
-                    require(element("ability-tooltip-details").isDisplayed(),"shift_details_missing");reused();bounds();shift(false);
+                    require(element("ability-tooltip-details").isDisplayed(),"shift_details_missing");reused();bounds();
+                    hover(element("tooltip-neighbor"));root.screenTick();render();
+                    require(panel().getSizeWidth()==210 && !element("ability-tooltip-details").isDisplayed(),"shift_widened_plain_tooltip");
+                    content=new AbilityNodeTooltip.Content(CONTENT.title(),CONTENT.summary(),List.of(),List.of(),List.of(" "));
+                    hover(node);root.screenTick();render();
+                    require(panel().getSizeWidth()==210 && !element("ability-tooltip-hint").isDisplayed()
+                        && !element("ability-tooltip-details").isDisplayed(),"blank_details_expanded");
+                    content=new AbilityNodeTooltip.Content(CONTENT.title(),CONTENT.summary(),List.of(),List.of(),List.of("srps.parameter.flow"));
+                    root.screenTick();render();
+                    require(panel().getSizeWidth()==210 && element("ability-tooltip-details").isDisplayed(),"short_details_widened_tooltip");
+                    content=CONTENT;shift(false);
                 }
                 case 3 -> {
                     require(!Screen.hasShiftDown(),"shift_release_missing");hover(node);root.screenTick();render();

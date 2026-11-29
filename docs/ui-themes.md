@@ -68,7 +68,7 @@ Single square 1:1 Minecraft resource pack icon. Crisp small pixel-art emblem, de
 
 `background_image` 将整张 PNG 铺到主页面的装饰层。可直接复制[完整粉色示例](../src/main/resources/resourcepacks/rose_orbit/assets/rose_orbit/srps/ui_theme/rose.json)。资源包省略 `stylesheet` 时使用公共基础样式，省略 `renderer` 时使用 `srps:plain`。
 
-有背景图的主题可加 `"blur_tooltip_background": true`。命途界面或主题物品的悬浮说明出现时，只有说明框覆盖的区域会柔化，文字和图标保持清晰。默认关闭。用 `opacity.tooltip_background` 调整浮窗底色的不透明度，例如 `0.7` 可以透出柔化后的背景。
+有背景图的主题可加 `"blur_tooltip_background": true`。命途界面或主题物品的悬浮说明出现时，只有说明框覆盖的区域会柔化，文字和图标保持清晰。默认关闭。`opacity.tooltip_background` 控制物品与饰品提示的底板，已有主题继续使用此字段。命途界面的描述框默认使用实心底板，可用 `opacity.path_tooltip_background` 独立调整。例如设为 `0.7` 时，节点描述框会透出柔化后的背景。两类提示仍共用 `tooltip_background` 的颜色与贴图。
 
 ### 替换局部图片与调整透明度
 

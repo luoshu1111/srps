@@ -350,6 +350,8 @@
   "srps.theme_editor.role.title_text": "标题文字",
   "srps.theme_editor.role.toolbar_icon": "工具栏图标",
   "srps.theme_editor.role.tooltip_background": "悬浮框 · 底色",
+  "srps.theme_editor.role.item_tooltip_background": "物品与饰品提示底板",
+  "srps.theme_editor.role.path_tooltip_background": "命途描述框底板",
   "srps.theme_editor.role.tooltip_divider": "悬浮框 · 分隔线",
   "srps.theme_editor.role.tooltip_frame": "悬浮框 · 边框",
   "srps.theme_editor.role.tooltip_header": "悬浮框 · 标题区",
