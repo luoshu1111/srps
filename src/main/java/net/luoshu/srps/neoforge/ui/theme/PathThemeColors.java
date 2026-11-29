@@ -121,6 +121,8 @@ public final class PathThemeColors {
         }).orElse(this.overrides);
     }
 
+    public Optional<Palette> palette() { return palette; }
+    public Map<String,Integer> overrides() { return overrides; }
     public Map<String,Integer> resolved() { return resolved; }
 
     @Override public boolean equals(Object other) {

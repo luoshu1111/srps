@@ -54,7 +54,10 @@ final class ThemeEditorRoles {
     Set<String> keys(Section section, ThemeEditorData data, Supplier<PathThemeColors.Palette> palette) {
         var keys = new LinkedHashSet<String>();
         switch (section) {
-            case GENERAL -> keys.addAll(GENERAL);
+            case GENERAL -> {
+                keys.addAll(GENERAL);
+                if (data.editingId != null) keys.removeAll(List.of("cover", "description"));
+            }
             case COLORS -> {
                 var known = new TreeSet<>(new PathThemeColors(Optional.of(palette.get()), Map.of()).resolved().keySet());
                 known.addAll(EXTRA_COLORS);

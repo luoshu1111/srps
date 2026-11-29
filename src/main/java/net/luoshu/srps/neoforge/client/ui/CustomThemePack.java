@@ -38,7 +38,12 @@ record CustomThemePack(ResourceLocation themeId, String packId) {
                  boolean blur, ResourceLocation stylesheet, ResourceLocation renderer, Optional<ResourceLocation> background,
                  Map<String, ResourceLocation> images, Map<ResourceLocation, ResourceLocation> icons, Map<String, Float> opacity,
                  Map<ResourceLocation, Path> files, Path cover, String description, String stylesheetText, String nameKey,
-                 Map<String, ThemeEditorData.Translation> translations) {}
+                 Map<String, ThemeEditorData.Translation> translations) {
+        PathUiTheme theme(ResourceLocation id) {
+            return new PathUiTheme(nameKey.isBlank() ? id.toLanguageKey("theme") : nameKey, stylesheet, renderer, scheme,
+                inverted, solid, animated, background, images, icons, opacity, blur);
+        }
+    }
 
     static boolean generated(ResourceLocation id, PathUiTheme theme) {
         return id.getNamespace().equals(NAMESPACE) && theme.name().equals(id.toLanguageKey("theme"));
@@ -60,8 +65,7 @@ record CustomThemePack(ResourceLocation themeId, String packId) {
     }
 
     static void writeArchive(Path output, ResourceLocation id, Draft draft) throws IOException {
-        var theme = new PathUiTheme(draft.nameKey().isBlank() ? id.toLanguageKey("theme") : draft.nameKey(), draft.stylesheet(), draft.renderer(), draft.scheme(),
-            draft.inverted(), draft.solid(), draft.animated(), draft.background(), draft.images(), draft.icons(), draft.opacity(), draft.blur());
+        var theme = draft.theme(id);
         var metadata = new JsonObject();
         var pack = new JsonObject();
         pack.addProperty("pack_format", SharedConstants.getCurrentVersion().getPackVersion(PackType.CLIENT_RESOURCES));
@@ -157,6 +161,9 @@ record CustomThemePack(ResourceLocation themeId, String packId) {
         var repository = client.getResourcePackRepository();
         repository.reload();
         if (!repository.isAvailable(packId)) throw new IOException(packId);
+        var selected = List.copyOf(repository.getSelectedIds());
+        if (selected.contains(packId) && !selected.getLast().equals(packId) && !PathUiResources.THEMES.fromPack(this))
+            repository.removePack(packId);
         if (repository.addPack(packId)) client.options.updateResourcePacks(repository);
         else client.reloadResourcePacks();
     }

@@ -197,6 +197,8 @@
   "srps.path_galaxy.text_2": "固定星系",
   "srps.path_theme_settings.text_2": "所选主题不可用，暂用星穹",
   "srps.theme.current": "当前 · %s",
+  "srps.theme_editor.edit_hint": "%s＋左键编辑主题",
+  "srps.theme_editor.edit_title": "编辑主题 · %s",
   "srps.theme_editor.title": "创建自定义主题",
   "srps.theme_editor.name": "主题名称",
   "srps.theme_editor.common": "常用",

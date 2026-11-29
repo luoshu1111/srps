@@ -39,6 +39,14 @@ public final class PathUiResources extends SimpleJsonResourceReloadListener {
         return entries;
     }
 
+    Optional<PackResources> source(ResourceLocation theme) {
+        return Minecraft.getInstance().getResourceManager().getResource(getPreparedPath(theme)).map(resource -> resource.source());
+    }
+
+    boolean fromPack(CustomThemePack pack) {
+        return source(pack.themeId()).map(resource -> resource.packId().equals(pack.packId())).orElse(false);
+    }
+
     Optional<ResourceLocation> cover(ResourceLocation theme) {
         var resources = Minecraft.getInstance().getResourceManager();
         return resources.getResource(getPreparedPath(theme)).flatMap(resource ->

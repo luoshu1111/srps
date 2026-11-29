@@ -17,6 +17,7 @@ import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
 import net.luoshu.srps.neoforge.ui.ability.EditorIcon;
 import net.luoshu.srps.neoforge.ui.common.*;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import java.util.LinkedHashMap;
@@ -86,7 +87,9 @@ public final class PathThemeSettings {
                 }
                 var title = selected ? Texts.component("srps.theme.current", name) : name;
                 var description = PathUiResources.THEMES.description(id, themes.get(id));
-                button.style(style -> style.tooltips(title, description));
+                if (PathUiResources.THEMES.entries().containsKey(id))
+                    button.style(style -> style.tooltips(title, description, Texts.component("srps.theme_editor.edit_hint", PathKeyHints.tooltipControl())));
+                else button.style(style -> style.tooltips(title, description));
             });
         };
         choices.clearAllScrollViewChildren();
@@ -101,7 +104,14 @@ public final class PathThemeSettings {
             var assets = Suppliers.memoize(() -> PathUiSkin.prepare(themes.get(id)));
             button.addEventListener(UIEvents.MOUSE_ENTER, event -> assets.get());
             button.setOnClick(event -> {
-                if (event.button != 0 || id.toString().equals(PathUiConfig.THEME.get())) return;
+                if (event.button != 0 || PathPageTransition.active()) return;
+                var packTheme = PathUiResources.THEMES.entries().get(id);
+                if (packTheme != null && Screen.hasControlDown()) {
+                    dialog.close();
+                    new PathThemeEditor(shell).edit(id, packTheme);
+                    return;
+                }
+                if (id.toString().equals(PathUiConfig.THEME.get())) return;
                 PathPageTransition.theme(shell, event.x, event.y, assets.get(), () -> {
                     PathUiConfig.THEME.set(id.toString());
                     PathUiConfig.SPEC.save();

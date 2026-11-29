@@ -10,6 +10,8 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.ui.common.PathUiLayers;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
 import net.luoshu.srps.neoforge.ui.theme.PathThemeColors;
+import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -63,13 +65,15 @@ final class PathThemeEditor {
     private boolean choosingFile, loading;
     private CustomThemePack.Draft savedDraft;
     private CustomThemePack written;
+    private Component editingName;
 
     PathThemeEditor(UIElement shell) {
         this.shell = shell;
         int accent = PathUiSkin.color("highlight", 0xFFD5B77B) & 0xFFFFFF;
         colors.put(Color.ACCENT, accent);
         colorControl = new ThemeColorControl("theme-editor", value -> {
-            colors.put(selected, value);
+            if (data.editingId != null && !data.usePalette) data.colors.put(selected.role, value);
+            else colors.put(selected, value);
             refresh();
         });
         advanced = new ThemeEditorOptions(data, preview, this::palette, this::chooseFile, () -> select(Tab.ICONS));
@@ -80,9 +84,24 @@ final class PathThemeEditor {
         });
     }
 
+    void edit(ResourceLocation id, PathUiTheme theme) {
+        editingName = PathUiResources.THEMES.displayName(id, theme);
+        data.load(id, theme);
+        colors.put(Color.ACCENT, theme.color("highlight", 0xFFD5B77B) & 0xFFFFFF);
+        theme.colorScheme().palette().ifPresent(p -> {
+            colors.put(Color.ACCENT, p.accent());
+            p.surface().ifPresent(rgb -> colors.put(Color.SURFACE, rgb));
+            p.frame().ifPresent(rgb -> colors.put(Color.FRAME, rgb));
+            p.text().ifPresent(rgb -> colors.put(Color.TEXT, rgb));
+            p.highlight().ifPresent(rgb -> colors.put(Color.HIGHLIGHT, rgb));
+        });
+        show();
+    }
+
     void show() {
         dialog.setId("path-theme-editor").addClass("path-confirm-dialog").addClass("path-picker-dialog");
-        dialog.setTitle(Texts.resolve("srps.theme_editor.title"));
+        dialog.setTitle(data.editingId == null ? Texts.resolve("srps.theme_editor.title")
+            : Texts.format("srps.theme_editor.edit_title", editingName));
         dialog.overlay.layout(l -> l.width(350).maxWidthPercent(96));
         dialog.style(s -> s.zIndex(PathUiLayers.PRESETS));
         dialog.setAutoClose(false);
@@ -95,7 +114,8 @@ final class PathThemeEditor {
         name.textFieldStyle(style -> style.placeholder(Component.empty()));
         name.setTextResponder(value -> save.setActive(!value.isBlank() && !loading));
         var fields = new UIElement().addClass("theme-editor-fields");
-        fields.addChildren(new Label().setText(Texts.component("srps.theme_editor.name")), name, colorButton(Color.ACCENT), options);
+        if (data.editingId == null) fields.addChildren(new Label().setText(Texts.component("srps.theme_editor.name")), name);
+        fields.addChildren(colorButton(Color.ACCENT), options);
         backgroundFile.setId("theme-background-import");
         backgroundFile.setOnClick(e -> {
             if (e.button == 0) chooseFile("*.png", path -> {
@@ -134,7 +154,8 @@ final class PathThemeEditor {
         automatic.setText(Texts.component("srps.theme_editor.automatic")).setId("theme-editor-auto");
         automatic.setOnClick(e -> {
             if (e.button != 0 || selected == Color.ACCENT) return;
-            colors.remove(selected);
+            if (data.editingId != null && !data.usePalette) data.colors.remove(selected.role);
+            else colors.remove(selected);
             refresh();
         });
         palette.addChildren(colorValue, colorControl, automatic);
@@ -149,7 +170,7 @@ final class PathThemeEditor {
         dialog.addContent(status);
         status.setDisplay(false);
         save.setText(Texts.component("srps.theme_editor.save")).setId("theme-editor-save").addClass("primary-action");
-        save.setActive(false);
+        save.setActive(data.editingId != null);
         save.setOnClick(e -> { if (e.button == 0 && !loading && valid()) save(); });
         var cancel = new Button().setText(Texts.component("gui.cancel"));
         cancel.setId("theme-editor-cancel");
@@ -160,7 +181,7 @@ final class PathThemeEditor {
         PathUiSupport.decorateButtons(dialog);
         dialog.show(shell);
         refresh();
-        name.focus();
+        if (data.editingId == null) name.focus();
     }
 
     private boolean valid() {
@@ -194,7 +215,10 @@ final class PathThemeEditor {
             case ICONS -> icons.open();
             case OPACITY -> opacity.open();
             case PARTS -> advanced.browse(ThemeEditorRoles.Section.COLORS, ThemeEditorRoles.Section.IMAGES, ThemeEditorRoles.Section.PATTERNS);
-            case PACK -> advanced.browse(ThemeEditorRoles.Section.GENERAL, ThemeEditorRoles.Section.FILES, ThemeEditorRoles.Section.LANGUAGES);
+            case PACK -> {
+                if (data.editingId != null) advanced.browse(ThemeEditorRoles.Section.GENERAL);
+                else advanced.browse(ThemeEditorRoles.Section.GENERAL, ThemeEditorRoles.Section.FILES, ThemeEditorRoles.Section.LANGUAGES);
+            }
         }
     }
 
@@ -241,20 +265,23 @@ final class PathThemeEditor {
 
     private void refresh() {
         var generated = new PathThemeColors(Optional.of(palette()), Map.of()).resolved();
+        boolean explicitOnly = data.editingId != null && !data.usePalette;
         for (var color : Color.values()) {
-            int rgb = colors.getOrDefault(color, generated.get(color.role));
+            var configured = explicitOnly ? data.colors.get(color.role) : colors.get(color);
+            int rgb = configured == null ? generated.get(color.role) : configured;
             var label = Texts.component(color.label);
             var button = buttons.get(color);
-            button.setText(colors.containsKey(color) ? label : Texts.component("srps.theme_editor.derived", label));
+            var caption = configured != null ? label : Texts.component("srps.theme_editor.derived", label);
+            button.setText(caption);
             mark(button, color == selected);
             swatches.get(color).getStyle().backgroundTexture(new ColorRectTexture(0xFF000000 | rgb));
             if (color == selected) {
                 colorControl.showColor(rgb);
-                colorValue.setText(colors.containsKey(color) ? label : Texts.component("srps.theme_editor.derived", label));
+                colorValue.setText(caption);
             }
         }
         automatic.setDisplay(selected != Color.ACCENT);
-        automatic.setActive(colors.containsKey(selected));
+        automatic.setActive(explicitOnly ? data.colors.containsKey(selected.role) : colors.containsKey(selected));
     }
 
     private void chooseFile(String filter, Consumer<Path> selectedFile) {
@@ -277,12 +304,13 @@ final class PathThemeEditor {
 
     private void save() {
         String title = name.getText().strip();
-        if (title.isEmpty()) return;
+        if (data.editingId == null && title.isEmpty()) return;
         var client = Minecraft.getInstance();
         try {
             var draft = data.snapshot(title, palette());
             if (!draft.equals(savedDraft)) {
-                written = CustomThemePack.write(client.getResourcePackDirectory(), draft);
+                written = data.editingId == null ? CustomThemePack.write(client.getResourcePackDirectory(), draft)
+                    : ThemePackOverride.save(client, data.editingId, draft);
                 savedDraft = draft;
             }
             written.enable(client);
@@ -298,7 +326,7 @@ final class PathThemeEditor {
         if (!loading || Minecraft.getInstance().getOverlay() != null) return;
         loading = false;
         var theme = PathUiResources.THEMES.entries().get(written.themeId());
-        if (theme == null || !PathUiSkin.available(theme)) {
+        if (!savedDraft.theme(written.themeId()).equals(theme) || !PathUiSkin.available(theme) || !PathUiResources.THEMES.fromPack(written)) {
             fail(new IOException(written.packId()));
             return;
         }
@@ -310,6 +338,6 @@ final class PathThemeEditor {
     private void fail(Exception error) {
         LogUtils.getLogger().warn(Texts.resolve("srps.theme_editor.failed"), error);
         status.setText(Texts.component("srps.theme_editor.failed")).setDisplay(true);
-        save.setActive(!name.getText().isBlank());
+        save.setActive(data.editingId != null || !name.getText().isBlank());
     }
 }

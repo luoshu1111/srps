@@ -249,6 +249,8 @@
   "srps.path_galaxy.text_2": "Freeze Galaxy",
   "srps.path_theme_settings.text_2": "Selected theme unavailable; using Astral",
   "srps.theme.current": "Current · %s",
+  "srps.theme_editor.edit_hint": "%s + left-click to edit",
+  "srps.theme_editor.edit_title": "Edit theme · %s",
   "srps.theme_editor.title": "Create a Theme",
   "srps.theme_editor.name": "Theme name",
   "srps.theme_editor.common": "Common",

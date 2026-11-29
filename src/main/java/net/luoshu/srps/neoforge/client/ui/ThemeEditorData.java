@@ -22,6 +22,7 @@ final class ThemeEditorData {
 
     final Map<String, Translation> translations = new TreeMap<>();
     String nameKey = "";
+    ResourceLocation editingId;
     final Map<String, Integer> colors = new TreeMap<>();
     final Map<String, Float> opacity = new TreeMap<>();
     final Set<String> inverted = new TreeSet<>();
@@ -35,6 +36,23 @@ final class ThemeEditorData {
     final ResourceLocation authoredSheet = ResourceLocation.fromNamespaceAndPath("srps_custom", "lss/themes/" + UUID.randomUUID() + ".lss");
     Path cover;
     String description = "";
+
+    void load(ResourceLocation id, PathUiTheme theme) {
+        editingId = id;
+        nameKey = theme.name();
+        colors.putAll(theme.colorScheme().overrides());
+        usePalette = theme.colorScheme().palette().isPresent();
+        solid = theme.solidBackground();
+        animated = theme.animated();
+        blur = theme.blurTooltipBackground();
+        renderer = theme.renderer();
+        stylesheet = new Asset(theme.stylesheet(), null);
+        background = theme.backgroundImage().map(image -> new Asset(image, null)).orElse(null);
+        inverted.addAll(theme.invertedPatterns());
+        opacity.putAll(theme.opacity());
+        theme.images().forEach((role, image) -> images.put(role, new Asset(image, null)));
+        theme.icons().forEach((icon, image) -> icons.put(icon, new Asset(image, null)));
+    }
 
     PathThemeColors scheme(PathThemeColors.Palette palette) {
         return new PathThemeColors(usePalette ? Optional.of(palette) : Optional.empty(), colors);
