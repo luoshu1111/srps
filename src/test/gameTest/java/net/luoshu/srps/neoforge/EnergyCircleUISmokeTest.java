@@ -25,6 +25,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
@@ -142,7 +144,10 @@ public final class EnergyCircleUISmokeTest {
                 if (frameTest) {
                     UiTestInteractions.click(screen, "energy-frame-relative");
                     if (board.frame() != EnergyReleaseSettings.Frame.RELATIVE) throw new AssertionError("board_frame_choice");
-                    UiTestInteractions.click(screen, "energy-path-back");
+                    var mouse = UiTestInteractions.center(screen, UiTestInteractions.element(screen, "energy-frame-relative"));
+                    NeoForge.EVENT_BUS.post(new ScreenEvent.MouseButtonPressed.Pre(screen, mouse.x, mouse.y, GLFW.GLFW_MOUSE_BUTTON_RIGHT));
+                    if (!UiTestInteractions.element(screen, "energy-path-open").isDisplayed())
+                        throw new AssertionError("board_right_click_did_not_restore_parameters");
                     wait = 0;
                     stage = 7;
                     return;

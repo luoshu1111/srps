@@ -19,6 +19,7 @@ import net.minecraft.core.BlockPos;
 
 public final class ContentExtensionChecks {
     private static final PathDefinition.Parameter FLAG=new PathDefinition.Parameter(ResourceLocation.parse("extension:flag"),"srps.content_extension_checks.text_51");
+    private static final PathDefinition.Parameter FLAG_INPUT=new PathDefinition.Parameter(FLAG.id(),"srps.content_extension_checks.text_40");
     private record Amount(int value) {
         static final MapCodec<Amount> FIELDS=Codec.intRange(1,9).fieldOf("amount").xmap(Amount::new,Amount::value);
     }
@@ -30,7 +31,7 @@ public final class ContentExtensionChecks {
                 Amount.FIELDS,"srps.content_extension_checks.text_50","srps.content_extension_checks.text_49",role==PathNodeType.Role.RESULT?Category.ACTION:Category.JUDGMENT);
         }
         @Override public List<PathDefinition.Parameter> requiredPathParameters(PathAbilityDesign.Node node) {
-            return node.configuration().exclusivePath().definition().parameters();
+            return List.of(FLAG_INPUT);
         }
         @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.value=true;}
         @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.number");}
@@ -52,15 +53,17 @@ public final class ContentExtensionChecks {
     }
     public static void run() {
         var icon=ResourceLocation.parse("extension:textures/path_logo/example.png");
-        var parameters=new ArrayList<>(List.of(FLAG,new PathDefinition.Parameter(ResourceLocation.parse("extension:unused"),"srps.content_extension_checks.text_48")));
+        var parameters=new ArrayList<>(List.of(FLAG));
         var path=PathType.register("extension:example",new PathDefinition("srps.content_extension_checks.text_47",icon,true,true,List.of(90,0,0,0,0),true,
             List.of("srps.content_extension_checks.text_46"),List.of("srps.content_extension_checks.text_45"),List.of(new PathDefinition.Milestone(20,"srps.content_extension_checks.text_44","srps.content_extension_checks.text_43")),bus -> {},
             Optional.of(new PathDefinition.Palette(0x123456,0x789ABC,0xDEF012)),PathNodeAffinities.Status.GOOD,parameters));
         parameters.clear();
-        check(path.definition().parameters().size()==2,"path_parameter_declarations_are_defensive_snapshots");
-        rejects(() -> PathType.register("extension:bad",new PathDefinition("srps.content_extension_checks.text_41",icon,true,true,List.of(90,0,0,0,0),true,
-            List.of(),List.of(),List.of(),bus -> {},Optional.empty(),PathNodeAffinities.Status.GOOD,
-            List.of(FLAG,new PathDefinition.Parameter(FLAG.id(),"srps.content_extension_checks.text_40")))));
+        check(path.definition().parameters().equals(List.of(FLAG)),"path_parameter_declarations_are_defensive_snapshots");
+        for(var second:List.of(FLAG_INPUT,
+                new PathDefinition.Parameter(ResourceLocation.parse("extension:unused"),"srps.content_extension_checks.text_48"))) {
+            rejects(() -> PathType.register("extension:bad",new PathDefinition("srps.content_extension_checks.text_41",icon,true,true,List.of(90,0,0,0,0),true,
+                List.of(),List.of(),List.of(),bus -> {},Optional.empty(),PathNodeAffinities.Status.GOOD,List.of(FLAG,second))));
+        }
         rejects(() -> PathType.byId("extension:bad"));
         check(path.resourceId().equals(ResourceLocation.parse("extension:example")),"menu_resources_retain_namespace");
         check(path.elementId().equals("extension-3a-example") && !path.elementId().equals(ContentRegistry.elementId("extension-3a-example")),"ui_identities_escape_namespace_without_collision");
@@ -82,6 +85,8 @@ public final class ContentExtensionChecks {
         var kind=PathAbilityDesign.Kind.register(definition);
         var conditionKind=PathAbilityDesign.Kind.register(new ExampleNode("extension:gate",path,PathNodeType.Role.MODIFIER));
         var node=definition.configure(new PathAbilityDesign.Node("example",kind,40,50),new Amount(7));
+        check(AbilityParameterFeedback.pathRequirements(path,node,false).equals(List.of(new AbilityParameterFeedback.Parameter(FLAG.label(),true,false))),
+            "the_same_parameter_id_has_one_active_row_even_with_a_different_requirement_label");
         var conditionDefinition=(ExampleNode)conditionKind.definition();
         var condition=new PathAbilityRule.Condition(conditionDefinition.configure(new PathAbilityDesign.Node("gate",conditionKind,0,0),new Amount(6)));
         var rule=baseRule.withCondition(condition);rule.validateAvailable(path);
@@ -93,9 +98,10 @@ public final class ContentExtensionChecks {
         check(rule.matches(null,path) && !rule.matches(null,SrpsPaths.ABUNDANCE),"interface_judgments_receive_only_the_legal_source_path_parameters");
         var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0",node.id())));
         var sourceParameters=AbilityParameterFeedback.triggerParameters(graph,"root.0",baseRule,true,path);
-        check(sourceParameters.get(sourceParameters.size()-2).available() && sourceParameters.getLast().available(),"extension_nodes_use_explicitly_required_path_parameters");
+        var flagOutput=new AbilityParameterFeedback.Parameter(FLAG.label(),true,false,true);
+        check(sourceParameters.contains(flagOutput),"extension_nodes_use_explicitly_required_path_parameters");
         var conditionParameters=AbilityParameterFeedback.triggerParameters(PathAbilityDesign.Graph.EMPTY,"root.0",rule,true,path);
-        check(conditionParameters.get(conditionParameters.size()-2).available() && conditionParameters.getLast().available(),"interface_conditions_require_every_registered_path_parameter");
+        check(conditionParameters.contains(flagOutput),"interface_conditions_use_the_registered_path_parameter");
         check(AbilityParameterFeedback.triggerParameters(graph,"root.0",baseRule,false,path).stream()
             .noneMatch(AbilityParameterFeedback.Parameter::available),"uninstalled_extension_source_remains_gray");
         check(SrpsTriggers.HIT.pathParameters(path).equals(path.definition().parameters()) && trigger.pathParameters(SrpsPaths.ABUNDANCE).isEmpty(),"generic_sources_inherit_current_path_and_exclusive_sources_cannot_cross_paths");

@@ -36,7 +36,7 @@ public final class ReferencePageTooltip {
     private record View(PathReferencePreset.Reference reference,int wear,PathReferencePreset preset,int damage,int maximum,long level,
                         Set<String> owned,boolean showUnlocks,int width,int height,Object theme,Object language) {}
     private record Restored(ItemStack stack,int anchorX,int anchorY,int mouseX,int mouseY,ClientTooltipPositioner positioner) {}
-    private record Card(ModularUI ui, UIElement panel, Label title) {}
+    private record Card(ModularUI ui, UIElement panel, Label scaleLabel) {}
     private static final ItemTooltipCache<View, Card> cards = new ItemTooltipCache<>(ReferencePageTooltip::build, card -> card.ui.onRemoved());
     private static ReferenceGraphPreview preview;
     private static Restored restored;
@@ -62,7 +62,7 @@ public final class ReferencePageTooltip {
         graphics.enableScissor(0, 0, 0, 0);
         graphics.pose().pushPose();
         try {
-            float scale = position(graphics, sample.panel, sample.title, 0, 0,
+            float scale = position(graphics, sample.panel, sample.scaleLabel, 0, 0,
                 DefaultTooltipPositioner.INSTANCE).scale;
             graphics.pose().scale(scale, scale, 1);
             sample.ui.getWidget().render(graphics, -10000, -10000, 0);
@@ -169,7 +169,7 @@ public final class ReferencePageTooltip {
             card=cards.get(view);
             shown=view;
         }
-        var bounds = position(graphics, card.panel, card.title, x, y, positioner);
+        var bounds = position(graphics, card.panel, card.scaleLabel, x, y, positioner);
         graphics.pose().pushPose();
         try {
             graphics.pose().translate(bounds.x(), bounds.y(), 500);
@@ -178,13 +178,13 @@ public final class ReferencePageTooltip {
         } finally {graphics.pose().popPose();}
     }
     record Bounds(int x, int y, float scale) {}
-    static Bounds position(GuiGraphics graphics, UIElement panel, Label title, int x, int y, ClientTooltipPositioner positioner) {
+    static Bounds position(GuiGraphics graphics, UIElement panel, Label scaleLabel, int x, int y, ClientTooltipPositioner positioner) {
         int screenWidth = graphics.guiWidth(), screenHeight = graphics.guiHeight();
         float fit=Math.min(Math.max(1,screenWidth-4)/Math.max(1,panel.getSizeWidth()),
             Math.max(1,screenHeight-6)/Math.max(1,panel.getSizeHeight()));
         float pixelsPerUnit=PathPopupPixels.guiScale()*graphics.pose().last().pose().getScale(new org.joml.Vector3f()).x;
         float preferredScale=PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f;
-        float scale=PathPopupPixels.fit(preferredScale,fit,pixelsPerUnit,PathPopupPixels.nativeSize(title));
+        float scale=PathPopupPixels.fit(preferredScale,fit,pixelsPerUnit,scaleLabel);
         int width=(int)Math.ceil(panel.getSizeWidth()*scale),height=(int)Math.ceil(panel.getSizeHeight()*scale);
         var pos=positioner.positionTooltip(screenWidth,screenHeight,x,y,width,height);
         return new Bounds(Math.clamp(pos.x(),2,Math.max(2,screenWidth-width-2)),
@@ -254,6 +254,6 @@ public final class ReferencePageTooltip {
         var ui=ModularUI.of(UI.of(root,PathUiSkin.stylesheets(),size -> size));
         ui.setDrawTooltips(false);
         ui.init(view.width,view.height);
-        return new Card(ui,panel,title);
+        return new Card(ui,panel,panel.select(".ability-tooltip-copy",Label.class).findFirst().orElse(title));
     }
 }

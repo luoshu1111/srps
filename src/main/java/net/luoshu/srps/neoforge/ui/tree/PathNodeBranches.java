@@ -14,6 +14,7 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.ui.common.PathUiSupport;
+import net.luoshu.srps.neoforge.ui.ability.AbilityParameterFeedback;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
@@ -288,7 +289,8 @@ public final class PathNodeBranches extends UIElement {
     }
     private void tooltip(Button button,PathAbilityDesign.Node node,Supplier<Component> title) {
         var definition=node.kind().definition();
-        tooltips.put(button,() -> new AbilityNodeTooltip.Content(title.get().getString(),Texts.resolve(definition.summary(node)),List.of(),List.of(),definition.details(node)));
+        tooltips.put(button,() -> new AbilityNodeTooltip.Content(title.get().getString(),Texts.resolve(definition.summary(node)),
+            List.of(),AbilityParameterFeedback.pathRequirements(path,node,false),definition.details(node)));
     }
     private void stylePoint(Point point,Supplier<Component> text,BooleanSupplier available,BooleanSupplier owned,boolean rank) {
         var box=point.box;

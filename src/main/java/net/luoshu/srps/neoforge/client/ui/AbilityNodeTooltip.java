@@ -135,8 +135,6 @@ public final class AbilityNodeTooltip {
         if(nextSource!=null && nextSource.hasClass("path-warning-action"))panel.addClass("path-warning-tooltip");
         else panel.removeClass("path-warning-tooltip");
         boolean pathInfo=nextSource!=null && nextSource.hasClass("path-card");
-        boolean themeName=nextSource!=null && nextSource.hasClass("path-theme-choice");
-        if(themeName)panel.addClass("path-theme-name");else panel.removeClass("path-theme-name");
         if(pathInfo)panel.addClass("path-info-tooltip");else panel.removeClass("path-info-tooltip");
         boolean shift=Screen.hasShiftDown() || pathInfo && Screen.hasControlDown();
         boolean changed=!Objects.equals(shown,hover);
@@ -182,7 +180,7 @@ public final class AbilityNodeTooltip {
             hint.setText(Texts.component(shift?"srps.ability_node_tooltip.text_3":"srps.ability_node_tooltip.text_2",PathKeyHints.shift()));
         }
         shown=hover;expanded=shift;
-        float desiredWidth=themeName ? 14 + title.getFont().width(hover.title()) * title.getTextStyle().fontSize() / title.getFont().lineHeight
+        float desiredWidth=nextSource!=null && nextSource.hasClass("path-theme-choice") ? 254
             : shift ? (root.getSizeHeight()<260?320:254) : 210;
         float width=Math.min(desiredWidth,Math.max(1,root.getSizeWidth()-12));
         if(panelWidth!=width) {panelWidth=width;panel.layout(l -> l.width(width));}
@@ -228,10 +226,10 @@ public final class AbilityNodeTooltip {
         var mouse=root.worldToLocalLayoutOffset(new Vector2f(mouseX,mouseY));
         float fitScale=Math.min(Math.max(1,root.getSizeWidth()-12)/panelWidth,
             Math.max(1,root.getSizeHeight()-12)/Math.max(1,panel.getSizeHeight()));
-        boolean nativeFont=PathPopupPixels.nativeSize(summary);
         float guiScale=PathPopupPixels.guiScale();
-        float pixelsPerUnit=root.getWorldMouseNormal(1,0).length()*guiScale;
-        float nextScale=PathPopupPixels.fit(PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f,fitScale,pixelsPerUnit,nativeFont);
+        var drawPose=new Matrix4f(root.getModularUI().getLastDrawPose()).mul(root.getLocalToWorldPose());
+        float pixelsPerUnit=drawPose.getScale(new Vector3f()).x*guiScale;
+        float nextScale=PathPopupPixels.fit(PathUiConfig.SUB_UI_SCALE.get().floatValue()*.8f,fitScale,pixelsPerUnit,summary);
         float width=panelWidth*nextScale,height=panel.getSizeHeight()*nextScale;
         float rightLimit=root.getSizeWidth()-width-18,bottomLimit=root.getSizeHeight()-height-18;
         if(mouse.x>rightLimit)placeLeft=true;
@@ -241,8 +239,8 @@ public final class AbilityNodeTooltip {
         float x=placeLeft?mouse.x-width-12:mouse.x+12,y=placeAbove?mouse.y-height-12:mouse.y+12;
         float nextLeft=Math.clamp(x,6,Math.max(6,root.getSizeWidth()-width-6));
         float nextTop=Math.clamp(y,6,Math.max(6,root.getSizeHeight()-height-6));
-        if(nativeFont && pixelsPerUnit>0) {
-            var origin=root.localToWorld(new Vector2f(root.getPositionX(),root.getPositionY())).mul(guiScale);
+        if(pixelsPerUnit>0) {
+            var origin=drawPose.transformPosition(root.getPositionX(),root.getPositionY(),0,new Vector3f()).mul(guiScale);
             nextLeft=PathPopupPixels.snap(nextLeft,origin.x,pixelsPerUnit);
             nextTop=PathPopupPixels.snap(nextTop,origin.y,pixelsPerUnit);
         }

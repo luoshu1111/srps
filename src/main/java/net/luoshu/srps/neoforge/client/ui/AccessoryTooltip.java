@@ -153,7 +153,7 @@ public final class AccessoryTooltip {
         }
         if (card.slider != null && !dragging && card.slider.getValue() != (float) progress.strength())
             card.slider.setValue((float) progress.strength(), false);
-        bounds = ReferencePageTooltip.position(g, card.panel, card.title, anchorX, anchorY, DefaultTooltipPositioner.INSTANCE);
+        bounds = ReferencePageTooltip.position(g, card.panel, card.description, anchorX, anchorY, DefaultTooltipPositioner.INSTANCE);
         g.pose().pushPose();
         try {
             g.pose().translate(bounds.x(), bounds.y(), 500);

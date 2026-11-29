@@ -18,7 +18,10 @@ import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -40,6 +43,17 @@ public final class PathUiResources extends SimpleJsonResourceReloadListener {
         var resources = Minecraft.getInstance().getResourceManager();
         return resources.getResource(getPreparedPath(theme)).flatMap(resource ->
             covers.computeIfAbsent(resource.sourcePackId(), ignored -> loadCover(resource.source())));
+    }
+
+    Component description(ResourceLocation id, PathUiTheme theme) {
+        var key = theme.name() + ".description";
+        if (Language.getInstance().has(key)) return Texts.component(key);
+        var client = Minecraft.getInstance();
+        return client.getResourceManager().getResource(getPreparedPath(id))
+            .map(resource -> client.getResourcePackRepository().getPack(resource.sourcePackId()))
+            .map(Pack::getDescription)
+            .filter(description -> !description.getString().isBlank())
+            .orElseGet(() -> Texts.component("srps.theme.no_description"));
     }
 
     private Optional<ResourceLocation> loadCover(PackResources pack) {

@@ -2,11 +2,12 @@ package net.luoshu.srps.neoforge.ui.ability;
 
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import java.util.*;
+import net.luoshu.srps.neoforge.system.path.general.PathDefinition;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trigger;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
 import java.util.function.BiPredicate;
-import java.util.stream.Stream;
+import net.minecraft.resources.ResourceLocation;
 
 public final class AbilityParameterFeedback {
     public record Parameter(String label,boolean available,boolean optional,boolean provided,boolean stacked) {
@@ -37,7 +38,7 @@ public final class AbilityParameterFeedback {
             steps.addFirst(parent);
             current=graph.edges().stream().filter(e -> e.to().equals(id)).map(PathAbilityDesign.Edge::from).findFirst().orElse(null);
         }
-        boolean connected=current!=null && trigger!=SrpsTriggers.NONE;
+        boolean connected=current!=null && trigger!=SrpsTriggers.NONE && (path==null || trigger.available(path));
         var state=new PathNodeFlow(trigger,path);
         var prefix=new ArrayList<PathAbilityDesign.Node>();
         for(var step:steps) {
@@ -50,17 +51,17 @@ public final class AbilityParameterFeedback {
                 state.advance(step);
             } catch(IllegalArgumentException invalid) {connected=false;state=new PathNodeFlow();break;}
         }
-        var required=new ArrayList<>(node.kind().definition().requirements(node,state,trigger,connected,energy).stream()
+        var definition=node.kind().definition();
+        var required=new ArrayList<>(definition.requirements(node,state,trigger,connected,energy).stream()
             .map(p -> new Parameter(p.label(),p.available(),p.optional())).toList());
-        required.addAll(pathRequirements(path,node,connected && trigger.available(path),state));
+        required.addAll(pathRequirements(path,node,connected,state.parameters));
         prefix.add(node);
-        boolean available=connected && required.stream().allMatch(p -> p.available() || p.optional()) && valid(prefix,trigger,path);
-        var provided=parameters(available,node.kind().definition().provided(node).toArray(String[]::new));
-        boolean installed=graph.nodes().stream().anyMatch(currentNode -> currentNode.id().equals(node.id()) && currentNode.kind().equals(node.kind()) && currentNode.configuration().equals(node.configuration()))
-            && graph.edges().stream().anyMatch(edge -> edge.to().equals(node.id()) && edge.from().equals(source));
-        return new Parameters(provided.stream().map(parameter -> new Parameter(parameter.label(),
-            available && installed && usedDownstream(graph,node.id(),parameter.label(),prefix,trigger,path),false,true,
-            node.kind().definition().stacks(node,parameter.label()))).toList(),List.copyOf(required));
+        boolean installed=connected && graph.nodes().stream().anyMatch(currentNode -> currentNode.id().equals(node.id()) && currentNode.configuration().equals(node.configuration()))
+            && graph.edges().contains(new PathAbilityDesign.Edge(source,node.id()));
+        boolean canProvide=installed && required.stream().allMatch(p -> p.available() || p.optional()) && valid(prefix,trigger,path);
+        var provided=definition.provided(node).stream().map(label -> new Parameter(label,
+            canProvide && usedDownstream(graph,node.id(),label,prefix,trigger,path),false,true,definition.stacks(node,label))).toList();
+        return new Parameters(provided,List.copyOf(required));
     }
     public static boolean usesTrigger(PathAbilityDesign.Graph graph,String source,Trigger<?> trigger) {
         return trigger!=SrpsTriggers.NONE && usedDownstream(graph,source,"srps.parameter.flow",List.of(),trigger,null);
@@ -69,19 +70,27 @@ public final class AbilityParameterFeedback {
         return triggerParameters(graph,source,rule,installed,null);
     }
     public static List<Parameter> pathRequirements(PathType path,PathAbilityDesign.Node node,boolean available) {
-        return pathRequirements(path,node,available,new PathNodeFlow(path==null?List.of():path.definition().parameters()));
+        return pathRequirements(path,node,available,List.of());
     }
-    private static List<Parameter> pathRequirements(PathType path,PathAbilityDesign.Node node,boolean available,PathNodeFlow flow) {
-        if(path==null || !node.configuration().available(path))return List.of();
-        var ambient = node.kind().definition().showsAmbientPathParameters()
-            ? Stream.concat(path.definition().parameters().stream(),flow.parameters.stream())
-            : Stream.<net.luoshu.srps.neoforge.system.path.general.PathDefinition.Parameter>empty();
-        return Stream.concat(ambient,
-            node.kind().definition().requiredPathParameters(node).stream()).distinct()
-            .map(parameter -> new Parameter(parameter.label(),available && flow.parameters.stream().anyMatch(p -> p.id().equals(parameter.id())),false)).toList();
+    private static List<Parameter> pathRequirements(PathType path,PathAbilityDesign.Node node,boolean connected,List<PathDefinition.Parameter> upstream) {
+        if(path==null)return List.of();
+        var definition=node.kind().definition();
+        var own=path.definition().parameters();
+        var required=definition.requiredPathParameters(node);
+        if(own.isEmpty() && upstream.isEmpty() && required.isEmpty())return List.of();
+        var supplied=new LinkedHashMap<ResourceLocation,Parameter>();
+        for(var parameter:own)supplied.put(parameter.id(),new Parameter(parameter.label(),true,false));
+        for(var parameter:upstream)supplied.putIfAbsent(parameter.id(),new Parameter(parameter.label(),connected,false));
+        var rows=definition.showsAmbientPathParameters()?supplied:new LinkedHashMap<ResourceLocation,Parameter>();
+        for(var parameter:required) {
+            var input=supplied.get(parameter.id());
+            rows.putIfAbsent(parameter.id(),new Parameter(parameter.label(),input!=null && input.available(),false));
+        }
+        return List.copyOf(rows.values());
     }
     public static List<Parameter> triggerParameters(PathAbilityDesign.Graph graph,String source,PathAbilityRule rule,boolean installed,PathType path) {
         var trigger=rule.trigger();var provided=new ArrayList<Parameter>();
+        installed=installed && (path==null || trigger.available(path));
         provided.addAll(providedParameters(installed && trigger!=SrpsTriggers.NONE && (!rule.modifiers().isEmpty() || usedDownstream(graph,source,"srps.parameter.flow",List.of(),trigger,path)),"srps.parameter.flow"));
         for(var parameter:trigger.outputs())provided.addAll(providedParameters(installed && usesSourceParameter(graph,source,trigger,path,
             (node,flow) -> node.kind().definition().usesTriggerParameter(node,flow,trigger,parameter),List.of(),

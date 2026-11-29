@@ -7,6 +7,7 @@ import net.luoshu.srps.neoforge.SrpsNeoForge;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityCanvas;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
@@ -18,6 +19,17 @@ import org.joml.Vector3f;
 @EventBusSubscriber(modid = SrpsNeoForge.MOD_ID, value = Dist.CLIENT)
 public final class PathBackNavigation {
     private PathBackNavigation() {}
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void closeThemePicker(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT
+            || !(event.getScreen() instanceof ModularUIContainerScreen screen)) return;
+        screen.getMenu().getModularUI().select("#path-theme-dialog", Dialog.class)
+            .filter(Dialog::isDisplayed).findFirst().ifPresent(dialog -> {
+                event.setCanceled(true);
+                dialog.close();
+            });
+    }
 
     @SubscribeEvent
     public static void pressed(ScreenEvent.MouseButtonPressed.Pre event) {
@@ -57,7 +69,10 @@ public final class PathBackNavigation {
         }
         if(abilities && ui.select("#ability-canvas",PathAbilityCanvas.class).findFirst()
             .map(PathAbilityCanvas::cancelOrCollapse).orElse(false)) return;
-        var back = ui.select(energy ? "#main-navigation-paths" : abilities ? "#ability-back" : tree ? "#skill-tree-back" : "#path-back", Button.class).findFirst();
+        var back = energy
+            ? ui.select("#energy-path-back", Button.class).findFirst()
+                .or(() -> ui.select("#main-navigation-paths", Button.class).findFirst())
+            : ui.select(abilities ? "#ability-back" : tree ? "#skill-tree-back" : "#path-back", Button.class).findFirst();
         if (back.isPresent()) {
             var click = UIEvent.create(UIEvents.MOUSE_DOWN);
             click.button = GLFW.GLFW_MOUSE_BUTTON_LEFT;

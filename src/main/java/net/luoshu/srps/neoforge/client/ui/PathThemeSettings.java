@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.client.ui;
 
+import com.google.common.base.Suppliers;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
@@ -9,6 +10,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
 import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
 import net.luoshu.srps.neoforge.registry.SrpsUiThemes;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
@@ -44,6 +46,7 @@ public final class PathThemeSettings {
         var dialog = new Dialog();
         dialog.setId("path-theme-dialog");
         dialog.setClickOutsideClose(true);
+        dialog.setOnClose(PathPageTransition::themePickerClosed);
         dialog.layout(layout -> layout.left(0).top(0));
         dialog.style(s -> s.zIndex(PathUiLayers.PRESETS));
         dialog.overlay.addClass("path-selector-popup");
@@ -74,13 +77,15 @@ public final class PathThemeSettings {
             warning.setDisplay(!available);
             buttons.forEach((id, button) -> {
                 var name = Texts.component(themes.get(id).name());
-                if (id.equals(current)) {
+                boolean selected = id.equals(current);
+                if (selected) {
                     button.addClass("selected-rule");
-                    button.style(style -> style.tooltips(Texts.component("srps.theme.current", name)));
                 } else {
                     button.removeClass("selected-rule");
-                    button.style(style -> style.tooltips(name));
                 }
+                var title = selected ? Texts.component("srps.theme.current", name) : name;
+                var description = PathUiResources.THEMES.description(id, themes.get(id));
+                button.style(style -> style.tooltips(title, description));
             });
         };
         choices.clearAllScrollViewChildren();
@@ -92,9 +97,11 @@ public final class PathThemeSettings {
             cover.setAllowHitTest(false);
             cover.getStyle().backgroundTexture(icon(id, themes.get(id)));
             button.addChild(cover);
+            var assets = Suppliers.memoize(() -> PathUiSkin.prepare(themes.get(id)));
+            button.addEventListener(UIEvents.MOUSE_ENTER, event -> assets.get());
             button.setOnClick(event -> {
                 if (event.button != 0 || id.toString().equals(PathUiConfig.THEME.get())) return;
-                PathPageTransition.theme(shell, () -> {
+                PathPageTransition.theme(shell, event.x, event.y, assets.get(), () -> {
                     PathUiConfig.THEME.set(id.toString());
                     PathUiConfig.SPEC.save();
                     markCurrent.run();

@@ -20,13 +20,15 @@ public final class EntityPositionNode extends PathGraphNode<Boolean> {
         return input.withPosition(new PathPositionParameter(target.position(),Optional.of(target)));
     }
     @Override public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
-        return List.of(new Requirement("srps.parameter.flow",connected,false),flow.optionalInput(trigger,connected && !parameters(node),PathNodeType.ValueType.ENTITY));
+        var activation=new Requirement("srps.parameter.flow",connected,false);
+        if(parameters(node))return List.of(activation);
+        return List.of(activation,flow.optionalInput(trigger,connected,PathNodeType.ValueType.ENTITY));
     }
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.position");}
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.entities") && !parameters(node);}
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.position");}
     @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.entity_position.usage","srps.node.entity_position.example");
+        return List.of(parameters(node)?"srps.node.entity_position.self.usage":"srps.node.entity_position.usage","srps.node.entity_position.example");
     }
     @Override public String parameterText(PathAbilityDesign.Node node) {return parameters(node)?"srps.builtin_node.text_28":"srps.entity_position_node.text_1";}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {

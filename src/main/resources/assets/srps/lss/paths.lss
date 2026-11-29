@@ -171,9 +171,6 @@ button { height: 20; flex-shrink: 0; }
 .path-theme-cover { width: 20; height: 20; flex-shrink: 0; }
 .path-theme-choices { width: 100%; min-height: 0; flex-shrink: 1; }
 .path-theme-choices .__scroller_view_view-container__ { width: 100%; flex-direction: row; flex-wrap: wrap; gap-all: 3; align-content: flex-start; }
-.ability-tooltip.path-theme-name { padding-all: 3; gap-all: 0; }
-.ability-tooltip.path-theme-name .ability-tooltip-header { min-height: 12; padding-all: 2; }
-.ability-tooltip.path-theme-name .ability-tooltip-divider { display: none; }
 
 .page-heading, .tree-heading { padding-left: 4; vertical-align: center; }
 

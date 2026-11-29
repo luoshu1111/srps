@@ -9,6 +9,7 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.Ki
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityRule.Trigger;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
+import net.luoshu.srps.neoforge.system.path.content.EntityPositionNode;
 
 public final class AbilityParameterFeedbackChecks {
     public static void run() {
@@ -89,6 +90,12 @@ public final class AbilityParameterFeedbackChecks {
         var healthEntity=feedback(chain(SrpsAbilityNodes.OTHER,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HEALTH_CHANGE);
         check(healthEntity.required().get(1).label().equals("srps.parameter.entities") && healthEntity.provided().getFirst().available(),"health_trigger_provides_event_entity");
         var positioned=chain(SrpsAbilityNodes.SELF,SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_TYPE_FILTER,SrpsAbilityNodes.HEAL);
+        var position=positioned.nodes().get(1);
+        var selfPosition=((EntityPositionNode)position.kind().definition()).configure(position,true);
+        check(feedback(positioned,1,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("srps.parameter.entities") && p.available()),
+            "target_first_position_uses_upstream_entities");
+        check(AbilityParameterFeedback.evaluate(positioned,"n0",SrpsTriggers.HIT,selfPosition,true).required().stream().noneMatch(p -> p.label().equals("srps.parameter.entities")),
+            "self_position_has_no_target_input");
         check(!positioned.compile(1).isEmpty(),"position_enables_selecting_a_new_range_around_an_existing_target");
         check(feedback(positioned,1,SrpsTriggers.HIT).provided().getFirst().available(),"position_is_used_by_downstream_range");
         check(feedback(positioned,2,SrpsTriggers.HIT).required().stream().anyMatch(p -> p.label().equals("srps.parameter.position") && p.available() && p.optional()),"range_accepts_optional_upstream_position");
@@ -242,13 +249,14 @@ public final class AbilityParameterFeedbackChecks {
         check(SrpsTriggers.NONE.pathParameters(SrpsPaths.ABUNDANCE).isEmpty(),"empty_source_provides_no_path_parameters");
         for(var kind:Kind.availableTypes()) {
             var candidate=new PathAbilityDesign.Node("candidate",kind,0,0);
-            if(candidate.configuration().exclusivePath()!=null && candidate.configuration().exclusivePath()!=SrpsPaths.ABUNDANCE)continue;
             var required=AbilityParameterFeedback.evaluate(PathAbilityDesign.Graph.EMPTY,null,SrpsTriggers.NONE,candidate,true,SrpsPaths.ABUNDANCE).required();
-            check(required.getLast().label().equals("srps.parameter.erosion") && !required.getLast().optional() && required.getLast().status().equals("missing"),"every_eligible_node_displays_missing_erosion_as_required");
+            var erosion=required.stream().filter(p -> p.label().equals(SrpsPaths.EROSION.label())).toList();
+            if(kind==SrpsAbilityNodes.AMBER_CLUSTER)check(erosion.isEmpty(),"cluster_keeps_its_legacy_hidden_ambient_parameter");
+            else check(erosion.equals(List.of(new AbilityParameterFeedback.Parameter(SrpsPaths.EROSION.label(),true,false))),"path_input_is_active_in_node_previews");
         }
         var ready=AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.HEALTH_CHANGE,node,true,SrpsPaths.ABUNDANCE);
         check(ready.required().getLast().available() && !ready.required().getLast().optional(),"mandatory_path_parameter_reaches_downstream_nodes_without_replacing_numbers");
-        var condition=AbilityParameterFeedback.pathRequirements(SrpsPaths.ABUNDANCE,new PathAbilityDesign.Node("condition",SrpsAbilityNodes.JUMPING,0,0),true).getFirst();
+        var condition=AbilityParameterFeedback.pathRequirements(SrpsPaths.ABUNDANCE,new PathAbilityDesign.Node("condition",SrpsAbilityNodes.JUMPING,0,0),false).getFirst();
         check(condition.available() && !condition.optional(),"interface_conditions_share_mandatory_path_inputs");
         var legacy=AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.HEALTH_CHANGE,node,true);
         check(ready.provided().equals(legacy.provided()) && ready.required().subList(0,legacy.required().size()).equals(legacy.required()),"path_input_does_not_change_existing_parameter_feedback");
@@ -256,8 +264,12 @@ public final class AbilityParameterFeedbackChecks {
         check(AbilityParameterFeedback.evaluate(commonGraph,"root.0",SrpsTriggers.MOVE,constant,true,SrpsPaths.TRAILBLAZE)
             .equals(AbilityParameterFeedback.evaluate(commonGraph,"root.0",SrpsTriggers.MOVE,constant,true)),"legal_common_nodes_without_parameters_preserve_feedback_exactly");
         var disconnected=new PathAbilityDesign.Graph(graph.nodes(),List.of(new PathAbilityDesign.Edge("n0",node.id())));
-        check(!AbilityParameterFeedback.evaluate(disconnected,"n0",SrpsTriggers.HIT,node,true,SrpsPaths.ABUNDANCE).required().getLast().available(),"disconnected_chains_cannot_supply_path_parameters");
-        check(AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.MOVE,node,true,SrpsPaths.ABUNDANCE).required().getLast().status().equals("missing"),"incompatible_source_cannot_supply_a_required_path_input");
+        var unlinked=AbilityParameterFeedback.evaluate(disconnected,"n0",SrpsTriggers.HIT,node,true,SrpsPaths.ABUNDANCE);
+        check(unlinked.required().getLast().available() && !unlinked.required().getFirst().available(),"unlinked_nodes_show_the_path_parameter_but_lack_flow");
+        var incompatible=AbilityParameterFeedback.evaluate(graph,"n0",SrpsTriggers.MOVE,node,true,SrpsPaths.ABUNDANCE);
+        check(incompatible.required().getLast().available() && !incompatible.required().getFirst().available(),"incompatible_source_keeps_path_input_active_and_flow_missing");
+        check(AbilityParameterFeedback.triggerParameters(graph,"root.0",new PathAbilityRule(SrpsTriggers.MOVE,List.of()),true,SrpsPaths.ABUNDANCE)
+            .stream().noneMatch(AbilityParameterFeedback.Parameter::available),"incompatible_trigger_outputs_stay_unused");
         var foreignRequirements=AbilityParameterFeedback.pathRequirements(SrpsPaths.ABUNDANCE,new PathAbilityDesign.Node("foreign",SrpsAbilityNodes.MOTION,0,0),true);
         check(foreignRequirements.size()==1 && foreignRequirements.getFirst().label().equals("srps.parameter.erosion")
             && foreignRequirements.getFirst().available(),"available_foreign_nodes_receive_selected_path_parameters");

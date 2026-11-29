@@ -60,7 +60,7 @@ public record PathDefinition(String label,ResourceLocation icon,boolean enabled,
         growthWeights=List.copyOf(growthWeights);unlockConditions=List.copyOf(unlockConditions);
         pointSources=List.copyOf(pointSources);milestones=List.copyOf(milestones);
         parameters=List.copyOf(parameters);
-        if(parameters.stream().map(Parameter::id).distinct().count()!=parameters.size())throw Texts.error("srps.path_definition.text_2");
+        if(parameters.size()>1)throw Texts.error("srps.path_definition.parameter_limit");
         if(growthWeights.size()!=5 || growthWeights.stream().anyMatch(n -> n<0) || growthWeights.stream().mapToInt(Integer::intValue).sum()!=90)
             throw Texts.error("srps.path_definition.text_1");
     }

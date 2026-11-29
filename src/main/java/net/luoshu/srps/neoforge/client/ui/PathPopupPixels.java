@@ -14,12 +14,17 @@ public final class PathPopupPixels {
         return label.getTextStyle().fontSize()==label.getFont().lineHeight;
     }
 
+    public static float fit(float preferred,float maximum,float pixelsPerUnit,Label text) {
+        float glyphPixels=pixelsPerUnit*text.getTextStyle().fontSize()/text.getFont().lineHeight;
+        return fit(preferred,maximum,glyphPixels,true);
+    }
+
     public static float fit(float preferred,float maximum,float pixelsPerUnit,boolean nativeSize) {
         float scale=Math.min(preferred,maximum);
         float pitch=scale*pixelsPerUnit;
         if(!nativeSize || pitch<1)return scale;
         int limit=(int)Math.floor(maximum*pixelsPerUnit+0.00001f);
-        int step=limit>=2 && pitch>=1.5f?2:1;
+        int step=limit>=2 && pitch*pitch>=2?2:1;
         int nearest=step*Math.max(1,Math.round(pitch/step));
         return Math.min(nearest,limit-limit%step)/pixelsPerUnit;
     }

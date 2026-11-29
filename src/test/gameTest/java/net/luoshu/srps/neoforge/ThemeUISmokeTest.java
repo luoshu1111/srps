@@ -18,6 +18,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.common.NeoForge;
 import static net.luoshu.srps.neoforge.UiTestInteractions.*;
 import java.util.HashMap;
 import java.util.function.Consumer;
@@ -79,7 +80,7 @@ public final class ThemeUISmokeTest {
             case 3 -> {
                 if(screen.getMenu()!=menu || screen.getMenu().getModularUI().select("#path-theme-background, #path-theme-motion").findAny().isPresent())
                     throw new IllegalStateException("appearance_menu_must_only_switch_themes");
-                ((Dialog)element(screen,"path-theme-dialog")).close();
+                closeThemePicker(screen);
                 server(player -> PathMenu.open(player,SrpsPaths.TRAILBLAZE));
             }
             case 4 -> {capture("dossier");server(player -> PathSkillTreeMenu.open(player,SrpsPaths.TRAILBLAZE));}
@@ -106,7 +107,7 @@ public final class ThemeUISmokeTest {
                     throw new IllegalStateException("custom_palette_not_applied");
                 if(!element(screen,"ability-shell").hasClass("path-solid") || !PathUiSkin.reducedMotion()
                     || PathVisuals.time()!=0)throw new IllegalStateException("registered_appearance_flags_not_applied");
-                capture("live-switch");PathUiConfig.THEME.set("srps:vanilla");((Dialog)element(screen,"path-theme-dialog")).close();
+                capture("live-switch");PathUiConfig.THEME.set("srps:vanilla");closeThemePicker(screen);
                 click(screen,"graph-setting-confirm-theme_count");
             }
             case 10 -> {
@@ -138,6 +139,13 @@ public final class ThemeUISmokeTest {
         if(options.isDisplayed() && options.getLayoutX()+options.getSizeWidth()>card.getSizeWidth())throw new IllegalStateException("expanded_options_outside_card");
     }
     private static void next() {stage++;ticks=0;}
+    private static void closeThemePicker(ModularUIContainerScreen screen) {
+        var dialog=element(screen,"path-theme-dialog");
+        var click=new ScreenEvent.MouseButtonPressed.Pre(screen,screen.width/2.0,screen.height/2.0,1);
+        NeoForge.EVENT_BUS.post(click);
+        if(!click.isCanceled() || dialog.getParent()!=null || Minecraft.getInstance().screen!=screen)
+            throw new IllegalStateException("right_click_must_only_close_theme_picker");
+    }
     private static void switchTheme(ModularUIContainerScreen screen,String id) {
         transitionStart=0;transitionShot=0;clickTheme(screen,id);
         if(!PathPageTransition.active())throw new IllegalStateException("theme_reveal_did_not_start");

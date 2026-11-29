@@ -17,7 +17,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
+import org.joml.Vector3f;
 import org.lwjgl.opengl.GL30;
+import java.util.concurrent.CompletableFuture;
 
 @EventBusSubscriber(modid=SrpsNeoForge.MOD_ID,value=Dist.CLIENT)
 public final class PathPageTransition {
@@ -29,20 +31,22 @@ public final class PathPageTransition {
     private static long requested,started;
     private static UIElement themeShell;
     private static Runnable themeChange;
+    private static CompletableFuture<Void> themeAssets;
     private static boolean themeReady;
     private PathPageTransition() {}
     public static boolean active() {return themeShell!=null || snapshot!=null && started!=0 || PathConstellationTransition.active() || MainPageTransition.active();}
-    public static void theme(UIElement shell,Runnable change) {
+    public static void theme(UIElement shell,float x,float y,CompletableFuture<Void> assets,Runnable change) {
         if(active())return;
-        if(PathUiSkin.reducedMotion()) {change.run();return;}
+        if(PathUiSkin.reducedMotion() && assets.isDone()) {change.run();return;}
         clear();
-        var minecraft=Minecraft.getInstance();
-        source=minecraft.screen;themeShell=shell;themeChange=change;requested=System.nanoTime();
-        centerX=(float)(minecraft.mouseHandler.xpos()*source.width/minecraft.getWindow().getScreenWidth());
-        centerY=(float)(minecraft.mouseHandler.ypos()*source.height/minecraft.getWindow().getScreenHeight());
+        source=Minecraft.getInstance().screen;themeShell=shell;themeChange=change;themeAssets=assets;
+        centerX=x;centerY=y;
     }
     public static void themeReady(UIElement shell) {
         if(themeShell==shell && themeChange==null)themeReady=true;
+    }
+    static void themePickerClosed() {
+        if(themeShell!=null && snapshot!=null)clear();
     }
     public static void destination(UIElement root,PathType path,String page) {root.addClass(marker(path,page));}
     public static void preview(Button button,PathType path,String page) {
@@ -75,7 +79,9 @@ public final class PathPageTransition {
     public static void render(ScreenEvent.Render.Post event) {
         if(themeShell!=null && event.getScreen()!=source) {clear();return;}
         if(themeChange!=null) {
-            event.getGuiGraphics().flush();capture();
+            if(!themeAssets.isDone())return;
+            if(!PathUiSkin.reducedMotion()) {event.getGuiGraphics().flush();capture();}
+            requested=System.nanoTime();
             var change=themeChange;themeChange=null;change.run();
             if(snapshot==null)clear();
             return;
@@ -100,11 +106,13 @@ public final class PathPageTransition {
         float progress=started==0?0:Math.clamp((now-started)/(themeShell==null?550_000_000f:600_000_000f),0,1);
         if(progress>=1) {clear();return;}
         float eased=progress*progress*(3-2*progress);
-        float width=screen.width,height=screen.height;
+        var window=minecraft.getWindow();
+        float width=(float)(window.getWidth()/window.getGuiScale()),height=(float)(window.getHeight()/window.getGuiScale());
         float left=0,top=0,right=width,bottom=height;
         if(themeShell!=null) {
-            var first=themeShell.localToWorld(new Vector2f(themeShell.getPositionX(),themeShell.getPositionY()));
-            var last=themeShell.localToWorld(new Vector2f(themeShell.getPositionX()+themeShell.getSizeWidth(),themeShell.getPositionY()+themeShell.getSizeHeight()));
+            var canvas=new Matrix4f(ui.getLastDrawPose()).mul(themeShell.getLocalToWorldPose());
+            var first=canvas.transformPosition(themeShell.getPositionX(),themeShell.getPositionY(),0,new Vector3f());
+            var last=canvas.transformPosition(themeShell.getPositionX()+themeShell.getSizeWidth(),themeShell.getPositionY()+themeShell.getSizeHeight(),0,new Vector3f());
             left=first.x;top=first.y;right=last.x;bottom=last.y;
         }
         float radius=radius(centerX,centerY,left,top,right,bottom);
@@ -140,7 +148,7 @@ public final class PathPageTransition {
     }
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
-        if((snapshot!=null || themeShell!=null) && System.nanoTime()-requested>2_000_000_000L)clear();
+        if(snapshot!=null && System.nanoTime()-requested>2_000_000_000L)clear();
     }
     @SubscribeEvent
     public static void mouse(ScreenEvent.MouseButtonPressed.Pre event) {
@@ -158,6 +166,6 @@ public final class PathPageTransition {
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,draw==id?0:draw);
         }
         snapshot=null;source=null;destination=null;previewId=null;requested=0;started=0;
-        themeShell=null;themeChange=null;themeReady=false;returning=false;
+        themeShell=null;themeChange=null;themeAssets=null;themeReady=false;returning=false;
     }
 }

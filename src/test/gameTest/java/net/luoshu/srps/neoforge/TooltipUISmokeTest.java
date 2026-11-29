@@ -93,9 +93,14 @@ public final class TooltipUISmokeTest {
                         for(double value:List.of(.5,1.0,2.0)) {
                             PathUiConfig.SUB_UI_SCALE.set(value);
                             hover(node);root.screenTick();render();bounds();
-                            float expected=Math.min((float)value*.8f,Math.min((root.getSizeWidth()-12)/panel().getSizeWidth(),
+                            float desired=Math.min((float)value*.8f,Math.min((root.getSizeWidth()-12)/panel().getSizeWidth(),
                                 (root.getSizeHeight()-12)/panel().getSizeHeight()));
-                            require(Math.abs(panel().getStyle().transform2D().scale().x-expected)<.001f,"tooltip_scale_configuration_ignored");
+                            var body=(Label)element("ability-tooltip-summary");
+                            float glyphPixels=(float)mc.getWindow().getGuiScale()*.85f*body.getTextStyle().fontSize()/body.getFont().lineHeight;
+                            float pitch=panel().getStyle().transform2D().scale().x*glyphPixels;
+                            float requested=desired*glyphPixels;
+                            if(requested<1)require(Math.abs(pitch-requested)<.001f,"tooltip_scale_configuration_ignored");
+                            else require(pitch>=.999f && Math.abs(pitch-Math.round(pitch))<.001f && Math.abs(pitch-requested)<=1.001f,"tooltip_glyph_pitch");
                         }
                     } finally {PathUiConfig.SUB_UI_SCALE.set(configuredScale);}
                     hover(node);root.screenTick();render();

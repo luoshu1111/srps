@@ -6,10 +6,12 @@ import com.lowdragmc.lowdraglib2.gui.ui.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.style.*;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import net.luoshu.srps.neoforge.config.PathUiConfig;
 import net.luoshu.srps.neoforge.registry.SrpsUiThemes;
 import net.luoshu.srps.neoforge.ui.theme.PathUiTheme;
 import net.minecraft.client.Minecraft;
+import net.minecraft.Util;
 import net.minecraft.resources.ResourceLocation;
 
 public final class PathUiSkin {
@@ -132,6 +134,13 @@ public final class PathUiSkin {
     public static List<Stylesheet> stylesheets() {
         return stylesheets(current());
     }
+
+    static CompletableFuture<Void> prepare(PathUiTheme theme) {
+        stylesheets(theme);
+        return theme.backgroundImage()
+            .map(image -> Minecraft.getInstance().getTextureManager().preload(image, Util.backgroundExecutor()))
+            .orElseGet(() -> CompletableFuture.completedFuture(null));
+    }
     private static List<Stylesheet> baseStylesheets() {
         var manager = StylesheetManager.INSTANCE;
         return List.of(manager.getStylesheetSafe(StylesheetManager.MC), manager.getStylesheetSafe(LAYOUT),
@@ -157,8 +166,11 @@ public final class PathUiSkin {
             var theme=current();var sheets=stylesheets(theme);
             if(!sheets.equals(previousSheets[0])) {
                 var engine=ui.getStyleEngine();
-                for(var sheet:previousSheets[0])engine.removeStylesheet((Stylesheet)sheet);
-                engine.addStylesheets(sheets);previousSheets[0]=sheets;
+                var oldSheets=previousSheets[0];
+                int shared=0;
+                while(shared<oldSheets.size() && shared<sheets.size() && oldSheets.get(shared)==sheets.get(shared))shared++;
+                for(int i=oldSheets.size()-1;i>=shared;i--)engine.removeStylesheet((Stylesheet)oldSheets.get(i));
+                engine.addStylesheets(sheets.subList(shared,sheets.size()));previousSheets[0]=sheets;
             }
             if(!theme.equals(previous[0])) {
                 decoration.clearAllChildren();RENDERERS.get(theme.renderer()).mount(decoration);previous[0]=theme;
