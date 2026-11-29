@@ -11,8 +11,12 @@ import net.minecraft.server.level.ServerPlayer;
 public record PathDefinition(String label,ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
     boolean fallbackUnlock,List<String> unlockConditions,List<String> pointSources,List<Milestone> milestones,
     Consumer<IEventBus> events,Optional<Palette> palette,PathNodeAffinities.Status defaultAffinity,List<Parameter> parameters,AbilityAccess abilityAccess) {
-    public record AbilityAccess(boolean foreignExclusiveNodes,boolean allTriggers,boolean primaryOnly) {
+    public record AbilityAccess(boolean foreignExclusiveNodes,boolean allTriggers,boolean primaryOnly,Set<PathType> incompatibleNodePaths) {
         public static final AbilityAccess DEFAULT=new AbilityAccess(true,false,true);
+        public AbilityAccess(boolean foreignExclusiveNodes,boolean allTriggers,boolean primaryOnly) {
+            this(foreignExclusiveNodes,allTriggers,primaryOnly,Set.of());
+        }
+        public AbilityAccess {incompatibleNodePaths=Set.copyOf(incompatibleNodePaths);}
     }
     public record Parameter(ResourceLocation id,String label,double sourcePoints,
         ToDoubleFunction<PathAbilityDesign.Node> contribution,

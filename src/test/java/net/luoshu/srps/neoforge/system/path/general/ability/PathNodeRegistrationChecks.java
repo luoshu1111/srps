@@ -410,7 +410,8 @@ public final class PathNodeRegistrationChecks {
                 var decoded=ownershipRegistry.codec().parse(JsonOps.INSTANCE,encoded).getOrThrow();
                 check(decoded.exclusivePath()==owner,"every_parameter_preserves_its_type_s_registered_ownership");
                 for(var candidate:PathType.values()) {
-                    decoded.validateAvailable(candidate);
+                    if(candidate.acceptsNodesFrom(owner))decoded.validateAvailable(candidate);
+                    else rejects(() -> decoded.validateAvailable(candidate));
                 }
             }
         }

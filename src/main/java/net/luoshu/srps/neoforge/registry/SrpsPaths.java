@@ -67,7 +67,7 @@ public final class SrpsPaths {
             new PathDefinition.Milestone(10, "srps.srps_paths.text_86", "srps.srps_paths.text_85"),
             new PathDefinition.Milestone(20, "srps.srps_paths.text_84", "srps.srps_paths.text_83"),
             new PathDefinition.Milestone(30, "srps.srps_paths.text_4", "srps.srps_paths.text_17"),
-            new PathDefinition.Milestone(40, "srps.srps_paths.text_2", "srps.srps_paths.text_82")),HuntRewards::register,Optional.empty(),PathNodeAffinities.Status.GOOD));
+            new PathDefinition.Milestone(40, "srps.srps_paths.text_2", "srps.srps_paths.text_82")),HuntRewards::register,Optional.of(new PathDefinition.Palette(0x2C2236,0x72ACEA,0xD6E4EF)),PathNodeAffinities.Status.GOOD));
     }
     private static PathType abundance() {
         return PathType.register("abundance",new PathDefinition("srps.srps_paths.text_81",ResourceLocation.parse("srps:textures/path_logo/abundance.png"),true,true,
@@ -77,7 +77,8 @@ public final class SrpsPaths {
                 "srps.srps_paths.text_75",
                 "srps.srps_paths.text_74"),
             List.of(
-            new PathDefinition.Milestone(20, "srps.srps_paths.text_73", "srps.srps_paths.text_72")),AbundanceRewards::register,Optional.of(new PathDefinition.Palette(0x7B7B01,0xCBC004,0xFFEEA9)),PathNodeAffinities.Status.POOR,List.of(EROSION)));
+            new PathDefinition.Milestone(20, "srps.srps_paths.text_73", "srps.srps_paths.text_72")),AbundanceRewards::register,Optional.of(new PathDefinition.Palette(0x7B7B01,0xCBC004,0xFFEEA9)),PathNodeAffinities.Status.POOR,List.of(EROSION),
+            new PathDefinition.AbilityAccess(true,false,true,Set.of(HUNT))));
     }
     private static PathType nihility() {
         return PathType.register("nihility",new PathDefinition("srps.srps_paths.text_71",ResourceLocation.parse("srps:textures/path_logo/nihility.png"),false,false,

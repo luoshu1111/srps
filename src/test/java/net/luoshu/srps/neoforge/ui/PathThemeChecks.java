@@ -32,10 +32,13 @@ public final class PathThemeChecks {
         var preservation = new PathDefinition.Palette(0xF08C49, 0xFFFF87, 0xFFFFD5);
         if (!PathThemes.forPath(SrpsPaths.PRESERVATION).equals(preservation))
             throw new AssertionError("preservation_palette_changed");
+        var hunt = new PathDefinition.Palette(0x2C2236, 0x72ACEA, 0xD6E4EF);
+        if (!PathThemes.forPath(SrpsPaths.HUNT).equals(hunt))
+            throw new AssertionError("hunt_palette_changed");
         for(var path:PathType.values()) {
             var icon="/assets/srps/textures/path_logo/"+path.getSerializedName()+".png";
             if(PathThemeChecks.class.getResource(icon)==null)throw new AssertionError("Missing path icon: "+icon);
-            if(path==SrpsPaths.ELATION || path==SrpsPaths.TRAILBLAZE || path==SrpsPaths.ABUNDANCE || path==SrpsPaths.ERUDITION || path==SrpsPaths.PRESERVATION)continue;
+            if(path==SrpsPaths.ELATION || path==SrpsPaths.TRAILBLAZE || path==SrpsPaths.ABUNDANCE || path==SrpsPaths.ERUDITION || path==SrpsPaths.PRESERVATION || path==SrpsPaths.HUNT)continue;
             try {PathThemes.forPath(path);}
             catch(IllegalArgumentException expected) {continue;}
             throw new AssertionError("Unconfigured path must not inherit a palette: "+path);

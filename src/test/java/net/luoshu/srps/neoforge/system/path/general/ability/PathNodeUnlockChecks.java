@@ -52,7 +52,7 @@ public final class PathNodeUnlockChecks {
             }
             for(var variant:plan.kind().definition().paletteVariants(plan.initial())) {
                 check(PathNodeUnlocks.available(owned,variant),"all_variants_have_unlock_coverage");
-                for(var foreign:PathType.values())check(variant.configuration().available(foreign),"cross_path_usage");
+                for(var foreign:PathType.values())check(variant.configuration().available(foreign)==foreign.acceptsNodesFrom(plan.owner()),"cross_path_usage_respects_compatibility");
             }
         }
         var common = PathNodeUnlocks.Selection.subtree(PathNodeUnlocks.plans().stream().filter(p -> p.owner()==null).toList(),net.minecraft.network.chat.Component.empty());

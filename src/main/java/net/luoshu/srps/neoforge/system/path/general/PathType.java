@@ -15,7 +15,10 @@ public final class PathType implements StringRepresentable {
     public static PathType register(String id,PathDefinition definition) {return REGISTRY.register(new PathType(id,Objects.requireNonNull(definition)));}
     public PathDefinition definition() {return definition;}
     public boolean enabled() {return definition.enabled();}
-    public boolean acceptsNodesFrom(PathType owner) {return true;}
+    public boolean acceptsNodesFrom(PathType owner) {
+        return owner==null || owner==this || !definition.abilityAccess().incompatibleNodePaths().contains(owner)
+            && !owner.definition.abilityAccess().incompatibleNodePaths().contains(this);
+    }
     public void requireEnabled() {if(!enabled())throw Texts.error("srps.path_type.text_1");}
     @Override public String getSerializedName() {return id;}
     public String elementId() {return ContentRegistry.elementId(id);}

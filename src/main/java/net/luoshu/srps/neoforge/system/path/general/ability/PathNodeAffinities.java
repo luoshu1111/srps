@@ -33,6 +33,7 @@ public final class PathNodeAffinities {
     public static synchronized Status status(PathAbilityDesign.Node node,PathType path) {
         if(path==null)return Status.GOOD;
         var owner=node.configuration().exclusivePath();
+        if(!path.acceptsNodesFrom(owner))return Status.INCOMPATIBLE;
         if(owner!=null && owner!=path)return path==SrpsPaths.ERUDITION?Status.POOR:Status.CONFLICT;
         var rules=RULES.get(path);
         var fallback=node.kind().definition().affinityPaths(node).contains(path)?Status.GOOD:path.definition().defaultAffinity();

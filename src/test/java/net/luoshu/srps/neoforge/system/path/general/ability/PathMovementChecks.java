@@ -27,8 +27,13 @@ public final class PathMovementChecks {
             state=state.withSelection(state.selection().select(primary));
             for(var path:paths)check(PathAbilitySources.eligible(state,path)==(path==primary && PathAbilitySources.supported(path)),"only_primary_circuit_is_eligible");
             for(var kind:PathAbilityDesign.Kind.availableTypes())for(var candidate:kind.definition().paletteVariants(node(kind))) {
-                candidate.configuration().validateAvailable(primary);
                 var owner=candidate.configuration().exclusivePath();
+                if(primary==SrpsPaths.HUNT && owner==SrpsPaths.ABUNDANCE || primary==SrpsPaths.ABUNDANCE && owner==SrpsPaths.HUNT) {
+                    check(candidate.affinity(primary)==PathNodeAffinities.Status.INCOMPATIBLE,"hunt_abundance_exclusives_are_incompatible");
+                    rejects(() -> candidate.configuration().validateAvailable(primary));
+                    continue;
+                }
+                candidate.configuration().validateAvailable(primary);
                 if(owner!=null && owner!=primary)check(candidate.affinity(primary)==(primary==SrpsPaths.ERUDITION
                     ?PathNodeAffinities.Status.POOR:PathNodeAffinities.Status.CONFLICT),"foreign_exclusive_affinity_for_every_path");
             }
@@ -83,7 +88,15 @@ public final class PathMovementChecks {
         reader.kind().definition().validateParameters(reader,generatedFlow.parameters);
         PathAbilityDesign.Graph.validateRoute(List.of(generator,reader,node(RATIO),node(STORE)));
         check(generator.kind().definition().type().outputs().stream().noneMatch(port -> port.type()==PathNodeType.ValueType.NUMBER),"ex_nihilo_has_no_numerical_output_port");
-        graph=new PathAbilityDesign.Graph(List.of(generator,target,transfer),List.of(new PathAbilityDesign.Edge("root.0",generator.id()),new PathAbilityDesign.Edge(generator.id(),target.id()),new PathAbilityDesign.Edge(target.id(),transfer.id())));
+        var mark=node(APPLY_HUNT_MARK);
+        graph=new PathAbilityDesign.Graph(List.of(generator,target,transfer,mark),List.of(
+            new PathAbilityDesign.Edge("root.0",generator.id()),new PathAbilityDesign.Edge(generator.id(),target.id()),
+            new PathAbilityDesign.Edge(target.id(),transfer.id()),new PathAbilityDesign.Edge(target.id(),mark.id())));
+        var rules=PathAbilitySourceConfig.EMPTY.with(path,0,new PathAbilityRule(SrpsTriggers.HIT,List.of())).rules(path);
+        var mixed=new PathAbilityPresets.Snapshot(graph,rules);
+        check(new PathReferencePreset(path,mixed,1).routes.size()==2,"erudition_can_combine_hunt_and_abundance_in_one_graph");
+        rejects(() -> new PathReferencePreset(SrpsPaths.HUNT,mixed,1));
+        rejects(() -> new PathReferencePreset(SrpsPaths.ABUNDANCE,mixed,1));
         feedback=AbilityParameterFeedback.evaluate(graph,target.id(),SrpsTriggers.HEALTH_CHANGE,transfer,true,path);
         check(feedback.required().stream().allMatch(p -> p.available() || p.optional()),"generated_erosion_satisfies_foreign_transfer");
         var generated=AbilityParameterFeedback.evaluate(graph,"root.0",SrpsTriggers.HEALTH_CHANGE,generator,true,path);
@@ -142,7 +155,8 @@ public final class PathMovementChecks {
             for(var candidatePath:PathType.values()) {
                 var heal=node(HEAL).withActionTier(tier);
                 check(heal.configuration().exclusivePath()==SrpsPaths.ABUNDANCE,"healing_belongs_to_abundance_at_every_tier");
-                heal.configuration().validateAvailable(candidatePath);
+                if(candidatePath==SrpsPaths.HUNT)rejects(() -> heal.configuration().validateAvailable(candidatePath));
+                else heal.configuration().validateAvailable(candidatePath);
                 configured.configuration().validateAvailable(candidatePath);
                 node(SUPPORT).withActionTier(tier).configuration().validateAvailable(candidatePath);
             }
