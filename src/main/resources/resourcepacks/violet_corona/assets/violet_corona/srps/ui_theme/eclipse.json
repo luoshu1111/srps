@@ -1,0 +1,14 @@
+{
+  "name": "srps.ui_pack.violet_corona",
+  "background_image": "violet_corona:textures/gui/eclipse.png",
+  "palette": {
+    "surface": "#302242",
+    "accent": "#DEAE25",
+    "frame": "#74578D",
+    "highlight": "#FFE47F"
+  },
+  "opacity": {
+    "canvas": 0.92,
+    "tooltip_background": 0.96
+  }
+}

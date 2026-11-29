@@ -193,6 +193,8 @@
   "srps.theme.no_description": "The theme author has not provided a description.",
   "srps.ui_pack.invalid_definition": "Could not load interface resource %1$s (%2$s)",
   "srps.ui_pack.rose_orbit": "Rose Orbit",
+  "srps.ui_pack.violet_corona": "Violet Corona",
+  "srps.ui_pack.violet_corona.description": "A solar eclipse in violet twilight. Pale gold marks primary actions and selected controls.",
   "srps.ui_pack.rose_orbit_description": "This AI-generated recolor comes as a built-in resource pack. I’d give it the same recommendation as the vanilla-style theme.",
   "srps.theme.vanilla": "Vanilla",
   "srps.theme.vanilla.description": "This is an AI-made take on the vanilla UI. It didn’t turn out quite how I imagined, but maybe this style will feel familiar to some of you...?",

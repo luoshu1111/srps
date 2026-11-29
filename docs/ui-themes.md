@@ -8,6 +8,19 @@
 
 ## 用玩家资源包添加主题
 
+内置可选资源包[「紫暮日冕」](../src/main/resources/resourcepacks/violet_corona)默认停用。在 Minecraft「选项 → 资源包」中启用，再到命途界面右上角的「外观」选中日食图标。它以紫暮日食为背景，用淡金色标记主操作与选中项。
+
+<details>
+<summary>紫暮日冕的配图与生成提示</summary>
+
+[背景](../src/main/resources/resourcepacks/violet_corona/assets/violet_corona/textures/gui/eclipse.png)和[图标](../src/main/resources/resourcepacks/violet_corona/pack.png)由内置 imagegen 生成。
+
+Landscape 16:9 background texture for a Minecraft pixel-art astronomy interface, elegant retro observatory print. A violet-black moon just eclipses a yellow sun high in the right third around (76%, 40%). A sharp slim lemon-yellow crescent corona with a brighter diamond bead at the upper right, plus tiny irregular spokes. The rest of the sky is aubergine purple with sparse lilac stars. Two or three angular low violet mountain ridges along the bottom eighth, a quiet distant lavender horizon. Left half mostly empty very dark purple, low contrast for overlaying controls. Compose as considered hand-pixelled 320x180 artwork: crisp stepped silhouettes, large unbroken areas, restrained ordered dithering at shadow edges, luminous buttery yellow against violets. No red, orange, blue or neon pink. Small bright region only at corona, calm atmosphere. No text, border, HUD, typography, charts or watermark.
+
+Single square 1:1 Minecraft resource pack icon. Crisp small pixel-art emblem, designed on a coarse 16-by-16 pixel grid and enlarged edge-to-edge using nearest neighbor. A round rich violet moon eclipses a bright pale golden-yellow sun, leaving a bold irregular gold crescent down the right side and across the top. A tiny ivory diamond flare with four pointed rays breaks the upper-right edge. Keep the night half of the disk visibly medium purple against a much darker aubergine square sky; lower left a single thin lavender rim curves around the disk. Big disk centered, fills 75% of square; the golden crescent at least 2 logical pixels thick. Almost flat solid shapes, deliberate 1-pixel stair steps, luminous iconic silhouette recognizable at tiny 16px resolution, no border, no text or lettering, no clouds, no landscape, no busy stars, no gradients.
+
+</details>
+
 内置资源包「玫瑰星轨」随模组自动加载。打开命途界面右上角的「外观」，界面正中央会展开主题图标列表。资源包主题优先显示包根目录的 `pack.png`，悬停显示主题名称和描述。点图标即可换肤并保存，描边标出当前主题。右键、点外侧或按 Esc 都会收起列表，回到当前命途页面。
 
 复制[粉色示例包](../src/main/resources/resourcepacks/rose_orbit)到游戏的 `resourcepacks` 目录。文件夹和 ZIP 均可使用，包的根目录应直接包含 `pack.mcmeta` 和 `assets`。沿用示例时，只换 `assets/rose_orbit/textures/gui/orbit.png` 就能更换主题背景。要和示例同时出现在列表里，改用自己的命名空间，并同步修改 JSON 内的资源 ID。
