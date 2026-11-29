@@ -162,7 +162,7 @@ public final class AccessoryClientCheck {
                 case 17 -> {
                     if (ticks == 20) shot("tree");
                     if (ticks < 40) { hold(rank, "purchase.heartbeat"); return; }
-                    if (item.progress(mc.player).tier() != 10 || PathData.getPathExp(mc.player,item.path) != 3)
+                    if (item.progress(mc.player).tier() != 10 || PathData.getPathExp(mc.player,item.path) != 2)
                         throw new AssertionError("held_rank_not_purchased");
                     server.submit(() -> {
                         var player = server.getPlayerList().getPlayer(uuid);
@@ -191,7 +191,7 @@ public final class AccessoryClientCheck {
             }
             case 3 -> {
                 shot("empty");
-                server.execute(() -> server.getPlayerList().getPlayer(uuid).getInventory().add(item.getDefaultInstance()));
+                server.execute(() -> item.purchase(server.getPlayerList().getPlayer(uuid), 0));
             }
             case 4 -> {
                 if (item.progress(mc.player).tier() == 0) return;

@@ -1,11 +1,15 @@
 package net.luoshu.srps.neoforge;
 
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.layout.LayoutProperties;
 import com.mojang.authlib.GameProfile;
+import dev.vfyjxf.taffy.style.TaffyDisplay;
 import java.util.ArrayList;
 import java.util.UUID;
 import net.luoshu.srps.neoforge.item.PathAccessory;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
+import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
 import net.minecraft.core.registries.*;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
@@ -22,6 +26,11 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = "srps", bus = EventBusSubscriber.Bus.MOD)
 public final class PathAccessoryGameTests {
     private static final ResourceLocation POINT_ITEM = ResourceLocation.parse("srps_ui:point_accessory");
+
+    private static TaffyDisplay nodeDisplay(UIElement tree, String selector) {
+        var node = tree.select(selector).findFirst().orElseThrow();
+        return node.getParent().getLayout().getInline(LayoutProperties.DISPLAY);
+    }
 
     static void expandSlots(net.minecraft.world.entity.player.Player player) {
         var handler = top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player)
@@ -45,20 +54,27 @@ public final class PathAccessoryGameTests {
             @Override public void sendSystemMessage(Component message) { notifications.add(message); }
         };
         var item = PathAccessory.WIND_PLUME.get();
+        var pass = PathAccessory.STAR_RAIL_PASS.get();
         var path = item.path;
         PathData.set(player, PathData.get(player).withSelection(PathData.get(player).selection().unlock(path).select(path)));
         PathData.setPathExp(player, path, 12);
+        var tree = PathSkillTreeMenu.create(player, path).ui.rootElement;
+        helper.assertTrue(nodeDisplay(tree, "#tree-accessory-srps-wind_plume") == TaffyDisplay.FLEX,
+            "special_pass_visible_before_acquisition");
+        helper.assertTrue(nodeDisplay(tree, "#tree-accessory-srps-star_rail_pass") == TaffyDisplay.NONE,
+            "pass_hidden_before_acquisition");
         PathData.setLevel(player, path, item.nodeLevel);
+        pass.purchase(player, 0);
+        pass.equip(player, 0);
+        helper.assertTrue(!pass.equipped(player, 0) && pass.progress(player).tier() == 0, "pass_requires_item");
+        player.getInventory().setItem(0, item.getDefaultInstance());
+        player.getInventory().tick();
+        var specialPassStack = player.getInventory().removeItemNoUpdate(0);
+        helper.assertTrue(specialPassStack.is(item) && item.progress(player).tier() == 0,
+            "special_pass_pickup_keeps_item_locked");
         item.purchase(player, 0);
-        item.equip(player, 0);
-        helper.assertTrue(!item.equipped(player, 0) && item.progress(player).tier() == 0, "external_accessory_requires_item");
-        var token = item.getDefaultInstance();
-        var duplicate = item.getDefaultInstance();
-        player.getInventory().setItem(0, token);
-        player.getInventory().setItem(1, duplicate);
-        player.getInventory().tick();
-        player.getInventory().tick();
-        helper.assertTrue(token.isEmpty() && player.getInventory().getItem(1).is(item), "consume_only_first_accessory");
+        helper.assertTrue(item.progress(player).tier() == 1 && PathData.getPathExp(player, path) == 11,
+            "special_pass_first_tier_costs_one_point");
         helper.assertTrue(notifications.size() == 1 && notifications.getFirst().getString().contains(item.getDescription().getString()),
             "one_named_unlock_message");
         PathData.setLevel(player, path, item.nodeLevel - 1);
@@ -80,20 +96,17 @@ public final class PathAccessoryGameTests {
             item.purchase(player, tier);
         }
         item.purchase(player, 10);
-        helper.assertTrue(item.progress(player).tier() == 10 && PathData.getPathExp(player, path) == 3, "nine_paid_upgrades");
-        var inventorySlots = player.getInventory();
-        player.containerMenu.setCarried(inventorySlots.removeItemNoUpdate(1));
+        helper.assertTrue(item.progress(player).tier() == 10 && PathData.getPathExp(player, path) == 2, "ten_paid_tiers");
         var heldTick = new PlayerTickEvent.Post(player);
-        PathAccessory.checkCarried(heldTick);
-        helper.assertTrue(player.containerMenu.getCarried() == duplicate && duplicate.getCount() == 1
-            && item.progress(player).tier() == 10 && notifications.size() == 1, "upgraded_accessory_keeps_cursor_duplicate");
-        var pass = PathAccessory.STAR_RAIL_PASS.get();
         var stacked = pass.getDefaultInstance().copyWithCount(2);
         player.containerMenu.setCarried(stacked);
         PathAccessory.checkCarried(heldTick);
         PathAccessory.checkCarried(heldTick);
         helper.assertTrue(stacked.getCount() == 1 && pass.progress(player).tier() == 1 && notifications.size() == 2
             && notifications.getLast().getString().contains(pass.getDescription().getString()), "cursor_unlock_consumes_one_pass");
+        tree = PathSkillTreeMenu.create(player, path).ui.rootElement;
+        helper.assertTrue(nodeDisplay(tree, "#tree-accessory-srps-star_rail_pass") == TaffyDisplay.FLEX,
+            "pass_visible_after_acquisition");
         for (int strength : new int[]{10, 4, 1}) {
             item.setStrength(player, strength);
             tick.run();
@@ -108,7 +121,7 @@ public final class PathAccessoryGameTests {
         other.purchase(player, 0);
         other.purchase(player, 0);
         PathAccessory.checkCarried(heldTick);
-        helper.assertTrue(other.progress(player).tier() == 1 && PathData.getPathExp(player, path) == 2
+        helper.assertTrue(other.progress(player).tier() == 1 && PathData.getPathExp(player, path) == 1
             && pointItem.getCount() == 1 && notifications.size() == 3,
             "point_unlock_charged_once");
         var inventory = new top.theillusivec4.curios.common.inventory.container.CuriosContainer(7, player.getInventory());

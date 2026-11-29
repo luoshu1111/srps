@@ -44,7 +44,7 @@ public class PathAccessory extends Item implements ICurioItem {
     public static final DeferredHolder<DataComponentType<?>,DataComponentType<Integer>> INTENSITY =
         COMPONENTS.registerComponentType("accessory_intensity", b -> b.persistent(Codec.intRange(1, 100)));
     public static final DeferredItem<PathAccessory> WIND_PLUME = ITEMS.register("wind_plume", () ->
-        new PathAccessory(SrpsPaths.TRAILBLAZE, 10, false, 10) {
+        new PathAccessory(SrpsPaths.TRAILBLAZE, 10, true, 10) {
             @Override public Component effect(int strength) {
                 return Texts.component("srps.accessory.speed", strength * 10);
             }
