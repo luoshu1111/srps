@@ -355,7 +355,7 @@ final class EnergyReleaseEditor {
         var control = controls.get(axis);
         control.slider().setValue((float) value, false);
         control.value().setText(axis == Axis.FREQUENCY
-            ? Texts.component("srps.unit.percent", Math.round(value * 100 / axis.max))
+            ? Texts.component("srps.energy_config.shots_per_second", Math.round(value * 2))
             : Component.literal(format(value)));
     }
 

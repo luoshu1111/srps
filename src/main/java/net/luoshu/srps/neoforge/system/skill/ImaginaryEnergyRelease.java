@@ -70,6 +70,7 @@ public final class ImaginaryEnergyRelease {
             return;
         }
         if (!state.held) {
+            state.shotProgress = 0;
             state.beamBurst++;
             state.dimension = player.level().dimension();
             state.scanPending = true;
@@ -93,8 +94,8 @@ public final class ImaginaryEnergyRelease {
         double radiusMultiplier = 1 + RADIUS_SURCHARGE * standardRadius + WIDE_RADIUS_SURCHARGE * wideRadius;
         double chargeableEnergy = Math.min(settings.energy(), STANDARD_ENERGY_LIMIT)
             + 0.5 * Math.max(0, settings.energy() - STANDARD_ENERGY_LIMIT);
-        double chance = settings.frequency() / EnergyReleaseSettings.Axis.FREQUENCY.max;
-        long baseUpkeep = Math.round(chargeableEnergy * radiusMultiplier * chance);
+        double upkeepFraction = settings.frequency() / EnergyReleaseSettings.Axis.FREQUENCY.max;
+        long baseUpkeep = Math.round(chargeableEnergy * radiusMultiplier * upkeepFraction);
         if (state.costedPath != settings.path()) {
             state.costedPath = settings.path();
             state.pathCostPercent = 100 + settings.path().extraCostPercent();
@@ -104,12 +105,15 @@ public final class ImaginaryEnergyRelease {
         int speedCost = (int) Math.ceil(settings.speed() * LAUNCH_COST_PER_SPEED);
         double firingCost = (baseUpkeep + speedCost) * costPercent / 100.0;
         double energy = PathData.getImaginaryEnergy(player);
+        state.shotProgress += (int) settings.frequency() * 2;
+        boolean shotDue = state.shotProgress >= 20;
+        state.shotProgress %= 20;
         double cost = tickCost;
         if (!canAfford(energy, tickCost)) {
             cost = 0;
-        } else if (chance >= 1 || player.getRandom().nextDouble() < chance) {
+        } else if (shotDue) {
             if (!canAfford(energy, firingCost)) state.stopped = true;
-            else if (launch(player, settings, state.scanPending, state.beamBurst)) {
+            else if (launch(player, settings, state)) {
                 state.scanPending = false;
                 cost = firingCost;
             }
@@ -133,7 +137,7 @@ public final class ImaginaryEnergyRelease {
         return samples + (int) Math.ceil(outerArea * 0.8);
     }
 
-    private static boolean launch(ServerPlayer player, EnergyReleaseSettings settings, boolean scan, int beamBurst) {
+    private static boolean launch(ServerPlayer player, EnergyReleaseSettings settings, ReleaseState state) {
         var level = player.serverLevel();
         var aim = aim(player, settings);
         Vec3 origin = aim.origin(), direction = aim.direction(), right = aim.right(), up = aim.up();
@@ -142,17 +146,25 @@ public final class ImaginaryEnergyRelease {
         projectile.setPos(origin);
         projectile.shoot(direction.x, direction.y, direction.z, (float) settings.speed(), 0.0F);
         if (!settings.path().points().isEmpty()) projectile.follow(settings.path().worldPoints(origin, right, up, direction));
-        projectile.showReleaseCube(settings, beamBurst);
+        projectile.showReleaseCube(settings, state.beamBurst);
         projectile.setEnergy(settings.energy(), settings.strength());
         projectile.setCollisionOffsets(collisionOffsets(player, aim, settings.radius()));
         if (!level.addFreshEntity(projectile)) return false;
         var primary = PathData.get(player).selection().primary().orElse(null);
-        if (primary == SrpsPaths.TRAILBLAZE) {
-            projectile.startEnergyEffect(EnergyProjectileEffect.TRAILBLAZE, settings.radius());
-        } else if (primary == SrpsPaths.PRESERVATION) {
-            projectile.startEnergyEffect(EnergyProjectileEffect.PRESERVATION, settings.radius());
+        EnergyProjectileEffect effect;
+        if (primary == SrpsPaths.TRAILBLAZE) effect = EnergyProjectileEffect.TRAILBLAZE;
+        else if (primary == SrpsPaths.PRESERVATION) effect = EnergyProjectileEffect.PRESERVATION;
+        else effect = null;
+        if (effect != null) {
+            long now = level.getGameTime();
+            if (now >= state.nextPlayerEffectTick) {
+                effect.startOnPlayer(player, settings.radius());
+                state.nextPlayerEffectTick = now + 20;
+            } else {
+                projectile.startEnergyEffect(effect, settings.radius());
+            }
         }
-        if (scan) projectile.setBoxScan(PathAbilityExecution.previewBoxes(player, projectile.getId()));
+        if (state.scanPending) projectile.setBoxScan(PathAbilityExecution.previewBoxes(player, projectile.getId()));
         return true;
     }
 
@@ -244,11 +256,13 @@ public final class ImaginaryEnergyRelease {
     }
 
     private static final class ReleaseState {
+        int shotProgress;
         private boolean held, scanPending;
         private boolean stopped;
         private boolean warned;
         private int lastInput;
         private int beamBurst;
+        private long nextPlayerEffectTick;
         private ResourceKey<Level> dimension;
         private EnergyFlightPath costedPath;
         private long pathCostPercent;

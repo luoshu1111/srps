@@ -188,7 +188,7 @@ public final class ImaginaryEnergyProjectile extends Projectile implements IEnti
     public void tick() {
         if (finished || isRemoved()) return;
         if (pendingEffect != null) {
-            pendingEffect.start(this, pendingTrailRadius);
+            pendingEffect.startOnProjectile(this, pendingTrailRadius);
             pendingEffect = null;
         }
         super.tick();

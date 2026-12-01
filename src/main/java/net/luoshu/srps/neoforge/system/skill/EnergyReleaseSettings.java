@@ -47,7 +47,7 @@ public record EnergyReleaseSettings(double energy, double strength, double frequ
         STRENGTH("particle_strength", 0, 10),
         FREQUENCY("frequency", 1, 5),
         RADIUS("radius", 0, 5),
-        SPEED("initial_speed", 0.1, 3);
+        SPEED("initial_speed", 0.1, 2);
 
         public final String id;
         public final double min, max;
@@ -63,17 +63,18 @@ public record EnergyReleaseSettings(double energy, double strength, double frequ
         private Codec<Double> codec() { return Codec.doubleRange(min, max); }
     }
 
-    public static final Codec<EnergyReleaseSettings> CODEC = codec(Axis.FREQUENCY.codec());
+    public static final Codec<EnergyReleaseSettings> CODEC = codec(Axis.FREQUENCY.codec(), Axis.SPEED.codec());
     public static final Codec<EnergyReleaseSettings> STORAGE_CODEC = Codec.withAlternative(CODEC,
-        codec(Codec.doubleRange(1, 20).xmap(frequency -> (double) Math.min(Math.round(frequency), Axis.FREQUENCY.max), frequency -> frequency)));
+        codec(Codec.doubleRange(1, 20).xmap(frequency -> (double) Math.min(Math.round(frequency), Axis.FREQUENCY.max), frequency -> frequency),
+            Codec.doubleRange(Axis.SPEED.min, 3).xmap(speed -> Math.min(speed, Axis.SPEED.max), speed -> speed)));
 
-    private static Codec<EnergyReleaseSettings> codec(Codec<Double> frequencyCodec) {
+    private static Codec<EnergyReleaseSettings> codec(Codec<Double> frequencyCodec, Codec<Double> speedCodec) {
         return RecordCodecBuilder.<EnergyReleaseSettings>create(instance -> instance.group(
             Axis.ENERGY.codec().fieldOf("initial_energy").forGetter(EnergyReleaseSettings::energy),
             Axis.STRENGTH.codec().fieldOf("particle_strength").forGetter(EnergyReleaseSettings::strength),
             frequencyCodec.fieldOf("frequency").forGetter(EnergyReleaseSettings::frequency),
             Axis.RADIUS.codec().fieldOf("radius").forGetter(EnergyReleaseSettings::radius),
-            Axis.SPEED.codec().fieldOf("initial_speed").forGetter(EnergyReleaseSettings::speed),
+            speedCodec.fieldOf("initial_speed").forGetter(EnergyReleaseSettings::speed),
             EnergyFlightPath.CODEC.optionalFieldOf("flight_path", EnergyFlightPath.STRAIGHT).forGetter(EnergyReleaseSettings::path),
             Frame.CODEC.optionalFieldOf("launch_frame", Frame.VIEW).forGetter(EnergyReleaseSettings::frame),
             Codec.BOOL.optionalFieldOf("curved_beam", false).forGetter(EnergyReleaseSettings::curvedBeam),
