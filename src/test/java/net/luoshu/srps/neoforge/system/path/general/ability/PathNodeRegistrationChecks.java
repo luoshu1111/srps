@@ -446,6 +446,14 @@ public final class PathNodeRegistrationChecks {
         var deathRule=new PathAbilityRule(death,List.of());
         check(PathAbilityRule.CODEC.parse(JsonOps.INSTANCE,PathAbilityRule.CODEC.encodeStart(JsonOps.INSTANCE,deathRule).getOrThrow()).getOrThrow().equals(deathRule),"death_trigger_round_trip");
         waitChecks();
+        var mark=new PathAbilityDesign.Node("mark",SrpsAbilityNodes.APPLY_HUNT_MARK,0,0);
+        int[] markCosts={1,2,4,6,8};
+        for(int tier=1;tier<=markCosts.length;tier++) {
+            check(mark.withActionTier(tier).cost(SrpsPaths.HUNT)==markCosts[tier-1],"apply_hunt_mark_tier_cost");
+        }
+        check(mark.kind().configurable(),"apply_hunt_mark_opens_tier_selection");
+        var detonate=new PathAbilityDesign.Node("detonate",SrpsAbilityNodes.DETONATE_HUNT_MARK,0,0);
+        check(!detonate.kind().configurable() && detonate.cost(SrpsPaths.HUNT)==1,"detonate_hunt_mark_direct_placement");
         var collision=new PathAbilityDesign.Node("collision",SrpsAbilityNodes.COLLISION,0,0);
         var definition=(net.luoshu.srps.neoforge.system.path.content.CollisionNode)collision.kind().definition();
         for(int limit=1;limit<=5;limit++) {

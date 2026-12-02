@@ -12,6 +12,7 @@ import java.util.*;
 import java.util.stream.IntStream;
 
 public final class HuntMarkNode extends HuntTargetNode<Integer> {
+    private static final int[] APPLY_COSTS = {1, 2, 4, 6, 8};
     private final boolean apply;
 
     public HuntMarkNode(boolean apply) {
@@ -26,6 +27,9 @@ public final class HuntMarkNode extends HuntTargetNode<Integer> {
         return apply?HuntMark.apply(target,parameters(node)):HuntMark.detonate(context.player(),target);
     }
     @Override public Tier tier(PathAbilityDesign.Node node) {return apply?new Tier(parameters(node),1,1):null;}
+    @Override public boolean configurable() {return apply;}
+    @Override public double cost(PathAbilityDesign.Node node) {return apply?APPLY_COSTS[parameters(node)-1]:defaultCost();}
+    @Override public double parameterExtraCost(PathAbilityDesign.Node node) {return cost(node)-defaultCost();}
     @Override public PathAbilityDesign.Node withActionTier(PathAbilityDesign.Node node,int tier) {return configure(node,tier);}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         if(!apply)return List.of();
