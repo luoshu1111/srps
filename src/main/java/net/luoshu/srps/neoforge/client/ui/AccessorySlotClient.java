@@ -72,6 +72,18 @@ public final class AccessorySlotClient {
             cell.getStyle().overlayTexture().draw(g,mx,my,x+1,y+1,CELL-2,CELL-2,0);
             if (selected) PathVisuals.rect(g,x+6,y+CELL-2,6,1,theme.color("key_hint",0xFFD5B77B));
         }
+        void emptyMark(GuiGraphics g, int x, int y, boolean hovered, boolean clearChoice) {
+            int cx = x + CELL / 2, cy = y + CELL / 2;
+            int color = theme.color("toolbar_icon", cell.text.getTextStyle().textColor());
+            if (hovered) color = theme.color("action_icon_hover", color);
+            if (clearChoice) {
+                PathVisuals.line(g, cx-4, cy-4, cx+4, cy+4, .8f, color);
+                PathVisuals.line(g, cx-4, cy+4, cx+4, cy-4, .8f, color);
+            } else {
+                PathVisuals.rect(g, cx-5, cy-1, 10, 2, color);
+                PathVisuals.rect(g, cx-1, cy-5, 2, 10, color);
+            }
+        }
     }
 
     @SubscribeEvent public static void background(ContainerScreenEvent.Render.Background e) {
@@ -88,6 +100,7 @@ public final class AccessorySlotClient {
             boolean hovered = inside(e.getMouseX(), e.getMouseY(), x, y, CELL, CELL);
             if (hovered && slot.getItem().getItem() instanceof PathAccessory item) AccessoryTooltip.hover(item, e.getMouseX(), e.getMouseY());
             skin.socket(e.getGuiGraphics(), x,y,e.getMouseX(),e.getMouseY(),hovered,slot.hasItem());
+            if (!slot.hasItem()) skin.emptyMark(e.getGuiGraphics(), x, y, hovered, false);
             if (slot == anchor) {
                 selectedVisible = true;
                 layout(screen,x,y);
@@ -142,7 +155,9 @@ public final class AccessorySlotClient {
                 int x = left+PAD+i%columns()*(CELL+GAP), y = top+PAD+i/columns()*(CELL+GAP);
                 var stack = (long)start+i < items.size() ? items.get(start+i) : ItemStack.EMPTY;
                 skin.socket(g,x,y,e.getMouseX(),e.getMouseY(),i == hovered,stack.isEmpty() && anchor.getItem().isEmpty());
-                if (!stack.isEmpty()) {
+                if (stack.isEmpty()) {
+                    skin.emptyMark(g, x, y, i == hovered, true);
+                } else {
                     g.renderItem(stack,x+1,y+1);
                     if (i == hovered) AccessoryTooltip.hover((PathAccessory)stack.getItem(), e.getMouseX(), e.getMouseY());
                 }

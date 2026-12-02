@@ -305,11 +305,16 @@ public final class AccessoryClientCheck {
                 try (var pixels = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
                     int panel = pixels.getPixelRGBA((int)((left+3)*scale),(int)((top+10)*scale));
                     if ((panel & 255) < 128) throw new AssertionError("vanilla_tray_has_dark_background");
-                    int x = screen.getGuiLeft()+empty.x, y = screen.getGuiTop()+empty.y;
+                    int x = screen.getGuiLeft()+empty.x+8, y = screen.getGuiTop()+empty.y+8;
                     int background = pixels.getPixelRGBA((int)((x+3)*scale),(int)((y+3)*scale));
-                    for (int dx=3; dx<=12; dx++) for (int dy=3; dy<=12; dy++)
-                        if (pixels.getPixelRGBA((int)((x+dx)*scale),(int)((y+dy)*scale)) != background)
-                            throw new AssertionError("empty_path_slot_has_placeholder");
+                    if (pixels.getPixelRGBA((int)((x+3)*scale),(int)(y*scale)) == background
+                        || pixels.getPixelRGBA((int)(x*scale),(int)((y+3)*scale)) == background)
+                        throw new AssertionError("empty_path_slot_missing_plus");
+                    int clearX = left+13, clearY = top+13;
+                    int face = pixels.getPixelRGBA((int)((clearX+3)*scale),(int)(clearY*scale));
+                    if (pixels.getPixelRGBA((int)((clearX+3)*scale),(int)((clearY+3)*scale)) == face
+                        || pixels.getPixelRGBA((int)((clearX-3)*scale),(int)((clearY+3)*scale)) == face)
+                        throw new AssertionError("empty_accessory_choice_missing_cross");
                 }
                 shot("vanilla-expanded");
                 PathUiConfig.THEME.set(previousTheme);
