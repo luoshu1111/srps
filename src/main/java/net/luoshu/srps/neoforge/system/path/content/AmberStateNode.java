@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.minecraft.network.chat.Component;
 import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.luoshu.srps.neoforge.i18n.Texts;
@@ -11,6 +12,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 
 public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
+    private static final List<Component> DETAILS = NodeExamples.details("srps.node.amber_state.usage",
+        NodeExamples.chain(
+            Texts.component("srps.srps_triggers.text_24"),
+            NodeExamples.setting("srps.node.amber_state.name", "srps.amber.state.dissolve")));
+
     public enum Mode implements StringRepresentable {
         PERSIST("persist","srps.amber.state.persist"),DISSOLVE("dissolve","srps.amber.state.dissolve");
         private final String id,label;
@@ -21,7 +27,7 @@ public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
     public AmberStateNode() {
         super(new PathNodeType<>(ResourceLocation.parse("srps:amber_state"),PathNodeType.Role.RESULT,FIELDS.codec(),Mode.PERSIST,
             List.of(new PathNodeType.Port("block",PathNodeType.ValueType.BLOCK,true),new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,true)),
-            List.of(),SrpsPaths.PRESERVATION),FIELDS,"srps.node.amber_state.name","srps.node.amber_state.summary",Category.ACTION);
+            List.of(),SrpsPaths.PRESERVATION),FIELDS,"srps.node.amber_state.name","srps.node.amber_state.summary",Category.ACTION, DETAILS);
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {}
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
@@ -40,6 +46,9 @@ public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
         return graphExtraCost(graph,node,level,null);
     }
     @Override public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,long level,PathType path) {
+        return graphExtraCost(graph,node,new PathNodePricing(path,level,false));
+    }
+    @Override public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,PathNodePricing pricing) {
         var visited=new HashSet<String>();String current=node.id();
         while(visited.add(current)) {
             String id=current;
@@ -48,8 +57,8 @@ public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
             var parent=graph.nodes().stream().filter(candidate -> candidate.id().equals(parentId)).findFirst().orElse(null);
             if(parent==null)return 0;
             if(parent.kind().definition() instanceof AmberCrystalNode crystal) {
-                double divisor=1200-Math.round((Math.clamp(level,20,80)-20)*1180.0/60);
-                var priced=PathNodeAffinities.nodeForCost(parent,path);
+                double divisor=1200-Math.round((Math.clamp(pricing.level(),20,80)-20)*1180.0/60);
+                var priced=pricing.nodeForCost(parent);
                 return 48*(Math.pow(2,120/divisor)-Math.pow(2,.1))/(64-Math.pow(2,.1))*crystal.parameters(priced).tier()/10.0;
             }
             current=parentId;
@@ -63,5 +72,4 @@ public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
         return List.of(new Choice(Arrays.stream(Mode.values()).map(mode -> new Option(mode.id,mode.label,n -> parameters(n)==mode,n -> configure(n,mode))).toList()));
     }
     @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return Arrays.stream(Mode.values()).map(mode -> configure(node,mode)).toList();}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.amber_state.usage","srps.node.amber_state.example");}
 }

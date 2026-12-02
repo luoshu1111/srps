@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.minecraft.network.chat.Component;
 import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.luoshu.srps.neoforge.system.path.trailblaze.TeleportAnchors;
@@ -12,6 +14,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.UUIDUtil;
 
 public final class TeleportNode extends PathGraphNode<TeleportNode.Destination> {
+    private static final List<Component> DETAILS = NodeExamples.details("srps.node.teleport.usage", Texts.component("srps.node.teleport.example",
+        NodeExamples.chain(
+            Texts.component("srps.srps_triggers.text_18"),
+            Texts.component("srps.srps_triggers.text_14"),
+            NodeExamples.setting("srps.node.teleport.name", "srps.node.teleport.anchor"))));
+
     public record Destination(Optional<UUID> waystone, Optional<UUID> anchor) {
         static final Destination INPUT = new Destination(Optional.empty(), Optional.empty());
         public static Destination waystone(UUID id) { return new Destination(Optional.of(id), Optional.empty()); }
@@ -27,7 +35,7 @@ public final class TeleportNode extends PathGraphNode<TeleportNode.Destination> 
         super(new PathNodeType<>(ResourceLocation.parse("srps:teleport"),PathNodeType.Role.RESULT,FIELDS.codec(),Destination.INPUT,
             List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,true),new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,true)),
             List.of(new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,false)),SrpsPaths.TRAILBLAZE),FIELDS,
-            "srps.node.teleport.name","srps.node.teleport.description",Category.ACTION);
+            "srps.node.teleport.name","srps.node.teleport.description",Category.ACTION, DETAILS);
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
         flow.captureTarget(node);
@@ -52,7 +60,6 @@ public final class TeleportNode extends PathGraphNode<TeleportNode.Destination> 
     @Override public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of(SrpsPaths.TRAILBLAZE);}
     @Override public PathAbilityDesign.Kind initialTarget() {return SrpsAbilityNodes.SELF;}
     @Override public int defaultCost() {return 4;}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.teleport.usage","srps.node.teleport.example");}
     @Override public String parameterText(PathAbilityDesign.Node node) {
         if (parameters(node).anchor().isPresent()) return "srps.node.teleport.anchor";
         return parameters(node).equals(Destination.INPUT)?"srps.node.teleport.input_position":"srps.node.teleport.waystone";}

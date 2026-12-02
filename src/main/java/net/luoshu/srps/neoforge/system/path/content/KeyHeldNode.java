@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.minecraft.network.chat.Component;
 import com.mojang.serialization.*;
 import java.util.List;
 import net.luoshu.srps.neoforge.network.HeldKeysPayload;
@@ -8,6 +9,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
 public final class KeyHeldNode extends PathGraphNode<Integer> {
+    private static final List<Component> DETAILS = NodeExamples.details("srps.node.key_held.usage",
+        NodeExamples.chain(
+            "srps.srps_triggers.text_18",
+            "srps.node.key_held.name",
+            "srps.node.play_music.name"));
+
     public static final int LAST_KEY = 348;
     public static final int LAST_MOUSE = 7;
     public static boolean isMouse(int code) { return code >= 0 && code <= LAST_MOUSE; }
@@ -18,7 +25,7 @@ public final class KeyHeldNode extends PathGraphNode<Integer> {
         super(new PathNodeType<>(ResourceLocation.parse("srps:key_held"), PathNodeType.Role.MODIFIER,
             FIELDS.codec(), 32, List.of(new PathNodeType.Port("in", PathNodeType.ValueType.FLOW, false)),
             List.of(new PathNodeType.Port("next", PathNodeType.ValueType.FLOW, false))), FIELDS,
-            "srps.node.key_held.name", "srps.node.key_held.effect", Category.JUDGMENT);
+            "srps.node.key_held.name", "srps.node.key_held.effect", Category.JUDGMENT, DETAILS);
     }
 
     @Override public boolean judgment() { return true; }
@@ -32,8 +39,5 @@ public final class KeyHeldNode extends PathGraphNode<Integer> {
     }
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new KeyBinding(this::parameters, this::configure));
-    }
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.key_held.usage", "srps.node.key_held.example");
     }
 }

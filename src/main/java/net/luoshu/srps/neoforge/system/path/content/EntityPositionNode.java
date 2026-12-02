@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.minecraft.network.chat.Component;
 import com.mojang.serialization.*;
 import java.util.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
@@ -27,8 +28,8 @@ public final class EntityPositionNode extends PathGraphNode<Boolean> {
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.position");}
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.entities") && !parameters(node);}
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.position");}
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of(parameters(node)?"srps.node.entity_position.self.usage":"srps.node.entity_position.usage","srps.node.entity_position.example");
+    @Override public List<Component> details(PathAbilityDesign.Node node) {
+        return NodeExamples.details(parameters(node)?"srps.node.entity_position.self.usage":"srps.node.entity_position.usage", NodeExamples.SELECT_BLOCKS);
     }
     @Override public String parameterText(PathAbilityDesign.Node node) {return parameters(node)?"srps.builtin_node.text_28":"srps.entity_position_node.text_1";}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {

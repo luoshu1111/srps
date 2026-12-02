@@ -17,7 +17,8 @@ public final class DirectionNode extends PathGraphNode<Integer> {
         super(new PathNodeType<>(ResourceLocation.parse("srps:direction"),PathNodeType.Role.MODIFIER,FIELDS.codec(),0,
             List.of(new PathNodeType.Port("in",PathNodeType.ValueType.FLOW,false)),
             List.of(new PathNodeType.Port("next",PathNodeType.ValueType.FLOW,false))),FIELDS,
-            "srps.parameter.direction","srps.direction_node.text_7",Category.OPERATOR);
+            "srps.parameter.direction","srps.direction_node.text_7",Category.OPERATOR,
+            NodeExamples.details("srps.node.direction.usage", NodeExamples.LIFT));
     }
     private boolean transforms(PathAbilityDesign.Node node) {return node.preset()==2 || stacks(node,"srps.parameter.direction");}
     private boolean transforms(PathAbilityDesign.Node node,PathNodeFlow flow) {return transforms(node,flow.direction,flow.positionalDirection);}
@@ -79,16 +80,13 @@ public final class DirectionNode extends PathGraphNode<Integer> {
         case 5 -> "srps.direction_node.text_3";
         default -> description();
     };}
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.direction.usage","srps.node.direction.example");
-    }
     @Override public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of(SrpsPaths.TRAILBLAZE);}
     @Override public boolean discrete() {return true;}
     @Override public List<String> presets() {return MODES;}
     @Override public int preset(PathAbilityDesign.Node node) {return parameters(node);}
     @Override public double setting(PathAbilityDesign.Node node) {return node.preset()+1;}
     @Override public String presetLabel(PathAbilityDesign.Node node) {return MODES.get(node.preset());}
-    @Override public String label(PathAbilityDesign.Node node) {return Texts.format("srps.direction_node.format_1", label(), presetLabel(node));}
+    @Override public String label(PathAbilityDesign.Node node) {return Texts.format("srps.node.configured_label", label(), presetLabel(node));}
     @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.format("srps.direction_node.text_1", presetLabel(node));}
     @Override public PathNodeType.Instance<Integer> numericConfiguration(int preset,PathAbilityDesign.RangeSettings range) {return type().instantiate(preset);}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {

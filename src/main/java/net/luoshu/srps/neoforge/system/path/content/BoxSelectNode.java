@@ -14,7 +14,8 @@ public final class BoxSelectNode extends PathGraphNode<Unit> {
         super(new PathNodeType<>(ResourceLocation.parse("srps:box_select"),PathNodeType.Role.RESULT,FIELDS.codec(),Unit.INSTANCE,
             List.of(PathNodeType.Port.IMAGINARY_ENERGY,new PathNodeType.Port("block",PathNodeType.ValueType.BLOCK,false),new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,false)),
             List.of(new PathNodeType.Port("block",PathNodeType.ValueType.BLOCK,false))),FIELDS,
-            "srps.node.box_select.name","srps.node.box_select.summary",Category.ACTION);
+            "srps.node.box_select.name","srps.node.box_select.summary",Category.ACTION,
+            Texts.lines("srps.node.box_select.usage","srps.node.box_select.example"));
     }
     @Override public boolean configurable() {return false;}
     @Override public boolean usesResultCooldown(PathAbilityRule.Trigger<?> trigger) {return false;}
@@ -44,5 +45,4 @@ public final class BoxSelectNode extends PathGraphNode<Unit> {
     }
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.block");}
     @Override public List<String> provided(PathAbilityDesign.Node node) {return List.of("srps.parameter.block");}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.box_select.usage","srps.node.box_select.example");}
 }

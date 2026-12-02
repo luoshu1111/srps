@@ -12,9 +12,12 @@ public final class AbilityGraphBudget {
         this(graph,path,capacity,20);
     }
     public AbilityGraphBudget(PathAbilityDesign.Graph graph,PathType path,IntUnaryOperator capacity,long level) {
+        this(graph,new PathNodePricing(path,level,false),capacity);
+    }
+    public AbilityGraphBudget(PathAbilityDesign.Graph graph,PathNodePricing pricing,IntUnaryOperator capacity) {
         for(int root=0;root<5;root++) {
             String id=PathAbilityDesign.rootId(root);roots.put(id,root);
-            remaining[root]=Math.round((capacity.applyAsInt(root)-PathAbilityCircuits.descendantsCost(graph,path,id,level))*100)/100.0;
+            remaining[root]=Math.round((capacity.applyAsInt(root)-PathAbilityCircuits.descendantsCost(graph,id,pricing))*100)/100.0;
         }
         for(var node:graph.nodes())roots.put(node.id(),PathAbilityCircuits.rootOf(graph,node.id()));
     }

@@ -1,6 +1,5 @@
 package net.luoshu.srps.neoforge.ui.ability;
 
-import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
 import net.luoshu.srps.neoforge.registry.*;
@@ -72,7 +71,7 @@ public final class PathAbilityGraphEditor {
     private Button firstConnectable;
     private final UIElement channel=new UIElement();
     private PathAbilityDesign.Graph rendered;
-    private long budgetLevel;
+    private PathNodePricing pricing;
     private PathAbilityDesign.Graph budgetGraph;
     private AbilityGraphBudget budget;
     private final Map<PathAbilityDesign.Edge,PathVisuals.Curve> wireCurves=new HashMap<>();
@@ -85,6 +84,8 @@ public final class PathAbilityGraphEditor {
     }
     PathAbilityGraphEditor(PathAbilityCanvas canvas,Player player,PathType path,Component[] message,CompoundTag snapshot,PathAbilityDesign.Graph previewGraph) {
         this.canvas=canvas;this.player=player;this.path=path;this.snapshot=snapshot;
+        pricing=snapshot==null?PathNodePricing.forPlayer(player,path):
+            new PathNodePricing(path,snapshot.getInt("level"),snapshot.getBoolean("playing_card"));
         if(previewGraph!=null) {
             rendered=previewGraph;
             for(var node:rendered.nodes()) {
@@ -363,7 +364,10 @@ public final class PathAbilityGraphEditor {
     }
     private void refresh() {
         budget=null;
-        var graph=PathAbilityCircuits.graph(player,path);if(graph.equals(rendered))return;clearPendingDisconnect();var previous=rendered;rendered=graph;
+        var currentPricing=PathNodePricing.forPlayer(player,path);
+        boolean feeChanged=!currentPricing.equals(pricing);
+        pricing=currentPricing;
+        var graph=PathAbilityCircuits.graph(player,path);if(graph.equals(rendered) && !feeChanged)return;clearPendingDisconnect();var previous=rendered;rendered=graph;
         wireCurves.keySet().retainAll(graph.edges());
         var source=canvas.selectedSource();
         if(source!=null && !source.startsWith("root.") && graph.nodes().stream().noneMatch(node -> node.id().equals(source))) {
@@ -372,7 +376,7 @@ public final class PathAbilityGraphEditor {
         var present=new HashSet<String>();
         for(var node:graph.nodes())if(PathAbilityDesign.Kind.availableTypes().contains(node.kind())) {
             present.add(node.id());var card=cards.get(node.id());
-            if(card==null || !card.configuration.configuration().equals(node.configuration())
+            if(card==null || feeChanged || !card.configuration.configuration().equals(node.configuration())
                 || previous!=null && PathAbilityCircuits.duplicateMultiplier(previous,node)!=PathAbilityCircuits.duplicateMultiplier(graph,node)) {
                 if(card!=null)card.element.removeSelf();boolean expanded=card!=null && card.expanded;card=buildNode(node);card.expanded=expanded;
                 if(expanded)expand(card,true);
@@ -501,20 +505,20 @@ public final class PathAbilityGraphEditor {
         return net.minecraft.network.chat.ComponentUtils.formatList(parts,Component.literal(" · "));
     }
     private double nodeCost(PathAbilityDesign.Node node) {
-        var graph=snapshot==null?PathAbilityCircuits.graph(player,path):rendered;
+        var graph=snapshot==null && !canvas.referencePreview?PathAbilityCircuits.graph(player,path):rendered;
         String source=graph.nodes().stream().anyMatch(existing -> existing.id().equals(node.id()))?null:
             placing!=null && placing.id().equals(node.id())?placingSource:canvas.selectedSource();
         return nodeCost(node,source);
     }
     private double nodeCost(PathAbilityDesign.Node node,String source) {
-        var graph=snapshot==null?PathAbilityCircuits.graph(player,path):rendered;
+        var graph=snapshot==null && !canvas.referencePreview?PathAbilityCircuits.graph(player,path):rendered;
         if(source!=null) {
             var nodes=new ArrayList<>(graph.nodes());
             if(nodes.stream().noneMatch(existing -> existing.id().equals(node.id())))nodes.add(node);
             var edges=new ArrayList<>(graph.edges());edges.removeIf(edge -> edge.to().equals(node.id()));
             edges.add(new PathAbilityDesign.Edge(source,node.id()));graph=new PathAbilityDesign.Graph(nodes,edges);
         }
-        return PathAbilityCircuits.nodeCost(graph,path,node,snapshot==null?PathData.getLevel(player,path):snapshot.getInt("level"));
+        return PathAbilityCircuits.nodeCost(graph,node,pricing);
     }
     private void addActionDetails(UIElement body,PathAbilityDesign.Node node) {
         body.addClass("graph-action-node");
@@ -590,10 +594,9 @@ public final class PathAbilityGraphEditor {
     }
     private AbilityGraphBudget budget() {
         var graph=PathAbilityCircuits.graph(player,path);
-        if(budget==null || budgetGraph!=graph || budgetLevel!=PathData.getLevel(player,path)) {
+        if(budget==null || budgetGraph!=graph) {
             var growth=PathInterfaceGrowth.view(player,path);
-            budgetLevel=PathData.getLevel(player,path);
-            budget=new AbilityGraphBudget(graph,path,growth::capacity,budgetLevel);budgetGraph=graph;
+            budget=new AbilityGraphBudget(graph,pricing,growth::capacity);budgetGraph=graph;
         }
         return budget;
     }

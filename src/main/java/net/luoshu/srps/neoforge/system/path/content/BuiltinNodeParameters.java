@@ -64,8 +64,7 @@ final class BuiltinNodeParameters {
     }
     public String label() {
         if(kind==BuiltinNode.READ)return kind.label();
-        if(kind==BuiltinNode.CONSTANT)return Texts.format("srps.builtin_node_parameters.format_2", kind.label(), presetLabel());
-        if(kind.discrete())return Texts.format("srps.builtin_node_parameters.format_1", kind.label(), presetLabel());
+        if(kind==BuiltinNode.CONSTANT || kind.discrete())return Texts.format("srps.node.configured_label", kind.label(), presetLabel());
         if(preset==0)return kind.label();
         return switch(kind) {
             case COUNT -> Texts.format("srps.builtin_node_parameters.text_3", presetLabel());case RATIO -> Texts.format("srps.builtin_node_parameters.text_2", presetLabel());case STORE -> Texts.format("srps.builtin_node_parameters.text_1", presetLabel());default -> kind.label();

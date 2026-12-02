@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.i18n;
 
+import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import com.google.gson.stream.JsonReader;
 import com.sun.source.tree.*;
 import com.sun.source.util.*;
@@ -33,9 +35,9 @@ public final class LocalizationChecks {
         scan(source);
         components(source);
         SrpsRegistries.bootstrapContent();
+        descriptions(source, fallback);
         for(var path:PathType.values()) {
-            var milestones=path.definition().milestones().stream().map(value ->
-                new PathSkillTreeUI.Node(value.level(),value.title(),value.description())).toList();
+            var milestones=path.definition().milestones();
             var plan=PathInterfaceGrowthPlan.forPath(path);
             int limit=PathAbilityConfig.interfaceCapacityLimit();
             int currentTotal=PathInterfaceGrowth.project(50,2,0,limit,plan).totalCapacity();
@@ -55,6 +57,42 @@ public final class LocalizationChecks {
         for(var name:BuiltinAbilityPresets.trialPresets().keySet())
             PathAbilityPresets.name(name);
         System.out.println("localization_checks_passed:"+source.size());
+    }
+
+    private static void descriptions(Map<String,String> source, Map<String,String> fallback) {
+        var original = Language.getInstance();
+        var reward = SrpsPaths.TRAILBLAZE.definition().pointSources().getFirst();
+        var example = SrpsTriggers.BLOCK_INTERACT.details().getLast();
+        var all = new ArrayList<Component>();
+        for (var path : PathType.values()) {
+            all.addAll(path.definition().unlockConditions());
+            all.addAll(path.definition().pointSources());
+            path.definition().milestones().forEach(milestone -> all.add(milestone.description()));
+        }
+        for (var trigger : PathAbilityRule.Trigger.availableTypes()) all.addAll(trigger.details());
+        for (var kind : PathAbilityDesign.Kind.availableTypes()) {
+            all.addAll(kind.definition().details(PathAbilityDesign.Node.module("localization", kind, 0, 0)));
+        }
+        try {
+            for (var translations : List.of(source, fallback)) {
+                Language.inject(language(translations, original));
+                for (var line : all) {
+                    String rendered = line.getString();
+                    require(!rendered.isBlank() && !rendered.contains("srps.") && !rendered.matches("(?s).*%(?:\\d+\\$)?s.*"),
+                        "unresolved_description:" + rendered);
+                }
+                String steps = translations.get("srps.srps_triggers.text_26") + " → " + translations.get("srps.transfigure_node.text_8");
+                require(example.getString().equals(translations.get("srps.node.example.chain").formatted(steps)), "localized_node_chain");
+                require(reward.getString().equals(translations.get("srps.points.reward").formatted(
+                    translations.get("srps.srps_paths.text_14"), 50)), "localized_reward");
+            }
+            var override = new HashMap<>(source);
+            override.put("srps.points.reward", "%2$s/%1$s");
+            override.put("srps.srps_paths.text_14", "B");
+            override.put("srps.transfigure_node.text_8", "T");
+            Language.inject(language(override, original));
+            require(reward.getString().equals("50/B") && example.getString().contains(" → T"), "description_reload");
+        } finally { Language.inject(original); }
     }
 
     private static Map<String,String> read(Path path) throws Exception {

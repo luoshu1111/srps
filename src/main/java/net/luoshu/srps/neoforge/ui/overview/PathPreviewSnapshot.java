@@ -32,6 +32,7 @@ public final class PathPreviewSnapshot {
             tag.put("branches",branches);
             tag.putString("node_unlocks",String.join(";",net.luoshu.srps.neoforge.system.path.general.ability.PathNodeUnlocks.owned(player)));
         } else if(PathAbilitySources.supported(path)) {
+            tag.putBoolean("playing_card",PathNodePricing.forPlayer(player,path).playingCard());
             tag.put("graph",PathAbilityDesign.Graph.CODEC.encodeStart(NbtOps.INSTANCE,PathAbilityCircuits.graph(player,path)).getOrThrow());
             tag.putString("next",Component.Serializer.toJson(PathInterfaceGrowth.nextDescription(player,path),player.registryAccess()));
             var slots=new ListTag();

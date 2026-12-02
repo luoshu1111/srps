@@ -30,7 +30,8 @@ public final class AmberClusterNode extends PathGraphNode<AmberClusterNode.Mode>
             List.of(PathNodeType.Port.IMAGINARY_ENERGY),
             List.of(new PathNodeType.Port("crystals", PathNodeType.ValueType.CRYSTALS, false),
                 new PathNodeType.Port("blocks", PathNodeType.ValueType.BLOCK, false)), SrpsPaths.PRESERVATION), FIELDS,
-            "srps.node.amber_cluster.name", "srps.node.amber_cluster.summary", Category.ACTION);
+            "srps.node.amber_cluster.name", "srps.node.amber_cluster.summary", Category.ACTION,
+            Texts.lines("srps.cluster.energy_usage"));
     }
 
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
@@ -40,7 +41,6 @@ public final class AmberClusterNode extends PathGraphNode<AmberClusterNode.Mode>
     @Override public boolean showsAmbientPathParameters() {return false;}
     @Override public boolean usesResultCooldown(PathAbilityRule.Trigger<?> trigger) {return false;}
     @Override public int defaultCost() {return 3;}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.cluster.energy_usage");}
     @Override public String parameterText(PathAbilityDesign.Node node) {
         return Texts.format("srps.node.amber_cluster.settings", PathAbilityConfig.clusterValue(PathAbilityConfig.CLUSTER_PER_HIT),
             PathAbilityConfig.clusterValue(PathAbilityConfig.CLUSTER_RADIUS), PathAbilityConfig.clusterValue(PathAbilityConfig.CLUSTER_SECONDS),

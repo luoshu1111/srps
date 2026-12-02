@@ -17,7 +17,8 @@ public final class BlockRangeNode extends PathGraphNode<Double> {
         super(new PathNodeType<>(ResourceLocation.parse("srps:block_range"),PathNodeType.Role.REGISTRAR,FIELDS.codec(),3.0,
             List.of(new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,false)),
             List.of(new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,false),new PathNodeType.Port("block",PathNodeType.ValueType.BLOCK,false))),
-            FIELDS,"srps.block_range_node.text_14","srps.block_range_node.text_13",Category.TARGET);
+            FIELDS,"srps.block_range_node.text_14","srps.block_range_node.text_13",Category.TARGET,
+            NodeExamples.details("srps.node.block_range.usage", NodeExamples.SELECT_BLOCKS));
     }
     @Override public void validateSource(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger) {
         if(!flow.position && !trigger.hasPosition())throw Texts.error("srps.block_range_node.text_12");
@@ -59,9 +60,6 @@ public final class BlockRangeNode extends PathGraphNode<Double> {
     @Override public int defaultCost() {return 3;}
     @Override public double cost(PathAbilityDesign.Node node) {return Math.round(3*Math.max(.5,parameters(node)/3)*100)/100.0;}
     @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.format("srps.block_range_node.text_9", PathAbilityDesign.Node.number(parameters(node)));}
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.block_range.usage","srps.node.block_range.example");
-    }
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new NumberControl("block-range-radius",.01f,8,.01f,this::parameters,
             (n,value) -> configure(n,Math.round(value*100)/100.0),new float[]{.01f,1,3,5,8},new String[]{Texts.format("srps.unit.blocks", 0.01),Texts.format("srps.unit.blocks", 1),Texts.format("srps.unit.blocks", 3),Texts.format("srps.unit.blocks", 5),Texts.format("srps.unit.blocks", 8)}));

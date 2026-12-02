@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.MapCodec;
 import java.util.*;
@@ -11,6 +12,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.*;
 
 public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
+    private static final List<Component> DETAILS = NodeExamples.details("srps.node.entity_block.usage",
+        NodeExamples.chain(
+            NodeExamples.setting("srps.entity_block_node.text_7", "srps.entity_block_node.text_14"),
+            Texts.component("srps.transfigure_node.text_8")));
+
     public enum Mode implements StringRepresentable {
         BELOW("below","srps.entity_block_node.text_14"),ABOVE("above","srps.entity_block_node.text_13"),LOOK("look","srps.entity_block_node.text_12"),FRONT("front","srps.entity_block_node.text_11"),BACK("back","srps.entity_block_node.text_10"),LEFT("left","srps.entity_block_node.text_9"),RIGHT("right","srps.entity_block_node.text_8"),
         FRONT_BELOW("front_below","srps.node.entity_block.front_below");
@@ -23,7 +29,7 @@ public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
         super(new PathNodeType<>(ResourceLocation.parse("srps:entity_block"),PathNodeType.Role.REGISTRAR,FIELDS.codec(),Mode.BELOW,
             List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,true)),
             List.of(new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,false),new PathNodeType.Port("block",PathNodeType.ValueType.BLOCK,false))),
-            FIELDS,"srps.entity_block_node.text_7","srps.entity_block_node.text_6",Category.TARGET);
+            FIELDS,"srps.entity_block_node.text_7","srps.entity_block_node.text_6",Category.TARGET, DETAILS);
     }
     public static BlockPos resolve(Entity target,Mode mode) {
         var box=target.getBoundingBox();
@@ -62,9 +68,6 @@ public final class EntityBlockNode extends PathGraphNode<EntityBlockNode.Mode> {
     @Override public boolean consumes(PathAbilityDesign.Node node,String parameter) {return super.consumes(node,parameter) || parameter.equals("srps.parameter.entities");}
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {return parameter.equals("srps.parameter.position") || parameter.equals("srps.parameter.block");}
     @Override public String parameterText(PathAbilityDesign.Node node) {return parameters(node).label;}
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.entity_block.usage","srps.node.entity_block.example");
-    }
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new Choice(Arrays.stream(Mode.values()).map(mode -> new Option("side-"+mode.id,mode.label,n -> parameters(n)==mode,n -> configure(n,mode))).toList()));
     }

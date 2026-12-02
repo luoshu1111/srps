@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.minecraft.network.chat.Component;
 import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.function.Predicate;
@@ -20,6 +22,13 @@ import net.minecraft.world.entity.animal.Rabbit;
 import net.minecraft.world.entity.monster.Enemy;
 
 public final class PreciseSelectionNode extends EntityFilterNode {
+    private static final List<Component> DETAILS = NodeExamples.details("srps.node.precise_selection.usage",
+        NodeExamples.chain(
+            Texts.component("srps.builtin_node.text_24"),
+            NodeExamples.setting("srps.node.precise_selection.name", "srps.node.precise_selection.hunt_arrows"),
+            Texts.component("srps.direction_node.text_11"),
+            Texts.component("srps.builtin_node.text_22")));
+
     private static final TagKey<EntityType<?>> NEUTRAL_MOBS = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.parse("srps:neutral_mobs"));
     private record Filter(String label, Predicate<Entity> matches) {}
     private static final List<Filter> FILTERS = List.of(
@@ -52,7 +61,7 @@ public final class PreciseSelectionNode extends EntityFilterNode {
         return FILTERS.get(selection).matches().test(entity);
     }
 
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.precise_selection.usage", "srps.node.precise_selection.example");
+    @Override public List<Component> details(PathAbilityDesign.Node node) {
+        return DETAILS;
     }
 }

@@ -30,7 +30,8 @@ public final class HuntArrowNode extends PathGraphNode<Integer> {
                 new PathNodeType.Port("direction", PathNodeType.ValueType.VECTOR, true),
                 new PathNodeType.Port("strength", PathNodeType.ValueType.NUMBER, true)),
             List.of(new PathNodeType.Port("targets", PathNodeType.ValueType.ENTITIES, false)), SrpsPaths.HUNT),
-            FIELDS, "srps.hunt.arrow", "srps.hunt.arrow.summary", Category.ACTION);
+            FIELDS, "srps.hunt.arrow", "srps.hunt.arrow.summary", Category.ACTION,
+            Texts.lines("srps.hunt.arrow.usage", "srps.hunt.arrow.example"));
     }
 
     @Override public void advance(PathAbilityDesign.Node node, PathNodeFlow flow) { flow.target = node.kind(); }
@@ -108,7 +109,6 @@ public final class HuntArrowNode extends PathGraphNode<Integer> {
     }
     @Override public double parameterExtraCost(PathAbilityDesign.Node node) { return cost(node) - defaultCost(); }
     @Override public String presetLabel(PathAbilityDesign.Node node) { return Texts.format("srps.hunt.arrow.count", COUNTS[parameters(node) - 1]); }
-    @Override public List<String> details(PathAbilityDesign.Node node) { return List.of("srps.hunt.arrow.usage", "srps.hunt.arrow.example"); }
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new NumberControl("arrow-tier", 1, COUNTS.length, 1, this::parameters,
             (n, value) -> configure(n, Math.round(value)), new float[]{1,2,3,4,5,6,7,8},

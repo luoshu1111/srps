@@ -35,7 +35,7 @@ public final class TooltipUISmokeTest {
         void keybd_event(byte key,byte scan,int flags,Pointer extra);
     }
     private static final AbilityNodeTooltip.Content CONTENT=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_57","srps.tooltip_u_i_smoke_test.text_56",
-        AbilityParameterFeedback.parameters(true,"srps.parameter.flow","srps.parameter.number"),AbilityParameterFeedback.parameters(true,"srps.parameter.flow"),List.of("srps.tooltip_u_i_smoke_test.text_55","srps.tooltip_u_i_smoke_test.text_54"));
+        AbilityParameterFeedback.parameters(true,"srps.parameter.flow","srps.parameter.number"),AbilityParameterFeedback.parameters(true,"srps.parameter.flow"),Texts.lines("srps.tooltip_u_i_smoke_test.text_55","srps.tooltip_u_i_smoke_test.text_54"));
     private static AbilityNodeTooltip.Content content=CONTENT;
     private static UIElement root,node;
     private static ModularUI ui;
@@ -136,11 +136,11 @@ public final class TooltipUISmokeTest {
                     require(element("ability-tooltip-details").isDisplayed(),"shift_details_missing");reused();bounds();
                     hover(element("tooltip-neighbor"));root.screenTick();render();
                     require(panel().getSizeWidth()==210 && !element("ability-tooltip-details").isDisplayed(),"shift_widened_plain_tooltip");
-                    content=new AbilityNodeTooltip.Content(CONTENT.title(),CONTENT.summary(),List.of(),List.of(),List.of(" "));
+                    content=new AbilityNodeTooltip.Content(CONTENT.title(),CONTENT.summary(),List.of(),List.of(),Texts.lines(" "));
                     hover(node);root.screenTick();render();
                     require(panel().getSizeWidth()==210 && !element("ability-tooltip-hint").isDisplayed()
                         && !element("ability-tooltip-details").isDisplayed(),"blank_details_expanded");
-                    content=new AbilityNodeTooltip.Content(CONTENT.title(),CONTENT.summary(),List.of(),List.of(),List.of("srps.parameter.flow"));
+                    content=new AbilityNodeTooltip.Content(CONTENT.title(),CONTENT.summary(),List.of(),List.of(),Texts.lines("srps.parameter.flow"));
                     root.screenTick();render();
                     require(panel().getSizeWidth()==210 && element("ability-tooltip-details").isDisplayed(),"short_details_widened_tooltip");
                     content=CONTENT;shift(false);
@@ -148,7 +148,7 @@ public final class TooltipUISmokeTest {
                 case 3 -> {
                     require(!Screen.hasShiftDown(),"shift_release_missing");hover(node);root.screenTick();render();
                     require(!element("ability-tooltip-details").isDisplayed(),"details_did_not_collapse");reused();
-                    content=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_38","srps.tooltip_u_i_smoke_test.text_37",AbilityParameterFeedback.parameters(true,"srps.entity_type_filter_node.text_8"),List.of(),List.of("srps.tooltip_u_i_smoke_test.text_36"));
+                    content=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_38","srps.tooltip_u_i_smoke_test.text_37",AbilityParameterFeedback.parameters(true,"srps.entity_type_filter_node.text_8"),List.of(),Texts.lines("srps.tooltip_u_i_smoke_test.text_36"));
                     root.screenTick();render();
                     require(element("ability-tooltip-provided").getChildren().getFirst()==parameterRows.getFirst(),"content_update_replaced_labels");
                     require(((Label)parameterRows.get(1).getChildren().get(1)).getText().getString().equals(Texts.resolve("srps.tooltip_u_i_smoke_test.text_34")),"parameters_did_not_update");
@@ -171,7 +171,7 @@ public final class TooltipUISmokeTest {
                     content=CONTENT;hover(node);root.screenTick();render();root.screenTick();render();bounds();
                     root.layout(l -> l.height(232));
                     content=new AbilityNodeTooltip.Content("srps.tooltip_u_i_smoke_test.text_27","srps.tooltip_u_i_smoke_test.text_26",AbilityParameterFeedback.parameters(true,"srps.path_menu.text_23"),AbilityParameterFeedback.parameters(true,"srps.parameter.flow","srps.parameter.number","srps.entity_type_filter_node.text_8"),
-                        IntStream.range(0,12).mapToObj(i -> Texts.format("srps.test.long_description",i+1)).toList());
+                        IntStream.range(0,12).<Component>mapToObj(i -> Texts.component("srps.test.long_description",i+1)).toList());
                     shift(true);
                 }
                 case 5 -> {

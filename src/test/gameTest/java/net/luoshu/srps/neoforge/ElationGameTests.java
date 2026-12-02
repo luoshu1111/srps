@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
+import net.luoshu.srps.neoforge.item.PathAccessory;
 import java.util.*;
 import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
 import net.luoshu.srps.neoforge.registry.*;
@@ -25,6 +26,34 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder("srps_elation")
 @PrefixGameTestTemplate(false)
 public final class ElationGameTests {
+    @GameTest(template="empty")
+    public static void playingCardChangesOnlyEquippedFees(GameTestHelper h) {
+        var player=new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"ElationCard"));
+        var path=SrpsPaths.ELATION;
+        PathRewards.unlock(player,path);
+        PathData.setLevel(player,path,20);
+        MainPathManager.select(player,path);
+        var card=PathAccessory.ELATION_PLAYING_CARD.get();
+        h.assertTrue(!card.pointUnlock && card.maxTier==1 && !card.canPurchaseTo(player,1),"card_requires_item");
+        player.getInventory().setItem(0,card.getDefaultInstance());
+        player.getInventory().tick();
+        var node=new PathAbilityDesign.Node("explosion",SrpsAbilityNodes.EXPLOSION,0,0).withActionTier(5);
+        var graph=new PathAbilityDesign.Graph(List.of(node),List.of(new PathAbilityDesign.Edge("root.0",node.id())));
+        player.setData(SrpsPathData.ABILITY_DESIGNS,PathAbilityDesign.EMPTY.with(path,graph));
+        double before=PathAbilityCircuits.remaining(player,path,node.id());
+        h.assertTrue(card.progress(player).tier()==1 && PathAbilityCircuits.nodeCost(graph,node,PathNodePricing.forPlayer(player,path))==11,
+            "collecting_card_keeps_midpoint_fee");
+        card.equip(player,0);
+        var pricing=PathNodePricing.forPlayer(player,path);
+        h.assertTrue(PathAbilityCircuits.nodeCost(graph,node,pricing)==8 && PathAbilityCircuits.nodeCost(graph,node.withActionTier(1),pricing)==8
+            && PathAbilityCircuits.remaining(player,path,node.id())==before+3,"equipped_card_uses_third_of_range");
+        h.assertTrue(!PathNodePricing.forPlayer(player,SrpsPaths.TRAILBLAZE).playingCard(),"card_only_affects_elation");
+        PathAccessory.choose(player,0,path,PathAccessory.EMPTY);
+        h.assertTrue(PathAbilityCircuits.remaining(player,path,node.id())==before && PathAbilityCircuits.graph(player,path).equals(graph),
+            "removing_card_restores_midpoint_and_preserves_graph");
+        h.succeed();
+    }
+
     @GameTest(template="empty")
     public static void resizeSelfUsesDefaultDurationAndScalesReach(GameTestHelper h) {
         var player = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "ResizeSelf"));

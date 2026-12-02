@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 
@@ -16,9 +17,15 @@ import com.mojang.serialization.MapCodec;
 import java.util.stream.IntStream;
 
 public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
+    private static final List<Component> CONTACT_DETAILS = NodeExamples.details("srps.node.filter.contact.usage",
+        NodeExamples.chain(
+            Texts.component("srps.srps_triggers.text_11"),
+            Texts.component("srps.builtin_node.text_24"),
+            NodeExamples.setting("srps.builtin_node.text_23", "srps.builtin_node.text_7"),
+            Texts.component("srps.srps_triggers.text_15")));
     private final BuiltinNode builtin;
     public BuiltinGraphNode(BuiltinNode builtin,PathType owner) {
-        super(type(builtin,owner),fields(builtin),builtin.label(),description(builtin),category(builtin));this.builtin=builtin;
+        super(type(builtin,owner),fields(builtin),builtin.label(),description(builtin),category(builtin),defaultDetails(builtin));this.builtin=builtin;
     }
     @Override public boolean usesResultCooldown(PathAbilityRule.Trigger<?> trigger) {
         return switch(builtin) {
@@ -216,26 +223,30 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case STORE -> Texts.format("srps.builtin_graph_node.text_35", node.presetLabel());
             default -> description(builtin);
         };}
-    @Override public List<String> details(PathAbilityDesign.Node node) {
+    @Override public List<Component> details(PathAbilityDesign.Node node) {
+        return builtin == BuiltinNode.FILTER && node.preset() == 0 ? CONTACT_DETAILS : super.details(node);
+    }
+
+    private static List<Component> defaultDetails(BuiltinNode builtin) {
         return switch(builtin) {
-            case SNEAKING -> List.of("srps.node.sneaking.usage","srps.node.sneaking.example");
-            case SPRINTING -> List.of("srps.node.sprinting.usage","srps.node.sprinting.example");
-            case JUMPING -> List.of("srps.node.jumping.usage","srps.node.jumping.example");
-            case COUNT -> List.of("srps.node.count.usage","srps.node.count.example");
-            case EVENT_VALUE -> List.of("srps.node.event_value.usage","srps.node.event_value.example");
-            case RATIO -> List.of("srps.node.ratio.usage","srps.node.ratio.example");
-            case STORE -> List.of("srps.node.store.usage","srps.node.store.example");
-            case SELF -> List.of("srps.node.self.usage","srps.node.self.example");
-            case OTHER -> List.of("srps.node.other.usage","srps.node.other.example");
-            case HEAL -> List.of("srps.node.heal.usage","srps.node.heal.example");
-            case HARM -> List.of("srps.node.harm.usage","srps.node.harm.example");
-            case READ -> List.of("srps.node.read.usage","srps.node.read.example");
-            case CONSTANT -> List.of("srps.node.constant.usage","srps.node.constant.example");
-            case RANGE -> List.of("srps.node.range.usage","srps.node.range.example");
-            case FILTER -> node.preset()==0?List.of("srps.node.filter.contact.usage","srps.node.filter.contact.example")
-                :List.of("srps.node.filter.usage","srps.node.filter.example");
-            case MOTION -> List.of("srps.node.motion.usage","srps.node.motion.example");
-            case SUPPORT -> List.of("srps.node.support.usage","srps.node.support.example");
+            case SNEAKING -> NodeExamples.details("srps.node.condition.usage", NodeExamples.movement(BuiltinNode.SNEAKING));
+            case SPRINTING -> NodeExamples.details("srps.node.condition.usage", NodeExamples.movement(BuiltinNode.SPRINTING));
+            case JUMPING -> NodeExamples.details("srps.node.jumping.usage", NodeExamples.movement(BuiltinNode.JUMPING));
+            case COUNT -> Texts.lines("srps.node.count.usage","srps.node.count.example");
+            case EVENT_VALUE -> NodeExamples.details("srps.node.event_value.usage", NodeExamples.LIFE_STEAL);
+            case RATIO -> Texts.lines("srps.node.ratio.usage","srps.node.ratio.example");
+            case STORE -> Texts.lines("srps.node.store.usage","srps.node.store.example");
+            case SELF -> NodeExamples.details("srps.node.self.usage", NodeExamples.HEAL_SELF);
+            case OTHER -> NodeExamples.details("srps.node.other.usage", NodeExamples.RETALIATE);
+            case HEAL -> NodeExamples.details("srps.node.heal.usage", NodeExamples.HEAL_SELF);
+            case HARM -> NodeExamples.details("srps.node.harm.usage", NodeExamples.RETALIATE);
+            case READ -> NodeExamples.details("srps.node.read.usage",
+                NodeExamples.chain(NodeExamples.setting("srps.builtin_node.text_26", "srps.builtin_node.text_9"), Texts.component("srps.builtin_node.text_27")));
+            case CONSTANT -> NodeExamples.details("srps.node.constant.usage", NodeExamples.HEAL_SELF);
+            case RANGE -> NodeExamples.details("srps.node.range.usage", NodeExamples.chain("srps.builtin_node.text_24", "srps.builtin_node.text_27"));
+            case FILTER -> NodeExamples.details("srps.node.filter.usage", NodeExamples.WALK_ON_WATER);
+            case MOTION -> NodeExamples.details("srps.node.motion.usage", NodeExamples.LIFT);
+            case SUPPORT -> NodeExamples.details("srps.node.support.usage", NodeExamples.WALK_ON_WATER);
             default -> throw Texts.error("srps.builtin_graph_node.text_10");
         };
     }

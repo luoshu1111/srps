@@ -16,7 +16,8 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
     public TransfigureNode() {
         super(new PathNodeType<>(ResourceLocation.parse("srps:transfigure"),PathNodeType.Role.RESULT,FIELDS.codec(),Unit.INSTANCE,
             List.of(new PathNodeType.Port("block",PathNodeType.ValueType.BLOCK,false),new PathNodeType.Port("duration",PathNodeType.ValueType.NUMBER,true)),
-            List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,false)),SrpsPaths.ELATION),FIELDS,"srps.transfigure_node.text_8","srps.transfigure_node.text_7",Category.ACTION);
+            List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,false)),SrpsPaths.ELATION),FIELDS,"srps.transfigure_node.text_8","srps.transfigure_node.text_7",Category.ACTION,
+            NodeExamples.details("srps.node.transfigure.usage", NodeExamples.DROP_BLOCK));
     }
     private static boolean hasBlock(PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger) {
         return flow.block || trigger.outputs().stream().anyMatch(p -> p.type()==PathNodeType.ValueType.BLOCK);
@@ -56,7 +57,4 @@ public final class TransfigureNode extends PathGraphNode<Unit> {
     }
     @Override public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of(SrpsPaths.ELATION);}
     @Override public boolean configurable() {return false;}
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.transfigure.usage","srps.node.transfigure.example");
-    }
 }

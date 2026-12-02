@@ -56,7 +56,15 @@ public abstract class PathGraphNode<P> {
     private final MapCodec<P> fields;
     private final String label,description;
     private final Category category;
+    private final List<Component> details;
+
     protected PathGraphNode(PathNodeType<P> type,MapCodec<P> fields,String label,String description,Category category) {
+        this(type, fields, label, description, category, List.of());
+    }
+
+    protected PathGraphNode(PathNodeType<P> type, MapCodec<P> fields, String label, String description,
+                            Category category, List<Component> details) {
+        this.details = List.copyOf(details);
         this.type=Objects.requireNonNull(type);this.fields=Objects.requireNonNull(fields);this.label=Objects.requireNonNull(label);
         this.description=Objects.requireNonNull(description);this.category=Objects.requireNonNull(category);
     }
@@ -76,7 +84,7 @@ public abstract class PathGraphNode<P> {
     public String label(PathAbilityDesign.Node node) {return label;}
     public String description() {return description;}
     public String summary(PathAbilityDesign.Node node) {return description;}
-    public List<String> details(PathAbilityDesign.Node node) {return List.of();}
+    public List<Component> details(PathAbilityDesign.Node node) {return details;}
     public ResourceLocation icon() {return type.id().withPath("textures/ui/ability_nodes/"+type.id().getPath()+".png");}
     public Category category() {return category;}
     public boolean terminal() {return type.role()==PathNodeType.Role.RESULT;}
@@ -102,8 +110,8 @@ public abstract class PathGraphNode<P> {
     public PathAbilityDesign.Node randomizeNumbers(PathAbilityDesign.Node node,RandomSource random) {
         return selectNumbers(node,random::nextIntBetweenInclusive);
     }
-    PathAbilityDesign.Node midpointNumbers(PathAbilityDesign.Node node) {
-        return selectNumbers(node,(min,max) -> min+(int)(((long)max-min)/2));
+    PathAbilityDesign.Node fixedNumbers(PathAbilityDesign.Node node,int divisor) {
+        return selectNumbers(node,(min,max) -> min+(int)(((long)max-min)/divisor));
     }
     private PathAbilityDesign.Node selectNumbers(PathAbilityDesign.Node node,IntBinaryOperator select) {
         for(var control:controls(node)) {
@@ -127,6 +135,9 @@ public abstract class PathGraphNode<P> {
     public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,long level) {return 0;}
     public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,long level,PathType path) {
         return graphExtraCost(graph,node,level);
+    }
+    public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,PathNodePricing pricing) {
+        return graphExtraCost(graph,node,pricing.level(),pricing.path());
     }
     public double initialValue() {return 1;}
     public PathAbilityDesign.Kind initialTarget() {return null;}

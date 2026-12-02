@@ -130,7 +130,7 @@ public final class PathProgressChecks {
             String[] conditions=PathUnlocks.condition(path).split("\n");
             check(conditions.length==PathUnlocks.specialConditions(path).size()+(PathUnlocks.hasFallback(path)?1:0),"numbered_conditions_include_applicable_fallback");
             for(int i=0;i<conditions.length;i++)
-                check(conditions[i].startsWith((i+1)+"，") && !conditions[i].contains("srps.path_progress_checks.text_56"),"one_numbered_unlock_condition_per_line");
+                check(conditions[i].startsWith(Texts.format("srps.unlock.numbered", i+1, "")) && !conditions[i].contains("srps.path_progress_checks.text_56"),"one_numbered_unlock_condition_per_line");
             double threshold=625;
             var below=PathState.EMPTY.withProgress(path,new PathProgress(threshold-0.01,0));
             check(!PathUnlocks.apply(below).selection().unlocked().contains(path), "below_fallback_threshold");

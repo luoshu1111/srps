@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.minecraft.network.chat.Component;
 import com.mojang.serialization.*;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
@@ -35,5 +36,5 @@ public final class HuntMarkNode extends HuntTargetNode<Integer> {
         return apply?IntStream.rangeClosed(1,5).mapToObj(t -> configure(node,t)).toList():List.of(node);
     }
     @Override public String presetLabel(PathAbilityDesign.Node node) {return apply?Texts.format("srps.hunt.layers",parameters(node)):"";}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of(apply?"srps.hunt.apply.example":"srps.hunt.detonate.example");}
+    @Override public List<Component> details(PathAbilityDesign.Node node) {return Texts.lines(apply?"srps.hunt.apply.example":"srps.hunt.detonate.example");}
 }

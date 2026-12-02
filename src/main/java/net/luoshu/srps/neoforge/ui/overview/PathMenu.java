@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.overview;
 
+import net.minecraft.network.chat.ComponentUtils;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.ui.ability.PathAbilityMenu;
 import net.luoshu.srps.neoforge.ui.common.*;
@@ -85,7 +86,7 @@ public final class PathMenu {
         String title=path.displayName(),copy="srps.path_menu.text_22";
         if(Screen.hasControlDown()) {
             title="srps.path_menu.text_21";
-            copy=Texts.join("\n",PathPointSources.entries(path))+"\n"+PathPointSources.note(path);
+            copy=ComponentUtils.formatList(PathPointSources.entries(path),Component.literal("\n")).getString()+"\n"+PathPointSources.note(path);
         } else if(Screen.hasShiftDown()) {
             title="srps.path_menu.text_20";
             copy=Texts.format("srps.path_menu.text_19", PathUnlocks.condition(path));

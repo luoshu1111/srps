@@ -89,8 +89,11 @@ public final class PathReferencePreset {
     }
 
     public double graphCost(long level) {
+        return graphCost(new PathNodePricing(path,level,false));
+    }
+    public double graphCost(PathNodePricing pricing) {
         double cost=0;
-        for(int i=0;i<5;i++)cost+=PathAbilityCircuits.descendantsCost(snapshot.graph(),path,PathAbilityDesign.rootId(i),level);
+        for(int i=0;i<5;i++)cost+=PathAbilityCircuits.descendantsCost(snapshot.graph(),PathAbilityDesign.rootId(i),pricing);
         return cost;
     }
 

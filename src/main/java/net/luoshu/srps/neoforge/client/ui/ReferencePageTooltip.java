@@ -12,7 +12,6 @@ import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.item.PathReferencePage;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
-import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -33,7 +32,7 @@ import net.neoforged.neoforge.client.event.*;
 
 @EventBusSubscriber(modid="srps",value=Dist.CLIENT)
 public final class ReferencePageTooltip {
-    private record View(PathReferencePreset.Reference reference,int wear,PathReferencePreset preset,int damage,int maximum,long level,
+    private record View(PathReferencePreset.Reference reference,int wear,PathReferencePreset preset,int damage,int maximum,PathNodePricing pricing,
                         Set<String> owned,boolean showUnlocks,int width,int height,Object theme,Object language) {}
     private record Restored(ItemStack stack,int anchorX,int anchorY,int mouseX,int mouseY,ClientTooltipPositioner positioner) {}
     private record Card(ModularUI ui, UIElement panel, Label scaleLabel) {}
@@ -56,7 +55,7 @@ public final class ReferencePageTooltip {
         AccessorySlotClient.prepareSkin();
         var mc = Minecraft.getInstance();
         var graphics = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
-        var blank = new View(null, 0, null, 0, PathReferencePage.ITEM.get().getDefaultInstance().getMaxDamage(), 0,
+        var blank = new View(null, 0, null, 0, PathReferencePage.ITEM.get().getDefaultInstance().getMaxDamage(), null,
             Set.of(), false, graphics.guiWidth(), graphics.guiHeight(), PathUiSkin.current(), language);
         var sample = cards.get(blank);
         graphics.enableScissor(0, 0, 0, 0);
@@ -162,7 +161,7 @@ public final class ReferencePageTooltip {
         var preset=content==null?null:content.preset().resolve(player.registryAccess());
         boolean showUnlocks=preset!=null && Screen.hasShiftDown();
         var view=new View(content==null?null:content.preset(),content==null?0:content.wear(),preset,
-            stack.getDamageValue(),stack.getMaxDamage(),preset==null?0:PathData.getLevel(player,preset.path),
+            stack.getDamageValue(),stack.getMaxDamage(),preset==null?null:PathNodePricing.forPlayer(player,preset.path),
             showUnlocks?PathNodeUnlocks.owned(player):Set.of(),showUnlocks,graphics.guiWidth(),graphics.guiHeight(),
             PathUiSkin.current(),Language.getInstance());
         if(!view.equals(shown)) {
@@ -234,7 +233,7 @@ public final class ReferencePageTooltip {
                 for(var condition:rule.modifiers())trigger.append(" + ").append(Texts.component(condition.displayName()));
                 line(panel,Texts.component("srps.reference.carried_trigger",trigger),"ability-tooltip-provided");
             }
-            line(panel,Texts.component("srps.reference.cost",PathAbilityDesign.Node.number(preset.graphCost(view.level)),view.wear),"ability-tooltip-budget");
+            line(panel,Texts.component("srps.reference.cost",PathAbilityDesign.Node.number(preset.graphCost(view.pricing)),view.wear),"ability-tooltip-budget");
             line(panel,Texts.component("srps.reference.durability",view.maximum-view.damage,view.maximum),"ability-tooltip-copy");
             line(panel,Texts.component("srps.reference.use"),"ability-tooltip-hint");
             if(view.showUnlocks) {

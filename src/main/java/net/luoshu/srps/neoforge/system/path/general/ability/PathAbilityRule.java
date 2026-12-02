@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.ability;
 
+import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.*;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
@@ -32,7 +33,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         private final String id,name,summary;
         private final Group group;
         private final List<Parameter> outputs;
-        private final List<String> details;
+        private final List<Component> details;
         private final PathType owner;
         private final Codec<P> parametersCodec;
         private final MapCodec<P> fields;
@@ -43,23 +44,23 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
         private final Origin origin;
         public boolean imaginaryEnergy() {return origin==Origin.IMAGINARY_ENERGY;}
         private final boolean sourceCooldown;
-        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
+        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<Component> details,
             Codec<P> codec,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts) {
             this(id,name,owner,outputs,summary,details,codec.optionalFieldOf("parameters",defaults),defaults,allowed,accepts);
         }
-        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
+        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<Component> details,
             MapCodec<P> fields,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts) {
             this(id,name,owner,outputs,summary,details,fields,defaults,allowed,accepts,new Group(id,name));
         }
-        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
+        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<Component> details,
             MapCodec<P> fields,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts,Group group) {
             this(id,name,owner,outputs,summary,details,fields,defaults,allowed,accepts,group,true);
         }
-        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
+        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<Component> details,
             MapCodec<P> fields,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts,Group group,boolean sourceCooldown) {
             this(id,name,owner,outputs,summary,details,fields,defaults,allowed,accepts,group,sourceCooldown,Origin.EVENT);
         }
-        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<String> details,
+        public Trigger(String id,String name,PathType owner,List<Parameter> outputs,String summary,List<Component> details,
             MapCodec<P> fields,P defaults,Predicate<P> allowed,BiPredicate<P,Double> accepts,Group group,boolean sourceCooldown,Origin origin) {
             this.origin=Objects.requireNonNull(origin);
             this.group=Objects.requireNonNull(group);
@@ -88,7 +89,7 @@ public record PathAbilityRule(Trigger.Instance<?> source,List<Condition> modifie
             return location.withPath("textures/ui/ability_rules/"+location.getPath()+".png");
         }
         public String summary() {return summary;}
-        public List<String> details() {return details;}
+        public List<Component> details() {return details;}
         public List<Parameter> outputs() {return outputs;}
         public boolean sourceCooldown() {return sourceCooldown;}
         public List<PathDefinition.Parameter> pathParameters(PathType path) {

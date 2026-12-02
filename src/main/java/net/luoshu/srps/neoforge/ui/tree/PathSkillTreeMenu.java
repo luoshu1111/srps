@@ -85,7 +85,7 @@ public final class PathSkillTreeMenu {
         return PathUiSupport.finish(root, player);
     }
     private static UIElement tree(Player player, PathType path) {
-        return PathSkillTreeUI.create(player,path,path.definition().milestones().stream().map(node -> new PathSkillTreeUI.Node(node.level(),node.title(),node.description())).toList());
+        return PathSkillTreeUI.create(player,path,path.definition().milestones());
     }
 }
 

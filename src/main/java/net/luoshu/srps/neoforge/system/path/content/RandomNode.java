@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.minecraft.network.chat.Component;
 import com.mojang.serialization.*;
 import java.util.List;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
@@ -43,9 +45,10 @@ public final class RandomNode extends PathGraphNode<Boolean> {
     @Override public int defaultCost() {return 2;}
     @Override public String summary(PathAbilityDesign.Node node) {return parameters(node)?"srps.node.random.direction_summary":description();}
     @Override public String presetLabel(PathAbilityDesign.Node node) {return parameters(node)?"srps.parameter.direction":"srps.parameter.number";}
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.random.usage",parameters(node)?"srps.node.random.direction_example":
-            integer?"srps.node.random_integer.example":"srps.node.random_decimal.example");
+    @Override public List<Component> details(PathAbilityDesign.Node node) {
+        return NodeExamples.details("srps.node.random.usage", parameters(node)
+            ? Texts.component("srps.node.random.direction_example")
+            : Texts.component("srps.node.random.roll_example", integer ? "3" : "0.25", integer ? "5" : "0.8"));
     }
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new Choice(List.of(

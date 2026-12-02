@@ -30,8 +30,11 @@ public final class PathAbilityCircuits {
         return nodeCost(graph,path,node,20);
     }
     public static double nodeCost(PathAbilityDesign.Graph graph,PathType path,PathAbilityDesign.Node node,long level) {
-        var priced=PathNodeAffinities.nodeForCost(node,path);
-        double fee=PathNodeAffinities.configuredCost(priced,path)+priced.kind().definition().graphExtraCost(graph,priced,level,path);
+        return nodeCost(graph,node,new PathNodePricing(path,level,false));
+    }
+    public static double nodeCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,PathNodePricing pricing) {
+        var priced=pricing.nodeForCost(node);
+        double fee=PathNodeAffinities.configuredCost(priced,pricing.path())+priced.kind().definition().graphExtraCost(graph,priced,pricing);
         return Math.round(fee*duplicateMultiplier(graph,node)*100)/100.0;
     }
     public static double descendantsCost(PathAbilityDesign.Graph graph,String from) {
@@ -41,14 +44,17 @@ public final class PathAbilityCircuits {
         return descendantsCost(graph,path,from,20);
     }
     public static double descendantsCost(PathAbilityDesign.Graph graph,PathType path,String from,long level) {
-        return descendantsCost(graph,path,from,level,new HashSet<>());
+        return descendantsCost(graph,from,new PathNodePricing(path,level,false));
     }
-    private static double descendantsCost(PathAbilityDesign.Graph graph,PathType path,String from,long level,Set<String> seen) {
+    public static double descendantsCost(PathAbilityDesign.Graph graph,String from,PathNodePricing pricing) {
+        return descendantsCost(graph,from,pricing,new HashSet<>());
+    }
+    private static double descendantsCost(PathAbilityDesign.Graph graph,String from,PathNodePricing pricing,Set<String> seen) {
         if(!seen.add(from))throw Texts.error("srps.path_ability_circuits.text_24");
         double total=0;
         for(var edge:graph.edges())if(edge.from().equals(from)) {
             var node=graph.nodes().stream().filter(n -> n.id().equals(edge.to())).findFirst().orElseThrow(() -> Texts.error("srps.path_ability_circuits.text_15"));
-            total+=nodeCost(graph,path,node,level)+descendantsCost(graph,path,node.id(),level,seen);
+            total+=nodeCost(graph,node,pricing)+descendantsCost(graph,node.id(),pricing,seen);
         }
         return Math.round(total*100)/100.0;
     }
@@ -61,20 +67,23 @@ public final class PathAbilityCircuits {
         return from==null?-1:Integer.parseInt(from.substring(5));
     }
     public static double remaining(Player player,PathType path,String from) {
+        var pricing=PathNodePricing.forPlayer(player,path);
         var graph=graph(player,path);int root=rootOf(graph,from);
-        return root<0?0:Math.round((PathInterfaceGrowth.capacity(player,path,root)-descendantsCost(graph,path,PathAbilityDesign.rootId(root),PathData.getLevel(player,path)))*100)/100.0;
+        return root<0?0:Math.round((PathInterfaceGrowth.capacity(player,path,root)-descendantsCost(graph,PathAbilityDesign.rootId(root),pricing))*100)/100.0;
     }
     public static boolean overBudget(Player player,PathType path,String id) {
         return rootOf(graph(player,path),id)>=0 && remaining(player,path,id)<0;
     }
     public static boolean wouldOverBudget(Player player,PathType path,String from,PathAbilityDesign.Node target) {
-        if(interfaceJudgment(from,target))return descendantsCost(interfaceConditionGraph(graph(player,path),from,target),path,from,PathData.getLevel(player,path))>PathInterfaceGrowth.capacity(player,path,Integer.parseInt(from.substring(5)));
+        var pricing=PathNodePricing.forPlayer(player,path);
+        if(interfaceJudgment(from,target))return descendantsCost(interfaceConditionGraph(graph(player,path),from,target),from,pricing)>PathInterfaceGrowth.capacity(player,path,Integer.parseInt(from.substring(5)));
         var candidate=append(graph(player,path),from,List.of(target));int root=rootOf(candidate,target.id());
-        return root>=0 && descendantsCost(candidate,path,PathAbilityDesign.rootId(root),PathData.getLevel(player,path))>PathInterfaceGrowth.capacity(player,path,root);
+        return root>=0 && descendantsCost(candidate,PathAbilityDesign.rootId(root),pricing)>PathInterfaceGrowth.capacity(player,path,root);
     }
     public static String budgetDescription(Player player,PathType path,String id) {
+        var pricing=PathNodePricing.forPlayer(player,path);
         var graph=graph(player,path);int root=rootOf(graph,id);
-        return Texts.format("srps.path_ability_circuits.text_23", PathAbilityDesign.Node.number(descendantsCost(graph,path,id,PathData.getLevel(player,path))), (root<0?"srps.path_ability_circuits.text_22":Texts.format("srps.path_ability_circuits.text_21", (root+1), PathAbilityDesign.Node.number(descendantsCost(graph,path,PathAbilityDesign.rootId(root),PathData.getLevel(player,path))), PathInterfaceGrowth.capacity(player,path,root), PathAbilityDesign.Node.number(remaining(player,path,id)))));
+        return Texts.format("srps.path_ability_circuits.text_23", PathAbilityDesign.Node.number(descendantsCost(graph,id,pricing)), (root<0?"srps.path_ability_circuits.text_22":Texts.format("srps.path_ability_circuits.text_21", (root+1), PathAbilityDesign.Node.number(descendantsCost(graph,PathAbilityDesign.rootId(root),pricing)), PathInterfaceGrowth.capacity(player,path,root), PathAbilityDesign.Node.number(remaining(player,path,id)))));
     }
     public static boolean skillBudgetExhausted(Player player,PathType path,String from) {
         return remaining(player,path,from)<4;
@@ -128,8 +137,9 @@ public final class PathAbilityCircuits {
         return player.getData(SrpsPathData.CIRCUIT_STATE).routes(graph,PathInterfaceGrowth.slotCount(player,path));
     }
     public static List<PathAbilityDesign.Route> activeRoutes(Player player,PathType path) {
+        var pricing=PathNodePricing.forPlayer(player,path);
         var graph=graph(player,path);var enabled=new boolean[5];
-        for(int root=0;root<5;root++)enabled[root]=descendantsCost(graph,path,PathAbilityDesign.rootId(root),PathData.getLevel(player,path))<=PathInterfaceGrowth.capacity(player,path,root);
+        for(int root=0;root<5;root++)enabled[root]=descendantsCost(graph,PathAbilityDesign.rootId(root),pricing)<=PathInterfaceGrowth.capacity(player,path,root);
         return routes(player,path).stream().filter(route -> route.steps().stream().allMatch(node -> PathAbilityDesign.Kind.availableTypes().contains(node.kind()) && PathNodeUnlocks.available(player,node)) && PathAbilitySources.rule(player,path,route.root()).modifiers().stream().allMatch(condition -> PathNodeUnlocks.available(player,condition.node())) && enabled[route.root()]).toList();
     }
     public static void validate(ServerPlayer player,PathType path,PathAbilityDesign.Graph graph) {validate(player,path,graph,-1,null);}

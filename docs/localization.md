@@ -61,6 +61,12 @@ Texts.component("srps.unit.seconds", seconds);
 Texts.component("srps.command.path_status", path.displayName(), path.getSerializedName(), points, level);
 ```
 
+## 组合描述
+
+命途解锁条件、点数来源、里程碑和节点 Shift 详情使用可翻译组件。纯文本行用 `Texts.lines(...)`，带参数的行用 `Texts.component(...)`。同一动作同时出现在解锁条件和奖励里时，复用动作键，由外层模板表达点数和额外奖励。带例外条件、公式或多项奖励的说明可保留独立句子。
+
+连线示例用 `NodeExamples.chain(...)` 按执行顺序传入界面名称键。节点和触发器可以共用同一个示例，带设置的步骤复用节点的名称与选项模板。译者可以调整例句和参数的位置，连线顺序始终按实际执行顺序显示。
+
 ## 组件与服务端边界
 
 - 优先 `Texts.component(key, args)` 或 Minecraft 的 `Component.translatable`。`Texts` 使用原生可翻译组件，并附带资源中的默认回退；嵌套键参数保留为组件。资源包和当前客户端语言仍优先。

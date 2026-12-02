@@ -13,18 +13,14 @@ abstract class MediaResultNode<P> extends PathGraphNode<P> {
         int start, used;
     }
     private final Map<ServerPlayer,Window> windows = new WeakHashMap<>();
-    private final String name;
     MediaResultNode(String name, MapCodec<P> fields, P defaults, List<PathNodeType.Port> inputs) {
         super(new PathNodeType<>(ResourceLocation.fromNamespaceAndPath("srps", name), PathNodeType.Role.RESULT,
             fields.codec(), defaults, inputs, List.of(new PathNodeType.Port("next", PathNodeType.ValueType.FLOW, false))),
-            fields, "srps.node." + name + ".name", "srps.node." + name + ".effect", Category.ACTION);
-        this.name = name;
+            fields, "srps.node." + name + ".name", "srps.node." + name + ".effect", Category.ACTION,
+            NodeExamples.details("srps.node." + name + ".usage", NodeExamples.chain("srps.srps_triggers.text_26", "srps.node." + name + ".name")));
     }
     @Override public int defaultCost() { return 0; }
     @Override public void advance(PathAbilityDesign.Node node, PathNodeFlow flow) {}
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node." + name + ".usage", "srps.node." + name + ".example");
-    }
     boolean canReserve(PathAbilityExecution context, PathAbilityDesign.Node node, int count, int perSecond) {
         if (!context.state().ready(node.id(),context.time())) return false;
         var player = context.player();

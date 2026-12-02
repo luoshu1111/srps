@@ -27,7 +27,8 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
         super(new PathNodeType<>(ResourceLocation.parse("srps:amber_create"),PathNodeType.Role.RESULT,FIELDS.codec(),new Settings(5,PathShapeParameter.Form.WALL),
             List.of(new PathNodeType.Port("direction",PathNodeType.ValueType.VECTOR,true),new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,true),new PathNodeType.Port("duration",PathNodeType.ValueType.NUMBER,true),new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,true)),
             List.of(new PathNodeType.Port("blocks",PathNodeType.ValueType.BLOCK,false),new PathNodeType.Port("crystals",PathNodeType.ValueType.CRYSTALS,false)),SrpsPaths.PRESERVATION),FIELDS,
-            "srps.node.amber_create.name","srps.node.amber_create.summary",Category.ACTION);
+            "srps.node.amber_create.name","srps.node.amber_create.summary",Category.ACTION,
+            NodeExamples.details("srps.node.amber_create.usage", NodeExamples.GROW_SHELL));
     }
     public static int count(int capacity,int tier) {
         if(capacity<1 || tier<1 || tier>10)throw Texts.error("srps.amber.invalid_tier");
@@ -95,5 +96,4 @@ public final class AmberCrystalNode extends PathGraphNode<AmberCrystalNode.Setti
     public PathAbilityDesign.Node withShape(PathAbilityDesign.Node node,PathShapeParameter.Form shape) {return configure(node,new Settings(parameters(node).tier(),shape));}
     @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return IntStream.rangeClosed(1,10).mapToObj(node::withActionTier).toList();}
     @Override public ResourceLocation icon() {return ResourceLocation.parse("srps:textures/ui/ability_nodes/transfigure.png");}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.amber_create.usage","srps.node.amber_create.example");}
 }

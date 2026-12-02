@@ -26,7 +26,8 @@ public final class AmberGrowthNode extends PathGraphNode<AmberGrowthNode.Setting
             List.of(new PathNodeType.Port("crystals",PathNodeType.ValueType.CRYSTALS,false)),
             List.of(new PathNodeType.Port("blocks",PathNodeType.ValueType.BLOCK,false),
                 new PathNodeType.Port("crystals",PathNodeType.ValueType.CRYSTALS,false)),SrpsPaths.PRESERVATION),FIELDS,
-            "srps.node.amber_growth.name","srps.node.amber_growth.summary",Category.ACTION);
+            "srps.node.amber_growth.name","srps.node.amber_growth.summary",Category.ACTION,
+            NodeExamples.details("srps.node.amber_growth.usage", NodeExamples.GROW_SHELL));
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
         if(!flow.crystals)throw Texts.error("srps.amber.requires_crystals");flow.growth=true;flow.block=true;flow.position=true;
@@ -71,5 +72,4 @@ public final class AmberGrowthNode extends PathGraphNode<AmberGrowthNode.Setting
     }
     @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {return IntStream.rangeClosed(1,5).mapToObj(node::withActionTier).toList();}
     @Override public ResourceLocation icon() {return ResourceLocation.parse("srps:textures/ui/ability_nodes/amber_growth.png");}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.amber_growth.usage","srps.node.amber_growth.example");}
 }

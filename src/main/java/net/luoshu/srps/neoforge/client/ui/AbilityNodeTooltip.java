@@ -25,11 +25,11 @@ import java.util.stream.Stream;
 @OnlyIn(Dist.CLIENT)
 public final class AbilityNodeTooltip {
     private static final float HOVER_MARGIN=6;
-    public record Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details,Component cost,String progress,int budgetColor,PathType path,PathNodeAffinities.Status affinity,PathType exclusivePath) {
-        public Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details,String cost,String progress,int budgetColor) {
+    public record Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<Component> details,Component cost,String progress,int budgetColor,PathType path,PathNodeAffinities.Status affinity,PathType exclusivePath) {
+        public Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<Component> details,String cost,String progress,int budgetColor) {
             this(title,summary,provided,required,details,Texts.component(cost),progress,budgetColor,null,PathNodeAffinities.Status.GOOD,null);
         }
-        public Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<String> details) {
+        public Content(String title,String summary,List<Parameter> provided,List<Parameter> required,List<Component> details) {
             this(title,summary,provided,required,details,"","",0xFFD5E7EF);
         }
     }
@@ -290,7 +290,7 @@ public final class AbilityNodeTooltip {
             display(row.getChildren().get(2),value.stacked());
         }
     }
-    private void lines(UIElement group,List<String> values,String style) {
+    private void lines(UIElement group,List<Component> values,String style) {
         for(int i=0;i<Math.max(values.size(),group.getChildren().size());i++) {
             Label label;
             if(i<group.getChildren().size())label=(Label)group.getChildren().get(i);
@@ -299,7 +299,7 @@ public final class AbilityNodeTooltip {
                 label.textStyle(s -> s.adaptiveHeight(true));group.addChild(label);
             }
             boolean visible=i<values.size();
-            if(visible)text(label,values.get(i));
+            if(visible)label.setText(values.get(i));
             display(label,visible && !label.getText().getString().isBlank());
         }
     }

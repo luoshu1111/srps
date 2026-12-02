@@ -16,7 +16,8 @@ public final class CondensationNode extends PathGraphNode<Integer> {
         super(new PathNodeType<>(ResourceLocation.parse("srps:condensation"),PathNodeType.Role.RESULT,FIELDS.codec(),1,
             List.of(new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,true)),
             List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,false)),SrpsPaths.ABUNDANCE),FIELDS,
-            "srps.condensation_node.text_12","srps.condensation_node.text_11",Category.ACTION);
+            "srps.condensation_node.text_12","srps.condensation_node.text_11",Category.ACTION,
+            NodeExamples.details("srps.node.condensation.usage", NodeExamples.SUMMON_ON_HEAL));
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {flow.target=node.kind();}
     public static int cooldownTicks(ErosionState state) {
@@ -51,8 +52,5 @@ public final class CondensationNode extends PathGraphNode<Integer> {
     }
     @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {
         return IntStream.rangeClosed(1,5).mapToObj(node::withActionTier).toList();
-    }
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.condensation.usage","srps.node.condensation.example");
     }
 }

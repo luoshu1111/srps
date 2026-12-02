@@ -68,6 +68,9 @@ public class PathAccessory extends Item implements ICurioItem {
             }
         });
 
+    public static final DeferredItem<PathAccessory> ELATION_PLAYING_CARD = ITEMS.register("elation_playing_card", () ->
+        new PathAccessory(SrpsPaths.ELATION, 20, false, 1));
+
     public record Progress(int tier, int strength) {
         public static final Progress LOCKED = new Progress(0, 0);
         public static final Codec<Progress> CODEC = RecordCodecBuilder.create(i -> i.group(

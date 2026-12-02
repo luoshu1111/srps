@@ -36,7 +36,8 @@ public final class ExplosionNode extends PathGraphNode<ExplosionNode.Settings> {
     public ExplosionNode() {
         super(new PathNodeType<>(ResourceLocation.parse("srps:explosion"),PathNodeType.Role.RESULT,FIELDS.codec(),new Settings(Mode.TNT,1),
             List.of(new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,true),new PathNodeType.Port("direction",PathNodeType.ValueType.VECTOR,true)),
-            List.of(),SrpsPaths.ELATION),FIELDS,"srps.node.explosion.name","srps.node.explosion.description",Category.ACTION);
+            List.of(),SrpsPaths.ELATION),FIELDS,"srps.node.explosion.name","srps.node.explosion.description",Category.ACTION,
+            NodeExamples.details("srps.node.explosion.usage", NodeExamples.chain("srps.srps_triggers.text_26", "srps.node.explosion.name")));
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {}
     @Override public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
@@ -62,7 +63,6 @@ public final class ExplosionNode extends PathGraphNode<ExplosionNode.Settings> {
     @Override public double cost(PathAbilityDesign.Node node) {return defaultCost()+parameterExtraCost(node);}
     @Override public String parameterText(PathAbilityDesign.Node node) {return Texts.format("srps.node.explosion.settings",parameters(node).mode().label(),parameters(node).strength());}
     @Override public String presetLabel(PathAbilityDesign.Node node) {return parameterText(node);}
-    @Override public List<String> details(PathAbilityDesign.Node node) {return List.of("srps.node.explosion.usage","srps.node.explosion.example");}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new Choice(Arrays.stream(Mode.values()).map(mode -> new Option("explosion-"+mode.id,mode.label(),
             n -> parameters(n).mode()==mode,n -> configure(n,new Settings(mode,parameters(n).tier())))).toList()),

@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.*;
 import java.util.*;
@@ -10,6 +11,12 @@ import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.minecraft.resources.ResourceLocation;
 
 public final class ErosionTransferNode extends PathGraphNode<Integer> {
+    private static final List<Component> DETAILS = NodeExamples.details("srps.node.erosion_transfer.usage",
+        NodeExamples.chain(
+            "srps.srps_triggers.text_16",
+            "srps.srps_triggers.text_14",
+            "srps.erosion_transfer_node.text_16"));
+
     private static final MapCodec<Integer> FIELDS=Codec.intRange(1,10).optionalFieldOf("tier",2);
     private static final double[] RATIOS={-.4,.1,.2,.4,.6,.8,1,1.2,1.4,1.6};
     public ErosionTransferNode() {
@@ -17,7 +24,7 @@ public final class ErosionTransferNode extends PathGraphNode<Integer> {
             List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,false)),
             List.of(new PathNodeType.Port("amount",PathNodeType.ValueType.NUMBER,false),new PathNodeType.Port("position",PathNodeType.ValueType.POSITION,false),
                 new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,false)),SrpsPaths.ABUNDANCE),FIELDS,
-            "srps.erosion_transfer_node.text_16","srps.erosion_transfer_node.text_15",Category.ACTION);
+            "srps.erosion_transfer_node.text_16","srps.erosion_transfer_node.text_15",Category.ACTION, DETAILS);
     }
     public static double ratio(int tier) {if(tier<1 || tier>10)throw Texts.error("srps.erosion_transfer_node.text_14");return RATIOS[tier-1];}
     @Override public List<net.luoshu.srps.neoforge.system.path.general.PathDefinition.Parameter> requiredPathParameters(PathAbilityDesign.Node node) {return List.of(SrpsPaths.EROSION);}
@@ -54,8 +61,5 @@ public final class ErosionTransferNode extends PathGraphNode<Integer> {
     }
     @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {
         return Stream.concat(Stream.of(node),IntStream.rangeClosed(1,10).filter(tier -> tier!=parameters(node)).mapToObj(node::withActionTier)).toList();
-    }
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.erosion_transfer.usage","srps.node.erosion_transfer.example");
     }
 }

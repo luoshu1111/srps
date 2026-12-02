@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.overview;
 
+import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import java.util.List;
@@ -8,7 +9,7 @@ import net.luoshu.srps.neoforge.system.path.general.PathType;
 public final class PathPointSources {
     private PathPointSources() {}
 
-    public static List<String> entries(PathType path) {
+    public static List<Component> entries(PathType path) {
         return path.definition().pointSources();
     }
 

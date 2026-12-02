@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general.progression;
 
+import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.data.*;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
@@ -13,7 +14,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 @EventBusSubscriber(modid = SrpsNeoForge.MOD_ID)
 public final class PathUnlocks {
     public static final double FALLBACK_EXP = 625;
-    public static final double DESTRUCTION_EXP = 25;
+    public static final int DESTRUCTION_EXP = 25;
     private PathUnlocks() {}
     public static PathState apply(PathState state) {
         for (var path : PathType.enabledValues()) {
@@ -32,10 +33,12 @@ public final class PathUnlocks {
         }
     }
     public static String condition(PathType path) {
+        var conditions = new ArrayList<>(specialConditions(path));
+        if (hasFallback(path)) conditions.add(Texts.component(fallbackCondition()));
         var lines = new ArrayList<String>();
-        var conditions = specialConditions(path);
-        for (int i = 0; i < conditions.size(); i++) lines.add((i + 1) + "，" + Texts.resolve(conditions.get(i)));
-        if (hasFallback(path)) lines.add((conditions.size() + 1) + "，" + Texts.resolve(fallbackCondition()));
+        for (var condition : conditions) {
+            lines.add(Texts.format("srps.unlock.numbered", lines.size() + 1, condition));
+        }
         return String.join("\n", lines);
     }
     public static String fallbackCondition() {
@@ -44,7 +47,7 @@ public final class PathUnlocks {
     public static boolean hasFallback(PathType path) {
         return path.definition().fallbackUnlock();
     }
-    public static List<String> specialConditions(PathType path) {
+    public static List<Component> specialConditions(PathType path) {
         return path.definition().unlockConditions();
     }
 }

@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.minecraft.network.chat.Component;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import java.util.List;
@@ -11,6 +12,12 @@ import net.luoshu.srps.neoforge.system.path.preservation.AmberCoating;
 import net.minecraft.resources.ResourceLocation;
 
 public final class AmberCoatingNode extends PathGraphNode<Integer> {
+    private static final List<Component> DETAILS = NodeExamples.details("srps.node.amber_coating.usage", Texts.component("srps.node.amber_coating.example",
+        NodeExamples.chain(
+            NodeExamples.setting("srps.builtin_node.text_25", 2),
+            Texts.component("srps.builtin_node.text_28"),
+            NodeExamples.setting("srps.node.amber_coating.name", Texts.component("srps.node_unlock.tier", 4)))));
+
     private static final MapCodec<Integer> FIELDS = Codec.intRange(1, 8).optionalFieldOf("tier", 1);
 
     public AmberCoatingNode() {
@@ -18,7 +25,7 @@ public final class AmberCoatingNode extends PathGraphNode<Integer> {
             List.of(new PathNodeType.Port("targets", PathNodeType.ValueType.ENTITIES, true),
                 new PathNodeType.Port("blocks", PathNodeType.ValueType.BLOCK, true),
                 new PathNodeType.Port("duration_bonus", PathNodeType.ValueType.NUMBER, true)), List.of(), SrpsPaths.PRESERVATION),
-            FIELDS, "srps.node.amber_coating.name", "srps.node.amber_coating.summary", Category.ACTION);
+            FIELDS, "srps.node.amber_coating.name", "srps.node.amber_coating.summary", Category.ACTION, DETAILS);
     }
 
     @Override public void advance(PathAbilityDesign.Node node, PathNodeFlow flow) {}
@@ -58,8 +65,5 @@ public final class AmberCoatingNode extends PathGraphNode<Integer> {
     }
     @Override public List<PathAbilityDesign.Node> paletteVariants(PathAbilityDesign.Node node) {
         return IntStream.rangeClosed(1, 8).mapToObj(node::withActionTier).toList();
-    }
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.amber_coating.usage", "srps.node.amber_coating.example");
     }
 }

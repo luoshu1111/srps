@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.minecraft.network.chat.Component;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -15,6 +16,13 @@ import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDesign.No
 import net.minecraft.resources.ResourceLocation;
 
 public final class ResizeNode extends PathGraphNode<ResizeNode.Settings> {
+    private static final List<Component> DETAILS = NodeExamples.details("srps.node.resize.usage", Texts.component("srps.node.resize.example",
+        NodeExamples.chain(
+            Texts.component("srps.srps_triggers.text_26"),
+            Texts.component("srps.transfigure_node.text_8"),
+            NodeExamples.setting("srps.builtin_node.text_25", 5),
+            NodeExamples.setting("srps.node.resize.name", "srps.node.resize.grow"))));
+
     private static final double BASE_DURATION_SECONDS = 10;
 
     public record Settings(boolean shrink, int tier) {
@@ -30,7 +38,7 @@ public final class ResizeNode extends PathGraphNode<ResizeNode.Settings> {
             new Settings(false, 1), List.of(new PathNodeType.Port("targets", PathNodeType.ValueType.ENTITIES, false),
                 new PathNodeType.Port("duration", PathNodeType.ValueType.NUMBER, true)),
             List.of(new PathNodeType.Port("targets", PathNodeType.ValueType.ENTITIES, false)), SrpsPaths.ELATION),
-            FIELDS, "srps.node.resize.name", "srps.node.resize.description", Category.ACTION);
+            FIELDS, "srps.node.resize.name", "srps.node.resize.description", Category.ACTION, DETAILS);
     }
 
     @Override public void advance(Node node, PathNodeFlow flow) {
@@ -71,7 +79,6 @@ public final class ResizeNode extends PathGraphNode<ResizeNode.Settings> {
     @Override public String presetLabel(Node node) {
         return Texts.format("srps.unit.percent", Math.round(setting(node) * 100));
     }
-    @Override public List<String> details(Node node) { return List.of("srps.node.resize.usage", "srps.node.resize.example"); }
     @Override public List<Control> controls(Node node) {
         return List.of(new Choice(List.of(mode(false, "grow", "srps.node.resize.grow"), mode(true, "shrink", "srps.node.resize.shrink"))),
             new NumberControl("resize-tier", 1, 10, 1, this::actionTier, (n, value) -> withActionTier(n, Math.round(value)),

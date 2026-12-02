@@ -1,5 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.content;
 
+import net.luoshu.srps.neoforge.i18n.Texts;
+import net.minecraft.network.chat.Component;
 import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.luoshu.srps.neoforge.registry.*;
@@ -9,12 +11,18 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Unit;
 
 public final class IgnoreCollisionNode extends PathGraphNode<Unit> {
+    private static final List<Component> DETAILS = NodeExamples.details("srps.node.ignore_collision.usage", Texts.component("srps.node.ignore_collision.example",
+        NodeExamples.chain(
+            NodeExamples.setting("srps.builtin_node.text_25", 2),
+            Texts.component("srps.builtin_node.text_28"),
+            Texts.component("srps.ignore_collision_node.text_8"))));
+
     private static final MapCodec<Unit> FIELDS=MapCodec.unit(Unit.INSTANCE);
     public IgnoreCollisionNode() {
         super(new PathNodeType<>(ResourceLocation.parse("srps:ignore_collision"),PathNodeType.Role.RESULT,FIELDS.codec(),Unit.INSTANCE,
             List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,true),new PathNodeType.Port("duration",PathNodeType.ValueType.NUMBER,true)),
             List.of(new PathNodeType.Port("targets",PathNodeType.ValueType.ENTITIES,false)),SrpsPaths.TRAILBLAZE),FIELDS,
-            "srps.ignore_collision_node.text_8","srps.ignore_collision_node.text_7",Category.ACTION);
+            "srps.ignore_collision_node.text_8","srps.ignore_collision_node.text_7",Category.ACTION, DETAILS);
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
         flow.target=node.kind();
@@ -36,7 +44,4 @@ public final class IgnoreCollisionNode extends PathGraphNode<Unit> {
     @Override public boolean configurable() {return false;}
     @Override public PathAbilityDesign.Kind initialTarget() {return SrpsAbilityNodes.SELF;}
     @Override public int defaultCost() {return 4;}
-    @Override public List<String> details(PathAbilityDesign.Node node) {
-        return List.of("srps.node.ignore_collision.usage","srps.node.ignore_collision.example");
-    }
 }

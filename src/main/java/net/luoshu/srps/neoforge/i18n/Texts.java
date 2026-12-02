@@ -28,6 +28,10 @@ public final class Texts {
         }
         return result;
     }
+    public static List<Component> lines(String... keys) {
+        return Arrays.stream(keys).<Component>map(Texts::component).toList();
+    }
+
     public static String join(String separator, Iterable<String> keys) {return list(separator,keys).getString();}
 
     public static IllegalArgumentException error(String key, Object... arguments) {

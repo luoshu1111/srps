@@ -51,7 +51,7 @@ public final class PathNodeAffinities {
         return configuredCost(nodeForCost(node,path),path);
     }
     public static PathAbilityDesign.Node nodeForCost(PathAbilityDesign.Node node,PathType path) {
-        return path==SrpsPaths.ELATION?node.kind().definition().midpointNumbers(node):node;
+        return new PathNodePricing(path,20,false).nodeForCost(node);
     }
     static double configuredCost(PathAbilityDesign.Node node,PathType path) {
         double extra=node.parameterExtraCost(),adjusted=node.cost()-extra,base=node.defaultCost(),penalty=status(node,path).extraPercent()/100;

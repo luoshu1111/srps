@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.ui.tree;
 
+import net.luoshu.srps.neoforge.system.path.general.PathDefinition.Milestone;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.config.PathAbilityConfig;
@@ -22,12 +23,11 @@ import java.util.stream.Collectors;
 import java.util.function.Supplier;
 
 public final class PathSkillTreeUI {
-    public record Node(long level,String title,String description) {}
     private PathSkillTreeUI() {}
-    public static UIElement create(Player player,PathType path,List<Node> nodes) {
+    public static UIElement create(Player player,PathType path,List<Milestone> nodes) {
         return create(player,path,nodes,null);
     }
-    public static UIElement create(Player player,PathType path,List<Node> nodes,CompoundTag snapshot) {
+    public static UIElement create(Player player,PathType path,List<Milestone> nodes,CompoundTag snapshot) {
         var root=new UIElement().addClass("tree-workspace");
         var canvas=new PathTreeCanvas(snapshot!=null);
         var level=new BindableValue<Integer>(snapshot==null?(int)PathData.getLevel(player,path):snapshot.getInt("level"));level.setDisplay(false);
@@ -98,11 +98,11 @@ public final class PathSkillTreeUI {
         element.setAllowHitTest(false);element.setFocusable(false);
         for(var child:element.getChildren())freeze(child);
     }
-    public static String describe(PathType path,int n,int current,boolean active,int totalCapacity,List<Node> nodes) {
+    public static String describe(PathType path,int n,int current,boolean active,int totalCapacity,List<Milestone> nodes) {
         String reward=n%10==0?"":PathGrowth.smallNode(path,n).description();
         String status=n>current?Texts.format("srps.path_leveling.hold_cost",PathLeveling.costTo(current,n)):active?"srps.path_skill_tree_u_i.text_8":"srps.path_skill_tree_u_i.text_7";
         String abilities=nodes.stream().filter(v -> v.level()==n).map(v -> Texts.format("srps.path_skill_tree_u_i.format_3", v.title(), v.description()))
-            .collect(Collectors.joining("；"));
+            .collect(Collectors.joining("\n"));
         return Texts.format("srps.path_skill_tree_u_i.format_2", n, (n%10==0?"srps.path_skill_tree_u_i.text_6":"srps.path_skill_tree_u_i.text_5"), status, allowanceGrowth(path,n,totalCapacity), (reward.isEmpty()?"":"\n"+Texts.resolve(reward)), (abilities.isEmpty()?"":"\n"+abilities));
     }
     private static String allowanceGrowth(PathType path,int level,int totalCapacity) {

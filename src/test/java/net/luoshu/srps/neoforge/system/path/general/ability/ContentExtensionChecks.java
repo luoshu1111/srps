@@ -55,7 +55,7 @@ public final class ContentExtensionChecks {
         var icon=ResourceLocation.parse("extension:textures/path_logo/example.png");
         var parameters=new ArrayList<>(List.of(FLAG));
         var path=PathType.register("extension:example",new PathDefinition("srps.content_extension_checks.text_47",icon,true,true,List.of(90,0,0,0,0),true,
-            List.of("srps.content_extension_checks.text_46"),List.of("srps.content_extension_checks.text_45"),List.of(new PathDefinition.Milestone(20,"srps.content_extension_checks.text_44","srps.content_extension_checks.text_43")),bus -> {},
+            Texts.lines("srps.content_extension_checks.text_46"),Texts.lines("srps.content_extension_checks.text_45"),List.of(new PathDefinition.Milestone(20,"srps.content_extension_checks.text_44","srps.content_extension_checks.text_43")),bus -> {},
             Optional.of(new PathDefinition.Palette(0x123456,0x789ABC,0xDEF012)),PathNodeAffinities.Status.GOOD,parameters));
         parameters.clear();
         check(path.definition().parameters().equals(List.of(FLAG)),"path_parameter_declarations_are_defensive_snapshots");

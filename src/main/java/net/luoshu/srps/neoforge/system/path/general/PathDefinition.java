@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.general;
 
+import net.minecraft.network.chat.Component;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import java.util.*;
@@ -10,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
 public record PathDefinition(String label,ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
-    boolean fallbackUnlock,List<String> unlockConditions,List<String> pointSources,List<Milestone> milestones,
+    boolean fallbackUnlock,List<Component> unlockConditions,List<Component> pointSources,List<Milestone> milestones,
     Consumer<IEventBus> events,Optional<Palette> palette,PathNodeAffinities.Status defaultAffinity,List<Parameter> parameters,AbilityAccess abilityAccess) {
     public record AbilityAccess(boolean foreignExclusiveNodes,boolean allTriggers,boolean primaryOnly,Set<PathType> incompatibleNodePaths) {
         public static final AbilityAccess DEFAULT=new AbilityAccess(true,false,true);
@@ -57,7 +58,11 @@ public record PathDefinition(String label,ResourceLocation icon,boolean enabled,
             if(label.isBlank())throw Texts.error("srps.path_definition.text_5");
         }
     }
-    public record Milestone(long level,String title,String description) {}
+    public record Milestone(long level,String title,Component description) {
+        public Milestone(long level,String title,String descriptionKey) {
+            this(level,title,Texts.component(descriptionKey));
+        }
+    }
     public record Palette(int first,int middle,int last,List<Integer> lightOrder) {
         public Palette(int first,int middle,int last) {this(first,middle,last,List.of(2,1,0,0,0,0,1,2));}
         public Palette {
@@ -77,12 +82,12 @@ public record PathDefinition(String label,ResourceLocation icon,boolean enabled,
             throw Texts.error("srps.path_definition.text_1");
     }
     public PathDefinition(String label,ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
-        boolean fallbackUnlock,List<String> unlockConditions,List<String> pointSources,List<Milestone> milestones,
+        boolean fallbackUnlock,List<Component> unlockConditions,List<Component> pointSources,List<Milestone> milestones,
         Consumer<IEventBus> events,Optional<Palette> palette,PathNodeAffinities.Status defaultAffinity,List<Parameter> parameters) {
         this(label,icon,enabled,abilities,growthWeights,fallbackUnlock,unlockConditions,pointSources,milestones,events,palette,defaultAffinity,parameters,AbilityAccess.DEFAULT);
     }
     public PathDefinition(String label,ResourceLocation icon,boolean enabled,boolean abilities,List<Integer> growthWeights,
-        boolean fallbackUnlock,List<String> unlockConditions,List<String> pointSources,List<Milestone> milestones,
+        boolean fallbackUnlock,List<Component> unlockConditions,List<Component> pointSources,List<Milestone> milestones,
         Consumer<IEventBus> events,Optional<Palette> palette,PathNodeAffinities.Status defaultAffinity) {
         this(label,icon,enabled,abilities,growthWeights,fallbackUnlock,unlockConditions,pointSources,milestones,events,palette,defaultAffinity,List.of());
     }
