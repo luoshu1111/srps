@@ -22,6 +22,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 @EventBusSubscriber(modid="srps")
 public final class EntityResize {
+    public static final double GROWTH_PER_TIER = 1.15;
     public record Change(double factor, long expires) {
         public static final Change NONE = new Change(1, 0);
         public static final Codec<Change> CODEC = RecordCodecBuilder.create(i -> i.group(

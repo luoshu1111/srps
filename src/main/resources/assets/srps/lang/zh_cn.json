@@ -3,7 +3,7 @@
   "item.srps.returning_arrowhead.effect": "每支巡猎光箭可额外重射%s次。",
   "entity.srps.hunt_arrow": "巡猎光箭",
   "srps.hunt.arrow": "箭矢",
-  "srps.hunt.arrow.summary": "以疏落的阵形射出一组光箭。每支光箭造成1点基础伤害，放大后按命中时的体积比例增伤，无视受击无敌帧。",
+  "srps.hunt.arrow.summary": "以疏落的阵形射出一组光箭。每支光箭造成1点基础伤害，无视受击无敌帧。命中时每放大一档，伤害增加0.3点。",
   "srps.hunt.arrow.usage": "默认从视线前方射出，位置和方向可指定起点和射向。数字乘以默认初速0.75格/刻，最高3.9格/刻。首次命中后开始5秒倒计时，数字每增加1点就延长1秒。整组光箭会传给下游。",
   "srps.hunt.arrow.example": "接「无视碰撞」可穿过普通方块，每次飞行对同一目标只命中一次。用范围选取和施加运动可重射，默认可重射3次，重射后从下次命中起重新计时。",
   "srps.hunt.arrow.count": "%s支",

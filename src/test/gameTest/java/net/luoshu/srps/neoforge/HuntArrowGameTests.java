@@ -167,7 +167,16 @@ public final class HuntArrowGameTests {
         cow.setPos(center.add(0, -.6, .65));
         float before = cow.getHealth();
         shot.tick();
-        h.assertTrue(Math.abs(before - cow.getHealth() - Math.pow(1.15, 3)) < .0001, "enlarged_arrow_volume_damage");
+        h.assertTrue(Math.abs(before - cow.getHealth() - 1.3) < .0001, "first_tier_arrow_damage");
+
+        for (int tier = 9; tier <= 10; tier++) {
+            EntityResize.apply(player, List.of(shot), Math.pow(EntityResize.GROWTH_PER_TIER, tier), 1);
+            shot.setPos(center);
+            shot.redirect(player, player.getLookAngle().scale(.75));
+            before = cow.getHealth();
+            shot.tick();
+            h.assertTrue(Math.abs(before - cow.getHealth() - (1 + 0.3 * tier)) < .0001, "high_tier_arrow_damage_" + tier);
+        }
 
         EntityResize.apply(player, List.of(shot), .85, 1);
         shot.setPos(center);

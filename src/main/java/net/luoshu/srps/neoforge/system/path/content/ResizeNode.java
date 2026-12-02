@@ -18,7 +18,7 @@ public final class ResizeNode extends PathGraphNode<ResizeNode.Settings> {
     private static final double BASE_DURATION_SECONDS = 10;
 
     public record Settings(boolean shrink, int tier) {
-        public double factor() { return Math.pow(shrink ? 0.85 : 1.15, tier); }
+        public double factor() { return Math.pow(shrink ? 0.85 : EntityResize.GROWTH_PER_TIER, tier); }
     }
     private static final MapCodec<Settings> FIELDS = RecordCodecBuilder.mapCodec(i -> i.group(
         Codec.BOOL.optionalFieldOf("shrink", false).forGetter(Settings::shrink),

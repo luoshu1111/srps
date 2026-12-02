@@ -3,7 +3,7 @@
   "item.srps.returning_arrowhead.effect": "Extra relaunches per Hunt light arrow: %s.",
   "entity.srps.hunt_arrow": "Hunt Light Arrow",
   "srps.hunt.arrow": "Arrow",
-  "srps.hunt.arrow.summary": "Fire light arrows in a loose formation. Each arrow deals 1 base damage and ignores the target's damage cooldown. Enlarged arrows deal damage in proportion to their volume at impact.",
+  "srps.hunt.arrow.summary": "Fire light arrows in a loose formation. Each arrow deals 1 base damage and ignores the target's damage cooldown. Each enlargement tier adds 0.3 damage at impact.",
   "srps.hunt.arrow.usage": "Arrows fire forward from just ahead of you. Supply a position and direction to aim the volley. A number multiplies the default speed of 0.75 blocks per tick, up to 3.9 blocks per tick. The first hit starts a five-second timer, plus one second per point supplied. The whole volley passes to the next node.",
   "srps.hunt.arrow.example": "Connect Ignore Collision to pierce breakable walls and hit each target once per flight. Use Select Entities in Range and Apply Motion to relaunch an arrow up to three times by default. The next hit starts a fresh timer.",
   "srps.hunt.arrow.count": "Arrows per volley: %s",

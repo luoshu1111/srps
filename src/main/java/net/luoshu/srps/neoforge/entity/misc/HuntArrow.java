@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import net.luoshu.srps.neoforge.item.PathAccessory;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
+import net.luoshu.srps.neoforge.system.path.elation.EntityResize;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityEffects;
 import net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityExecution;
 import net.minecraft.core.BlockPos;
@@ -142,10 +143,8 @@ public final class HuntArrow extends Projectile {
     @Override protected void onHitEntity(EntityHitResult hit) {
         if (getOwner() instanceof ServerPlayer player) {
             var source = damageSources().source(DAMAGE, this, player);
-            var base = getType().getDimensions();
-            double widthRatio = getBbWidth() / (double) base.width();
-            double heightRatio = getBbHeight() / (double) base.height();
-            float damage = (float) Math.max(1, widthRatio * widthRatio * heightRatio);
+            double growthTier = Math.log(EntityResize.applied(this)) / Math.log(EntityResize.GROWTH_PER_TIER);
+            float damage = (float) Math.clamp(1 + 0.3 * growthTier, 1, 4);
             PathAbilityEffects.secondary(() -> hit.getEntity().hurt(source, damage));
         }
     }
