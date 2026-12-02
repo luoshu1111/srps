@@ -450,6 +450,7 @@ public final class PathNodeRegistrationChecks {
         var definition=(net.luoshu.srps.neoforge.system.path.content.CollisionNode)collision.kind().definition();
         for(int limit=1;limit<=5;limit++) {
             var configured=definition.configure(collision,limit);
+            check(configured.cost(SrpsPaths.TRAILBLAZE)==limit,"collision_cost_per_hit");
             var saved=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,configured).getOrThrow();
             check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,saved).getOrThrow().equals(configured),"collision_limit_roundtrip");
         }

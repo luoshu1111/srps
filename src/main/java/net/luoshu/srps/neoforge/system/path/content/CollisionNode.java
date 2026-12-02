@@ -41,6 +41,7 @@ public final class CollisionNode extends PathGraphNode<Integer> {
     @Override public PathAbilityDesign.Kind initialTarget() {return SrpsAbilityNodes.SELF;}
     @Override public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of(SrpsPaths.TRAILBLAZE);}
     @Override public double setting(PathAbilityDesign.Node node) {return parameters(node);}
+    @Override public double cost(PathAbilityDesign.Node node) {return defaultCost()*setting(node);}
     @Override public String presetLabel(PathAbilityDesign.Node node) {return Texts.format("srps.node.collision.limit",parameters(node));}
     @Override public List<Control> controls(PathAbilityDesign.Node node) {
         return List.of(new NumberControl("collision-limit",1,5,1,this::setting,(n,v) -> configure(n,Math.round(v)),
