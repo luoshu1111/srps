@@ -1,4 +1,8 @@
 {
+  "item.srps.amber_shield": "Amber Shield",
+  "item.srps.amber_shield.effect": "Increases Path Defense by %s.",
+  "item.srps.unknown_leaf": "Unknown Leaf",
+  "item.srps.unknown_leaf.effect": "When Last Reprieve triggers, its duration increases by %s times its base duration.",
   "item.srps.elation_playing_card": "Playing Card",
   "item.srps.elation_playing_card.effect": "Elation's fixed node costs use the one-third point of each range instead of the midpoint.",
   "item.srps.returning_arrowhead": "Returning Arrowhead",

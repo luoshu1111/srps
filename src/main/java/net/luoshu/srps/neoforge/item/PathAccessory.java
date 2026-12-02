@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.luoshu.srps.neoforge.i18n.Texts;
+import net.luoshu.srps.neoforge.registry.SrpsAttributes;
 import net.luoshu.srps.neoforge.registry.SrpsPathData;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.path.general.PathType;
@@ -70,6 +71,22 @@ public class PathAccessory extends Item implements ICurioItem {
 
     public static final DeferredItem<PathAccessory> ELATION_PLAYING_CARD = ITEMS.register("elation_playing_card", () ->
         new PathAccessory(SrpsPaths.ELATION, 20, false, 1));
+
+    public static final DeferredItem<PathAccessory> AMBER_SHIELD = ITEMS.register("amber_shield", () ->
+        new PathAccessory(SrpsPaths.PRESERVATION, 10, true, 10) {
+            private int defenseBonus(int strength) { return strength * 10; }
+
+            @Override public Component effect(int strength) {
+                return Texts.component("item.srps.amber_shield.effect", defenseBonus(strength));
+            }
+            @Override protected Multimap<Holder<Attribute>, AttributeModifier> modifiers(ResourceLocation id, int strength) {
+                return ImmutableMultimap.of(SrpsAttributes.DEFENSE, new AttributeModifier(id,
+                    defenseBonus(strength), AttributeModifier.Operation.ADD_VALUE));
+            }
+        });
+
+    public static final DeferredItem<PathAccessory> UNKNOWN_LEAF = ITEMS.register("unknown_leaf", () ->
+        new PathAccessory(SrpsPaths.ABUNDANCE, 40, true, 5));
 
     public record Progress(int tier, int strength) {
         public static final Progress LOCKED = new Progress(0, 0);

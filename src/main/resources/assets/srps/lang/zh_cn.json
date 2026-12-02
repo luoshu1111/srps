@@ -1,4 +1,8 @@
 {
+  "item.srps.amber_shield": "琥珀盾牌",
+  "item.srps.amber_shield.effect": "命途防御力增加 %s 点。",
+  "item.srps.unknown_leaf": "未知叶片",
+  "item.srps.unknown_leaf.effect": "回光返照触发时，持续时间增加基础时长的%s倍。",
   "item.srps.elation_playing_card": "扑克牌",
   "item.srps.elation_playing_card.effect": "欢愉的固定费用从中间值改为三分之一",
   "item.srps.returning_arrowhead": "回锋箭镞",

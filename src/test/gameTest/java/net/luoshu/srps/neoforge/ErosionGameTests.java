@@ -2,6 +2,7 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.*;
+import net.luoshu.srps.neoforge.item.PathAccessory;
 import net.luoshu.srps.neoforge.network.*;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.abundance.*;
@@ -500,6 +501,34 @@ public final class ErosionGameTests {
             } catch(CommandSyntaxException exception) {throw new RuntimeException(exception);}
             helper.succeed();
         });
+    }
+    @GameTest(template="empty") public static void unknownLeafExtendsRespawnReprieve(GameTestHelper helper) {
+        var path = SrpsPaths.ABUNDANCE;
+        var leaf = PathAccessory.UNKNOWN_LEAF.get();
+        var owner = player(helper,new ArrayList<>(),true);
+        PathData.set(owner, PathData.get(owner).withSelection(PathData.get(owner).selection().select(path)));
+        PathData.setLevel(owner,path,39);
+        PathData.setPathExp(owner,path,5);
+        helper.assertTrue(!leaf.canPurchaseTo(owner,1),"leaf_requires_abundance_level_40");
+        PathData.setLevel(owner,path,40);
+        leaf.purchaseTo(owner,5);
+        helper.assertTrue(leaf.progress(owner).tier()==5 && !leaf.canPurchaseTo(owner,6),"five_leaf_tiers");
+        leaf.equip(owner,0);
+        AbundanceErosion.replace(owner,1000,800);
+        owner.setHealth(0);
+        for (int tier=1; tier<=5; tier++) {
+            var replacement=player(helper,new ArrayList<>(),true);
+            replacement.restoreFrom(owner,false);
+            replacement.setHealth(replacement.getMaxHealth());
+            NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerRespawnEvent(replacement,false));
+            var effect=replacement.getEffect(SrpsMobEffects.LAST_REPRIEVE);
+            helper.assertTrue(effect!=null && effect.getDuration()==1200*(1+tier),"leaf_reprieve_tier_"+tier);
+            if (tier<5) leaf.setStrength(replacement,tier+1);
+            helper.assertTrue(effect.getDuration()==1200*(1+tier),"active_timer_keeps_trigger_strength");
+            replacement.setHealth(0);
+            owner=replacement;
+        }
+        helper.succeed();
     }
     @GameTest(template="empty",timeoutTicks=60) public static void deathAndRespawnReprieve(GameTestHelper helper) {
         var darkness=new ArrayList<Integer>();var player=player(helper,darkness,true);

@@ -1,6 +1,7 @@
 package net.luoshu.srps.neoforge.system.path.abundance;
 
 import net.luoshu.srps.neoforge.i18n.Texts;
+import net.luoshu.srps.neoforge.item.PathAccessory;
 import net.luoshu.srps.neoforge.network.ErosionDarknessSync;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
@@ -175,7 +176,9 @@ public final class AbundanceErosion {
                 player.setData(SrpsPathData.EROSION,state);
             }
             if(!event.isEndConquered() && state.terminal()) {
-                player.addEffect(new MobEffectInstance(SrpsMobEffects.LAST_REPRIEVE,1200,0,false,false,true));
+                PathAccessory.refreshEquipment(player);
+                int duration = 1200 * (1 + PathAccessory.UNKNOWN_LEAF.get().equippedStrength(player));
+                player.addEffect(new MobEffectInstance(SrpsMobEffects.LAST_REPRIEVE,duration,0,false,false,true));
                 ErosionDarknessSync.send(player,0);DARKNESS_SENT.remove(player);
             }
             refresh(player,state);
