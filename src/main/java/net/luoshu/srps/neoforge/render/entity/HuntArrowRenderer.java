@@ -12,10 +12,11 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.neoforged.neoforge.client.NeoForgeRenderTypes;
 
 public final class HuntArrowRenderer extends EntityRenderer<HuntArrow> {
     private static final ResourceLocation TEXTURE = ResourceLocation.parse("srps:textures/entity/hunt_arrow.png");
-    private static final RenderType MATERIAL = RenderType.entityCutoutNoCull(TEXTURE);
+    private static final RenderType MATERIAL = NeoForgeRenderTypes.getUnlitTranslucent(TEXTURE);
 
     public HuntArrowRenderer(EntityRendererProvider.Context context) { super(context); }
 

@@ -19,8 +19,10 @@ import net.luoshu.srps.neoforge.system.path.general.progression.MainPathManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.locale.Language;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.*;
@@ -77,17 +79,21 @@ public final class MediaClientCheck {
             checkPreview(screen);
             checkBinding(screen,82);
             checkBinding(screen,1);
-            openPicker(screen,ResourceKind.SOUND,SONG);
+            openPicker(screen,ResourceKind.SOUND,SoundEvents.CAT_AMBIENT.getLocation());
             advance();
         } else if ((stage == 3 || stage == 4) && mc.screen instanceof ModularUIContainerScreen screen && ticks >= 3) {
             boolean music = stage == 3;
-            var id = music ? SONG : BUBBLE;
+            var id = music ? SoundEvents.CAT_AMBIENT.getLocation() : BUBBLE;
             var rows = screen.getMenu().getModularUI().select(".media-result",Button.class).toList();
-            if (rows.size() != 1 || !rows.getFirst().text.getText().getString().endsWith("\n"+id)) return;
+            if (rows.size() != 1) return;
             var row = rows.getFirst();
             if (row != pendingRow) { pendingRow = row; ticks = 0; return; }
-            String name = row.text.getText().getString().split("\n")[0];
-            require(!name.isBlank() && !name.equals(id.getPath()) && row.text.isDisplayed()
+            String name = row.text.getText().getString();
+            var lang = Language.getInstance();
+            String particleKey = id.toLanguageKey("particle");
+            String expected = music ? mc.getSoundManager().getSoundEvent(id).getSubtitle().getString() + "\n" + id
+                : lang.has(particleKey) ? lang.getOrDefault(particleKey) + "\n" + id : id.toString();
+            require(name.equals(expected) && row.text.isDisplayed()
                 && row.text.getContentWidth() > 40 && row.text.getContentHeight() >= 16,
                 "media_row_" + id + "_" + name + "_" + row.getSizeWidth() + "x" + row.getSizeHeight()
                     + "_" + row.text.getContentWidth() + "x" + row.text.getContentHeight());

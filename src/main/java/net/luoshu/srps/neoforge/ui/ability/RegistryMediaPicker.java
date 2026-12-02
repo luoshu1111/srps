@@ -16,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.ResourceLocation;
 
 final class RegistryMediaPicker {
@@ -40,25 +41,13 @@ final class RegistryMediaPicker {
     }
 
     static Component name(ResourceKind kind, ResourceLocation id) {
-        var lang = Language.getInstance();
-        String key = id.toLanguageKey(kind == ResourceKind.SOUND ? "sound" : "particle");
-        if (lang.has(key)) return Component.translatable(key);
         if (kind == ResourceKind.SOUND) {
             var sound = Minecraft.getInstance().getSoundManager().getSoundEvent(id);
-            if (sound != null && sound.getSubtitle() != null) return sound.getSubtitle();
-            if (id.getPath().startsWith("music_disc.")) {
-                String song = id.withPath(id.getPath().substring("music_disc.".length())).toLanguageKey("jukebox_song");
-                if (lang.has(song)) return Component.translatable(song);
-            }
-            if (id.getNamespace().equals("minecraft") && (id.getPath().startsWith("music.overworld.") || id.getPath().startsWith("music.nether."))) {
-                String biome = "biome.minecraft." + id.getPath().substring(id.getPath().lastIndexOf('.') + 1);
-                if (lang.has(biome)) return Texts.component("srps.media.biome_music",Component.translatable(biome));
-            }
-            String subtitle = "subtitles." + id.getPath();
-            if (id.getNamespace().equals("minecraft") && lang.has(subtitle)) return Component.translatable(subtitle);
+            var subtitle = sound == null ? null : sound.getSubtitle();
+            if (subtitle != null && ComponentUtils.isTranslationResolvable(subtitle)) return subtitle;
         }
-        String fallback = "srps." + key;
-        return lang.has(fallback) ? Component.translatable(fallback) : Component.literal(id.getPath());
+        String key = id.toLanguageKey(kind == ResourceKind.SOUND ? "sound" : "particle");
+        return Language.getInstance().has(key) ? Component.translatable(key) : Component.literal(id.toString());
     }
 
     static Component caption(ResourceKind kind, ResourceLocation id) {
@@ -139,12 +128,14 @@ final class RegistryMediaPicker {
         for (int index = offset; index < Math.min(matches.size(),offset + PAGE); index++) {
             var id = matches.get(index);
             var title = name(kind,id);
-            var row = new Button().setText(title.copy().append("\n").append(Component.literal(id.toString())));
+            var resourceId = Component.literal(id.toString());
+            var label = title.equals(resourceId) ? resourceId : title.copy().append("\n").append(resourceId);
+            var row = new Button().setText(label);
             row.addClass("media-result");
             row.textStyle(style -> style.adaptiveWidth(false).adaptiveHeight(false)
                 .textWrap(TextWrap.NONE).textAlignHorizontal(Horizontal.LEFT));
             if (current.id().equals(id)) row.addClass("selected-rule");
-            row.style(s -> s.tooltips(title,Component.literal(id.toString())));
+            row.style(s -> s.tooltips(label));
             row.setOnClick(e -> { if (e.button == 0) choose(id); });
             PathVisuals.button(row);
             list.addChild(row);
