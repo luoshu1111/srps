@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.system.path.general.PathType;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import net.luoshu.srps.neoforge.system.path.preservation.AmberStates;
 import net.minecraft.resources.ResourceLocation;
@@ -36,6 +37,9 @@ public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
         return super.consumes(node,parameter) || parameter.equals("srps.parameter.block") || parameter.equals("srps.parameter.position");
     }
     @Override public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,long level) {
+        return graphExtraCost(graph,node,level,null);
+    }
+    @Override public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,long level,PathType path) {
         var visited=new HashSet<String>();String current=node.id();
         while(visited.add(current)) {
             String id=current;
@@ -45,7 +49,8 @@ public final class AmberStateNode extends PathGraphNode<AmberStateNode.Mode> {
             if(parent==null)return 0;
             if(parent.kind().definition() instanceof AmberCrystalNode crystal) {
                 double divisor=1200-Math.round((Math.clamp(level,20,80)-20)*1180.0/60);
-                return 48*(Math.pow(2,120/divisor)-Math.pow(2,.1))/(64-Math.pow(2,.1))*crystal.parameters(parent).tier()/10.0;
+                var priced=PathNodeAffinities.nodeForCost(parent,path);
+                return 48*(Math.pow(2,120/divisor)-Math.pow(2,.1))/(64-Math.pow(2,.1))*crystal.parameters(priced).tier()/10.0;
             }
             current=parentId;
         }

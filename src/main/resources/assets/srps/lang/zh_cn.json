@@ -1007,6 +1007,7 @@
   "srps.path_menu.introduction.erudition": "命途概念：全知\n智识可临时解锁各命途的触发器和专属节点。借用其他命途的节点时相性更佳，能力组合的上限也更高。所需的特殊参数可由对应的辅助节点提供。建议熟悉节点搭配后再选。",
   "srps.path_menu.introduction.abundance": "命途概念：生机、代价\n践行丰饶时，侵蚀始终伴随你。「侵蚀转移」能让其他生物分摊这份代价。首次游玩不推荐选择丰饶。",
   "srps.path_menu.introduction.preservation": "命途概念：防御、铸造\n存护能让你轻松操控琥珀晶。多数情况下，你能操控多大规模的琥珀晶取决于服务器性能，请量力而行。",
+  "srps.path_menu.warning.elation": "欢愉节点每次生效时都会随机决定所有可调数值，无法保证效果稳定。节点费用始终按中间档位计算，调高或调低档位都不会改变费用。",
   "srps.path_menu.text_8": "下级消耗  %1$s",
   "srps.path_menu.text_9": "命途点数  %1$s",
   "srps.path_menu.text_10": "等级  %1$s / 100",

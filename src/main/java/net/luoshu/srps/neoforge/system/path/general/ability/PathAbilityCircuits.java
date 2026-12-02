@@ -30,7 +30,9 @@ public final class PathAbilityCircuits {
         return nodeCost(graph,path,node,20);
     }
     public static double nodeCost(PathAbilityDesign.Graph graph,PathType path,PathAbilityDesign.Node node,long level) {
-        return Math.round((node.cost(path)+node.kind().definition().graphExtraCost(graph,node,level))*duplicateMultiplier(graph,node)*100)/100.0;
+        var priced=PathNodeAffinities.nodeForCost(node,path);
+        double fee=PathNodeAffinities.configuredCost(priced,path)+priced.kind().definition().graphExtraCost(graph,priced,level,path);
+        return Math.round(fee*duplicateMultiplier(graph,node)*100)/100.0;
     }
     public static double descendantsCost(PathAbilityDesign.Graph graph,String from) {
         return descendantsCost(graph,null,from,20);

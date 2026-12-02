@@ -172,6 +172,12 @@ public final class PathNodeRegistrationChecks {
                 double tierCost=PathAbilityCircuits.nodeCost(candidate,SrpsPaths.PRESERVATION,state,level);
                 check(tierCost>=previousTierCost,"state_lower_crystal_quantity_reduces_cost");previousTierCost=tierCost;
                 check(PathAbilityCircuits.nodeCost(candidate,SrpsPaths.PRESERVATION,configured,level)==configured.cost(SrpsPaths.PRESERVATION),"crystal_cost_independent_of_level");
+                if(level==80) {
+                    double stateFee=state.cost(SrpsPaths.ELATION)+24;
+                    check(PathAbilityCircuits.nodeCost(candidate,SrpsPaths.ELATION,state,level)==stateFee,"elation_uses_middle_upstream_crystal_tier");
+                    double duplicateFee=Math.round(stateFee*1.5*100)/100.0;
+                    check(PathAbilityCircuits.nodeCost(candidate,SrpsPaths.ELATION,duplicate,level)==duplicateFee,"elation_keeps_duplicate_surcharge");
+                }
             }
             double extra=state.kind().definition().graphExtraCost(graph,state,level);
             double duplicateCost=PathAbilityCircuits.nodeCost(graph,SrpsPaths.PRESERVATION,duplicate,level);
@@ -369,7 +375,8 @@ public final class PathNodeRegistrationChecks {
             check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow().equals(configured),"explosion_settings_round_trip");
             check(definition.parameters(configured.withActionTier(5)).mode()==mode,"explosion_tier_preserves_mode");
             check(definition.parameters(configured).strength()==new int[]{1,4,8,16,32}[tier-1],"explosion_tier_strength");
-            check(configured.cost(SrpsPaths.ELATION)==new int[]{5,8,11,14,17}[tier-1],"explosion_tier_cost");
+            check(configured.cost()==new int[]{5,8,11,14,17}[tier-1],"explosion_tier_cost");
+            check(configured.cost(SrpsPaths.ELATION)==11,"elation_explosion_cost_uses_tier_three");
             encoded.getAsJsonObject().addProperty("tier",6);
             var legacy=PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,encoded).getOrThrow();
             check(definition.parameters(legacy).tier()==5 && definition.parameters(legacy).mode()==mode,"explosion_legacy_sixth_tier_maps_to_fifth");
@@ -406,7 +413,8 @@ public final class PathNodeRegistrationChecks {
             var encoded = PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE, configured).getOrThrow();
             check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow().equals(configured), "resize_round_trip");
             check(Math.abs(definition.setting(configured) - Math.pow(shrink ? .85 : 1.15, tier)) < 1e-8, "resize_factor");
-            check(configured.cost(SrpsPaths.ELATION) == Math.round(200 * Math.pow(1.3, tier - 1)) / 100.0, "resize_cost");
+            check(configured.cost() == Math.round(200 * Math.pow(1.3, tier - 1)) / 100.0, "resize_cost");
+            check(configured.cost(SrpsPaths.ELATION) == 5.71, "elation_resize_cost_uses_tier_five");
             check(plan.branches().get(tier - 1).price() == Math.round(20 * Math.pow(1.35, tier - 1)), "resize_points");
         }
         rejects(() -> node.withActionTier(0));

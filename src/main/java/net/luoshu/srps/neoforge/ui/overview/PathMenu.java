@@ -33,6 +33,10 @@ public final class PathMenu {
         SrpsPaths.ABUNDANCE, "srps.path_menu.introduction.abundance",
         SrpsPaths.PRESERVATION, "srps.path_menu.introduction.preservation"
     );
+    private static final Map<PathType, String> WARNINGS = Map.of(
+        SrpsPaths.ABUNDANCE, "srps.path_menu.text_6",
+        SrpsPaths.ELATION, "srps.path_menu.warning.elation"
+    );
     private PathMenu() {}
     public static void register() {
         PlayerUIMenuType.register(ID, player -> PathMenu::create);
@@ -149,8 +153,8 @@ public final class PathMenu {
         cost.bind(DataBindingBuilder.componentS2C(() -> PathData.getLevel(player,path)<100?Texts.component("srps.path_menu.text_8", PathLeveling.nextCost(PathData.getLevel(player,path))):Texts.component("srps.path_detail_actions.text_13")).build());
         var information=new UIElement().addClass("path-information-actions").addClass("tooltip-icon-list");
         information.addChild(informationButton(player,false,INTRODUCTIONS.getOrDefault(path,"srps.path_menu.text_7")));
-        if(path==SrpsPaths.ABUNDANCE)information.addChild(informationButton(player,true,
-            "srps.path_menu.text_6"));
+        var warning=WARNINGS.get(path);
+        if(warning!=null)information.addChild(informationButton(player,true,warning));
         dossier.addChildren(portrait,stateLabel,level,points,cost,information);
         var actions=new UIElement().addClass("path-preview-workspace");
         var top=new UIElement().addClass("path-preview-top");

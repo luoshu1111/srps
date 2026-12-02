@@ -48,6 +48,12 @@ public final class PathNodeAffinities {
         return Collections.unmodifiableSet(result);
     }
     public static double cost(PathAbilityDesign.Node node,PathType path) {
+        return configuredCost(nodeForCost(node,path),path);
+    }
+    public static PathAbilityDesign.Node nodeForCost(PathAbilityDesign.Node node,PathType path) {
+        return path==SrpsPaths.ELATION?node.kind().definition().midpointNumbers(node):node;
+    }
+    static double configuredCost(PathAbilityDesign.Node node,PathType path) {
         double extra=node.parameterExtraCost(),adjusted=node.cost()-extra,base=node.defaultCost(),penalty=status(node,path).extraPercent()/100;
         return Math.round((adjusted+Math.max(base,adjusted)*penalty+extra)*100)/100.0;
     }

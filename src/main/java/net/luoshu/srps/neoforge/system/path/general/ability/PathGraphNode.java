@@ -100,14 +100,20 @@ public abstract class PathGraphNode<P> {
     public List<Control> controls(PathAbilityDesign.Node node) {return List.of();}
     public List<Control> controls(PathAbilityDesign.Node node,Player player) {return controls(node);}
     public PathAbilityDesign.Node randomizeNumbers(PathAbilityDesign.Node node,RandomSource random) {
+        return selectNumbers(node,random::nextIntBetweenInclusive);
+    }
+    PathAbilityDesign.Node midpointNumbers(PathAbilityDesign.Node node) {
+        return selectNumbers(node,(min,max) -> min+(int)(((long)max-min)/2));
+    }
+    private PathAbilityDesign.Node selectNumbers(PathAbilityDesign.Node node,IntBinaryOperator select) {
         for(var control:controls(node)) {
             if(control instanceof NumberControl number) {
                 int steps=Math.round((number.max()-number.min())/number.step());
-                int index=random.nextIntBetweenInclusive(0,steps);
+                int index=select.applyAsInt(0,steps);
                 float value=index==steps?number.max():number.min()+index*number.step();
                 node=number.update().apply(node,value);
             } else if(control instanceof Adjustment adjustment) {
-                node=adjustment.update().apply(node,random.nextIntBetweenInclusive(adjustment.min(),adjustment.max()));
+                node=adjustment.update().apply(node,select.applyAsInt(adjustment.min(),adjustment.max()));
             }
         }
         return node;
@@ -119,6 +125,9 @@ public abstract class PathGraphNode<P> {
     public int defaultCost() {return 1;}
     public double cost(PathAbilityDesign.Node node) {return defaultCost();}
     public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,long level) {return 0;}
+    public double graphExtraCost(PathAbilityDesign.Graph graph,PathAbilityDesign.Node node,long level,PathType path) {
+        return graphExtraCost(graph,node,level);
+    }
     public double initialValue() {return 1;}
     public PathAbilityDesign.Kind initialTarget() {return null;}
     public Set<PathType> affinityPaths(PathAbilityDesign.Node node) {return Set.of();}

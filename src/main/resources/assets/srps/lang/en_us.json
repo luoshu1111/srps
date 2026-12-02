@@ -1038,6 +1038,7 @@
   "srps.path_menu.introduction.erudition": "Path concept: Omniscience\nErudition temporarily unlocks triggers and exclusive nodes from every Path. Better affinity with borrowed nodes lets you build more ambitious abilities. Support nodes can supply the special parameters they require. Best explored once you know how to combine nodes.",
   "srps.path_menu.introduction.abundance": "Path concepts: Vitality and Cost\nErosion is a constant companion on the Path of Abundance. The Transfer Erosion node lets other mobs share that cost. This Path is a poor choice for a first playthrough.",
   "srps.path_menu.introduction.preservation": "Path concepts: Defense and Forging\nPreservation lets you shape Amber Crystals with ease. Server performance usually sets the limit on how many crystals you can control at once. Choose a scale your server can handle.",
+  "srps.path_menu.warning.elation": "Each time an Elation node activates, it rolls every adjustable value, so its effect can vary from one use to the next. Node costs always use the middle tier, regardless of which tier you select.",
   "srps.path_menu.text_8": "Next Level Cost  %1$s",
   "srps.path_menu.text_9": "Path Points  %1$s",
   "srps.path_menu.text_10": "Level  %1$s / 100",
