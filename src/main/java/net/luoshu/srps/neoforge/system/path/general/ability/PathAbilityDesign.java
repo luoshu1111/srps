@@ -80,7 +80,18 @@ public record PathAbilityDesign(Map<PathType,Graph> paths) {
     }
     public record Node(String id,Kind kind,int x,int y,PathNodeType.Instance<?> configuration) {
         public static final int MAX_ACTION_TIER=10,DEFAULT_ACTION_TIER=5,MAX_CONSTANT=5;
-        public static final Codec<Node> CODEC=Kind.CODEC.dispatch("kind",Node::kind,Kind::nodeCodec);
+        private static final Codec<Node> FIELDS=Kind.CODEC.dispatch("kind",Node::kind,Kind::nodeCodec);
+        public static final Codec<Node> CODEC=new Codec<>() {
+            @Override public <T> DataResult<Pair<Node,T>> decode(DynamicOps<T> ops,T input) {
+                var saved=new Dynamic<>(ops,input);
+                if(saved.get("kind").asString("").equals("filter") && saved.get("preset").asInt(-1)==0)
+                    saved=saved.set("kind",saved.createString("collision")).set("limit",saved.createInt(1));
+                return FIELDS.decode(ops,saved.getValue());
+            }
+            @Override public <T> DataResult<T> encode(Node node,DynamicOps<T> ops,T prefix) {
+                return FIELDS.encode(node,ops,prefix);
+            }
+        };
         public Node {
             Objects.requireNonNull(kind);Objects.requireNonNull(configuration);
             if(configuration.type()!=kind.definition().type() || id==null || !id.matches("[a-z0-9_.-]{1,48}") || id.startsWith("root.") || x< -500 || x>1500 || y< -500 || y>1200)

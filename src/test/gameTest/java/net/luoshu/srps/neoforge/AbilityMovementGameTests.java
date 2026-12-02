@@ -334,22 +334,138 @@ public final class AbilityMovementGameTests {
     @GameTest(template="empty") public static void waterSupportAndCrouchAreComposed(GameTestHelper h) {
         var player=player(h);var water=BlockPos.containing(player.getX(),player.getY()-1,player.getZ());
         h.getLevel().setBlockAndUpdate(water,Blocks.WATER.defaultBlockState());
-        graph(player,node(SELF,0),node(FILTER,2),node(SUPPORT,0));
+        graph(player,node(SELF,0),node(FILTER,1),node(SUPPORT,0));
         player.setKnownMovement(new Vec3(.1,0,0));flush(player);double height=PathAbilityMovement.waterSurface(player);
         player.move(MoverType.SELF,new Vec3(0,-.3,0));near(h,player.getY(),height,"Water surface supports without placing a block");
         player.setShiftKeyDown(true);player.move(MoverType.SELF,new Vec3(0,-.3,0));
         near(h,player.getY(),height-.3,"Crouch releases support");
         PathAbilityMovement.clear(player);h.succeed();
     }
-    @GameTest(template="empty") public static void contactFilterDoesNotDamageNearbyBystanders(GameTestHelper h) {
-        var player=player(h);var hit=h.spawn(EntityType.COW,new BlockPos(3,3,1));var miss=h.spawn(EntityType.COW,new BlockPos(3,3,3));
+    @GameTest(template="empty") public static void collisionPassesOnlyTouchedEntities(GameTestHelper h) {
+        var player=prepare(h,new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"CollisionCheck")) {
+            @Override public boolean hasDisconnected() {return false;}
+        });
+        connection(h,player);
+        var hit=h.spawn(EntityType.COW,new BlockPos(3,3,1));
+        var miss=h.spawn(EntityType.COW,new BlockPos(3,3,3));
         hit.setNoAi(true);miss.setNoAi(true);
-        graph(player,node(READ,0),node(RATIO,0),node(RANGE,2),node(FILTER,0),node(HARM,0));
+        graph(player,SrpsTriggers.HIT,new PathAbilityDesign.Node("collision",COLLISION,0,0),node(HARM,0));
         float hitBefore=hit.getHealth(),missBefore=miss.getHealth();
-        player.move(MoverType.SELF,new Vec3(3,0,0));flush(player);
-        h.assertTrue(hit.getHealth()<hitBefore,"swept_contact_must_reach_existing_damage_result");
-        near(h,miss.getHealth(),missBefore,"Range is not contact");
-        PathAbilityMovement.clear(player);h.succeed();
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+        player.move(MoverType.SELF,new Vec3(4,0,0));
+        h.runAfterDelay(1,() -> {
+            PathAbilitySources.tick(new PlayerTickEvent.Post(player));
+            h.assertTrue(hit.getHealth()<hitBefore,"collision_sweeps_default_self_after_activation");
+            near(h,miss.getHealth(),missBefore,"nearby_bystander_is_outside_the_sweep");
+            h.assertTrue(!player.getData(SrpsPathData.CIRCUIT_STATE).hasPending(),"first_tier_stops_after_one_entity");
+            h.succeed();
+        });
+    }
+    @GameTest(template="empty") public static void oneMoverSelectsTheFirstTwoContacts(GameTestHelper h) {
+        var player=prepare(h,new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"CollisionOrder")) {
+            @Override public boolean hasDisconnected() {return false;}
+        });
+        connection(h,player);
+        var far=h.spawn(EntityType.COW,new BlockPos(5,3,1));
+        var middle=h.spawn(EntityType.COW,new BlockPos(4,3,1));
+        var hit=h.spawn(EntityType.COW,new BlockPos(3,3,1));
+
+        for(var cow:List.of(hit,middle,far)) {cow.setNoAi(true);cow.setNoGravity(true);}
+        var definition=(net.luoshu.srps.neoforge.system.path.content.CollisionNode)COLLISION.definition();
+        var collision=definition.configure(new PathAbilityDesign.Node("collision",COLLISION,0,0),2);
+        graph(player,SrpsTriggers.HIT,collision,node(HARM,0));
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+        player.move(MoverType.SELF,new Vec3(5,0,0));
+        h.runAfterDelay(1,() -> {
+            PathAbilitySources.tick(new PlayerTickEvent.Post(player));
+            h.assertTrue(hit.getHealth()<hit.getMaxHealth() && middle.getHealth()<middle.getMaxHealth(),
+                "one_source_selects_two_successive_contacts");
+            h.assertTrue(far.getHealth()==far.getMaxHealth(),"last_contact_cannot_take_an_earlier_slot");
+            h.succeed();
+        });
+    }
+    @GameTest(template="empty") public static void collisionStrengthFollowsEachMover(GameTestHelper h) {
+        var player=prepare(h,new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"CollisionPower")) {
+            @Override public boolean hasDisconnected() {return false;}
+        });
+        connection(h,player);
+        var small=h.spawn(EntityType.COW,new BlockPos(3,3,1));
+        var large=h.spawn(EntityType.COW,new BlockPos(1,3,3));
+        var definition=(net.luoshu.srps.neoforge.system.path.content.CollisionNode)COLLISION.definition();
+        var collision=definition.configure(new PathAbilityDesign.Node("collision",COLLISION,0,0),2);
+        graph(player,SrpsTriggers.HIT,node(RANGE,0),collision,node(HARM,0));
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+        var targets=new ArrayList<LivingEntity>();
+        for(var source:List.of(small,large)) {
+            var scale=source.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+            scale.setBaseValue(source==small?.5:2);
+            var target=h.spawn(EntityType.COW,new BlockPos(5,3,5));
+            target.setPos(source.getBoundingBox().maxX+target.getBbWidth()/2+.05,source.getY(),source.getZ());
+            target.setNoAi(true);target.setNoGravity(true);
+            targets.add(target);
+            source.move(MoverType.SELF,new Vec3(source==small?.1:.2,0,0));
+            scale.setBaseValue(1);
+            source.setDeltaMovement(Vec3.ZERO);
+        }
+        h.runAfterDelay(1,() -> {
+            PathAbilitySources.tick(new PlayerTickEvent.Post(player));
+            near(h,targets.getFirst().getMaxHealth()-targets.getFirst().getHealth(),
+                30*(1-Math.exp(-1.0/30)),"shrunk_mover_emits_its_contact_strength");
+            near(h,targets.getLast().getMaxHealth()-targets.getLast().getHealth(),
+                30*(1-Math.exp(-8.0/30)),"grown_mover_emits_its_own_strength_in_same_tick");
+            h.succeed();
+        });
+    }
+    @GameTest(template="empty",timeoutTicks=230) public static void collisionSharesLimitAndExpires(GameTestHelper h) {
+        var player=prepare(h,new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"CollisionLimit")) {
+            @Override public boolean hasDisconnected() {return false;}
+        });
+        connection(h,player);
+        var first=h.spawn(EntityType.COW,new BlockPos(3,3,1));
+        var second=h.spawn(EntityType.COW,new BlockPos(1,3,3));
+        for(var cow:List.of(first,second)) {cow.setNoAi(true);cow.setNoGravity(true);}
+        var definition=(net.luoshu.srps.neoforge.system.path.content.CollisionNode)COLLISION.definition();
+        var collision=definition.configure(new PathAbilityDesign.Node("collision",COLLISION,0,0),2);
+        graph(player,SrpsTriggers.HIT,node(RANGE,0),collision,node(CONSTANT,0),node(HARM,0));
+        PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+        var target=h.spawn(EntityType.COW,new BlockPos(5,3,5));
+        target.setNoAi(true);target.setNoGravity(true);
+        float health=target.getHealth();
+        var state=player.getData(SrpsPathData.CIRCUIT_STATE);
+        h.runAfterDelay(1,() -> {
+            target.setPos(first.position());
+            PathAbilitySources.tick(new PlayerTickEvent.Post(player));
+            near(h,target.getHealth(),health-1,"first_source_forwards_contact");
+            h.assertTrue(state.hasPending(),"second_slot_remains_open");
+        });
+        h.runAfterDelay(20,() -> {
+            target.setPos(second.position());
+            PathAbilitySources.tick(new PlayerTickEvent.Post(player));
+            near(h,target.getHealth(),health-1,"target_cooldown_is_shared_by_sources_for_20_ticks");
+            h.assertTrue(state.hasPending(),"contact_during_cooldown_preserves_slot");
+        });
+        h.runAfterDelay(21,() -> {
+            target.setPos(second.position());
+            PathAbilitySources.tick(new PlayerTickEvent.Post(player));
+            near(h,target.getHealth(),health-2,"same_target_counts_again_at_tick_20");
+            h.assertTrue(!state.hasPending(),"repeat_contact_fills_last_slot");
+        });
+        h.runAfterDelay(26,() -> {
+            graph(player,SrpsTriggers.HIT,collision,node(HARM,0));
+            PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
+            h.assertTrue(state.hasPending(),"new_activation_has_its_own_window");
+        });
+        h.runAfterDelay(225,() -> {
+            PathAbilitySources.tick(new PlayerTickEvent.Post(player));
+            h.assertTrue(state.hasPending(),"window_stays_open_at_tick_199");
+        });
+        h.runAfterDelay(226,() -> {
+            var late=h.spawn(EntityType.COW,new BlockPos(1,3,1));
+            PathAbilitySources.tick(new PlayerTickEvent.Post(player));
+            near(h,late.getHealth(),late.getMaxHealth(),"no_contact_admitted_at_tick_200");
+            h.assertTrue(!state.hasPending(),"window_expires_at_tick_200");
+            h.succeed();
+        });
     }
     @GameTest(template="empty") public static void groupMotionRetainsFullValueAndNodeCooldown(GameTestHelper h) {
         var player=player(h);var first=h.spawn(EntityType.COW,new BlockPos(3,3,1));var second=h.spawn(EntityType.COW,new BlockPos(1,3,3));

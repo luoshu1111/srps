@@ -32,6 +32,7 @@ public final class SrpsAbilityNodes {
     public static final Kind DIRECTION=register(new DirectionNode());
     public static final Kind WAIT_TRIGGER=register(new WaitTriggerNode());
     public static final Kind RANGE=builtin(BuiltinNode.RANGE);
+    public static final Kind COLLISION=register(new CollisionNode());
     public static final Kind FILTER=builtin(BuiltinNode.FILTER);
     public static final Kind MOTION=builtin(BuiltinNode.MOTION,SrpsPaths.TRAILBLAZE);
     public static final Kind SUPPORT=builtin(BuiltinNode.SUPPORT,SrpsPaths.TRAILBLAZE);
@@ -87,6 +88,7 @@ public final class SrpsAbilityNodes {
         staged(STORE, 20, increasePercent(2, 6), increasePercent(2, 10));
         staged(RANGE, 20, 6, 8);
         common(FILTER, 20);
+        staged(COLLISION, 20, 3, 5);
         common(DIRECTION, 20);
         common(SNEAKING, 20);
         common(SPRINTING, 20);

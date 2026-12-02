@@ -62,6 +62,7 @@ public final class PathAbilityMovement {
     }
     public static void record(ServerPlayer player,AABB origin,Vec3 movement) {
         if(!finite(movement) || movement.lengthSqr()<1e-10)return;
+        CollisionWindow.moved(player,origin,movement);
         if(PathType.enabledValues().stream().noneMatch(path -> SrpsTriggers.MOVE.available(path) && PathAbilitySources.eligible(player,path)
             && IntStream.range(0,PathInterfaceGrowth.slotCount(player,path)).anyMatch(i -> PathAbilitySources.rule(player,path,i).trigger()==SrpsTriggers.MOVE))
             && !net.luoshu.srps.neoforge.item.PathReferencePage.listens(player,SrpsTriggers.MOVE))return;
@@ -77,13 +78,14 @@ public final class PathAbilityMovement {
         if(sample!=null && sample.distance()>1e-5)BuiltinAbilityEvents.move(player,sample);
     }
     public static boolean intersects(Segment segment,AABB target) {
+        return Double.isFinite(contactDistanceSquared(segment,target));
+    }
+    public static double contactDistanceSquared(Segment segment,AABB target) {
         var box=segment.box();
         var expanded=target.inflate(box.getXsize()/2,box.getYsize()/2,box.getZsize()/2);
         var start=box.getCenter();
-        return expanded.contains(start) || expanded.clip(start,start.add(segment.movement())).isPresent();
-    }
-    public static boolean contact(Sample sample,LivingEntity target) {
-        return sample.segments().stream().anyMatch(segment -> intersects(segment,target.getBoundingBox().inflate(.03)));
+        if(expanded.contains(start))return 0;
+        return expanded.clip(start,start.add(segment.movement())).map(start::distanceToSqr).orElse(Double.POSITIVE_INFINITY);
     }
     public static double waterSurface(LivingEntity target) {
         var box=target.getBoundingBox();double highest=Double.NaN;
@@ -97,10 +99,9 @@ public final class PathAbilityMovement {
         }
         return highest;
     }
-    public static boolean matchesEntity(Entity target,int mode,Sample sample) {
-        if(mode==0)return sample.segments().stream().anyMatch(segment -> intersects(segment,target.getBoundingBox().inflate(.03)));
+    public static boolean matchesEntity(Entity target,int mode) {
         if(mode==1)return target.isInWater();
-        if(target instanceof LivingEntity living)return matches(living,mode,sample);
+        if(target instanceof LivingEntity living)return matches(living,mode);
         var box=target.getBoundingBox();
         if(mode==3 || mode==4) {
             boolean ground=target.level().getBlockCollisions(target,new AABB(box.minX+.001,box.minY-.08,box.minZ+.001,box.maxX-.001,box.minY,box.maxZ-.001)).iterator().hasNext();
@@ -117,9 +118,8 @@ public final class PathAbilityMovement {
         }
         return false;
     }
-    public static boolean matches(LivingEntity target,int mode,Sample sample) {
+    public static boolean matches(LivingEntity target,int mode) {
         return switch(mode) {
-            case 0 -> contact(sample,target);
             case 1 -> target.isInWater();
             case 2 -> Double.isFinite(waterSurface(target));
             case 3 -> ground(target);
@@ -180,7 +180,7 @@ public final class PathAbilityMovement {
         return movement;
     }
     private static boolean environment(LivingEntity entity,int filters) {
-        for(int mode=1;mode<=4;mode++)if((filters & (1<<mode))!=0 && !matches(entity,mode,Sample.EMPTY))return false;
+        for(int mode=1;mode<=4;mode++)if((filters & (1<<mode))!=0 && !matches(entity,mode))return false;
         return true;
     }
     public static boolean canAffect(ServerPlayer owner,LivingEntity target) {

@@ -355,17 +355,24 @@ public final class PathAbilityExecution {
         private final PathParameterSettlement retained=settlement;
         private boolean closed;
         private Continuation(String from) {this.from=from;retained.retain();state.retainContinuation();}
+        public boolean nextTick(Runnable task,Runnable cancel) {
+            return !closed && state.defer(path,source,PathRewards.time(player)+1,task,cancel,false);
+        }
         public boolean active() {
             if(!closed && (exhausted || !stillActive(level)))close();
             return !closed;
         }
-        public void resume(Frame input) {
-            if(!active() || PathRewards.time(player)>=input.deadline())return;
+        public void resume(Frame input) {resumeAll(List.of(input));}
+        public void resumeAll(List<Frame> inputs) {
+            if(!active() || inputs.isEmpty())return;
             try {
                 state.activate(path);now=PathRewards.time(player);root=source;settlement=retained;
                 readyNodes.clear();appliedMotion.clear();playerImpulses.clear();
                 if(editorSources!=null)state.validate(player,path,graph);
-                walk(from,input);
+                for(var input:inputs) {
+                    if(exhausted)break;
+                    if(now<input.deadline())walk(from,input);
+                }
                 playerImpulses.forEach(PathMovementSync::sendImpulse);
                 if(exhausted) {state.status("srps.path_ability_execution.text_1");close();}
             } catch(IllegalArgumentException error) {state.status(Texts.message(error));close();}

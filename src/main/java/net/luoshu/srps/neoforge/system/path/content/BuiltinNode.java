@@ -30,7 +30,7 @@ public enum BuiltinNode implements StringRepresentable {
                 case STORE -> List.of(Texts.format("srps.unit.points", 2),Texts.format("srps.unit.points", 1));
                 case READ -> List.of("srps.srps_triggers.text_10","srps.builtin_node.text_10","srps.builtin_node.text_9");
                 case RANGE -> List.of(Texts.format("srps.unit.blocks", 3),Texts.format("srps.unit.blocks", 1),Texts.format("srps.unit.blocks", 6));
-                case FILTER -> List.of("srps.builtin_node.text_7","srps.builtin_node.text_6","srps.builtin_node.text_5","srps.builtin_node.text_4","srps.builtin_node.text_3");
+                case FILTER -> List.of("srps.builtin_node.text_6","srps.builtin_node.text_5","srps.builtin_node.text_4","srps.builtin_node.text_3");
                 default -> List.of();
             };
         }

@@ -5,6 +5,7 @@ import net.luoshu.srps.neoforge.system.path.preservation.AmberCoating;
 import net.luoshu.srps.neoforge.system.path.elation.EntityResize;
 import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.entity.projectile.windcharge.AbstractWindCharge;
+import net.luoshu.srps.neoforge.system.path.content.CollisionWindow;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.*;
@@ -79,6 +80,7 @@ public abstract class EntityMovementMixin {
     private void srps$moved(MoverType type,Vec3 movement,CallbackInfo ci) {
         var entity=(Entity)(Object)this;
         if(type==MoverType.PLAYER || entity.level().isClientSide() || srps$resolved.lengthSqr()<1e-10)return;
+        if(!(entity instanceof ServerPlayer))CollisionWindow.moved(entity,srps$origin,srps$resolved);
         if(entity instanceof ServerPlayer player)PathAbilityMovement.record(player,srps$origin,srps$resolved);
         if(entity.isVehicle())for(var passenger:entity.getIndirectPassengers())if(passenger instanceof ServerPlayer player)
             PathAbilityMovement.record(player,player.getBoundingBox(),srps$resolved);

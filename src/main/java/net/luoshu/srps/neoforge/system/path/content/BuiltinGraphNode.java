@@ -17,12 +17,6 @@ import com.mojang.serialization.MapCodec;
 import java.util.stream.IntStream;
 
 public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
-    private static final List<Component> CONTACT_DETAILS = NodeExamples.details("srps.node.filter.contact.usage",
-        NodeExamples.chain(
-            Texts.component("srps.srps_triggers.text_11"),
-            Texts.component("srps.builtin_node.text_24"),
-            NodeExamples.setting("srps.builtin_node.text_23", "srps.builtin_node.text_7"),
-            Texts.component("srps.srps_triggers.text_15")));
     private final BuiltinNode builtin;
     public BuiltinGraphNode(BuiltinNode builtin,PathType owner) {
         super(type(builtin,owner),fields(builtin),builtin.label(),description(builtin),category(builtin),defaultDetails(builtin));this.builtin=builtin;
@@ -34,6 +28,9 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         };
     }
     private static MapCodec<BuiltinNodeSettings> fields(BuiltinNode kind) {
+        if(kind==BuiltinNode.FILTER)return BuiltinNodeSettings.FIELDS.xmap(
+            saved -> new BuiltinNodeSettings(saved.preset()-1,saved.range()),
+            settings -> new BuiltinNodeSettings(settings.preset()+1,settings.range()));
         if(kind!=BuiltinNode.CONSTANT)return BuiltinNodeSettings.FIELDS;
         return BuiltinNodeSettings.FIELDS.xmap(settings -> {
             int preset=settings.preset();
@@ -106,10 +103,8 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         if(builtin==BuiltinNode.HARM && trigger==SrpsTriggers.NONE)throw Texts.error("srps.builtin_graph_node.text_65");
         if(builtin==BuiltinNode.EVENT_VALUE && !trigger.hasEventValue())throw Texts.error("srps.builtin_graph_node.text_64");
         if((builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE && node.range().eventCenter() && !flow.position && !trigger.hasPosition()) && !trigger.hasEventEntity())throw Texts.error("srps.builtin_graph_node.text_63");
-        if(node.preset()==0 && trigger!=SrpsTriggers.MOVE) {
-            if(builtin==BuiltinNode.FILTER)throw Texts.error("srps.node.filter.contact.requires_move");
-            if(builtin==BuiltinNode.READ)throw Texts.error("srps.builtin_graph_node.text_62");
-        }
+        if(builtin==BuiltinNode.READ && node.preset()==0 && trigger!=SrpsTriggers.MOVE)
+            throw Texts.error("srps.builtin_graph_node.text_62");
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
         switch(builtin) {
@@ -163,9 +158,9 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
                 if(targets.isEmpty())return null;
             }
             case FILTER -> {
-                targets=targets.stream().filter(target -> PathAbilityMovement.matchesEntity(target,node.preset(),context.movement())).toList();
+                targets=targets.stream().filter(target -> PathAbilityMovement.matchesEntity(target,node.preset()+1)).toList();
                 if(targets.isEmpty())return null;
-                filters|=1<<node.preset();
+                filters|=1<<(node.preset()+1);
             }
             case HEAL,HARM,MOTION,SUPPORT -> {
                 boolean cooldown=builtin!=BuiltinNode.SUPPORT && context.usesResultCooldown(node);
@@ -217,15 +212,11 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
         };
     }
     @Override public String summary(PathAbilityDesign.Node node) {return switch(builtin) {
-            case FILTER -> node.preset()==0?"srps.node.filter.contact.summary":description(builtin);
             case COUNT -> Texts.format("srps.builtin_graph_node.text_37", node.presetLabel());
             case RATIO -> Texts.format("srps.builtin_graph_node.text_36", node.presetLabel());
             case STORE -> Texts.format("srps.builtin_graph_node.text_35", node.presetLabel());
             default -> description(builtin);
         };}
-    @Override public List<Component> details(PathAbilityDesign.Node node) {
-        return builtin == BuiltinNode.FILTER && node.preset() == 0 ? CONTACT_DETAILS : super.details(node);
-    }
 
     private static List<Component> defaultDetails(BuiltinNode builtin) {
         return switch(builtin) {
@@ -319,7 +310,6 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
 
     @Override public String parameterText(PathAbilityDesign.Node node) {
-        if(builtin==BuiltinNode.FILTER && node.preset()==0)return "srps.node.filter.contact.usage";
         if(builtin==BuiltinNode.RANGE)return Texts.format("srps.block_range_node.text_9", PathAbilityDesign.Node.number(node.range().radius()));
         if(builtin==BuiltinNode.CONSTANT)return Texts.format("srps.builtin_graph_node.text_8", node.presetLabel());
         if(terminal())return Texts.format("srps.builtin_graph_node.text_7", PathAbilityDesign.Node.number(node.setting()*100), node.actionTier());

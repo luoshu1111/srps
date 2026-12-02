@@ -446,6 +446,24 @@ public final class PathNodeRegistrationChecks {
         var deathRule=new PathAbilityRule(death,List.of());
         check(PathAbilityRule.CODEC.parse(JsonOps.INSTANCE,PathAbilityRule.CODEC.encodeStart(JsonOps.INSTANCE,deathRule).getOrThrow()).getOrThrow().equals(deathRule),"death_trigger_round_trip");
         waitChecks();
+        var collision=new PathAbilityDesign.Node("collision",SrpsAbilityNodes.COLLISION,0,0);
+        var definition=(net.luoshu.srps.neoforge.system.path.content.CollisionNode)collision.kind().definition();
+        for(int limit=1;limit<=5;limit++) {
+            var configured=definition.configure(collision,limit);
+            var saved=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,configured).getOrThrow();
+            check(PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,saved).getOrThrow().equals(configured),"collision_limit_roundtrip");
+        }
+        rejects(() -> definition.configure(collision,0));
+        rejects(() -> definition.configure(collision,6));
+        var legacyFilter=PathAbilityDesign.Node.CODEC.encodeStart(JsonOps.INSTANCE,
+            new PathAbilityDesign.Node("filter",SrpsAbilityNodes.FILTER,12,24)).getOrThrow().getAsJsonObject();
+        for(int mode=0;mode<=4;mode++) {
+            legacyFilter.addProperty("preset",mode);
+            var migrated=PathAbilityDesign.Node.CODEC.parse(JsonOps.INSTANCE,legacyFilter).getOrThrow();
+            check(migrated.id().equals("filter") && migrated.x()==12 && migrated.y()==24 && (mode==0
+                ? migrated.kind()==SrpsAbilityNodes.COLLISION && migrated.setting()==1
+                : migrated.kind()==SrpsAbilityNodes.FILTER && migrated.preset()==mode-1),"legacy_filter_modes_retain_identity");
+        }
         graphLimitChecks();
         blockChecks();
         blockRangeChecks();
