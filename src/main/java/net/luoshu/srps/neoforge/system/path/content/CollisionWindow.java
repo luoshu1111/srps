@@ -77,20 +77,12 @@ public final class CollisionWindow {
 
     private List<PathAbilityExecution.Frame> output() {
         var frames=new ArrayList<PathAbilityExecution.Frame>();
-        var targets=new ArrayList<Entity>();
-        double value=0;
         for(var hit:hits.entrySet()) {
             var entity=hit.getKey();
             if(!entity.isAlive() || entity.level()!=level)continue;
-            if(!targets.isEmpty() && value!=hit.getValue()) {
-                frames.add(input.withValue(value).withTargets(targets));
-                targets.clear();
-            }
-            value=hit.getValue();
-            targets.add(entity);
+            frames.add(input.withValue(hit.getValue()).withTargets(List.of(entity)));
             remaining--;
         }
-        if(!targets.isEmpty())frames.add(input.withValue(value).withTargets(targets));
         hits.clear();
         return frames;
     }

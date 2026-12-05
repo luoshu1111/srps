@@ -1,6 +1,12 @@
 package net.luoshu.srps.neoforge;
 
 import net.luoshu.srps.neoforge.network.PathMovementSync;
+import net.luoshu.srps.neoforge.entity.misc.TransfiguredBlockEntity;
+import net.luoshu.srps.neoforge.system.path.content.CollisionNode;
+import net.luoshu.srps.neoforge.system.path.content.ExplosionNode;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import java.util.function.Consumer;
 import net.luoshu.srps.neoforge.item.PathAccessory;
 import net.luoshu.srps.neoforge.registry.*;
 import com.mojang.authlib.GameProfile;
@@ -413,6 +419,55 @@ public final class AbilityMovementGameTests {
                 30*(1-Math.exp(-1.0/30)),"shrunk_mover_emits_its_contact_strength");
             near(h,targets.getLast().getMaxHealth()-targets.getLast().getHealth(),
                 30*(1-Math.exp(-8.0/30)),"grown_mover_emits_its_own_strength_in_same_tick");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template="empty") public static void resizedBlockForwardsFiveIndividualContacts(GameTestHelper h) {
+        var player=prepare(h,new FakePlayer(h.getLevel(),new GameProfile(UUID.randomUUID(),"BlockContacts")) {
+            @Override public boolean hasDisconnected() {return false;}
+        });
+        connection(h,player);
+        var pos=new BlockPos(2,16,2);
+        h.setBlock(pos,Blocks.STONE);
+        var collision=((CollisionNode)COLLISION.definition()).configure(new PathAbilityDesign.Node("collision",COLLISION,0,0),5);
+        var effect=((ExplosionNode)EXPLOSION.definition()).configure(new PathAbilityDesign.Node("effect",EXPLOSION,0,0),
+            new ExplosionNode.Settings(ExplosionNode.Mode.DAMAGE_ONLY,1));
+        graph(player,SrpsTriggers.BLOCK_INTERACT,new PathAbilityDesign.Node("block",TRANSFIGURE,0,0),
+            new PathAbilityDesign.Node("resize",RESIZE,0,0).withActionTier(3),collision,
+            new PathAbilityDesign.Node("position",ENTITY_POSITION,0,0),effect);
+        PathAbilityExecution.triggerBlock(player,SrpsTriggers.BLOCK_INTERACT,h.absolutePos(pos));
+        var block=h.getLevel().getEntitiesOfClass(TransfiguredBlockEntity.class,
+            new net.minecraft.world.phys.AABB(h.absolutePos(pos))).getFirst();
+        block.setNoGravity(true);
+        h.assertTrue(block.getBoundingBox().getZsize()>1.5,"block_grew_before_collision");
+        var expected=new ArrayList<Vec3>();
+        var explosions=new ArrayList<Vec3>();
+        Consumer<ExplosionEvent.Start> listener=event -> explosions.add(event.getExplosion().center());
+        for(int batch=0;batch<4;batch++) {
+            int size=batch%2==0?2:1;
+            h.runAfterDelay(batch+1,() -> {
+                for(int i=0;i<size;i++) {
+                    var cow=h.spawn(EntityType.COW,pos);
+                    cow.setNoAi(true);cow.setNoGravity(true);
+                    cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+                    cow.setHealth(100);
+                    double offset=(.6+cow.getBbWidth()/2)*(i==0?1:-1);
+                    cow.setPos(block.getX()+2,block.getY(),block.getZ()+offset);
+                    expected.add(cow.position());
+                }
+                var start=block.position();
+                block.move(MoverType.SELF,new Vec3(2,0,0));
+                near(h,block.getX()-start.x,2,"block_crossed_the_targets");
+                NeoForge.EVENT_BUS.addListener(listener);
+                try {PathAbilitySources.tick(new PlayerTickEvent.Post(player));}
+                finally {NeoForge.EVENT_BUS.unregister(listener);}
+            });
+        }
+        h.runAfterDelay(5,() -> {
+            h.assertTrue(explosions.size()==5 && explosions.containsAll(expected.subList(0,5)),
+                "explosion_at_each_of_first_five_contacts: "+explosions);
+            h.assertTrue(!player.getData(SrpsPathData.CIRCUIT_STATE).hasPending(),"five_contacts_close_the_window");
             h.succeed();
         });
     }
