@@ -179,10 +179,15 @@ public final class PathAbilityNodeSettings {
             choice.decorate().accept(button);buttons.add(button);
         }
         refresh.run();
+        var scroll=choiceScroll(ScrollDisplay.AUTO);
+        scroll.viewContainer.addChildren(buttons.toArray(UIElement[]::new));
+        return scroll;
+    }
+    static ScrollerView choiceScroll(ScrollDisplay verticalDisplay) {
         var scroll=new ScrollerView();scroll.addClass("graph-setting-choices").addClass("tooltip-icon-list");
-        scroll.scrollerStyle(st -> st.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(ScrollDisplay.AUTO).horizontalScrollDisplay(ScrollDisplay.NEVER).adaptiveHeight(true).scrollerViewStyle(3).minScrollPixel(25).maxScrollPixel(25));
+        scroll.scrollerStyle(st -> st.mode(ScrollerMode.VERTICAL).verticalScrollDisplay(verticalDisplay).horizontalScrollDisplay(ScrollDisplay.NEVER).adaptiveHeight(true).scrollerViewStyle(3).minScrollPixel(25).maxScrollPixel(25));
         scroll.viewContainer.addClass("graph-setting-grid");scroll.viewContainer.layout(l -> l.widthPercent(100));
-        scroll.viewPort.layout(l -> l.paddingAll(3));scroll.viewContainer.addChildren(buttons.toArray(UIElement[]::new));
+        scroll.viewPort.layout(l -> l.paddingAll(3));
         scroll.addEventListener(UIEvents.MOUSE_WHEEL,UIEvent::stopPropagation);return scroll;
     }
     private static UIElement slider(String id,float min,float max,float step,float initial,Function<Float,Float> changed,float[] marks,String[] labels) {

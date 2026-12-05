@@ -8,6 +8,7 @@ import net.luoshu.srps.neoforge.ui.common.*;
 import net.luoshu.srps.neoforge.system.path.general.ability.*;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.*;
 import dev.vfyjxf.taffy.style.TaffyPosition;
@@ -174,7 +175,8 @@ public final class PathAbilityCanvas extends GraphView {
         editor.style(s -> s.zIndex(PathUiLayers.LINK_EDITOR));
         editor.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).left(8).top(8).width(220));
         editorTitle.setId("ability-editor-title");editorTitle.addClass("ability-editor-title");editor.addChild(editorTitle);
-        triggerPanel.addClass("ability-icon-row").addClass("tooltip-icon-list");
+        var triggerList=PathAbilityNodeSettings.choiceScroll(ScrollDisplay.ALWAYS);
+        triggerPanel.addChild(triggerList);
         for(var trigger:PathAbilityRule.Trigger.availableTypes()) {
             if(!trigger.available(path))continue;
             if(triggerChoices.keySet().stream().anyMatch(t -> t.group().equals(trigger.group())))continue;
@@ -187,27 +189,22 @@ public final class PathAbilityCanvas extends GraphView {
             triggerChoices.put(trigger,choice);
             ruleTooltips.put(choice,() -> triggerTooltip(draftTrigger.group().equals(trigger.group())?draftTrigger:trigger,editingSlot,true));
             if(player.level().isClientSide())PathVisuals.abilityRuleIcon(choice,trigger);
-            triggerPanel.addChild(choice);
+            triggerList.addScrollViewChild(choice);
         }
         editor.addChild(triggerPanel);
         triggerOptions.setDisplay(false);editor.addChild(triggerOptions);
-        conditionPanel.addClass("tooltip-icon-list");
         conditionPanel.addChild(new Label().setText(Texts.component("srps.path_ability_canvas.text_21")).addClass("ability-editor-caption"));
-        var values=PathAbilityRule.Condition.availableTypes().toArray(PathAbilityDesign.Kind[]::new);
-        for(int i=0;i<values.length;i+=6) {
-            var row=new UIElement().addClass("ability-icon-row");
-            for(int j=i;j<Math.min(i+6,values.length);j++) {
-                var modifier=values[j];var button=new Button();button.setId("ability-link-modifier-"+modifier.elementId());button.addClass("ability-rule-choice");
-                button.setText("");
-                button.setOnClick(e -> {
-                    if(e.button!=0)return;
-                    openConditionSettings(modifier);
-                });
-                modifierChoices.put(modifier,button);
-                ruleTooltips.put(button,() -> conditionTooltip(draftModifiers.getOrDefault(modifier,new PathAbilityRule.Condition(modifier)),draftTrigger.available(path),false));
-                button.style(st -> st.tooltips(Texts.component(modifier.label())));button.addClass("ability-rule-choice");if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);fixedText(button);row.addChild(button);
-            }
-            conditionPanel.addChild(row);
+        var conditionList=PathAbilityNodeSettings.choiceScroll(ScrollDisplay.ALWAYS);
+        conditionPanel.addChild(conditionList);
+        for(var modifier:PathAbilityRule.Condition.availableTypes()) {
+            var button=new Button().setText("");
+            button.setId("ability-link-modifier-"+modifier.elementId());button.addClass("ability-rule-choice");
+            button.setOnClick(e -> {if(e.button==0)openConditionSettings(modifier);});
+            modifierChoices.put(modifier,button);
+            ruleTooltips.put(button,() -> conditionTooltip(draftModifiers.getOrDefault(modifier,new PathAbilityRule.Condition(modifier)),draftTrigger.available(path),false));
+            button.style(st -> st.tooltips(Texts.component(modifier.label())));
+            if(player.level().isClientSide())PathVisuals.abilityRuleIcon(button,modifier);
+            fixedText(button);conditionList.addScrollViewChild(button);
         }
         editor.addChild(conditionPanel);
         conditionSettings.setId("ability-condition-settings");conditionSettings.addClass("ability-condition-settings");conditionSettings.setDisplay(false);editor.addChild(conditionSettings);
