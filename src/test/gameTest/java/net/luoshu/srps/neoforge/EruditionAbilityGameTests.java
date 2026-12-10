@@ -2,6 +2,7 @@ package net.luoshu.srps.neoforge;
 
 import com.mojang.authlib.GameProfile;
 import java.util.*;
+import net.luoshu.srps.neoforge.item.PathAccessory;
 import net.luoshu.srps.neoforge.registry.*;
 import net.luoshu.srps.neoforge.system.path.abundance.*;
 import net.luoshu.srps.neoforge.system.path.content.PhasingEntities;
@@ -15,6 +16,8 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.behavior.StartAttacking;
+import net.minecraft.world.entity.monster.Zoglin;
 import net.minecraft.world.entity.animal.Rabbit;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -36,6 +39,47 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 @GameTestHolder("srps_erudition")
 @PrefixGameTestTemplate(false)
 public final class EruditionAbilityGameTests {
+    @GameTest(template="empty")
+    public static void gunmuCancelsTargetAcquisition(GameTestHelper h) {
+        var wearer = player(h);
+        var accessory = PathAccessory.GUNMU.get();
+        wearer.getInventory().setItem(0, accessory.getDefaultInstance());
+        wearer.getInventory().tick();
+        var level = h.getLevel();
+        var zombie = EntityType.ZOMBIE.create(level);
+        var original = EntityType.COW.create(level);
+        long roll29 = 113, roll30 = 27;
+        zombie.getRandom().setSeed(roll29);
+        zombie.setTarget(wearer);
+        h.assertTrue(zombie.getTarget() == wearer, "gunmu_unworn_no_protection");
+        accessory.equip(wearer, 0);
+        zombie.setTarget(original);
+        zombie.getRandom().setSeed(roll29);
+        zombie.setTarget(wearer);
+        h.assertTrue(zombie.getTarget() == original, "gunmu_roll_29_keeps_previous_target");
+        zombie.getRandom().setSeed(roll30);
+        zombie.setTarget(wearer);
+        h.assertTrue(zombie.getTarget() == wearer, "gunmu_roll_30_allows_target");
+        zombie.getRandom().setSeed(roll29);
+        zombie.setTarget(wearer);
+        h.assertTrue(zombie.getRandom().nextInt(100) == 29, "gunmu_does_not_reroll_current_target");
+
+        var zoglin = EntityType.ZOGLIN.create(level);
+        var startAttacking = StartAttacking.<Zoglin>create(mob -> Optional.of(wearer));
+        zoglin.getRandom().setSeed(roll29);
+        h.assertTrue(!startAttacking.tryStart(level, zoglin, level.getGameTime()) && zoglin.getTarget() == null,
+            "gunmu_brain_acquisition_cancelled");
+        zoglin.getRandom().setSeed(roll30);
+        h.assertTrue(startAttacking.tryStart(level, zoglin, level.getGameTime()) && zoglin.getTarget() == wearer,
+            "gunmu_brain_acquisition_allowed");
+        accessory.setStrength(wearer, 0);
+        zombie.setTarget(original);
+        zombie.getRandom().setSeed(roll29);
+        zombie.setTarget(wearer);
+        h.assertTrue(zombie.getTarget() == wearer, "gunmu_disabled_no_protection");
+        h.succeed();
+    }
+
     @GameTest(template="empty")
     public static void advancementAndRecipeRewards(GameTestHelper h) {
         var level = h.getLevel();

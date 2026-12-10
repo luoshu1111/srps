@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "net.luoshu.srps.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["EntityMovementMixin", "AmberBlockStateMixin", "AmberChunkMixin", "ServerPlayerMovementMixin", "ServerMovementConnectionMixin", "LivingHealthChangeMixin", "PlayerSweepMixin", "ServerRecipeBookMixin", "RedstoneContactMixin"],
+  "mixins": ["EntityMovementMixin", "AmberBlockStateMixin", "AmberChunkMixin", "ServerPlayerMovementMixin", "ServerMovementConnectionMixin", "LivingHealthChangeMixin", "PlayerSweepMixin", "ServerRecipeBookMixin", "RedstoneContactMixin", "ChatSenderMixin"],
   "client": ["LocalPlayerCollisionMixin", "ErosionLightTextureMixin", "TransfiguredLightingMixin", "EntityResizeRenderMixin"],
   "injectors": {"defaultRequire": 1}
 }

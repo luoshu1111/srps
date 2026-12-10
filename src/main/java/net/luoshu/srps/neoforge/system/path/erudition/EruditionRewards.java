@@ -1,5 +1,6 @@
 package net.luoshu.srps.neoforge.system.path.erudition;
 
+import net.luoshu.srps.neoforge.item.Gunmu;
 import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathRewards;
 import net.luoshu.srps.neoforge.system.path.general.gameplay.PathTasks;
@@ -21,6 +22,7 @@ public final class EruditionRewards {
         bus.addListener(EruditionRewards::advancement);
         bus.addListener(EruditionRewards::login);
         bus.addListener(EventPriority.LOWEST, EruditionRewards::redstone);
+        bus.addListener(EventPriority.LOWEST, Gunmu::onChangeTarget);
     }
 
     private static void redstone(PlayerInteractEvent.RightClickBlock event) {

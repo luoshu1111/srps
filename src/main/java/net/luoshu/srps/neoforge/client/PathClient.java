@@ -4,6 +4,8 @@ import net.luoshu.srps.neoforge.client.ui.ReferencePageTooltip;
 import net.luoshu.srps.neoforge.client.ui.PathUiResources;
 import net.luoshu.srps.neoforge.client.ui.PathUiSkin;
 import net.luoshu.srps.neoforge.i18n.Texts;
+import net.luoshu.srps.neoforge.item.PathAccessory;
+import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
 import net.luoshu.srps.neoforge.registry.SrpsBlocks;
 import net.luoshu.srps.neoforge.block.entity.TeleportAnchorBlockEntity;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
@@ -60,6 +62,7 @@ public final class PathClient {
     }
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
+        CuriosRendererRegistry.register(PathAccessory.GUNMU.get(), GunmuRenderer::new);
         if(ModList.get().isLoaded("cloth_config"))
             ModList.get().getModContainerById(SrpsNeoForge.MOD_ID).orElseThrow()
                 .registerExtensionPoint(IConfigScreenFactory.class,

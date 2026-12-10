@@ -43,7 +43,7 @@ public class PathAccessory extends Item implements ICurioItem {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("srps");
     public static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, "srps");
     public static final DeferredHolder<DataComponentType<?>,DataComponentType<Integer>> INTENSITY =
-        COMPONENTS.registerComponentType("accessory_intensity", b -> b.persistent(Codec.intRange(1, 100)));
+        COMPONENTS.registerComponentType("accessory_intensity", b -> b.persistent(Codec.intRange(0, 100)));
     public static final DeferredItem<PathAccessory> WIND_PLUME = ITEMS.register("wind_plume", () ->
         new PathAccessory(SrpsPaths.TRAILBLAZE, 10, true, 10) {
             @Override public Component effect(int strength) {
@@ -72,6 +72,8 @@ public class PathAccessory extends Item implements ICurioItem {
     public static final DeferredItem<PathAccessory> ELATION_PLAYING_CARD = ITEMS.register("elation_playing_card", () ->
         new PathAccessory(SrpsPaths.ELATION, 20, false, 1));
 
+    public static final DeferredItem<PathAccessory> GUNMU = ITEMS.register("gunmu", Gunmu::new);
+
     public static final DeferredItem<PathAccessory> AMBER_SHIELD = ITEMS.register("amber_shield", () ->
         new PathAccessory(SrpsPaths.PRESERVATION, 10, true, 10) {
             private int defenseBonus(int strength) { return strength * 10; }
@@ -92,7 +94,7 @@ public class PathAccessory extends Item implements ICurioItem {
         public static final Progress LOCKED = new Progress(0, 0);
         public static final Codec<Progress> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(1, 100).fieldOf("tier").forGetter(Progress::tier),
-            Codec.intRange(1, 100).fieldOf("strength").forGetter(Progress::strength)
+            Codec.intRange(0, 100).fieldOf("strength").forGetter(Progress::strength)
         ).apply(i, (tier, strength) -> new Progress(tier, Math.min(tier, strength))));
     }
 
@@ -118,6 +120,7 @@ public class PathAccessory extends Item implements ICurioItem {
     }
 
     public ResourceLocation id() { return BuiltInRegistries.ITEM.getKey(this); }
+    public boolean hasEffectSwitch() { return this == GUNMU.get(); }
     public Component effect(int strength) { return Texts.component(getDescriptionId() + ".effect", strength); }
     protected Multimap<Holder<Attribute>, AttributeModifier> modifiers(ResourceLocation id, int strength) {
         return ImmutableMultimap.of();
@@ -252,7 +255,7 @@ public class PathAccessory extends Item implements ICurioItem {
                 continue;
             }
             int strength = item.progress(player).strength;
-            if (previous.is(item) && previous.getOrDefault(INTENSITY,0) == strength) continue;
+            if (previous.is(item) && previous.getOrDefault(INTENSITY,-1) == strength) continue;
             var stack = item.equippedStack(strength);
             if (handler.isItemValid(i,stack)) handler.setStackInSlot(i,stack);
             else if (!previous.isEmpty()) handler.setStackInSlot(i,ItemStack.EMPTY);
@@ -282,7 +285,8 @@ public class PathAccessory extends Item implements ICurioItem {
     public void equip(ServerPlayer player, int index) { choose(player,index,path,id()); }
     public void setStrength(ServerPlayer player, int strength) {
         var current = progress(player);
-        if (!player.isAlive() || player.isSpectator() || primary(player) != path || strength < 1 || strength > Math.min(maxTier, current.tier)
+        if (!player.isAlive() || player.isSpectator() || primary(player) != path || current.tier == 0
+            || strength < (hasEffectSwitch() ? 0 : 1) || strength > Math.min(maxTier, current.tier)
             || strength == current.strength) return;
         store(player, new Progress(current.tier, strength));
         refreshEquipment(player);

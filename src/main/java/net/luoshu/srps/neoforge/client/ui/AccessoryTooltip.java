@@ -99,20 +99,24 @@ public final class AccessoryTooltip {
                 if (next.adjusting) {
                     slider = new Slider.Horizontal();
                     slider.addClass("ability-slider");
-                    int maximum = Math.max(2, next.item.maxTier);
-                    slider.setRange(1, maximum);
-                    slider.sliderStyle(s -> s.sliderStep(1f / (maximum - 1)));
-                    slider.setActive(next.tier > 1);
-                    int count = Math.min(10, next.item.maxTier);
+                    boolean effectSwitch = next.item.hasEffectSwitch();
+                    int minimum = effectSwitch ? 0 : 1;
+                    int maximum = Math.max(minimum + 1, next.item.maxTier);
+                    slider.setRange(minimum, maximum);
+                    slider.sliderStyle(s -> s.sliderStep(1f / (maximum - minimum)));
+                    slider.setActive(next.tier > minimum);
+                    int count = Math.min(10, next.item.maxTier - minimum + 1);
                     float[] marks = new float[count];
                     String[] labels = new String[count];
                     for (int i = 0; i < count; i++) {
-                        int rank = 1 + Math.round(i * (next.item.maxTier - 1f) / Math.max(1, count - 1));
+                        int rank = minimum + Math.round((float) i * (next.item.maxTier - minimum) / Math.max(1, count - 1));
                         marks[i] = rank;
-                        labels[i] = Integer.toString(rank);
+                        labels[i] = effectSwitch ? Texts.resolve(rank == 0 ? "srps.accessory.switch.off" : "srps.accessory.switch.on")
+                            : Integer.toString(rank);
                     }
-                    panel.addChild(PathUiSupport.markedSlider(slider, 1, maximum, marks, labels));
-                } else if (next.activePath) panel.addChild(ReferencePageTooltip.label(Texts.component("srps.accessory.adjust", PathKeyHints.tooltipControl()),
+                    panel.addChild(PathUiSupport.markedSlider(slider, minimum, maximum, marks, labels));
+                } else if (next.activePath) panel.addChild(ReferencePageTooltip.label(Texts.component(
+                    next.item.hasEffectSwitch() ? "srps.accessory.switch.hint" : "srps.accessory.adjust", PathKeyHints.tooltipControl()),
                     "ability-tooltip-hint"));
             } else {
                 panel.addChild(ReferencePageTooltip.label(Texts.component(next.item.pointUnlock ? "srps.accessory.learn_node" :
@@ -123,6 +127,7 @@ public final class AccessoryTooltip {
             ui.setDrawTooltips(false);
             ui.init(next.width, next.height);
         }
+
     }
 
     @SubscribeEvent public static void after(ScreenEvent.Render.Post e) {
@@ -174,7 +179,7 @@ public final class AccessoryTooltip {
     private static void slide(double x) {
         var slider = card.slider;
         float fraction = Math.clamp((localX(x) - slider.getPositionX()) / Math.max(1, slider.getSizeWidth()), 0, 1);
-        int strength = Math.min(view.tier, 1 + Math.round(fraction * (view.item.maxTier - 1)));
+        int strength = Math.min(view.tier, Math.round(slider.getMinValue() + fraction * (slider.getMaxValue() - slider.getMinValue())));
         if (strength != Math.round(slider.getValue())) {
             slider.setValue((float) strength, false);
             PacketDistributor.sendToServer(new AccessoryPayloads.Strength(view.item.id(), strength, false));

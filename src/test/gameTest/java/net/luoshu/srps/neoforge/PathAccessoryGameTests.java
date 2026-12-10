@@ -12,7 +12,11 @@ import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 import net.luoshu.srps.neoforge.ui.tree.PathSkillTreeMenu;
 import net.minecraft.core.registries.*;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.StringDecomposer;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -45,6 +49,52 @@ public final class PathAccessoryGameTests {
             event.register(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("srps_ui",name),
                 () -> new PathAccessory(SrpsPaths.ABUNDANCE,10,false,1));
         event.register(Registries.ITEM, POINT_ITEM, () -> new PathAccessory(SrpsPaths.TRAILBLAZE, 10, true, 2));
+    }
+
+    @GameTest(template = "empty")
+    public static void gunmuRequiresWornItem(GameTestHelper helper) {
+        var player = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "GunmuTest"));
+        var item = PathAccessory.GUNMU.get();
+        var path = SrpsPaths.ERUDITION;
+        PathData.set(player, PathData.get(player).withSelection(PathData.get(player).selection().unlock(path).select(path)));
+        PathData.setLevel(player, path, item.nodeLevel);
+        PathData.setPathExp(player, path, 10);
+        item.purchase(player, 0);
+        helper.assertTrue(item.progress(player).tier() == 0, "gunmu_cannot_be_purchased");
+        player.getInventory().setItem(0, item.getDefaultInstance());
+        player.getInventory().tick();
+        helper.assertTrue(item.progress(player).tier() == 1 && item.equippedStrength(player) == 0, "gunmu_pickup_inactive");
+        item.equip(player, 0);
+        helper.assertTrue(item.equippedStrength(player) == 1, "gunmu_active_in_erudition_slot");
+        var chat = ChatType.bind(ChatType.CHAT, player);
+        var alias = new StringBuilder();
+        StringDecomposer.iterateFormatted(chat.name(), Style.EMPTY, (index, style, codePoint) -> {
+            helper.assertTrue(style.isObfuscated() && style.getColor() != null
+                && style.getColor().getValue() == ChatFormatting.RED.getColor(), "gunmu_red_obfuscated_alias");
+            alias.appendCodePoint(codePoint);
+            return true;
+        });
+        helper.assertTrue(alias.toString().equals("gunmu"), "gunmu_alias");
+        var body = Component.literal("body");
+        helper.assertTrue(chat.decorate(body).getString().endsWith(body.getString())
+            && !chat.decorate(body).getString().contains(player.getGameProfile().getName()), "gunmu_chat_display");
+        item.setStrength(player, 0);
+        var slot = PathAccessory.slot(player, 0).orElseThrow();
+        helper.assertTrue(slot.getStackInSlot(0).is(item) && slot.getStackInSlot(0).getOrDefault(PathAccessory.INTENSITY, -1) == 0
+            && ChatType.bind(ChatType.CHAT, player).name().equals(player.getDisplayName()), "gunmu_disabled_while_equipped");
+        var ops = com.mojang.serialization.JsonOps.INSTANCE;
+        var saved = PathAccessory.Progress.CODEC.encodeStart(ops, item.progress(player)).getOrThrow();
+        helper.assertTrue(PathAccessory.Progress.CODEC.parse(ops, saved).getOrThrow().equals(new PathAccessory.Progress(1, 0)),
+            "gunmu_disabled_state_saved");
+        PathAccessory.choose(player, 0, path, PathAccessory.EMPTY);
+        item.equip(player, 0);
+        helper.assertTrue(slot.getStackInSlot(0).getOrDefault(PathAccessory.INTENSITY, -1) == 0, "gunmu_stays_off_on_equip");
+        item.setStrength(player, 1);
+        helper.assertTrue(slot.getStackInSlot(0).getOrDefault(PathAccessory.INTENSITY, -1) == 1
+            && ChatType.bind(ChatType.CHAT, player).name().equals(chat.name()), "gunmu_enabled_again");
+        PathAccessory.choose(player, 0, path, PathAccessory.EMPTY);
+        helper.assertTrue(ChatType.bind(ChatType.CHAT, player).name().equals(player.getDisplayName()), "gunmu_restores_sender");
+        helper.succeed();
     }
 
     @GameTest(template = "empty")
