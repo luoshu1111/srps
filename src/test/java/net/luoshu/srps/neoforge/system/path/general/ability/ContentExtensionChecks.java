@@ -70,7 +70,8 @@ public final class ContentExtensionChecks {
         check(PathType.enabledValues().contains(path) && PathAbilitySources.supported(path),"registered_path_is_available");
         check(path.definition().icon().equals(icon) && PathThemes.forPath(path).first()==0x123456,"independent_icon_and_palette");
         check(PathThemes.forPath(SrpsPaths.ABUNDANCE).equals(new PathDefinition.Palette(0x7B7B01,0xCBC004,0xFFEEA9)),"abundance_uses_its_configured_palette");
-        check(SrpsPaths.DESTRUCTION.definition().palette().isEmpty(),"missing_colors_stay_reserved");
+        check(PathAbilitySources.supported(SrpsPaths.DESTRUCTION),"destruction_open");
+        check(SrpsPaths.NIHILITY.definition().palette().isEmpty(),"missing_colors_stay_reserved");
         check(PathGrowth.total(path,100).health()==180,"growth_derives_from_newly_registered_path");
         var state=PathUnlocks.apply(PathState.EMPTY.withProgress(path,new PathProgress(625,20)));
         check(state.selection().unlocked().contains(path),"generic_unlock_discovers_new_path");

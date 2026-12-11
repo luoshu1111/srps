@@ -220,7 +220,8 @@ public final class PathProgressChecks {
         rejects(() -> selection.abandon(SrpsPaths.DESTRUCTION));
         rejects(() -> selection.select(SrpsPaths.NIHILITY));
         check(PathRewards.amount(selection, SrpsPaths.HUNT, 100, 100) == 100, "boss_cap_after_multiplier");
-        check(PathRewards.amount(selection.select(SrpsPaths.DESTRUCTION), SrpsPaths.HUNT, 0.05, 100) == 0.05, "disabled_primary_does_not_reduce_rewards");
+        check(PathRewards.amount(selection.select(SrpsPaths.DESTRUCTION), SrpsPaths.HUNT, 0.05, 100) == 0.025, "destruction_primary_halves_other_path_rewards");
+        check(PathRewards.amount(selection.unlock(SrpsPaths.NIHILITY).select(SrpsPaths.NIHILITY), SrpsPaths.HUNT, 0.05, 100) == 0.05, "disabled_primary_does_not_reduce_rewards");
         check(NihilityConversion.output(100) == 50 && NihilityConversion.healthCost(50) == 10, "conversion 100 unit");
         rejects(() -> NihilityConversion.output(20));
         rejects(() -> NihilityConversion.output(100.5));

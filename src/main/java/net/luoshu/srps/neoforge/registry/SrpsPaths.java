@@ -70,7 +70,7 @@ public final class SrpsPaths {
     }
 
     private static PathType destruction() {
-        return PathType.register("destruction",new PathDefinition("srps.srps_paths.text_103",ResourceLocation.parse("srps:textures/path_logo/destruction.png"),false,false,
+        return PathType.register("destruction",new PathDefinition("srps.srps_paths.text_103",ResourceLocation.parse("srps:textures/path_logo/destruction.png"),true,true,
             List.of(30, 45, 15, 0, 0),true,List.of(
                 destructionUnlock("srps.points.action.kill_mob"), destructionUnlock("srps.points.action.ignite_tnt"),
                 destructionUnlock("srps.points.action.ignite_creeper")),List.of(
@@ -82,7 +82,7 @@ public final class SrpsPaths {
             new PathDefinition.Milestone(10, "srps.srps_paths.text_97", "srps.srps_paths.text_96"),
             new PathDefinition.Milestone(20, "srps.srps_paths.text_95", "srps.srps_paths.text_94"),
             new PathDefinition.Milestone(30, "srps.srps_paths.text_4", "srps.srps_paths.text_17"),
-            exclusiveTraits("srps.traits.destruction")),DestructionRewards::register,Optional.empty(),PathNodeAffinities.Status.GOOD));
+            exclusiveTraits("srps.traits.destruction")),DestructionRewards::register,Optional.of(new PathDefinition.Palette(0x630009,0xFFD42B,0xFFEC60)),PathNodeAffinities.Status.GOOD));
     }
     private static PathType hunt() {
         return PathType.register("hunt",new PathDefinition("srps.srps_paths.text_92",ResourceLocation.parse("srps:textures/path_logo/hunt.png"),true,true,

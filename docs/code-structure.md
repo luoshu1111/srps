@@ -51,7 +51,7 @@ PathAbilitySources 管理来源规则、使用资格和状态清理；PathAbilit
 
 来源规则独立保存于 PathAbilitySourceConfig，对应 path_ability_sources 附件。图节点保存类型实例和布局，内置节点仍编码为 id、kind、x、y、preset；范围节点保留 range 参数；触发器未配置状态为 NONE。分享格式为 SRPS2，旧分享码不再接受。
 
-旧词条、档位、购买时长、移动和吞噬空协议、长按购买、巡猎标记空链、攀援权限扩展、虫卵遗传附件与 Mixin、空风化效果已删除。旧自定义生物和物品及其资源已删除。传送锚点方块与物品通过 GeckoLib 共用模型、贴图和待机动画。幻化功能使用独立的 TransfiguredBlockEntity、SrpsEntities 和 TransfiguredBlockRenderer，复用原版方块模型与方块实体渲染器。命途奖励事件由 PathDefinition 的开放状态和事件函数控制装配，目前开放开拓、丰饶、存护、欢愉和智识；正常动物繁殖、原版物品奖励规则与通用实体交互仍属于命途玩法。
+旧词条、档位、购买时长、移动和吞噬空协议、长按购买、巡猎标记空链、攀援权限扩展、虫卵遗传附件与 Mixin、空风化效果已删除。旧自定义生物和物品及其资源已删除。传送锚点方块与物品通过 GeckoLib 共用模型、贴图和待机动画。幻化功能使用独立的 TransfiguredBlockEntity、SrpsEntities 和 TransfiguredBlockRenderer，复用原版方块模型与方块实体渲染器。命途奖励事件由 PathDefinition 的开放状态和事件函数控制装配，目前开放毁灭、巡猎、丰饶、存护、欢愉、开拓和智识；正常动物繁殖、原版物品奖励规则与通用实体交互仍属于命途玩法。
 
 ## 当前装配与调用链
 
