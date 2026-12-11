@@ -205,7 +205,7 @@ public final class ErosionGameTests {
     @GameTest(template="empty",timeoutTicks=400) public static void complexThirtyBudget(GameTestHelper helper) {
         var darkness=new ArrayList<Integer>();var player=player(helper,darkness);var expected=new ErosionState[]{ErosionState.EMPTY.withLevel(100)};
         var filter=((EntityTypeFilterNode)ENTITY_TYPE_FILTER.definition()).configure(node("filter",ENTITY_TYPE_FILTER),1);
-        var nodes=List.of(node("value",EVENT_VALUE),node("ratio",RATIO),node("self_a",SELF),node("position",ENTITY_POSITION),
+        var nodes=List.of(node("value",CONSTANT),node("ratio",RATIO),node("self_a",SELF),node("position",ENTITY_POSITION),
             node("range",RANGE).withRange(new PathAbilityDesign.RangeSettings(6,false,true)),filter,node("heal_a",HEAL).withActionTier(8),
             node("wait",WAIT_TRIGGER),node("constant",CONSTANT).withPreset(3),node("self_b",SELF),node("heal_b",HEAL).withActionTier(3));
         var graph=new PathAbilityDesign.Graph(nodes,List.of(edge("root.0","value"),edge("value","ratio"),edge("ratio","self_a"),
@@ -249,7 +249,7 @@ public final class ErosionGameTests {
     }
     @GameTest(template="empty",timeoutTicks=60) public static void canceledAndBlockedNodes(GameTestHelper helper) {
         var player=player(helper,new ArrayList<>());
-        var graph=new PathAbilityDesign.Graph(List.of(node("value",EVENT_VALUE),node("wait",WAIT_TRIGGER),node("heal",HEAL)),
+        var graph=new PathAbilityDesign.Graph(List.of(node("value",CONSTANT),node("wait",WAIT_TRIGGER),node("heal",HEAL)),
             List.of(edge("root.0","value"),edge("value","wait"),edge("wait","heal")));
         install(player,graph);PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,2);near(helper,AbundanceErosion.snapshot(player).points(),200);
         install(player,graph);near(helper,AbundanceErosion.snapshot(player).workload(),2);

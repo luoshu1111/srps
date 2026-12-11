@@ -56,8 +56,8 @@ public final class PathNodeUnlockChecks {
             }
         }
         var common = PathNodeUnlocks.Selection.subtree(PathNodeUnlocks.plans().stream().filter(p -> p.owner()==null).toList(),net.minecraft.network.chat.Component.empty());
-        check(common.forLevel(19).price(Set.of())==0 && common.forLevel(20).price(Set.of())==130
-            && common.forLevel(40).price(Set.of())==220 && common.forLevel(60).price(Set.of())==400,"common_library_prices");
+        check(common.forLevel(19).price(Set.of())==0 && common.forLevel(20).price(Set.of())==125
+            && common.forLevel(40).price(Set.of())==215 && common.forLevel(60).price(Set.of())==395,"common_library_prices");
         var teleport=PathNodeUnlocks.plan(SrpsAbilityNodes.TELEPORT);
         var destination=((TeleportNode)teleport.kind().definition())
             .configure(teleport.initial(),TeleportNode.Destination.waystone(new UUID(0,1)));

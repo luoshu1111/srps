@@ -47,7 +47,7 @@ public final class AbilityParameterFeedbackChecks {
         var erosionNumber=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.CURRENT_EROSION,SrpsAbilityNodes.HEAL);
         check(!feedback(erosionNumber,0,SrpsTriggers.HIT).provided().getFirst().available()
             && feedback(erosionNumber,1,SrpsTriggers.HIT).provided().getFirst().available(),"erosion_reader_replaces_the_previous_number_and_feeds_actions");
-        for(var providerKind:List.of(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.READ,SrpsAbilityNodes.EVENT_VALUE)) {
+        for(var providerKind:List.of(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.READ)) {
             var trigger=providerKind==SrpsAbilityNodes.READ?SrpsTriggers.MOVE:SrpsTriggers.HIT;
             var replacement=chain(SrpsAbilityNodes.CONSTANT,providerKind,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL);
             check(!feedback(replacement,0,trigger).provided().getFirst().available(),"overwritten_number_is_not_used_downstream");
@@ -85,8 +85,8 @@ public final class AbilityParameterFeedbackChecks {
         check(AbilityParameterFeedback.evaluate(linked,"root.0",SrpsTriggers.MOVE,provider,true).provided().equals(
             AbilityParameterFeedback.evaluate(moved,"root.0",SrpsTriggers.MOVE,provider,true).provided()),"position_and_connection_order_do_not_change_output_feedback");
         check(!AbilityParameterFeedback.evaluate(linked,"root.0",SrpsTriggers.MOVE,provider.withPreset(2),true).provided().getFirst().available(),"uninstalled_parameter_preview_stays_gray");
-        var healthValue=feedback(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HEALTH_CHANGE);
-        check(healthValue.required().getFirst().label().equals("srps.srps_triggers.text_4") && healthValue.required().getFirst().available(),"health_trigger_provides_change_value");
+        var healthValue=feedback(chain(SrpsAbilityNodes.HEAL),0,SrpsTriggers.HEALTH_CHANGE);
+        check(healthValue.required().getFirst().label().equals("srps.parameter.number") && healthValue.required().getFirst().available(),"health_trigger_provides_change_value");
         var healthEntity=feedback(chain(SrpsAbilityNodes.OTHER,SrpsAbilityNodes.HEAL),0,SrpsTriggers.HEALTH_CHANGE);
         check(healthEntity.required().get(1).label().equals("srps.parameter.entities") && healthEntity.provided().getFirst().available(),"health_trigger_provides_event_entity");
         var positioned=chain(SrpsAbilityNodes.SELF,SrpsAbilityNodes.ENTITY_POSITION,SrpsAbilityNodes.RANGE,SrpsAbilityNodes.ENTITY_TYPE_FILTER,SrpsAbilityNodes.HEAL);
@@ -127,12 +127,12 @@ public final class AbilityParameterFeedbackChecks {
             check(constant.required().getFirst().label().equals("srps.parameter.flow") && constant.required().getFirst().available(),"constant_only_requires_a_trigger");
             check(constant.provided().getFirst().available(),"constant_provides_a_number_for_every_trigger");
         }
-        var value=new PathAbilityDesign.Node("value",SrpsAbilityNodes.EVENT_VALUE,0,0);
-        check(!AbilityParameterFeedback.evaluate(empty,null,SrpsTriggers.HIT,value,true).required().getFirst().available(),"disconnected_input_is_missing");
-        check(!AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.MOVE,value,true).required().getFirst().available(),"movement_cannot_supply_damage");
-        check(AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,value,true).required().getFirst().available(),"damage_trigger_supplies_event_value");
-        check(AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,value,true).provided().getFirst().status().equals("optional"),"uninstalled_output_is_gray_even_with_legal_input");
-        var graph=chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF);
+        var value=new PathAbilityDesign.Node("value",SrpsAbilityNodes.DAMAGE_RATIO,0,0);
+        check(!AbilityParameterFeedback.evaluate(empty,null,SrpsTriggers.HIT,value,true,SrpsPaths.DESTRUCTION).required().getFirst().available(),"disconnected_input_is_missing");
+        check(!AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.MOVE,value,true,SrpsPaths.DESTRUCTION).required().getFirst().available(),"movement_cannot_supply_damage");
+        check(AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,value,true,SrpsPaths.DESTRUCTION).required().getFirst().available(),"damage_trigger_supplies_event_value");
+        check(AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,value,true,SrpsPaths.DESTRUCTION).provided().getFirst().status().equals("optional"),"uninstalled_output_is_gray_even_with_legal_input");
+        var graph=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF);
         var heal=new PathAbilityDesign.Node("result",SrpsAbilityNodes.HEAL,0,0);
         var ready=AbilityParameterFeedback.evaluate(graph,"n2",SrpsTriggers.HIT,heal,true);
         check(ready.required().stream().allMatch(AbilityParameterFeedback.Parameter::available),"valid_upstream_inputs_are_green");
@@ -140,12 +140,12 @@ public final class AbilityParameterFeedbackChecks {
         check(!AbilityParameterFeedback.evaluate(graph,"n2",SrpsTriggers.HIT,heal,false).required().getLast().available(),"empty_energy_is_red");
         var harm=new PathAbilityDesign.Node("result",SrpsAbilityNodes.HARM,0,0);
         check(!AbilityParameterFeedback.evaluate(graph,"n2",SrpsTriggers.HIT,harm,true).required().get(1).available(),"self_is_not_a_legal_harm_target");
-        var raw=AbilityParameterFeedback.evaluate(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.SELF),"n1",SrpsTriggers.HIT,heal,true);
+        var raw=AbilityParameterFeedback.evaluate(chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.SELF),"n1",SrpsTriggers.HIT,heal,true);
         check(raw.required().getFirst().available(),"raw_number_overrides_the_action_default");
         var defaults=AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,heal,true);
         check(defaults.required().getFirst().optional() && defaults.required().get(1).optional(),"number_and_target_can_use_initial_parameters");
         check(defaults.required().stream().allMatch(p -> p.available() || p.optional()),"missing_optional_parameters_do_not_block_an_action");
-        var afterAction=AbilityParameterFeedback.evaluate(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL),"n3",SrpsTriggers.HIT,heal,true);
+        var afterAction=AbilityParameterFeedback.evaluate(chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL),"n3",SrpsTriggers.HIT,heal,true);
         check(afterAction.required().getFirst().available() && afterAction.required().get(1).available(),"actions_replace_the_number_and_retain_upstream_targets");
         var transferChain=chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.EROSION_TRANSFER);
         check(transferChain.compile(1).size()==2,"range_heal_and_erosion_transfer_compile_as_connected_actions");
@@ -194,7 +194,7 @@ public final class AbilityParameterFeedbackChecks {
         check(AbilityParameterFeedback.triggerParameters(oldReverse,"root.0",moveRule,true).stream().noneMatch(p -> p.label().equals("srps.srps_triggers.text_9") && p.available()),"stacked_reverse_no_longer_reads_trigger_motion");
         check(!AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,direction,true).required().getFirst().available(),"movement_direction_needs_movement_trigger");
         check(AbilityParameterFeedback.evaluate(empty,"root.0",SrpsTriggers.HIT,direction.withPreset(1),true).required().getFirst().available(),"look_direction_accepts_damage_trigger");
-        var invalid=AbilityParameterFeedback.evaluate(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO),"n1",SrpsTriggers.MOVE,heal,true);
+        var invalid=AbilityParameterFeedback.evaluate(chain(SrpsAbilityNodes.DAMAGE_RATIO,SrpsAbilityNodes.RATIO),"n1",SrpsTriggers.MOVE,heal,true);
         check(!invalid.required().getFirst().available(),"invalid_upstream_source_cannot_supply_a_number");
         var flowOnly=feedback(chain(SrpsAbilityNodes.HEAL,SrpsAbilityNodes.COUNT),0,SrpsTriggers.MOVE);
         check(flowOnly.provided().getFirst().available() && flowOnly.provided().get(1).status().equals("optional"),"flow_use_does_not_mark_the_action_number_as_used");
@@ -223,8 +223,8 @@ public final class AbilityParameterFeedbackChecks {
         check(!overwrittenPosition.get(1).available(),"replaced_trigger_position_remains_gray");
         check(AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.RANGE,SrpsAbilityNodes.HEAL),"root.0",blockRule,false).stream().noneMatch(AbilityParameterFeedback.Parameter::available),"unapplied_source_preview_stays_gray");
         var hitRule=new PathAbilityRule(SrpsTriggers.HIT,List.of());
-        var damageRead=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL),"root.0",hitRule,true);
-        check(damageRead.get(1).available() && !damageRead.get(2).available(),"reading_event_value_does_not_light_event_entity");
+        var damageRead=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL),"root.0",hitRule,true);
+        check(damageRead.get(1).available() && !damageRead.get(2).available(),"self_heal_uses_damage_without_event_entity");
         var defaultTarget=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.HARM),"root.0",hitRule,true);
         check(defaultTarget.get(1).available() && defaultTarget.get(2).available(),"direct_action_receives_offered_number_and_target");
         var invalidTriggerOutput=AbilityParameterFeedback.triggerParameters(chain(SrpsAbilityNodes.MOTION),"root.0",hitRule,true);

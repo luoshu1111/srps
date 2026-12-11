@@ -6,6 +6,7 @@ import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyRelease;
 import net.luoshu.srps.neoforge.registry.SrpsAbilityNodes;
 import net.luoshu.srps.neoforge.system.skill.BoxScan;
 import java.util.function.Supplier;
+import net.luoshu.srps.neoforge.system.path.destruction.Ravage;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import net.luoshu.srps.neoforge.system.path.general.data.PathData;
 
@@ -26,6 +27,7 @@ import net.minecraft.world.phys.*;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.luoshu.srps.neoforge.registry.SrpsTriggers;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
 import net.luoshu.srps.neoforge.system.skill.ImaginaryEnergyImpact;
 import net.luoshu.srps.neoforge.system.path.content.BoxSelection;
 import net.luoshu.srps.neoforge.system.path.content.TransfiguredBlocks;
@@ -38,6 +40,7 @@ public final class PathAbilityExecution {
     public static final class Frame {
         private final List<UUID> crystals,growth;
         private final Area area;
+        private final List<Ravage.Hit> hits;
         private final Double value;
         private final long deadline;
         private final List<Entity> targets;
@@ -48,7 +51,8 @@ public final class PathAbilityExecution {
         private final PathPositionParameter position;
         private final List<PathDefinition.Parameter> pathParameters;
 
-        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters,List<UUID> crystals,List<UUID> growth,long deadline,Area area) {
+        private Frame(Double value,List<Entity> targets,PathDirectionParameter direction,String charge,int filters,PathBlockParameter block,PathPositionParameter position,List<PathDefinition.Parameter> pathParameters,List<UUID> crystals,List<UUID> growth,long deadline,Area area,List<Ravage.Hit> hits) {
+            this.hits=List.copyOf(hits);
             this.area=area;
             this.deadline=deadline;
             this.crystals=List.copyOf(crystals);this.growth=List.copyOf(growth);
@@ -56,24 +60,28 @@ public final class PathAbilityExecution {
             this.charge=charge;this.filters=filters;this.block=block;this.position=position;
             this.pathParameters=List.copyOf(pathParameters);
         }
-        public static Frame empty() {return new Frame(null,null,null,null,0,null,null,List.of(),List.of(),List.of(),Long.MAX_VALUE,null);}
+        public static Frame empty() {return new Frame(null,null,null,null,0,null,null,List.of(),List.of(),List.of(),Long.MAX_VALUE,null,List.of());}
         public List<PathDefinition.Parameter> pathParameters() {return pathParameters;}
         public boolean hasPathParameter(ResourceLocation id) {return pathParameters.stream().anyMatch(parameter -> parameter.id().equals(id));}
         public Frame provideParameters(List<PathDefinition.Parameter> parameters) {
             if(parameters.isEmpty())return this;
-            return new Frame(value,targets,direction,charge,filters,block,position,Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList(),crystals,growth,deadline,area);
+            return new Frame(value,targets,direction,charge,filters,block,position,Stream.concat(pathParameters.stream(),parameters.stream()).distinct().toList(),crystals,growth,deadline,area,hits);
+        }
+        public List<Ravage.Hit> hits() {return hits;}
+        public Frame withHits(List<Ravage.Hit> hits) {
+            return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area,hits);
         }
         public Area area() {return area;}
         public Frame withArea(Area area) {
             if (this.area == area) return this;
-            return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);
+            return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area,hits);
         }
         public List<UUID> crystals() {return crystals;}
         public List<UUID> growth() {return growth;}
-        public Frame withCrystals(List<UUID> crystals) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
-        public Frame withGrowth(List<UUID> growth) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
+        public Frame withCrystals(List<UUID> crystals) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area,hits);}
+        public Frame withGrowth(List<UUID> growth) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area,hits);}
         public long deadline() {return deadline;}
-        public Frame withDeadline(long deadline) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,Math.min(this.deadline,deadline),area);}
+        public Frame withDeadline(long deadline) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,Math.min(this.deadline,deadline),area,hits);}
         public Double value() {return value;}
         public boolean hasTargets() {return targets!=null;}
         public List<Entity> targets() {return targets==null?List.of():targets;}
@@ -83,12 +91,12 @@ public final class PathAbilityExecution {
         public String charge() {return charge;}
         public int filters() {return filters;}
         public PathBlockParameter block() {return block;}
-        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
-        public Frame withTargets(List<Entity> targets) {return new Frame(value,Objects.requireNonNull(targets),direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
+        public Frame withValue(Double value) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area,hits);}
+        public Frame withTargets(List<Entity> targets) {return new Frame(value,Objects.requireNonNull(targets),direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area,hits);}
         public Frame withDirection(Vec3 direction) {return withMotionDirection(PathDirectionParameter.fixed(direction));}
-        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
-        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
-        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);}
+        public Frame withMotionDirection(PathDirectionParameter direction) {return new Frame(value,targets,Objects.requireNonNull(direction),charge,filters,block,position,pathParameters,crystals,growth,deadline,area,hits);}
+        public Frame withCharge(String charge) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area,hits);}
+        public Frame withFilters(int filters) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area,hits);}
         public Frame withBlock(PathBlockParameter block) {
             return withBlockAt(block,block==null?null:new PathPositionParameter(Vec3.atCenterOf(block.pos()),block.owner()));
         }
@@ -96,10 +104,10 @@ public final class PathAbilityExecution {
             return withBlockAt(block,position,null);
         }
         public Frame withBlockAt(PathBlockParameter block,PathPositionParameter position,Area area) {
-            return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area);
+            return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,area,hits);
         }
         public PathPositionParameter position() {return position;}
-        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,null);}
+        public Frame withPosition(PathPositionParameter position) {return new Frame(value,targets,direction,charge,filters,block,position,pathParameters,crystals,growth,deadline,null,hits);}
     }
     private final ServerPlayer player;
     private ImaginaryEnergyImpact particleImpact;
@@ -198,6 +206,8 @@ public final class PathAbilityExecution {
     private static void trigger(ServerPlayer player,PathAbilityRule.Trigger<?> trigger,Entity other,double value,PathAbilityMovement.Sample movement,Frame initial,ImaginaryEnergyImpact impact) {
         if(player.getServer()==null || !player.getServer().isSameThread() || PathAbilityEffects.isSecondary()
             || !PathAbilityRule.Trigger.availableTypes().contains(trigger) || !Double.isFinite(value))return;
+        if((trigger==SrpsTriggers.HURT || trigger==SrpsTriggers.HIT) && value>0)
+            initial=initial.withHits(List.of(new Ravage.Hit(value)));
         for(var path:PathType.values())if(trigger.available(path) && PathAbilitySources.eligible(player,path))
             triggerPath(player,path,trigger,other,value,movement,initial,null,null,impact);
         if(!player.isAlive() || player.isSpectator())return;
@@ -240,6 +250,8 @@ public final class PathAbilityExecution {
             }
             var execution=new PathAbilityExecution(player,other,value,movement,path,trigger,state,graph,editorSources);
             execution.particleImpact=impact;
+            if(!initial.hits().isEmpty() && !execution.hasPathParameter(SrpsPaths.RAVAGE.id()))
+                initial=initial.withHits(List.of());
             for(var node:graph.nodes())if(used.contains(node.id()))execution.nodes.put(node.id(),node);
             for(var edge:graph.edges())if(used.contains(edge.to()))execution.next.computeIfAbsent(edge.from(),key -> new ArrayList<>()).add(edge.to());
             state.status("srps.path_ability_execution.text_5");
@@ -289,6 +301,7 @@ public final class PathAbilityExecution {
     public PathDirectionParameter optionalDirection(Frame input) {
         return input.hasDirection()?input.motionDirection():offeredDirection;
     }
+    public Entity injuredEntity() {return trigger==SrpsTriggers.HURT?player:trigger==SrpsTriggers.HIT?other:null;}
     public double eventValue() {return eventValue;}
     public PathAbilityCircuitState state() {return state;}
     public boolean endsUnbranchedRoute(PathAbilityDesign.Node node) {
@@ -487,7 +500,7 @@ public final class PathAbilityExecution {
             } finally {if(!scheduled)retained.release();}
         }
     }
-    private boolean allowStep() {
+    public boolean allowStep() {
         if(remainingSteps>0) {remainingSteps--;return true;}
         exhausted=true;return false;
     }

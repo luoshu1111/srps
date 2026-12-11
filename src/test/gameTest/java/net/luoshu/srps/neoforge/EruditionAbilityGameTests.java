@@ -198,7 +198,7 @@ public final class EruditionAbilityGameTests {
         h.succeed();
     }
     @GameTest(template="empty") public static void healthChangeWithGeneratedErosion(GameTestHelper h) {
-        var player=player(h);graph(player,SrpsTriggers.HEALTH_CHANGE,EX_NIHILO,EVENT_VALUE,OTHER,HEAL);
+        var player=player(h);graph(player,SrpsTriggers.HEALTH_CHANGE,EX_NIHILO,OTHER,HEAL);
         player.setHealth(11);
         h.assertTrue(player.getHealth()==12,"health_hook_dispatches_the_abundance_trigger_to_erudition_once");
         h.assertTrue(AbundanceErosion.snapshot(player).points()==3,"every_downstream_passed_node_contributes_once");

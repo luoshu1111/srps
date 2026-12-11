@@ -1,4 +1,9 @@
 {
   "replace": false,
-  "values": ["srps:ability_result", "srps:hunt_detonation", "srps:hunt_arrow"]
+  "values": [
+    "srps:ability_result",
+    "srps:hunt_detonation",
+    "srps:hunt_arrow",
+    "srps:reprisal"
+  ]
 }

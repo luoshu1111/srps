@@ -16,8 +16,7 @@ public final class NodeExamples {
         Texts.component(OTHER), Texts.component(BuiltinNode.HARM.label()));
     public static final Component HEAL_SELF = chain(setting(BuiltinNode.CONSTANT.label(), 2),
         Texts.component(BuiltinNode.SELF.label()), Texts.component(BuiltinNode.HEAL.label()));
-    public static final Component LIFE_STEAL = chain("srps.srps_triggers.text_18", "srps.srps_triggers.text_15",
-        BuiltinNode.RATIO.label(), BuiltinNode.SELF.label(), BuiltinNode.HEAL.label());
+    public static final Component LIFE_STEAL = chain("srps.srps_triggers.text_18", BuiltinNode.SELF.label(), BuiltinNode.HEAL.label());
     public static final Component WALK_ON_WATER = chain(Texts.component(MOVE), Texts.component(BuiltinNode.SELF.label()),
         setting(BuiltinNode.FILTER.label(), "srps.builtin_node.text_5"), Texts.component(BuiltinNode.SUPPORT.label()));
     public static final Component SUMMON_ON_HEAL = chain("srps.srps_paths.text_73", "srps.condensation_node.text_12");

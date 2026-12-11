@@ -72,6 +72,7 @@ public final class PathClient {
     public static void renderBuffers(RegisterRenderBuffersEvent event) {
         TransfiguredBlockRenderer.registerBuffers(event);
         ErosionCrackLayer.registerBuffers(event);
+        event.registerRenderBuffer(VoidrangerLayer.OVERLAY);
     }
     @SubscribeEvent
     public static void shaders(RegisterShadersEvent event) throws IOException {
@@ -96,7 +97,10 @@ public final class PathClient {
     }
     @SubscribeEvent
     public static void layers(EntityRenderersEvent.AddLayers event) {
-        for(var type:event.getEntityTypes())ErosionCrackLayer.attach(event.getRenderer(type));
+        for(var type:event.getEntityTypes()) {
+            ErosionCrackLayer.attach(event.getRenderer(type));
+            VoidrangerLayer.attach(event.getRenderer(type));
+        }
         for(var skin:event.getSkins())ErosionCrackLayer.attach(event.getSkin(skin));
     }
     @SubscribeEvent

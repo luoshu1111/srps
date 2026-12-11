@@ -195,9 +195,9 @@ public final class AbilityTrialGameTests {
     }
 
     @GameTest(template="empty") public static void chargeSurvivesRefreshAndFailedOutput(GameTestHelper h) {
-        var player=player(h);var kinds=List.of(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.STORE,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL);
+        var player=player(h);var kinds=List.of(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.STORE,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL);
         var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
-        for(int i=0;i<kinds.size();i++) {nodes.add(PathAbilityDesign.Node.module("n"+i,kinds.get(i),0,0));edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"n"+(i-1),"n"+i));}
+        for(int i=0;i<kinds.size();i++) {var node=PathAbilityDesign.Node.module("n"+i,kinds.get(i),0,0);nodes.add(node.kind()==SrpsAbilityNodes.CONSTANT?node.withPreset(4):node);edges.add(new PathAbilityDesign.Edge(i==0?"root.0":"n"+(i-1),"n"+i));}
         PathAbilitySources.configureRule(player,PATH,0,new PathAbilityRule(SrpsTriggers.HIT,List.of()));
         PathAbilityCircuits.save(player,PATH,new PathAbilityDesign.Graph(nodes,edges));player.setHealth(player.getMaxHealth());
         PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,5);
@@ -206,7 +206,7 @@ public final class AbilityTrialGameTests {
         near(h,PathData.getImaginaryEnergy(player),100,"Full health consumes no energy");
         near(h,player.getData(SrpsPathData.CIRCUIT_STATE).charge("n2",PathRewards.time(player)),2,"Failed output retains charge");
         player.setHealth(player.getMaxHealth()-3);PathAbilityExecution.trigger(player,SrpsTriggers.HIT,null,1);
-        near(h,player.getHealth(),player.getMaxHealth()-.8,"Stored overflow is released");
+        near(h,player.getHealth(),player.getMaxHealth(),"Stored overflow is released");
         PathAbilityCircuits.configurePreset(player,PATH,"n2",nodes.get(2).withPreset(1));
         near(h,player.getData(SrpsPathData.CIRCUIT_STATE).charge("n2",PathRewards.time(player)),0,"Editing clears node state");
         h.succeed();

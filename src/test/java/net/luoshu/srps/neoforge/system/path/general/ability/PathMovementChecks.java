@@ -239,8 +239,7 @@ public final class PathMovementChecks {
             check(math.affinity(abundance)==PathNodeAffinities.Status.POOR,"abundance_mathematics_affinity_is_poor");
             check(Math.abs(math.cost(abundance)-Math.round(math.cost()*1.3*100)/100.0)<1e-8,"default_mathematics_fee_adds_thirty_percent");
         }
-        check(node(EVENT_VALUE).affinity(abundance)==PathNodeAffinities.Status.POOR,"generic_event_value_has_no_life_affinity");
-        for(var kind:List.of(DIRECTION,EVENT_VALUE,READ,CONSTANT,RANDOM_DECIMAL,RATIO,COUNT,STORE))
+        for(var kind:List.of(DIRECTION,READ,CONSTANT,RANDOM_DECIMAL,RATIO,COUNT,STORE))
             for(var candidate:kind.definition().paletteVariants(node(kind))) {
                 check(candidate.affinity(SrpsPaths.PRESERVATION)==PathNodeAffinities.Status.POOR,"preservation_rejects_directions_and_numbers");
                 check(!PathNodeAffinities.paths(candidate).contains(SrpsPaths.PRESERVATION),"preservation_numbers_excluded_from_good_affinity");
@@ -345,7 +344,7 @@ public final class PathMovementChecks {
         check(PathAbilityPresets.unshare(path,PathAbilityPresets.share(path,snapshot)).equals(snapshot),"position_direction_survives_srps2_share");
     }
     private static void parameterReplacement() {
-        for(var provider:List.of(CONSTANT,READ,EVENT_VALUE)) {
+        for(var provider:List.of(CONSTANT,READ)) {
             var flow=new PathNodeFlow();
             for(var step:List.of(node(CONSTANT),node(RATIO),node(STORE),node(SELF),node(provider)))step.kind().definition().advance(step,flow);
             check(flow.value && flow.stores==0 && flow.target==SELF,"new_numbers_reset_accumulation_tracking_and_preserve_targets");
@@ -358,7 +357,7 @@ public final class PathMovementChecks {
         }
         rejects(() -> PathAbilityDesign.Graph.validateRoute(List.of(node(OTHER),node(SELF),node(HARM))));
         PathAbilityDesign.Graph.validateRoute(List.of(node(SELF),node(OTHER),node(HARM)));
-        rejects(() -> EVENT_VALUE.definition().validateSource(node(EVENT_VALUE),new PathNodeFlow(),SrpsTriggers.MOVE));
+        rejects(() -> DAMAGE_RATIO.definition().validateSource(node(DAMAGE_RATIO),new PathNodeFlow(),SrpsTriggers.MOVE));
         rejects(() -> OTHER.definition().validateSource(node(OTHER),new PathNodeFlow(),SrpsTriggers.BLOCK_PLACE));
         var nodes=List.of(node(CONSTANT).withPreset(4),node(TRANSFIGURE),node(IGNORE_COLLISION),node(DIRECTION).withPreset(1),
             node(CONSTANT).withPreset(2).relocated("replacement",0,0),node(RATIO),node(MOTION));

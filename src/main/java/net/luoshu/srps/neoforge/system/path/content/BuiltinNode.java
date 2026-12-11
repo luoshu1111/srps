@@ -8,7 +8,7 @@ import com.mojang.serialization.Codec;
 import net.minecraft.util.StringRepresentable;
 
 public enum BuiltinNode implements StringRepresentable {
-        EVENT_VALUE("event_value","srps.parameter.event_value"), RATIO("ratio","srps.builtin_node.text_31"), COUNT("count","srps.builtin_node.text_30"), STORE("store","srps.builtin_node.text_29"),
+        RATIO("ratio","srps.builtin_node.text_31"), COUNT("count","srps.builtin_node.text_30"), STORE("store","srps.builtin_node.text_29"),
         SELF("self","srps.builtin_node.text_28"), OTHER("other","srps.parameter.event_entity"), HEAL("heal","srps.builtin_node.text_27"), HARM("harm","srps.srps_triggers.text_15"),
         READ("read","srps.builtin_node.text_26"), CONSTANT("constant","srps.builtin_node.text_25"), RANGE("range","srps.builtin_node.text_24"), FILTER("filter","srps.builtin_node.text_23"),
         MOTION("motion","srps.builtin_node.text_22"), SUPPORT("support","srps.builtin_node.text_21"),

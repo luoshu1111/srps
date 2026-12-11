@@ -76,6 +76,8 @@ Texts.component("srps.command.path_status", path.displayName(), path.getSerializ
 - 可预期的操作错误通过 `Texts.error(key, args)` 抛出，接收方用 `Texts.message(error)` 保留参数与翻译结构。不要直接把异常 `getMessage()` 显示给玩家，也不要将第三方内部异常细节作为界面提示。
 - 配置文件注释和系统创建的预设名称只能在其必须保存字符串的边界解析；既有玩家自定义名称不翻译、不改写。测试反馈使用断言 ID，测试界面的固定文案同样用键。
 
+虚卒沿用官方英文 Voidranger。摧残（Ravage）和奉还（Reprisal）为本模组机制。[HoYoWiki](https://wiki.hoyolab.com/pc/hsr/entry/1618?lang=en-us)
+
 ## 必须验证
 
 `verifyLocalization` 已接入 `check`，进而接入 `build`。它检查源码中文及转义中文、正式源码中的描述性字符串、直接显示的文字字面量、键引用、重复键、语言键集合、占位符合法性及参数集合，并验证组件切换语言、嵌套参数、百分号、节点参数匹配和注册扩展。交付前还须检查英文无残留中文，并逐项核对改动文案的双语语义与术语；键集合一致不代表翻译完成。

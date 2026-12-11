@@ -33,7 +33,7 @@ public final class AbilityPresetGameTests {
     }
     @GameTest(template="empty") public static void namedPresetsRoundTripAndRejectInvalidRules(GameTestHelper h) {
         var p=player(h);rule(p,SrpsTriggers.HIT);
-        var original=chain(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL);
+        var original=chain(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL);
         var graph=new PathAbilityDesign.Graph(original.nodes().stream().map(n -> n.kind()==SrpsAbilityNodes.RATIO?n.withPreset(2):n).toList(),original.edges());
         PathAbilityCircuits.save(p,PATH,graph);
         var snapshot=PathAbilityPresets.capture(p,PATH);PathAbilityPresets.store(p,PATH,"fixture_10",snapshot);

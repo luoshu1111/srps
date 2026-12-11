@@ -29,6 +29,8 @@ public final class SrpsPaths {
         level -> 0,AbundanceErosion::levelDescription);
     public static final PathDefinition.Parameter AMBER_CRYSTAL=new PathDefinition.Parameter(ResourceLocation.parse("srps:amber_crystal"),"srps.parameter.amber_crystal",0,
         node -> 0,(player,points) -> {},AmberCrystals::capacity);
+    public static final PathDefinition.Parameter RAVAGE=new PathDefinition.Parameter(ResourceLocation.parse("srps:ravage"),"srps.parameter.ravage",0,
+        node -> 0,(player,points) -> {},level -> 0,level -> Texts.resolve("srps.destruction.ravage.effect"));
     public static final PathType DESTRUCTION=destruction();
     public static final PathType HUNT=hunt();
     public static final PathType ABUNDANCE=abundance();
@@ -82,7 +84,7 @@ public final class SrpsPaths {
             new PathDefinition.Milestone(10, "srps.srps_paths.text_97", "srps.srps_paths.text_96"),
             new PathDefinition.Milestone(20, "srps.srps_paths.text_95", "srps.srps_paths.text_94"),
             new PathDefinition.Milestone(30, "srps.srps_paths.text_4", "srps.srps_paths.text_17"),
-            exclusiveTraits("srps.traits.destruction")),DestructionRewards::register,Optional.of(new PathDefinition.Palette(0x630009,0xFFD42B,0xFFEC60)),PathNodeAffinities.Status.GOOD));
+            exclusiveTraits("srps.traits.destruction")),DestructionRewards::register,Optional.of(new PathDefinition.Palette(0x630009,0xFFD42B,0xFFEC60)),PathNodeAffinities.Status.GOOD,List.of(RAVAGE)));
     }
     private static PathType hunt() {
         return PathType.register("hunt",new PathDefinition("srps.srps_paths.text_92",ResourceLocation.parse("srps:textures/path_logo/hunt.png"),true,true,

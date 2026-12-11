@@ -23,8 +23,7 @@ public final class WaitTriggerGameTests {
         PathRewards.unlock(player,SrpsPaths.ABUNDANCE);PathData.setLevel(player,SrpsPaths.ABUNDANCE,100);
         MainPathManager.select(player,SrpsPaths.ABUNDANCE);
         player.setHealth(4);
-        var nodes=List.of(new PathAbilityDesign.Node("value",EVENT_VALUE,0,0),
-            new PathAbilityDesign.Node("self",SELF,0,0),new PathAbilityDesign.Node("wait",WAIT_TRIGGER,0,0),
+        var nodes=List.of(new PathAbilityDesign.Node("self",SELF,0,0),new PathAbilityDesign.Node("wait",WAIT_TRIGGER,0,0),
             new PathAbilityDesign.Node("heal",HEAL,0,0));
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));

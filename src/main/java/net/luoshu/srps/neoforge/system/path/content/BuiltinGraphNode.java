@@ -52,13 +52,13 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     private static PathNodeType.Role role(BuiltinNode kind) {
         return switch(kind) {
             case HEAL,HARM,MOTION,SUPPORT -> PathNodeType.Role.RESULT;
-            case EVENT_VALUE,SELF,OTHER,READ,CONSTANT,RANGE -> PathNodeType.Role.REGISTRAR;
+            case SELF,OTHER,READ,CONSTANT,RANGE -> PathNodeType.Role.REGISTRAR;
             default -> PathNodeType.Role.MODIFIER;
         };
     }
     private static Category category(BuiltinNode kind) {
         return switch(kind) {
-            case EVENT_VALUE,READ,CONSTANT -> Category.NUMBER;
+            case READ,CONSTANT -> Category.NUMBER;
             case SELF,OTHER,RANGE -> Category.TARGET;
             case SNEAKING,SPRINTING,JUMPING -> Category.JUDGMENT;
             case HEAL,HARM,MOTION,SUPPORT -> Category.ACTION;
@@ -90,7 +90,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     @Override public int actionTier(PathAbilityDesign.Node node) {return view(node).actionTier();}
     @Override public Tier tier(PathAbilityDesign.Node node) {return terminal()?new Tier(actionTier(node),1,5):null;}
     @Override public int defaultCost() {return switch(builtin) {
-        case COUNT,SELF,OTHER,FILTER,SNEAKING,SPRINTING,JUMPING -> 1;case EVENT_VALUE,RATIO,READ,CONSTANT -> 2;
+        case COUNT,SELF,OTHER,FILTER,SNEAKING,SPRINTING,JUMPING -> 1;case RATIO,READ,CONSTANT -> 2;
         case STORE,RANGE -> 3;case HEAL,MOTION,SUPPORT -> 4;case HARM -> 6;
     };}
     @Override public double initialValue() {return builtin==BuiltinNode.SUPPORT?2:1;}
@@ -101,14 +101,13 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
     @Override public void validateSource(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger) {
         if(builtin==BuiltinNode.HARM && trigger==SrpsTriggers.NONE)throw Texts.error("srps.builtin_graph_node.text_65");
-        if(builtin==BuiltinNode.EVENT_VALUE && !trigger.hasEventValue())throw Texts.error("srps.builtin_graph_node.text_64");
         if((builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE && node.range().eventCenter() && !flow.position && !trigger.hasPosition()) && !trigger.hasEventEntity())throw Texts.error("srps.builtin_graph_node.text_63");
         if(builtin==BuiltinNode.READ && node.preset()==0 && trigger!=SrpsTriggers.MOVE)
             throw Texts.error("srps.builtin_graph_node.text_62");
     }
     @Override public void advance(PathAbilityDesign.Node node,PathNodeFlow flow) {
         switch(builtin) {
-            case EVENT_VALUE,READ,CONSTANT -> {flow.value=true;flow.stores=0;}
+            case READ,CONSTANT -> {flow.value=true;flow.stores=0;}
             case RATIO -> {if(!flow.value)throw Texts.error("srps.builtin_graph_node.text_61");}
             case STORE -> {
                 if(!flow.value)throw Texts.error("srps.builtin_graph_node.text_60");
@@ -127,7 +126,6 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     public PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
         Double value=input.value();var targets=input.targets();var direction=input.motionDirection();String charge=input.charge();int filters=input.filters();
         switch(builtin) {
-            case EVENT_VALUE -> value=context.eventValue();
             case CONSTANT -> value=node.setting();
             case READ -> value=(double)(switch(node.preset()) {
                 case 0 -> context.movement().distance();case 1 -> context.player().getHealth();
@@ -182,7 +180,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             }
             default -> throw Texts.error("srps.builtin_graph_node.text_54");
         }
-        if(builtin==BuiltinNode.EVENT_VALUE || builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT)charge=null;
+        if(builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT)charge=null;
         if(builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER)input=input.withArea(null);
         if(builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE)filters=0;
         if(builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE || builtin==BuiltinNode.FILTER)
@@ -195,7 +193,6 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case SPRINTING -> "srps.builtin_graph_node.text_52";
             case JUMPING -> "srps.builtin_graph_node.text_51";
             case COUNT -> "srps.builtin_graph_node.text_50";
-            case EVENT_VALUE -> "srps.builtin_graph_node.text_31";
             case RATIO -> "srps.builtin_graph_node.text_49";
             case STORE -> "srps.builtin_graph_node.text_48";
             case SELF -> "srps.builtin_graph_node.text_47";
@@ -224,7 +221,6 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             case SPRINTING -> NodeExamples.details("srps.node.condition.usage", NodeExamples.movement(BuiltinNode.SPRINTING));
             case JUMPING -> NodeExamples.details("srps.node.jumping.usage", NodeExamples.movement(BuiltinNode.JUMPING));
             case COUNT -> Texts.lines("srps.node.count.usage","srps.node.count.example");
-            case EVENT_VALUE -> NodeExamples.details("srps.node.event_value.usage", NodeExamples.LIFE_STEAL);
             case RATIO -> Texts.lines("srps.node.ratio.usage","srps.node.ratio.example");
             case STORE -> Texts.lines("srps.node.store.usage","srps.node.store.example");
             case SELF -> NodeExamples.details("srps.node.self.usage", NodeExamples.HEAL_SELF);
@@ -262,7 +258,6 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
             }
             case READ -> required.add(new Requirement(node.preset()==0?"srps.srps_triggers.text_10":"srps.parameter.flow",flow && (node.preset()!=0 || trigger==SrpsTriggers.MOVE),false));
             case OTHER -> {required.add(new Requirement("srps.parameter.flow",flow,false));required.add(new Requirement(trigger.entityLabel(),flow && trigger.hasEventEntity(),false));}
-            case EVENT_VALUE -> required.add(new Requirement(trigger.valueLabel(),flow && trigger.hasEventValue(),false));
             case RATIO,STORE -> required.add(new Requirement("srps.parameter.number",value,false));
             case FILTER -> required.add(new Requirement("srps.parameter.entities",target!=null,false));
             case HEAL,HARM,MOTION,SUPPORT -> {
@@ -294,7 +289,6 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
     @Override public boolean consumesTriggerParameter(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger.Parameter parameter) {
         return switch(parameter.id()) {
-            case "event_value" -> builtin==BuiltinNode.EVENT_VALUE;
             case "event_entity" -> builtin==BuiltinNode.OTHER;
             case "motion_speed" -> builtin==BuiltinNode.READ && node.preset()==0;
             case "position" -> builtin==BuiltinNode.RANGE && !flow.position;
@@ -303,7 +297,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
     @Override public boolean overwrites(PathAbilityDesign.Node node,String parameter) {
         return switch(parameter) {
-            case "srps.parameter.number","srps.parameter.result_number" -> builtin==BuiltinNode.EVENT_VALUE || builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT || terminal();
+            case "srps.parameter.number","srps.parameter.result_number" -> builtin==BuiltinNode.READ || builtin==BuiltinNode.CONSTANT || terminal();
             case "srps.parameter.entities" -> builtin==BuiltinNode.SELF || builtin==BuiltinNode.OTHER || builtin==BuiltinNode.RANGE;
             default -> false;
         };
@@ -357,7 +351,7 @@ public final class BuiltinGraphNode extends PathGraphNode<BuiltinNodeSettings> {
     }
     @Override public List<List<Kind>> completionPrefixes() {
         var self=SrpsAbilityNodes.SELF;var ratio=SrpsAbilityNodes.RATIO;
-        var value=SrpsAbilityNodes.EVENT_VALUE;var other=SrpsAbilityNodes.OTHER;
+        var value=SrpsAbilityNodes.CONSTANT;var other=SrpsAbilityNodes.OTHER;
         return List.of(List.of(),List.of(self),List.of(other),List.of(ratio),List.of(ratio,self),List.of(ratio,other),List.of(self,ratio),
             List.of(value,ratio,self),List.of(value,ratio,other),List.of(SrpsAbilityNodes.READ,ratio,self),
             List.of(SrpsAbilityNodes.READ,ratio,SrpsAbilityNodes.DIRECTION,self),List.of(SrpsAbilityNodes.DIRECTION,self));

@@ -7,20 +7,6 @@
     "graph": {
       "nodes": [
         {
-          "id": "event_value",
-          "kind": "event_value",
-          "x": 250,
-          "y": 200,
-          "preset": 0
-        },
-        {
-          "id": "ratio",
-          "kind": "ratio",
-          "x": 360,
-          "y": 200,
-          "preset": 0
-        },
-        {
           "id": "other",
           "kind": "other",
           "x": 470,
@@ -32,20 +18,12 @@
           "kind": "harm",
           "x": 580,
           "y": 200,
-          "preset": 0
+          "preset": 1
         }
       ],
       "edges": [
         {
           "from": "root.0",
-          "to": "event_value"
-        },
-        {
-          "from": "event_value",
-          "to": "ratio"
-        },
-        {
-          "from": "ratio",
           "to": "other"
         },
         {

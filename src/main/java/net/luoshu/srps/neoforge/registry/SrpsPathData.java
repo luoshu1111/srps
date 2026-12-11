@@ -96,6 +96,8 @@ public final class SrpsPathData {
             .serialize(ErosionState.CODEC).copyOnDeath()
             .sync((holder,player) -> holder==player,ByteBufCodecs.fromCodec(ErosionState.CODEC)).build());
 
+    public static final Supplier<AttachmentType<Boolean>> VOIDRANGER=TYPES.register("voidranger",
+        () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).sync(ByteBufCodecs.BOOL).build());
     public static final Supplier<AttachmentType<Integer>> EROSION_STAGE = TYPES.register("erosion_stage",
         () -> AttachmentType.builder(() -> 0).sync(ByteBufCodecs.VAR_INT).build());
 

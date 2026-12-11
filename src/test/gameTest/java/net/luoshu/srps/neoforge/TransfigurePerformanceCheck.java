@@ -265,10 +265,9 @@ public final class TransfigurePerformanceCheck {
         PathAbilityConfig.INTERFACE_CAPACITY_LIMIT.set(1000);
         var path=SrpsPaths.PRESERVATION;
         PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
-        var nodes=List.of(new PathAbilityDesign.Node("duration",SrpsAbilityNodes.EVENT_VALUE,0,0),
-            new PathAbilityDesign.Node("crystals",SrpsAbilityNodes.AMBER_CREATE,0,0).withActionTier(10),
+        var nodes=List.of(new PathAbilityDesign.Node("crystals",SrpsAbilityNodes.AMBER_CREATE,0,0).withActionTier(10),
             new PathAbilityDesign.Node("transfigure",SrpsAbilityNodes.TRANSFIGURE,0,0));
-        var edges=List.of(new PathAbilityDesign.Edge("root.0","duration"),new PathAbilityDesign.Edge("duration","crystals"),
+        var edges=List.of(new PathAbilityDesign.Edge("root.0","crystals"),
             new PathAbilityDesign.Edge("crystals","transfigure"));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
         rules.set(0,new PathAbilityRule(SrpsTriggers.IMAGINARY_ENERGY_HIT,List.of()));
@@ -334,7 +333,6 @@ public final class TransfigurePerformanceCheck {
         var path=SrpsPaths.PRESERVATION;PathRewards.unlock(player,path);PathData.setLevel(player,path,100);MainPathManager.select(player,path);
         var nodes=List.of(new PathAbilityDesign.Node("other",SrpsAbilityNodes.OTHER,0,0),
             new PathAbilityDesign.Node("position",SrpsAbilityNodes.ENTITY_POSITION,0,0),
-            new PathAbilityDesign.Node("seconds",SrpsAbilityNodes.EVENT_VALUE,0,0),
             new PathAbilityDesign.Node("create",SrpsAbilityNodes.AMBER_CREATE,0,0).withActionTier(10),
             new PathAbilityDesign.Node("growth1",SrpsAbilityNodes.AMBER_GROWTH,0,0).withActionTier(5),
             new PathAbilityDesign.Node("growth2",SrpsAbilityNodes.AMBER_GROWTH,0,0).withActionTier(5),

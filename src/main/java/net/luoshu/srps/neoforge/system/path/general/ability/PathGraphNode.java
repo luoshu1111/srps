@@ -3,6 +3,8 @@ package net.luoshu.srps.neoforge.system.path.general.ability;
 import net.luoshu.srps.neoforge.i18n.Texts;
 import com.mojang.serialization.*;
 import java.util.*;
+import net.luoshu.srps.neoforge.registry.SrpsPaths;
+import net.luoshu.srps.neoforge.system.path.destruction.Ravage;
 import java.util.function.*;
 import net.luoshu.srps.neoforge.system.path.general.*;
 import net.minecraft.resources.ResourceLocation;
@@ -162,7 +164,10 @@ public abstract class PathGraphNode<P> {
     public abstract void advance(PathAbilityDesign.Node node,PathNodeFlow flow);
     public abstract PathAbilityExecution.Frame execute(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input);
     public Iterable<PathAbilityExecution.Frame> executeFrames(PathAbilityExecution context,PathAbilityDesign.Node node,PathAbilityExecution.Frame input) {
-        var frame=execute(context,node,input);return frame==null?List.of():List.of(frame);
+        var frame=terminal() && input.hasPathParameter(SrpsPaths.RAVAGE.id())
+            ?Ravage.recordHits(context.player(),() -> execute(context,node,input))
+            :execute(context,node,input);
+        return frame==null?List.of():List.of(frame);
     }
     public List<Requirement> requirements(PathAbilityDesign.Node node,PathNodeFlow flow,PathAbilityRule.Trigger<?> trigger,boolean connected,boolean energy) {
         if(imaginaryEnergyExclusive())return List.of(new Requirement(PathAbilityRule.Trigger.Parameter.IMAGINARY_ENERGY.label(),connected && trigger.imaginaryEnergy(),false));

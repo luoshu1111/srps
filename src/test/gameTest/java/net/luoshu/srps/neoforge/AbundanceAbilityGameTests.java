@@ -30,11 +30,9 @@ public final class AbundanceAbilityGameTests {
         PathRewards.unlock(player,SrpsPaths.ABUNDANCE);PathData.setLevel(player,SrpsPaths.ABUNDANCE,100);
         MainPathManager.select(player,SrpsPaths.ABUNDANCE);player.setHealth(10);
         var nodes=new ArrayList<PathAbilityDesign.Node>();
-        nodes.add(new PathAbilityDesign.Node("value",EVENT_VALUE,0,0));
-        nodes.add(new PathAbilityDesign.Node("ratio",RATIO,0,0,3));
         nodes.add(new PathAbilityDesign.Node("entity",OTHER,0,0));
-        if(store)nodes.add(new PathAbilityDesign.Node("store",STORE,0,0,1200));
         nodes.add(new PathAbilityDesign.Node("heal",HEAL,0,0));
+        if(store)nodes.add(new PathAbilityDesign.Node("store",STORE,0,0,1200));
         var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<nodes.size();i++)edges.add(new PathAbilityDesign.Edge(i==0?"root.0":nodes.get(i-1).id(),nodes.get(i).id()));
         var rules=new ArrayList<>(Collections.nCopies(5,PathAbilityRule.DEFAULT));
@@ -49,14 +47,13 @@ public final class AbundanceAbilityGameTests {
         var player=player(h,true);var state=player.getData(SrpsPathData.CIRCUIT_STATE);
         player.setHealth(12);near(h,state.charge("store",PathRewards.time(player)),2);
         player.setHealth(11);player.setHealth(11);near(h,state.charge("store",PathRewards.time(player)),2);
-        player.heal(1);near(h,state.charge("store",PathRewards.time(player)),3);
-        h.succeed();
+        h.runAfterDelay(21,() -> {player.heal(1);near(h,state.charge("store",PathRewards.time(player)),3);h.succeed();});
     }
     @GameTest(template="empty") public static void clampingAndFullHealth(GameTestHelper h) {
         var player=player(h,true);var state=player.getData(SrpsPathData.CIRCUIT_STATE);
-        PathAbilityEffects.secondary(() -> player.setHealth(player.getMaxHealth()-1));
-        player.heal(1000);near(h,state.charge("store",PathRewards.time(player)),1);
-        player.heal(1000);near(h,state.charge("store",PathRewards.time(player)),1);
+        PathAbilityEffects.secondary(() -> player.setHealth(player.getMaxHealth()-3));
+        player.heal(1000);near(h,state.charge("store",PathRewards.time(player)),0);
+        player.heal(1000);near(h,state.charge("store",PathRewards.time(player)),0);
         h.succeed();
     }
     @GameTest(template="empty") public static void entityAndRecursion(GameTestHelper h) {

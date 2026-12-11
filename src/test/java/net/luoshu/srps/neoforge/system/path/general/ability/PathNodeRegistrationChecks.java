@@ -801,7 +801,20 @@ public final class PathNodeRegistrationChecks {
             var stream=ByteBufCodecs.fromCodec(codec);var node=PathAbilityDesign.Node.module("n",SrpsAbilityNodes.RATIO,0,0).withPreset(1250).configuration();
             stream.encode(buffer,node);check(stream.decode(buffer).equals(node) && !buffer.isReadable(),"registered_network_round_trip");
         } finally {buffer.release();}
-        var kinds=List.of(SrpsAbilityNodes.EVENT_VALUE,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL);
+        rejects(() -> PathAbilityDesign.Kind.valueOf("event_value"));
+        var retired=JsonParser.parseString("""
+            {"nodes":[{"id":"retired","kind":"event_value","x":0,"y":0},{"id":"scale","kind":"ratio","x":1,"y":2,"preset":0}],
+             "edges":[{"from":"root.0","to":"retired"},{"from":"retired","to":"scale"}]}
+            """);
+        var migrated=PathAbilityDesign.Graph.CODEC.parse(JsonOps.INSTANCE,retired).getOrThrow();
+        check(migrated.nodes().size()==1 && migrated.nodes().getFirst().kind()==SrpsAbilityNodes.RATIO && migrated.edges().isEmpty(),
+            "retired_reader_is_removed_without_connecting_a_different_number");
+        for(var kind:List.of(SrpsAbilityNodes.DAMAGE_RATIO,SrpsAbilityNodes.REPRISAL,SrpsAbilityNodes.ASSIMILATE)) {
+            var instance=new PathAbilityDesign.Node("exclusive",kind,0,0);
+            rejects(() -> kind.definition().validateParameters(instance,List.of()));
+            kind.definition().validateParameters(instance,List.of(SrpsPaths.RAVAGE));
+        }
+        var kinds=List.of(SrpsAbilityNodes.CONSTANT,SrpsAbilityNodes.RATIO,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL,SrpsAbilityNodes.SELF,SrpsAbilityNodes.HEAL);
         var nodes=new ArrayList<PathAbilityDesign.Node>();var edges=new ArrayList<PathAbilityDesign.Edge>();
         for(int i=0;i<kinds.size();i++) {
             nodes.add(PathAbilityDesign.Node.module("n"+i,kinds.get(i),0,0));

@@ -10,7 +10,9 @@ import static net.luoshu.srps.neoforge.system.path.general.ability.PathAbilityDe
 public final class SrpsAbilityNodes {
     private SrpsAbilityNodes() {}
     public static void bootstrap() {}
-    public static final Kind EVENT_VALUE=builtin(BuiltinNode.EVENT_VALUE);
+    public static final Kind DAMAGE_RATIO=register(new DamageRatioNode());
+    public static final Kind REPRISAL=register(new ReprisalNode());
+    public static final Kind ASSIMILATE=register(new AssimilateNode());
     public static final Kind RATIO=builtin(BuiltinNode.RATIO);
     public static final Kind COUNT=builtin(BuiltinNode.COUNT);
     public static final Kind STORE=builtin(BuiltinNode.STORE);
@@ -77,7 +79,9 @@ public final class SrpsAbilityNodes {
     }
 
     static {
-        common(EVENT_VALUE, 20);
+        PathNodeUnlocks.registerExclusive(DAMAGE_RATIO,20);
+        PathNodeUnlocks.registerExclusive(REPRISAL,20,10,20,30,40);
+        PathNodeUnlocks.registerExclusive(ASSIMILATE,40);
         common(SELF, 20);
         common(OTHER, 20);
         common(CONSTANT, 20, new PathNodeUnlocks.Upgrade(40, 10, 3, "10"),

@@ -180,7 +180,7 @@ public final class AbilityMovementGameTests {
         PathAbilityExecution.trigger(attacker,SrpsTriggers.HIT,target,7);
         near(h,target.getHealth(),health-1,"Harm defaults to event opponent and one damage");PathAbilityMovement.clear(attacker);
         var healer=player(h);target.setHealth(target.getMaxHealth()-6);health=target.getHealth();float ownHealth=healer.getHealth();
-        graph(healer,SrpsTriggers.HIT,node(EVENT_VALUE,0),node(OTHER,0),node(HEAL,0).withActionTier(10));
+        graph(healer,SrpsTriggers.HIT,node(CONSTANT,1),node(OTHER,0),node(HEAL,0).withActionTier(10));
         PathAbilityExecution.trigger(healer,SrpsTriggers.HIT,target,2);
         near(h,target.getHealth(),health+4,"Explicit target and raw number override both defaults before strength");
         near(h,healer.getHealth(),ownHealth,"Explicit target does not fall back to self");PathAbilityMovement.clear(healer);

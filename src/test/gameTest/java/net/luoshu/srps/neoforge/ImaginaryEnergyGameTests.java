@@ -531,12 +531,9 @@ public final class ImaginaryEnergyGameTests {
         player.setPos(Vec3.atBottomCenterOf(start));
         var path = SrpsPaths.ABUNDANCE;
         var nodes = List.of(
-            new PathAbilityDesign.Node("constant", SrpsAbilityNodes.CONSTANT, 0, 0),
-            new PathAbilityDesign.Node("value", SrpsAbilityNodes.EVENT_VALUE, 0, 0),
             new PathAbilityDesign.Node("other", SrpsAbilityNodes.OTHER, 0, 0),
             new PathAbilityDesign.Node("heal", SrpsAbilityNodes.HEAL, 0, 0));
-        var edges = List.of(new PathAbilityDesign.Edge("root.0", "constant"),
-            new PathAbilityDesign.Edge("constant", "value"), new PathAbilityDesign.Edge("value", "other"),
+        var edges = List.of(new PathAbilityDesign.Edge("root.0", "other"),
             new PathAbilityDesign.Edge("other", "heal"));
         configureImpact(player, path, nodes, edges);
         var state = player.getData(SrpsPathData.CIRCUIT_STATE);
@@ -559,7 +556,7 @@ public final class ImaginaryEnergyGameTests {
         first.tick();
         double amount = nodes.getLast().actionValue(1.9);
         h.assertTrue(first.isRemoved() && Math.abs(pig.getHealth() - (2 + amount)) < 1e-4,
-            "entity_hit_uses_remaining_energy_even_after_constant_node");
+            "entity_hit_uses_remaining_energy_with_explicit_target");
         float health = pig.getHealth();
         var second = spawnEnergy(player, launch, new Vec3(3, 0, 0), 2, 1);
         second.tick();
@@ -851,11 +848,9 @@ public final class ImaginaryEnergyGameTests {
         var player=TeleportGameTests.player(h,"BoxCrystal");
         var origin=h.absolutePos(new BlockPos(2,5,2));
         player.setPos(Vec3.atCenterOf(origin.above(3)));
-        var value=new PathAbilityDesign.Node("value",SrpsAbilityNodes.EVENT_VALUE,0,0);
         var crystal=new PathAbilityDesign.Node("crystal",SrpsAbilityNodes.AMBER_CREATE,0,0);
         var box=new PathAbilityDesign.Node("box",SrpsAbilityNodes.BOX_SELECT,0,0);
-        configureImpact(player,SrpsPaths.PRESERVATION,List.of(value,crystal,box),List.of(new PathAbilityDesign.Edge("root.0","value"),
-            new PathAbilityDesign.Edge("value","crystal"),new PathAbilityDesign.Edge("crystal","box")));
+        configureImpact(player,SrpsPaths.PRESERVATION,List.of(crystal,box),List.of(new PathAbilityDesign.Edge("root.0","crystal"),new PathAbilityDesign.Edge("crystal","box")));
         PathData.setLevel(player,SrpsPaths.PRESERVATION,20);
         var level=h.getLevel();var dest=origin.east();
         level.setBlockAndUpdate(origin,Blocks.AIR.defaultBlockState());level.setBlockAndUpdate(dest,Blocks.AIR.defaultBlockState());
@@ -887,9 +882,7 @@ public final class ImaginaryEnergyGameTests {
         var crystal=new PathAbilityDesign.Node("crystal",SrpsAbilityNodes.AMBER_CREATE,0,0);
         var box=new PathAbilityDesign.Node("box",SrpsAbilityNodes.BOX_SELECT,0,0);
         var count=new PathAbilityDesign.Node("count",SrpsAbilityNodes.COUNT,0,0);
-        var value=new PathAbilityDesign.Node("value",SrpsAbilityNodes.EVENT_VALUE,0,0);
-        configureImpact(player,SrpsPaths.PRESERVATION,List.of(value,crystal,count,box),List.of(new PathAbilityDesign.Edge("root.0","value"),
-            new PathAbilityDesign.Edge("value","crystal"),new PathAbilityDesign.Edge("crystal","count"),new PathAbilityDesign.Edge("count","box")));
+        configureImpact(player,SrpsPaths.PRESERVATION,List.of(crystal,count,box),List.of(new PathAbilityDesign.Edge("root.0","crystal"),new PathAbilityDesign.Edge("crystal","count"),new PathAbilityDesign.Edge("count","box")));
         int needed=(int)count.setting();
         h.assertTrue(needed>1,"multiple_hits_per_selection");
         PathData.setLevel(player,SrpsPaths.PRESERVATION,20);

@@ -182,9 +182,9 @@ public final class ElationGameTests {
         PathRewards.unlock(player, path);
         PathData.setLevel(player, path, 100);
         MainPathManager.select(player, path);
-        TeleportGameTests.unlockNodes(player, SrpsAbilityNodes.RESIZE, SrpsAbilityNodes.SELF, SrpsAbilityNodes.EVENT_VALUE);
+        TeleportGameTests.unlockNodes(player, SrpsAbilityNodes.RESIZE, SrpsAbilityNodes.SELF, SrpsAbilityNodes.READ);
         var nodes = List.of(new PathAbilityDesign.Node("door", SrpsAbilityNodes.RESIZE, 0, 0),
-            new PathAbilityDesign.Node("value", SrpsAbilityNodes.EVENT_VALUE, 0, 0),
+            new PathAbilityDesign.Node("value", SrpsAbilityNodes.READ, 0, 0,1),
             new PathAbilityDesign.Node("self", SrpsAbilityNodes.SELF, 0, 0),
             new PathAbilityDesign.Node("player", SrpsAbilityNodes.RESIZE, 0, 0));
         var rules = new ArrayList<>(Collections.nCopies(5, PathAbilityRule.DEFAULT));
@@ -193,6 +193,7 @@ public final class ElationGameTests {
             new PathAbilityDesign.Edge("root.0", "door"), new PathAbilityDesign.Edge("root.0", "value"),
             new PathAbilityDesign.Edge("value", "self"), new PathAbilityDesign.Edge("self", "player"))), rules);
         long now = level.getGameTime();
+        player.setHealth(.5f);
         PathAbilityExecution.trigger(player, SrpsTriggers.HIT, part, .5);
         float scale = root.resizeScale();
         h.assertTrue(scale > 1 && close(root.getBoundingBox().getYsize(), height * scale), "resize_door_and_collision");
